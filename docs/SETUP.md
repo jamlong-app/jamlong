@@ -60,10 +60,10 @@ Plugins do not load in WSL sessions of the desktop app. From milestone 1.4, use 
 9. **Project tools**, in the project folder:
    ```bash
    pnpm install
-   pnpm bootstrap
+   pnpm bootstrap        # includes the WASI SDK, about 130 MB
    pnpm --filter @jamlong/studio exec playwright install --with-deps chromium
    ```
-   The last command installs the browser for `pnpm test:e2e` and asks for your Ubuntu password. From milestone 0.2, also run `pnpm fetch:wasi-sdk`.
+   The last command installs the browser for `pnpm test:e2e` and asks for your Ubuntu password.
 
 Open the running app in your normal Windows browser at the `localhost` address that `pnpm dev` prints. The Windows desktop build comes from CI, or from a native Windows checkout.
 

@@ -1,0 +1,5 @@
+[env]
+# Nested C calls in a script, such as `pcall` inside `pcall`. Luau's default of
+# 200 overflows the 512 KB stack of a Safari worker. The same on every platform,
+# so that a model behaves the same everywhere. scripts/build-wasm.mjs repeats it.
+LUAU_CXXFLAGS = "-DLUAI_MAXCCALLS=50"

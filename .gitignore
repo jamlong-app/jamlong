@@ -1,7 +1,8 @@
-/target/
+target/
 /.tools/
 node_modules/
 dist/
+spikes/luau/src-tauri/gen/
 apps/studio/src/generated/
 test-results/
 playwright-report/

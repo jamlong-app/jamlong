@@ -16,7 +16,7 @@ Throwaway code is fine here; the findings are the output. Record each result in 
   - [x] Repository basics: pinned versions, licences, README, line endings
   - [x] Rust workspace: `sim-schema`, `sim-core`, `sim-wasm`, ban on platform maths
   - [x] pnpm workspace: studio page that loads the WASM module, `schema-types`
-  - [x] Tool scripts: `pnpm bootstrap`, `pnpm fetch:wasi-sdk`
+  - [x] Tool scripts: `pnpm bootstrap`, WASI SDK download
   - [x] Type generation with a stale-file check
   - [x] `check`, `test`, `test:golden`, `test:e2e`, `bench`
   - [x] CI workflow
@@ -31,6 +31,14 @@ Throwaway code is fine here; the findings are the output. Record each result in 
   5. Speed, module size and minimum browser versions are recorded.
 - If only `wasm-bindgen` fails: try plain `extern "C"` exports with a thin hand-written JavaScript layer before giving up.
 - If any point still fails: switch to Rhai, record why in an ADR, and update D14. Do not run Luau in a separate WASM module; the cost per call removes its advantage.
+- Tasks:
+  - [x] `sim-script` crate: compile, call, limits, errors, reduced globals
+  - [x] WASM build with the WASI SDK, from one command
+  - [x] System calls answered in Rust, message for old browsers
+  - [x] Test page (`spikes/luau`) with checks and speed tests in a worker
+  - [x] Chrome, Firefox and Safari runner; Tauri test app
+  - [ ] CI passes on Linux, Windows and macOS, with every browser and Tauri
+  - [ ] Results recorded in `docs/adr/0002-luau-in-the-browser.md`
 
 **0.3 Determinism.** A minimal clock, queue, named streams and exponential sampler, plus a Luau script that uses maths, random draws and table iteration, built native and as WASM.
 - Done when: 10 million events give the same trace hash on Linux, Windows, macOS ARM and WASM.

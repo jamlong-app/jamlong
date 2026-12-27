@@ -1,9 +1,12 @@
 name: CI
 
 on:
+  # Changes to Markdown alone skip CI. Run `pnpm docs:check` locally for those.
   push:
     branches: [main]
+    paths-ignore: ["**/*.md"]
   pull_request:
+    paths-ignore: ["**/*.md"]
   workflow_dispatch:
 
 permissions:
@@ -35,10 +38,14 @@ jobs:
           path: |
             ~/.cargo/registry
             .tools/bin
+            .tools/wasi-sdk-*
             .tools/.crates.toml
             .tools/.crates2.json
             target
-          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'scripts/tools.mjs') }}
+            spikes/luau/src-tauri/target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml', 'scripts/tools.mjs') }}
+      # Before anything else, to prove that one command works from a clean clone.
+      - run: pnpm build:wasm
       - run: pnpm install --frozen-lockfile
       - run: pnpm bootstrap
       - run: pnpm check
@@ -51,3 +58,30 @@ jobs:
       - name: Browser tests
         if: runner.os == 'Linux'
         run: pnpm test:e2e
+
+      # Milestone 0.2: Luau in real browsers and in Tauri (spikes/luau).
+      - name: Build the Luau test page
+        run: pnpm --filter @jamlong/spike-luau build
+      - name: Luau in Chrome
+        run: pnpm --filter @jamlong/spike-luau browser chrome
+      - name: Luau in Firefox
+        if: always() && runner.os != 'macOS'
+        run: pnpm --filter @jamlong/spike-luau browser firefox
+      - name: Luau in Safari
+        if: always() && runner.os == 'macOS'
+        run: |
+          sudo safaridriver --enable
+          pnpm --filter @jamlong/spike-luau browser safari
+      - name: Install the Tauri system packages
+        if: always() && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev xvfb
+      - name: Luau in Tauri (Linux)
+        if: always() && runner.os == 'Linux'
+        run: |
+          dpkg-query -W libwebkit2gtk-4.1-0
+          xvfb-run -a pnpm --filter @jamlong/spike-luau tauri
+      - name: Luau in Tauri
+        if: always() && runner.os != 'Linux'
+        run: pnpm --filter @jamlong/spike-luau tauri

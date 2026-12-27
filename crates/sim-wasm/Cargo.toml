@@ -15,4 +15,5 @@ bench = false
 
 [dependencies]
 sim-core.workspace = true
+sim-script.workspace = true
 wasm-bindgen.workspace = true

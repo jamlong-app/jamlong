@@ -5,6 +5,10 @@ import { root } from "./lib.mjs";
 
 export const toolsDir = join(root, ".tools");
 
+// Contains the C++ compiler that builds Luau for the browser.
+export const wasiSdkVersion = "34";
+export const wasiSdkDir = join(toolsDir, `wasi-sdk-${wasiSdkVersion}`);
+
 export const cargoTools = {
   "cargo-deny": "0.22.3",
   // Must match the wasm-bindgen crate version in Cargo.toml.

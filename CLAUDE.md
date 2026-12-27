@@ -42,6 +42,7 @@ packages/
   learn/            Lesson runner and interactive documentation components
   domain-packs/     Composite blocks as data: warehousing, manufacturing...
 examples/           Runnable models; every one is a regression test
+spikes/             Throwaway experiments from Phase 0; nothing may depend on them
 ```
 
 Crates keep the short `sim-` prefix inside the workspace. npm packages use the `@jamlong/` scope. The CLI binary is `jamlong`.
