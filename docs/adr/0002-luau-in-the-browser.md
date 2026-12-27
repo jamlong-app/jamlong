@@ -18,7 +18,7 @@ Can Luau, which is C++, run inside the same WASM module as the Rust engine, with
 - Both nesting limits are set in our patched copy of Luau (record 0003).
 - Luau needs the final WebAssembly exception instructions: Chrome and Edge 137, Firefox 131, Safari 18.4 (https://webassembly.org/features/). Older browsers get a message. These minimums come from published data; only current versions were tested.
 
-- To test Safari's limits without a Mac, run the module in WebKit's `jsc` shell (Ubuntu package `libjavascriptcoregtk-bin`) with `--maxPerThreadStackUsage=524288`. The worst scripts found still pass at 288 KB.
+- To test Safari's limits without a Mac, run the module in WebKit's `jsc` shell (Ubuntu package `libjavascriptcoregtk-bin`) with `--maxPerThreadStackUsage=524288`. The worst scripts found still pass at 220 KB, of which 148 KB is what any script needs. Safari on ARM needs about three times as much per level: a limit of 100 brackets, which needs 280 KB in `jsc`, overflowed there on some runs. The browser tests therefore run with a quarter of the stack already in use.
 
 ## Results
 

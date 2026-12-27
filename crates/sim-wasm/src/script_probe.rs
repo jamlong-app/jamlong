@@ -24,8 +24,23 @@ fn new_host() -> Result<ScriptHost, ScriptError> {
 type Check = (String, Result<Value, ErrorKind>);
 
 fn checks() -> Vec<Check> {
-    let nested = format!("return {}1{}", "(".repeat(100_000), ")".repeat(100_000));
-    let checks: [(&str, Result<Value, ErrorKind>); 17] = [
+    let nested = |count: usize, open: &str, close: &str| {
+        format!("return {}1{}", open.repeat(count), close.repeat(count))
+    };
+    // The kinds that need the most stack, far above the limit and just below it.
+    let brackets = nested(100_000, "(", ")");
+    let calls = nested(100_000, "f(", ")");
+    let functions = nested(100_000, "f(function() return ", " end)");
+    let deepest_brackets = nested(32, "(", ")");
+    let deepest_functions = format!(
+        "local f = type {}",
+        nested(12, "f(function() return ", " end)")
+    );
+    let elseif = format!(
+        "if false then {} end return 1",
+        "elseif false then ".repeat(97)
+    );
+    let checks: [(&str, Result<Value, ErrorKind>); 23] = [
         ("return 6 * 7", Ok(Value::Number(42.0))),
         ("return label(3)", Ok(Value::Text("item 3".to_owned()))),
         ("return (pcall(error, 'x'))", Ok(Value::Bool(false))),
@@ -33,7 +48,12 @@ fn checks() -> Vec<Check> {
         ("label('x')", Err(ErrorKind::Runtime)),
         ("return (pcall(label, 'x'))", Ok(Value::Bool(false))),
         ("local =", Err(ErrorKind::Syntax)),
-        (&nested, Err(ErrorKind::Syntax)),
+        (&brackets, Err(ErrorKind::Syntax)),
+        (&calls, Err(ErrorKind::Syntax)),
+        (&functions, Err(ErrorKind::Syntax)),
+        (&deepest_brackets, Ok(Value::Number(1.0))),
+        (&deepest_functions, Ok(Value::Text("function".to_owned()))),
+        (&elseif, Ok(Value::Number(1.0))),
         (
             "local function f() return f() + 1 end return f()",
             Err(ErrorKind::Runtime),
@@ -42,6 +62,10 @@ fn checks() -> Vec<Check> {
             "local function f() return (pcall(f)) end return f()",
             // Only the innermost call fails, and the one around it catches that.
             Ok(Value::Bool(true)),
+        ),
+        (
+            "local function f() return (xpcall(f, f)) end return type(f())",
+            Ok(Value::Text("boolean".to_owned())),
         ),
         (
             "local t = setmetatable({}, {__index = function(t, k) return t[k] end}) return t.x",

@@ -33,28 +33,34 @@ function speed(name: string, calls: number, run: () => void) {
   report.lines.push(`     ${name}: ${rate} calls/s`);
 }
 
+/** Calls itself `depth` times, then runs `then` with that much stack in use. */
+function atDepth(depth: number, then: () => void) {
+  if (depth > 0) atDepth(depth - 1, then);
+  else then();
+}
+
 /** How deep plain JavaScript can recurse: a measure of the worker's stack. */
 function stackDepth(): number {
   let depth = 0;
-  const recurse = () => {
-    depth++;
-    recurse();
-  };
   try {
-    recurse();
+    for (depth = 256; ; depth += 256) atDepth(depth, () => {});
   } catch {
-    // The stack is full.
+    return depth;
   }
-  return depth;
 }
 
-/** Runs every check. If one stops the engine, says which one and why. */
-function runScriptChecks(): string {
+/**
+ * Runs every check. If one stops the engine, says which one and why.
+ *
+ * A quarter of the stack is already in use. Browsers need a different amount on each
+ * run, so a check that only just fits would otherwise fail now and then.
+ */
+function runScriptChecks(stack: number): string {
   const checks = new ScriptChecks();
   for (let i = 0; i < checks.count; i++) {
     const name = checks.name(i);
     try {
-      checks.run(i);
+      atDepth(Math.floor(stack / 4), () => checks.run(i));
     } catch (error) {
       const frames = (error instanceof Error && error.stack?.split("\n")) || [];
       report.lines.push(
@@ -85,8 +91,9 @@ async function main() {
     `${hashes.trim().split("\n").at(-1)}, ${seconds.toFixed(1)} s`,
   );
 
-  report.lines.push(`     JavaScript stack depth: ${stackDepth()} calls`);
-  const failures = runScriptChecks();
+  const stack = stackDepth();
+  report.lines.push(`     JavaScript stack depth: ${stack} calls`);
+  const failures = runScriptChecks(stack);
   check("errors and limits, engine keeps running", failures === "", failures);
 
   const formula = new ScriptProbe(

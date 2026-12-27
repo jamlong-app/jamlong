@@ -111,8 +111,11 @@ fn deep_nesting_is_a_normal_error() {
             fails_then_recovers(&source, ErrorKind::Syntax);
         }
     }
-    let reasonable = format!("return {}1{}", "(".repeat(50), ")".repeat(50));
+    let reasonable = format!("return {}1{}", "(".repeat(30), ")".repeat(30));
     assert_eq!(run(&host(), &reasonable), Ok(Value::Number(1.0)));
+    // Chains need little stack, so they may be longer.
+    let chain = format!("return #({}'a')", "'a' .. ".repeat(90));
+    assert_eq!(run(&host(), &chain), Ok(Value::Number(91.0)));
 }
 
 #[test]
@@ -121,7 +124,7 @@ fn nested_calls_stop_at_the_same_depth_everywhere() {
     let source = "local depth = 0
         local function f() depth += 1 pcall(f) end f()
         return depth";
-    assert_eq!(run(&host(), source), Ok(Value::Number(49.0)));
+    assert_eq!(run(&host(), source), Ok(Value::Number(29.0)));
     fails_then_recovers(
         "local function f() table.sort({2, 1}, function(a, b) f() return a < b end) end f()",
         ErrorKind::Runtime,

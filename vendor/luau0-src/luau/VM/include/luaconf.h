@@ -89,8 +89,11 @@
 // LUAI_MAXCCALLS is the maximum depth for nested C calls; this limit depends on native stack size
 #ifndef LUAI_MAXCCALLS
 // JAMLONG: 200 overflows the 512 KB stack of a Safari worker
-#define LUAI_MAXCCALLS 50
+#define LUAI_MAXCCALLS 30
 #endif
+
+// JAMLONG: was LUAI_MAXCCALLS. Matching a text pattern needs less stack per level.
+#define LUAI_MAXMATCHDEPTH 50
 
 // buffer size used for on-stack string operations; this limit depends on native stack size
 #ifndef LUA_BUFFERSIZE

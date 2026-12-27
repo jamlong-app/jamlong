@@ -14,7 +14,8 @@
 #include <stdio.h>
 #include <string.h>
 
-// JAMLONG: 1000 overflows the stack of a browser worker
+// JAMLONG: 1000 overflows the stack of a browser worker. Kinds of nesting that need much
+// stack count more than once, so that long chains of `elseif` or `..` stay possible.
 LUAU_FASTINTVARIABLE(LuauRecursionLimit, 100)
 LUAU_FASTINTVARIABLE(LuauTypeLengthLimit, 1000)
 LUAU_FASTINTVARIABLE(LuauParseErrorLimit, 100)
@@ -403,6 +404,7 @@ AstStatBlock* Parser::parseBlockNoScope()
         unsigned int oldRecursionCount = recursionCounter;
 
         incrementRecursionCounter("block");
+        recursionCounter += 1; // JAMLONG: see LuauRecursionLimit
 
         AstStat* stat = parseStat();
 
@@ -3921,7 +3923,10 @@ AstExpr* Parser::parseExpr(unsigned int limit)
     }
     else
     {
+        // JAMLONG: see LuauRecursionLimit
+        recursionCounter += 2;
         expr = parseAssertionExpr();
+        recursionCounter -= 2;
     }
 
     // expand while operators have priorities higher than `limit'

@@ -651,7 +651,7 @@ static int nospecials(const char* p, size_t l)
 static void prepstate(MatchState* ms, lua_State* L, const char* s, size_t ls, const char* p, size_t lp)
 {
     ms->L = L;
-    ms->matchdepth = LUAI_MAXCCALLS;
+    ms->matchdepth = LUAI_MAXMATCHDEPTH;
     ms->src_init = s;
     ms->src_end = s + ls;
     ms->p_end = p + lp;
@@ -660,7 +660,7 @@ static void prepstate(MatchState* ms, lua_State* L, const char* s, size_t ls, co
 static void reprepstate(MatchState* ms)
 {
     ms->level = 0;
-    LUAU_ASSERT(ms->matchdepth == LUAI_MAXCCALLS);
+    LUAU_ASSERT(ms->matchdepth == LUAI_MAXMATCHDEPTH);
 }
 
 static int str_find_aux(lua_State* L, int find)

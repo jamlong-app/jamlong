@@ -152,7 +152,7 @@ Three limits that Luau does not apply by itself (ADR 0002):
 
 - Globals are read-only, so one script cannot leave data behind for the next.
 - Garbage is collected after a call that ends near the memory limit. Otherwise one greedy script makes every later one fail.
-- Nesting stops at 100 levels in source text and 50 levels of calls through built-in functions such as `pcall`. Luau's defaults of 1,000 and 200 overflow the stack of a browser worker, which stops the engine. Safari on macOS gives a worker only 512 KB.
+- Nesting stops at 32 levels of brackets, 49 of blocks and 97 of chains such as `elseif` in source text, and at 30 levels of calls through built-in functions such as `pcall`. Luau's defaults of 1,000 and 200 overflow the stack of a browser worker, which stops the engine. Safari on macOS gives a worker only 512 KB.
 
 **Determinism.** Replace `math.sin`, `exp`, `log`, `pow` and similar with `sim_core::math`, and `math.random` with the block's named stream. The `^` operator also reaches the C maths library: route it through our function or reject it with a suggestion to use `math.pow`. Test that table iteration order is the same on every platform, including tables keyed by objects; if it is not, provide an ordered iterator and reject `pairs` on such tables.
 

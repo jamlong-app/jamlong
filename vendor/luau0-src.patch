@@ -111,19 +111,39 @@ index 0000000..2d23ad7
 +
 +#endif
 diff --git a/vendor/luau0-src/luau/Ast/src/Parser.cpp b/vendor/luau0-src/luau/Ast/src/Parser.cpp
-index 9f7bde0..484e005 100644
+index 9f7bde0..6080569 100644
 --- a/vendor/luau0-src/luau/Ast/src/Parser.cpp
 +++ b/vendor/luau0-src/luau/Ast/src/Parser.cpp
-@@ -14,7 +14,8 @@
+@@ -14,7 +14,9 @@
  #include <stdio.h>
  #include <string.h>
  
 -LUAU_FASTINTVARIABLE(LuauRecursionLimit, 1000)
-+// JAMLONG: 1000 overflows the stack of a browser worker
++// JAMLONG: 1000 overflows the stack of a browser worker. Kinds of nesting that need much
++// stack count more than once, so that long chains of `elseif` or `..` stay possible.
 +LUAU_FASTINTVARIABLE(LuauRecursionLimit, 100)
  LUAU_FASTINTVARIABLE(LuauTypeLengthLimit, 1000)
  LUAU_FASTINTVARIABLE(LuauParseErrorLimit, 100)
  
+@@ -402,6 +404,7 @@ AstStatBlock* Parser::parseBlockNoScope()
+         unsigned int oldRecursionCount = recursionCounter;
+ 
+         incrementRecursionCounter("block");
++        recursionCounter += 1; // JAMLONG: see LuauRecursionLimit
+ 
+         AstStat* stat = parseStat();
+ 
+@@ -3920,7 +3923,10 @@ AstExpr* Parser::parseExpr(unsigned int limit)
+     }
+     else
+     {
++        // JAMLONG: see LuauRecursionLimit
++        recursionCounter += 2;
+         expr = parseAssertionExpr();
++        recursionCounter -= 2;
+     }
+ 
+     // expand while operators have priorities higher than `limit'
 diff --git a/vendor/luau0-src/luau/VM/include/lua.h b/vendor/luau0-src/luau/VM/include/lua.h
 index 5a16941..4e0ba5d 100644
 --- a/vendor/luau0-src/luau/VM/include/lua.h
@@ -137,19 +157,24 @@ index 5a16941..4e0ba5d 100644
  LUA_API double lua_clock();
  
 diff --git a/vendor/luau0-src/luau/VM/include/luaconf.h b/vendor/luau0-src/luau/VM/include/luaconf.h
-index 6265773..1375a4f 100644
+index 6265773..8a62cba 100644
 --- a/vendor/luau0-src/luau/VM/include/luaconf.h
 +++ b/vendor/luau0-src/luau/VM/include/luaconf.h
-@@ -88,7 +88,8 @@
+@@ -88,9 +88,13 @@
  
  // LUAI_MAXCCALLS is the maximum depth for nested C calls; this limit depends on native stack size
  #ifndef LUAI_MAXCCALLS
 -#define LUAI_MAXCCALLS 200
 +// JAMLONG: 200 overflows the 512 KB stack of a Safari worker
-+#define LUAI_MAXCCALLS 50
++#define LUAI_MAXCCALLS 30
  #endif
  
++// JAMLONG: was LUAI_MAXCCALLS. Matching a text pattern needs less stack per level.
++#define LUAI_MAXMATCHDEPTH 50
++
  // buffer size used for on-stack string operations; this limit depends on native stack size
+ #ifndef LUA_BUFFERSIZE
+ #define LUA_BUFFERSIZE 512
 diff --git a/vendor/luau0-src/luau/VM/src/lapi.cpp b/vendor/luau0-src/luau/VM/src/lapi.cpp
 index 40d5ce0..c5ff047 100644
 --- a/vendor/luau0-src/luau/VM/src/lapi.cpp
@@ -289,6 +314,28 @@ index 940449f..ae566c6 100644
  
      uint64_t rngstate; // PCG random number generator state
      uint64_t ptrenckey[4]; // pointer encoding key for display (remove when unreferenced)
+diff --git a/vendor/luau0-src/luau/VM/src/lstrlib.cpp b/vendor/luau0-src/luau/VM/src/lstrlib.cpp
+index 0fe9695..5a82059 100644
+--- a/vendor/luau0-src/luau/VM/src/lstrlib.cpp
++++ b/vendor/luau0-src/luau/VM/src/lstrlib.cpp
+@@ -651,7 +651,7 @@ static int nospecials(const char* p, size_t l)
+ static void prepstate(MatchState* ms, lua_State* L, const char* s, size_t ls, const char* p, size_t lp)
+ {
+     ms->L = L;
+-    ms->matchdepth = LUAI_MAXCCALLS;
++    ms->matchdepth = LUAI_MAXMATCHDEPTH;
+     ms->src_init = s;
+     ms->src_end = s + ls;
+     ms->p_end = p + lp;
+@@ -660,7 +660,7 @@ static void prepstate(MatchState* ms, lua_State* L, const char* s, size_t ls, co
+ static void reprepstate(MatchState* ms)
+ {
+     ms->level = 0;
+-    LUAU_ASSERT(ms->matchdepth == LUAI_MAXCCALLS);
++    LUAU_ASSERT(ms->matchdepth == LUAI_MAXMATCHDEPTH);
+ }
+ 
+ static int str_find_aux(lua_State* L, int find)
 diff --git a/vendor/luau0-src/luau/VM/src/ltable.cpp b/vendor/luau0-src/luau/VM/src/ltable.cpp
 index 10d8430..3c34cad 100644
 --- a/vendor/luau0-src/luau/VM/src/ltable.cpp
