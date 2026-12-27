@@ -8,9 +8,9 @@ import {
   determinismWindow,
   initSync,
   runModel,
-} from "../apps/studio/src/generated/wasm/sim_wasm.js";
+} from "../packages/engine-host/src/generated/wasm/sim_wasm.js";
 
-const wasm = "../apps/studio/src/generated/wasm/sim_wasm_bg.wasm";
+const wasm = "../packages/engine-host/src/generated/wasm/sim_wasm_bg.wasm";
 initSync({ module: readFileSync(new URL(wasm, import.meta.url)) });
 
 const [first, second, third] = process.argv.slice(2);

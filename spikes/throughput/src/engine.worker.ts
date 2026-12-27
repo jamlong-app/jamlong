@@ -1,11 +1,11 @@
 import {
   canRunEngine,
   oldBrowserMessage,
-} from "../../../apps/studio/src/browser-support";
+} from "../../../packages/engine-host/src/browser-support";
 import init, {
   ThroughputModel,
   throughputScript,
-} from "../../../apps/studio/src/generated/wasm/sim_wasm.js";
+} from "../../../packages/engine-host/src/generated/wasm/sim_wasm.js";
 
 export type Case = "native" | "script" | "slow script";
 export type Command =

@@ -7,7 +7,7 @@ import { must, root } from "./lib.mjs";
 import { toolPath, wasiSdkDir } from "./tools.mjs";
 
 const target = "wasm32-unknown-unknown";
-const outDir = join(root, "apps/studio/src/generated/wasm");
+const outDir = join(root, "packages/engine-host/src/generated/wasm");
 
 if (!existsSync(wasiSdkDir) || !hasTool("wasm-bindgen")) await bootstrap();
 

@@ -1,0 +1,157 @@
+/* The interactive parts of the website, in the colours of the studio. */
+.jl {
+  --jl-panel: #f3f3ef;
+  --jl-field: #fff;
+  --jl-line: #cfd0c8;
+  --jl-ink: #1d1f1b;
+  --jl-mute: #5a5d54;
+  --jl-floor: #dcdcd4;
+  --jl-pick: #e3e3db;
+  --jl-in: #1f5a94;
+  --jl-out: #2c6b3b;
+  margin: 1.5rem 0;
+  border: 1px solid var(--jl-line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--jl-panel);
+  color: var(--jl-ink);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+[data-theme="dark"] .jl {
+  --jl-panel: #1d1f1b;
+  --jl-field: #282b26;
+  --jl-line: #3a3d36;
+  --jl-ink: #ecede6;
+  --jl-mute: #a9ac9f;
+  --jl-floor: #2a2c27;
+  --jl-pick: #34372f;
+  --jl-in: #86b8ea;
+  --jl-out: #86cc95;
+}
+.jl-floor {
+  position: relative;
+  height: 280px;
+  overflow: hidden;
+  background: var(--jl-floor);
+}
+.jl-floor > canvas {
+  position: absolute;
+  inset: 0;
+}
+.jl-picture {
+  width: 100%;
+  height: 100%;
+}
+.jl-picture text {
+  font-size: 1.05px;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: var(--jl-ink);
+}
+.jl-link {
+  fill: none;
+  stroke: var(--jl-ink);
+  stroke-width: 0.1;
+}
+.jl-in,
+.jl-out {
+  fill: none;
+  stroke: var(--jl-in);
+  stroke-width: 0.1;
+  stroke-dasharray: 0.4 0.28;
+}
+.jl-out {
+  stroke: var(--jl-out);
+}
+.jl-label {
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--jl-panel);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.jl-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.jl-bar,
+.jl-controls,
+.jl-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 0;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--jl-line);
+}
+.jl-bar a {
+  margin-left: auto;
+  color: var(--jl-in);
+}
+.jl button,
+.jl select {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--jl-pick);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.jl button.jl-main {
+  background: #f2b90f;
+  color: #1d1f1b;
+}
+.jl button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.jl :focus-visible {
+  outline: 2px solid var(--jl-in);
+  outline-offset: 2px;
+}
+.jl-controls label {
+  flex: 1 1 200px;
+}
+.jl input[type="range"] {
+  display: block;
+  width: 100%;
+  accent-color: #c99700;
+}
+.jl-facts div {
+  flex: 1 1 110px;
+}
+.jl-facts dt {
+  color: var(--jl-mute);
+}
+.jl-facts dd {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.jl figcaption {
+  padding: 8px 14px;
+  color: var(--jl-mute);
+}
+.jl-predict {
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.jl-predict label {
+  width: 100%;
+}
+.jl-predict p {
+  margin: 0 0 6px;
+}

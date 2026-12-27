@@ -17,7 +17,9 @@ import type {
   Quantity,
   Settings,
 } from "@jamlong/schema-types";
-import blockSpecs from "@jamlong/schema-types/block-specs.json";
+import blockSpecs from "@jamlong/schema-types/block-specs.json" with {
+  type: "json",
+};
 
 export const specs = blockSpecs as unknown as BlockSpec[];
 const byKind = new Map(specs.map((spec) => [spec.kind, spec]));

@@ -1,0 +1,29 @@
+{
+  "name": "@jamlong/docs",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "generate": "node generate.mjs",
+    "dev": "node generate.mjs && astro dev",
+    "build": "node generate.mjs && astro build",
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@astrojs/react": "7.1.11",
+    "@astrojs/starlight": "0.43.4",
+    "@jamlong/document": "workspace:*",
+    "@jamlong/learn": "workspace:*",
+    "@jamlong/schema-types": "workspace:*",
+    "astro": "7.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0"
+  }
+}

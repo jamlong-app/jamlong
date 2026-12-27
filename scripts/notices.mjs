@@ -1,10 +1,11 @@
-// Writes the licences of everything that ships in the studio to one text file.
-// The app shows it from the About window, and it works offline like the rest.
+// Writes the licences of everything that ships in the studio and the website to
+// one text file. The app shows it from the About window, also offline.
 import {
   existsSync,
   readdirSync,
   readFileSync,
   realpathSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -24,9 +25,14 @@ function licenceIn(folder) {
     .filter((name) => /^(licen[cs]e|copying|notice|unlicense)/i.test(name))
     .filter((name) => !name.endsWith(".spdx"))
     .sort();
-  return [...new Set(names.map((name) => read(join(folder, name))))].join(
-    "\n\n",
-  );
+  const texts = names.flatMap((name) => {
+    const path = join(folder, name);
+    if (!statSync(path).isDirectory()) return read(path);
+    return readdirSync(path)
+      .sort()
+      .map((file) => read(join(path, file)));
+  });
+  return [...new Set(texts)].join("\n\n");
 }
 
 /** Crates in the WASM file. Build tools and macros leave no code in it. */
@@ -60,6 +66,20 @@ async function crates() {
   });
 }
 
+/** Where a package is, as seen from another one. */
+function folderOf(name, from) {
+  const base = createRequire(join(from, "package.json"))
+    .resolve.paths(name)
+    .map((path) => join(path, name))
+    .find((path) => existsSync(join(path, "package.json")));
+  if (!base) throw new Error(`${name} is not installed`);
+  return realpathSync(base);
+}
+function npmPackage(name, base) {
+  const { version, license } = JSON.parse(read(join(base, "package.json")));
+  return { name, version, license, text: licenceIn(base) };
+}
+
 /** npm packages that the studio and its own packages need to run. */
 function npmPackages() {
   const found = new Map();
@@ -67,25 +87,30 @@ function npmPackages() {
     const { dependencies = {} } = JSON.parse(
       read(join(folder, "package.json")),
     );
-    const require = createRequire(join(folder, "package.json"));
     for (const name of Object.keys(dependencies)) {
-      const base = require.resolve
-        .paths(name)
-        .map((path) => join(path, name))
-        .find((path) => existsSync(join(path, "package.json")));
-      if (!base) throw new Error(`${name} is not installed`);
-      const { version, license } = JSON.parse(read(join(base, "package.json")));
       if (found.has(name)) continue;
+      const base = folderOf(name, folder);
       const isOurs = name.startsWith("@jamlong/");
-      found.set(
-        name,
-        isOurs ? null : { name, version, license, text: licenceIn(base) },
-      );
-      visit(realpathSync(base));
+      found.set(name, isOurs ? null : npmPackage(name, base));
+      visit(base);
     }
   };
   visit(join(root, "apps/studio"));
   return [...found.values()].filter(Boolean);
+}
+
+/** Packages that put code of their own into the pages of the website. Their
+ * dependencies only work while the pages are built. */
+function websitePackages() {
+  const docs = join(root, "apps/docs");
+  const starlight = folderOf("@astrojs/starlight", docs);
+  return [
+    npmPackage("astro", folderOf("astro", docs)),
+    npmPackage("@astrojs/react", folderOf("@astrojs/react", docs)),
+    npmPackage("@astrojs/starlight", starlight),
+    // Its search box, @pagefind/default-ui, comes without a file of its own.
+    npmPackage("pagefind", folderOf("pagefind", starlight)),
+  ];
 }
 
 const own = (name, license, file) => ({
@@ -95,6 +120,7 @@ const own = (name, license, file) => ({
 const parts = [
   ...(await crates()),
   ...npmPackages(),
+  ...websitePackages(),
   own("Luau", "MIT", "vendor/luau0-src/LICENSE"),
   own("Rust standard library", "MIT OR Apache-2.0", "scripts/notices/rust.txt"),
   own("wasi-libc", "MIT and others", "scripts/notices/wasi-libc.txt"),

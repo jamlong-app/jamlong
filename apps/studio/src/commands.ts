@@ -1,4 +1,14 @@
 // Everything a user can do to the model, from any menu, key or panel.
+
+import {
+  type Doc,
+  linkLength,
+  placeOf,
+  specOf,
+  titleOf,
+  toDoc,
+  toFloorData,
+} from "@jamlong/document";
 import {
   distance,
   extent,
@@ -9,15 +19,6 @@ import {
   zoomAt,
 } from "@jamlong/renderer";
 import type { Point, Settings } from "@jamlong/schema-types";
-import {
-  type Doc,
-  linkLength,
-  placeOf,
-  specOf,
-  titleOf,
-  toDoc,
-  toFloorData,
-} from "./model";
 import { edit, get, prefer, set } from "./store";
 import { text } from "./strings";
 

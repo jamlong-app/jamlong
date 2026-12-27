@@ -5,7 +5,9 @@ import { move, openDoc, paste, readClipboard } from "./commands";
 import { DetailsPanel } from "./DetailsPanel";
 import { FloorView } from "./FloorView";
 import { loadAutosave, startAutosave } from "./files";
+import { LessonPanel } from "./LessonPanel";
 import { Logo } from "./Logo";
+import { openAddress } from "./lesson";
 import { ContextMenu, MenuBar } from "./MenuBar";
 import { ObjectsPanel, OutlinePanel } from "./ObjectsPanel";
 import { connect } from "./run";
@@ -70,6 +72,7 @@ export function App() {
     const saved = loadAutosave();
     if (saved) openDoc(saved);
     const stops = [connect(), startAutosave()];
+    openAddress();
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("paste", onPaste);
     return () => {
@@ -92,6 +95,7 @@ export function App() {
       <div className="workspace">
         <ObjectsPanel />
         <OutlinePanel />
+        <LessonPanel />
         <div className="centre">
           <FloorView />
           <BottomPanel />

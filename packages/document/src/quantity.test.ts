@@ -1,6 +1,6 @@
 import schema from "@jamlong/schema-types/model.schema.json";
 import { expect, test } from "vitest";
-import { STANDARD_SPEED } from "./model";
+import { STANDARD_SPEED } from "./document";
 import {
   parseClock,
   parseCount,

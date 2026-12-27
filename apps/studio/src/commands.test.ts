@@ -1,3 +1,4 @@
+import { emptyDoc, placeOf, starterDoc } from "@jamlong/document";
 import { beforeEach, expect, test } from "vitest";
 import {
   addLink,
@@ -10,7 +11,6 @@ import {
   reverse,
 } from "./commands";
 import { pack, unpack } from "./files";
-import { emptyDoc, placeOf, starterDoc } from "./model";
 import { edit, endStep, get, redo, set, undo } from "./store";
 
 beforeEach(() => openDoc(emptyDoc()));

@@ -1,0 +1,15 @@
+## When to use it
+
+Use a Source wherever something enters the part of the world that you model: orders from customers, trucks at a gate, parts from a supplier. Most models have one. Use several when the streams differ, for example web orders all day and one truck at 10:00.
+
+Move the slider and see how much a little more work changes the line.
+
+<Live
+  example="single-server"
+  description="Orders arrive, one packer packs them, and they are shipped."
+  controls={[
+    { block: "orders", setting: "every", label: "One order every", min: 3.5, max: 8, step: 0.1, unit: "min" },
+  ]}
+/>
+
+**Often short** is the usual choice for arrivals that don't depend on each other, such as customers. Choose **None** for things that come by a timetable.

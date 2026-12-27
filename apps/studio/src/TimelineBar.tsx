@@ -1,7 +1,7 @@
+import { parseClock, periodOf, showClock } from "@jamlong/document";
 import { useState } from "react";
 import { type Action, runActions } from "./actions";
 import { Arrow, arrows } from "./ObjectsPanel";
-import { parseClock, periodOf, showClock } from "./quantity";
 import { keyOf, scenarioOf } from "./runs";
 import { edit, engine, prefer, set, showTab, useStudio } from "./store";
 import { text } from "./strings";
@@ -79,6 +79,7 @@ function RunControls() {
         key={name}
         type="button"
         className={`button ${name === "run" ? "main" : ""}`}
+        data-tour={name === "fastForward" ? "fast-forward" : name}
         title={tips[name] ?? action.label}
         disabled={action.disabled ?? false}
         onClick={action.run}

@@ -306,8 +306,8 @@ Versions seen as stable on 27 Dec 2026, as a starting point. Pin exact versions 
 | `.jamlong` files | `fflate` | 0.8 |
 | Charts | ECharts, imported by module | 6.1 |
 | Auto-layout | `@dagrejs/dagre` (elkjs is EPL/GPL) | 3.1 |
-| Offline | `vite-plugin-pwa` | 2.0 |
-| Docs website, tours | Astro Starlight (Astro 7.5), driver.js | 0.43, 1.14 |
+| Offline | Our own service worker (`apps/studio/offline.ts`), limited to `/studio/` | |
+| Docs website | Astro Starlight (Astro 7.5) | 0.43 |
 | Maps | MapLibre GL with PMTiles for offline tiles | 6.23, 4.5 |
 | Desktop | Tauri | 2.13 |
 | Scripting | Luau through `mlua` (feature `luau`), patched in `vendor/` | 0.12.3 |

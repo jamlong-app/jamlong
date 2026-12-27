@@ -120,3 +120,5 @@ Not asked for by name. They came with the design and were in the versions the ow
 | [x] | Step to the next event | `RunControls` | 1.4 |
 | [x] | What changed since the run before | `RunsTab` | 1.5 |
 | [x] | About window | `AboutWindow` | 1.4 |
+| [x] | Lessons beside the model, with checks, hints and "Do it for me" | `LessonPanel` | 1.6 |
+| [x] | Open a model from a link on the website | `FloorView` | 1.6 |

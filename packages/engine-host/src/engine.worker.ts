@@ -1,3 +1,10 @@
+import type { Diagnostic, ModelDocument } from "@jamlong/schema-types";
+import { canRunEngine, oldBrowserMessage } from "./browser-support";
+import init, {
+  checkModel,
+  StudioRun,
+  selfCheckHash,
+} from "./generated/wasm/sim_wasm.js";
 import {
   type Command,
   type Frame,
@@ -7,15 +14,8 @@ import {
   logKinds,
   type RunStatus,
   type ToWorker,
-} from "@jamlong/engine-host";
-import type { Diagnostic, ModelDocument } from "@jamlong/schema-types";
-import { canRunEngine, oldBrowserMessage } from "./browser-support";
-import init, {
-  checkModel,
-  StudioRun,
-  selfCheckHash,
-} from "./generated/wasm/sim_wasm.js";
-import { describe } from "./log";
+} from "./index";
+import { describe } from "./words";
 
 const FRAME_MS = 100;
 /** The renderer goes on by itself between two of these. */

@@ -1,0 +1,28 @@
+---
+title: Results
+description: What each number in the Results tab means.
+---
+
+All numbers are about one run, from its start time to its stop time or the moment you stopped it.
+
+| Name | What it means |
+| :-- | :-- |
+| **Average time to finish** | From the moment an order was created until it left through a Sink. Orders that were still inside at the end do not count |
+| **Longest line** | The most orders that waited before one object at the same time |
+| **Workers busy** | The share of the time that workers had an order in their hands, over all workers. Time in which they are blocked is not work |
+| **Orders finished** | How many left through a Sink |
+
+## The chart
+
+The chart shows how many orders were in the model at each moment, in 240 even steps: being worked on, waiting, and done but not gone yet. Select an object to see it alone.
+
+## In Details
+
+While a run goes on, Details shows the selected object up to this moment.
+
+| Name | What it means |
+| :-- | :-- |
+| **Busy** | Share of the time that its workers worked |
+| **Blocked** | Share of the time that its workers were done but could not let go, because there was no space |
+| **Wait in** | Average time from coming in to the start of the work |
+| **Passed** | How many orders have left it |

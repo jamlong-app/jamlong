@@ -291,18 +291,6 @@ const english = {
     noRun: "Run the model to see every step it takes.",
     noMatch: "Nothing matches these filters yet.",
     goTo: "Go to this moment",
-    lines: {
-      arrives: (n: number) => `Order ${n} arrives`,
-      nextArrival: (_: number, time: string) => `The next order in ${time}`,
-      enters: (n: number) => `Order ${n} comes in`,
-      starts: (n: number, time: string) =>
-        `Starts on order ${n} after ${time} of waiting`,
-      workTime: (n: number, time: string) => `Order ${n} takes ${time}`,
-      done: (n: number) => `Order ${n} is done`,
-      blocked: (n: number) => `Order ${n} is done, but cannot leave yet`,
-      leaves: (n: number, time: string) =>
-        `Order ${n} leaves the model after ${time}`,
-    },
   },
   runs: {
     count: (n: number) => (n === 1 ? "1 run" : `${n} runs`),
@@ -342,6 +330,21 @@ const english = {
       line: (name: string) => `Changed the line of ${name}`,
       travel: (name: string) => `Changed the travel of ${name}`,
     },
+  },
+  lesson: {
+    label: "Lesson",
+    menu: (title: string) => `Lesson: ${title}`,
+    start: (title: string) => `Next lesson: ${title}`,
+    first: "Take the first lesson",
+    step: (n: number, of: number) => `Step ${n} of ${of}`,
+    hint: "Give me a hint",
+    solve: "Do it for me",
+    done: "Done.",
+    next: "Next",
+    leave: "Leave the lesson",
+    finished: "You finished this lesson",
+    close: "Close the lesson",
+    replaced: "This replaced your model. Undo brings it back.",
   },
   graphics:
     "The graphics of this computer stopped. Save a copy and reload the page.",

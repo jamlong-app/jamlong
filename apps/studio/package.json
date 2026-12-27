@@ -12,7 +12,9 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@jamlong/document": "workspace:*",
     "@jamlong/engine-host": "workspace:*",
+    "@jamlong/learn": "workspace:*",
     "@jamlong/renderer": "workspace:*",
     "@jamlong/schema-types": "workspace:*",
     "fflate": "0.8.4",

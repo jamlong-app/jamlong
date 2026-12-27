@@ -1,7 +1,8 @@
 // Projects as files (.jamlong is a zip with model.json and layout.json) and in
 // the browser, so closing the tab never loses work.
+
+import { type Doc, emptyDoc, toDoc, toFloorData } from "@jamlong/document";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { type Doc, emptyDoc, toDoc, toFloorData } from "./model";
 import { get, useStudio } from "./store";
 import { text } from "./strings";
 

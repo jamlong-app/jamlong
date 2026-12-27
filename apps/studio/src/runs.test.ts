@@ -1,5 +1,5 @@
+import { emptyDoc, settingOf, starterDoc, toDoc } from "@jamlong/document";
 import { expect, test } from "vitest";
-import { emptyDoc, settingOf, starterDoc, toDoc } from "./model";
 import { changes, keyOf } from "./runs";
 
 const change = (edit: (doc: ReturnType<typeof starterDoc>) => void) => {

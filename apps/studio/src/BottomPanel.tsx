@@ -1,10 +1,19 @@
-import { type LogKind, type LogLine, logKinds } from "@jamlong/engine-host";
+import {
+  type Doc,
+  periodOf,
+  showClock,
+  showDuration,
+  titleOf,
+} from "@jamlong/document";
+import {
+  describe,
+  type LogKind,
+  type LogLine,
+  logKinds,
+} from "@jamlong/engine-host";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { openProperty } from "./commands";
-import { describe } from "./log";
-import { type Doc, titleOf } from "./model";
 import { Arrow, arrows } from "./ObjectsPanel";
-import { periodOf, showClock, showDuration } from "./quantity";
 import {
   type History,
   type Run,

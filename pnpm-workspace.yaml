@@ -2,3 +2,13 @@ packages:
   - apps/*
   - packages/*
   - spikes/*
+# Astro's optional helpers for images, SVG files and web fonts. The site uses
+# none of them, and some have licences that are not on our list (CLAUDE.md,
+# invariant 10). The versions below are the last ones under ISC.
+overrides:
+  sharp: "-"
+  svgo: "-"
+  unifont: "-"
+  lru-cache: 10.4.3
+  sax: 1.4.1
+  common-ancestor-path: "link:./apps/docs/common-ancestor-path"

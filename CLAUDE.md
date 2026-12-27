@@ -36,6 +36,7 @@ apps/
   desktop/          Tauri v2 shell; thin
   docs/             Astro Starlight website with live models
 packages/
+  document/         A model and its layout in TypeScript: reading, defaults, units
   engine-host/      EngineHost interface: Worker and Tauri implementations
   renderer/         Three.js scene for both 2D and 3D; no React
   schema-types/     GENERATED from sim-schema
@@ -91,8 +92,9 @@ pnpm gen          schema -> JSON Schema -> TypeScript
 pnpm check        fmt, clippy, tsc, lint, licences, stale generated files
 pnpm test         cargo test + vitest
 pnpm test:golden  trace hashes, native and WASM
-pnpm test:e2e     Playwright
-pnpm docs:dev     docs website with live models (from milestone 1.6)
+pnpm test:e2e     Playwright, on the studio and the website
+pnpm build:site   website with the studio under /studio/, in apps/docs/dist
+pnpm docs:dev     docs website with live models
 pnpm docs:check   coverage, example results, lessons, links
 pnpm vendor:luau  recreates vendor/luau0-src from the crate and our patch
 pnpm bench        engine and renderer budgets

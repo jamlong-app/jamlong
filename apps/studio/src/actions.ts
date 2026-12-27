@@ -1,4 +1,13 @@
 // The one list of commands behind the menus, the right-click menu and the keys.
+
+import {
+  emptyDoc,
+  specOf,
+  specs,
+  starterDoc,
+  titleOf,
+} from "@jamlong/document";
+import { lessons } from "@jamlong/learn";
 import type { Line, Point } from "@jamlong/schema-types";
 import {
   addObject,
@@ -20,7 +29,7 @@ import {
   zoomToFit,
 } from "./commands";
 import { download, pickFile } from "./files";
-import { emptyDoc, specOf, specs, starterDoc, titleOf } from "./model";
+import { startLesson } from "./lesson";
 import {
   edit,
   engine,
@@ -339,7 +348,17 @@ export function menus(): Record<MenuName, Action[]> {
       { label: c.link, gap: true, run: () => set({ linking: {}, notice: "" }) },
     ],
     run: Object.values(run),
-    help: [{ label: c.about, run: () => set({ popup: { type: "about" } }) }],
+    help: [
+      ...lessons.map((lesson) => ({
+        label: text.lesson.menu(lesson.title),
+        run: () => void startLesson(lesson),
+      })),
+      {
+        label: c.about,
+        gap: true,
+        run: () => set({ popup: { type: "about" } }),
+      },
+    ],
   };
 }
 

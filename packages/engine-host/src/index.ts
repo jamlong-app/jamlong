@@ -249,3 +249,13 @@ const texts = (model: ModelDocument, layout: LayoutDocument) => ({
   model: JSON.stringify(model),
   layout: JSON.stringify(layout),
 });
+
+/** Starts the engine in a worker of its own. */
+export const openEngine = (): EngineHost =>
+  new WorkerHost(
+    new Worker(new URL("./engine.worker.ts", import.meta.url), {
+      type: "module",
+    }),
+  );
+
+export { describe } from "./words";

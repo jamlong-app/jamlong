@@ -1,3 +1,4 @@
+import { type Doc, emptyDoc } from "@jamlong/document";
 import type {
   Command,
   Frame,
@@ -14,7 +15,7 @@ import type {
 } from "@jamlong/schema-types";
 import { type Draft, produce } from "immer";
 import { create } from "zustand";
-import { type Doc, emptyDoc } from "./model";
+import type { Progress } from "./lesson";
 import type { History, Run } from "./runs";
 
 export interface Clip {
@@ -43,6 +44,7 @@ export interface Preferences {
   speed: number;
   /** Of the panel at the bottom. */
   tab: Tab;
+  lesson: Progress | null;
 }
 export type Tab = "results" | "output" | "runs";
 export type LineKind = "event" | "calculation" | "warning" | "error";
@@ -100,6 +102,7 @@ const standard: Preferences = {
   recent: ["source", "service", "sink"],
   speed: 60,
   tab: "results",
+  lesson: null,
 };
 
 function loadPreferences(): Preferences {

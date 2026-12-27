@@ -1,4 +1,16 @@
 import {
+  type Doc,
+  linkLength,
+  placeOf,
+  settingOf,
+  specOf,
+  specs,
+  starterDoc,
+  titleOf,
+  toFloorData,
+} from "@jamlong/document";
+import { lessons } from "@jamlong/learn";
+import {
   along,
   distance,
   extent,
@@ -38,17 +50,7 @@ import {
   zoom,
   zoomToFit,
 } from "./commands";
-import {
-  type Doc,
-  linkLength,
-  placeOf,
-  settingOf,
-  specOf,
-  specs,
-  starterDoc,
-  titleOf,
-  toFloorData,
-} from "./model";
+import { startLesson } from "./lesson";
 import { DRAG_TYPE, matches, ObjectTile } from "./ObjectsPanel";
 import { endStep, engine, get, prefer, set, useStudio } from "./store";
 import { text } from "./strings";
@@ -310,7 +312,9 @@ export function FloorView() {
       {popup?.type === "next" && <NextMenu from={popup.from} />}
       {popup?.type === "quick" && <QuickAdd {...popup} />}
       {popup?.type === "rename" && <RenameField key={popup.id} id={popup.id} />}
-      {floor.blocks.length === 0 && !popup && <EmptyFloor />}
+      {floor.blocks.length === 0 && !popup && !preferences.lesson && (
+        <EmptyFloor />
+      )}
       <MessageBar />
       <ViewControls />
     </main>
@@ -706,6 +710,7 @@ function AddButtons({
           key={id}
           type="button"
           className="add"
+          data-tour="add-next"
           aria-label={label}
           title={text.objects.addNextTip}
           style={at({ x: p.x + 20, y: p.y - 18 })}
@@ -885,6 +890,13 @@ function EmptyFloor() {
           onClick={() => openDoc(starterDoc())}
         >
           {t.openStarter}
+        </button>
+        <button
+          type="button"
+          className="button soft"
+          onClick={() => lessons[0] && startLesson(lessons[0])}
+        >
+          {text.lesson.first}
         </button>
       </div>
     </section>

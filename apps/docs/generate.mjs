@@ -1,0 +1,241 @@
+// Writes the reference pages that follow from the code: one page for each
+// object, the file format and the command line. They are never edited by hand.
+// Each object also needs src/blocks/<kind>.mdx: when to use it, and a live
+// model. Without that file, this stops.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { must, root } from "../../scripts/lib.mjs";
+
+const here = import.meta.dirname;
+const reference = join(here, "src/content/docs/reference");
+const types = join(root, "packages/schema-types/src");
+const json = (name) => JSON.parse(readFileSync(join(types, name), "utf8"));
+mkdirSync(join(reference, "objects"), { recursive: true });
+
+/** Text inside a table or MDX, where these letters mean something. */
+const safe = (text) =>
+  `${text}`
+    .replace(/\s+/g, " ")
+    .replace(/[<{|]/g, (letter) => `\\${letter}`)
+    .trim();
+const page = (title, description, body) =>
+  `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\neditUrl: false\n---\n\n${body.trim()}\n`;
+const table = (head, rows) =>
+  [head, head.map(() => ":--"), ...rows]
+    .map((cells) => `| ${cells.join(" | ")} |`)
+    .join("\n");
+
+/* Objects */
+
+const variations = {
+  constant: "always the same",
+  exponential: "often short",
+  uniform: "between two",
+  triangular: "mostly near",
+};
+function shown(value) {
+  if (value === undefined || value === null) return "None";
+  if (typeof value !== "object") return `${value}`;
+  if ("unit" in value) return `${value.value} ${value.unit}`;
+  const { from, ...parts } = value;
+  return `${Object.values(parts).map(shown).join(", ")}, ${variations[from]}`;
+}
+function expects({ type, ...rest }) {
+  switch (type) {
+    case "value":
+      return `A ${rest.dimension}, which may vary`;
+    case "quantity":
+      return `A ${rest.dimension}`;
+    case "count":
+      return `A whole number from ${rest.min}`;
+    case "limit":
+      return `A whole number from ${rest.min}, or empty for no limit`;
+    case "percent":
+      return "A percentage";
+    case "choice":
+      return rest.options.map(({ label }) => label).join(", ");
+    case "reference":
+      return "Another object, or empty";
+    default:
+      throw new Error(`Say what a setting of type "${type}" expects`);
+  }
+}
+
+const specs = json("block-specs.json");
+const problems = [];
+specs.forEach((spec, order) => {
+  const { kind, name, description, settings, defaults } = spec;
+  const own = join(here, `src/blocks/${kind}.mdx`);
+  const text = existsSync(own) ? readFileSync(own, "utf8") : "";
+  for (const part of ["## When to use it", "<Live"]) {
+    if (!text.includes(part)) problems.push(`${own} needs "${part}"`);
+  }
+  const sections = [...new Set(settings.map((it) => it.section))];
+  const body = [
+    'import Live from "../../../../components/Live.astro";',
+    'import Number from "../../../../components/Number.astro";',
+    safe(description),
+    text,
+    "## Settings",
+    settings.length === 0 && `A ${name} has no settings of its own.`,
+    ...sections.map((section) =>
+      [
+        `### ${section}`,
+        table(
+          ["Setting", "What it does", "What it takes", "At first"],
+          settings
+            .filter((it) => it.section === section)
+            .map((it) => [
+              `**${safe(it.label)}**`,
+              safe(it.help),
+              safe(expects(it.type)),
+              safe(
+                it.type.type === "choice"
+                  ? it.type.options.find((o) => o.value === defaults[it.key])
+                      ?.label
+                  : shown(defaults[it.key]),
+              ),
+            ]),
+        ),
+      ].join("\n\n"),
+    ),
+    "Every object also has a name, notes, a place and a size on the floor, and a colour.",
+  ];
+  const head = page(name, description, body.filter(Boolean).join("\n\n"));
+  writeFileSync(
+    join(reference, "objects", `${kind.toLowerCase()}.mdx`),
+    head.replace(
+      "editUrl: false",
+      `editUrl: false\nsidebar:\n  order: ${order}`,
+    ),
+  );
+});
+if (problems.length > 0) throw new Error(problems.join("\n"));
+
+/* File format */
+
+const schema = json("model.schema.json");
+const link = (ref) => {
+  const name = ref.split("/").at(-1);
+  return `[${name}](#${name.toLowerCase()})`;
+};
+function typeOf(it) {
+  if (it === true) return "anything";
+  if (it.$ref) return link(it.$ref);
+  if (it.const !== undefined) return `\`${JSON.stringify(it.const)}\``;
+  if (it.enum) return it.enum.map((v) => `\`${JSON.stringify(v)}\``).join(", ");
+  const any = it.anyOf ?? it.oneOf ?? it.allOf;
+  if (any) return any.map(typeOf).join(" or ");
+  if (it.type === "array") return `list of ${typeOf(it.items)}`;
+  if (it.additionalProperties)
+    return `map from ID to ${typeOf(it.additionalProperties)}`;
+  return [it.type].flat().join(" or ");
+}
+const fields = ({ properties = {}, required = [] }) =>
+  table(
+    ["Field", "Type", "Needed", "What it is"],
+    Object.entries(properties).map(([key, it]) => [
+      `\`${key}\``,
+      typeOf(it),
+      required.includes(key) ? "yes" : "",
+      safe(it.description ?? ""),
+    ]),
+  );
+// Only what can stand in the two files.
+const inFiles = new Set();
+const visit = (value) => {
+  if (value === null || typeof value !== "object") return;
+  if (value.$ref) {
+    const name = value.$ref.split("/").at(-1);
+    if (inFiles.has(name)) return;
+    inFiles.add(name);
+    visit(schema.$defs[name]);
+  }
+  for (const part of Object.values(value)) visit(part);
+};
+visit(schema.properties.model);
+visit(schema.properties.layout);
+const parts = [...inFiles].map((name) => {
+  const it = schema.$defs[name];
+  const kinds = (it.oneOf ?? it.anyOf ?? []).map((kind) => {
+    const [key, tag] =
+      Object.entries(kind.properties ?? {}).find(([, p]) => p.const) ?? [];
+    const title = tag
+      ? `\`${key}: ${JSON.stringify(tag.const)}\``
+      : typeOf(kind);
+    const text = kind.description ? `: ${safe(kind.description)}` : "";
+    return kind.properties
+      ? `**${title}**${text}\n\n${fields(kind)}`
+      : `- ${title}${text}`;
+  });
+  return [
+    `### ${name}`,
+    it.description && safe(it.description),
+    it.properties && fields(it),
+    it.enum && `One of ${typeOf(it)}.`,
+    kinds.join(kinds.some((k) => k.startsWith("**")) ? "\n\n" : "\n"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+});
+writeFileSync(
+  join(reference, "file-format.md"),
+  page(
+    "File format",
+    "What is inside a .jamlong file.",
+    `A \`.jamlong\` file is a zip archive with two JSON files. \`model.json\` says how the model works, and \`layout.json\` says where everything stands on the floor. You can read them, compare them and keep them in Git.
+
+The format is free to use in your own programs, under the MIT or Apache 2.0 licence. The [JSON Schema](https://github.com/jamlong-app/jamlong/blob/main/packages/schema-types/src/model.schema.json) is made from the same source as this page.
+
+\`model.json\` is a [ModelDocument](#modeldocument), \`layout.json\` a [LayoutDocument](#layoutdocument).
+
+## Parts
+
+${parts.join("\n\n")}`,
+  ),
+);
+
+/* Command line */
+
+const { stdout: help } = await must(
+  "cargo",
+  ["run", "--quiet", "--package", "sim-cli", "--", "--help"],
+  { echo: false },
+);
+const example = "examples/single-server/model.json";
+const { stdout: output } = await must(
+  "cargo",
+  [
+    ...["run", "--quiet", "--package", "sim-cli", "--"],
+    ...["run", example, "--replications", "30"],
+  ],
+  { echo: false },
+);
+writeFileSync(
+  join(reference, "command-line.md"),
+  page(
+    "Command line",
+    "Run models without a screen.",
+    `The \`jamlong\` program runs a model from a terminal or a script, and prints the same numbers as the studio.
+
+\`\`\`text
+${help.trim()}
+\`\`\`
+
+There is no download yet. To build it, follow [Set up a computer](../../developers/set-up/).
+
+## Example
+
+Thirty independent days of the single-server model:
+
+\`\`\`bash
+jamlong run ${example} --replications 30
+\`\`\`
+
+\`\`\`text
+${output.trimEnd()}
+\`\`\`
+`,
+  ),
+);
+console.log(`Wrote ${specs.length + 2} reference pages`);

@@ -1,0 +1,82 @@
+import { type Doc, settingOf } from "@jamlong/document";
+import type { Quantity, Unit, ValueSource } from "@jamlong/schema-types";
+import type { Check, Step } from "./lesson";
+
+/** What a lesson can see of the studio. */
+export interface Situation {
+  doc: Doc;
+  started: boolean;
+  /** Whether the model as it is now has run to its stop time. */
+  finished: boolean;
+  /** The chosen option of the question in this step. */
+  answer: number | null;
+}
+
+const sizes: Record<Unit, number> = {
+  ...{ ms: 0.001, s: 1, min: 60, h: 3600, d: 86400 },
+  ...{ cm: 0.01, m: 1, km: 1000, ft: 0.3048 },
+  ...{ "m/s": 1, "km/h": 1 / 3.6 },
+};
+const inBase = ({ value, unit }: Quantity) => value * sizes[unit];
+
+/** A setting as one number: its value, or the average of what varies. */
+export function numberOf(value: unknown): number | null {
+  if (typeof value === "number") return value;
+  if (value === null || typeof value !== "object") return null;
+  if ("unit" in value) return inBase(value as Quantity);
+  const source = value as ValueSource;
+  switch (source.from) {
+    case "constant":
+      return inBase(source.value);
+    case "exponential":
+      return inBase(source.mean);
+    case "uniform":
+      return (inBase(source.min) + inBase(source.max)) / 2;
+    default:
+      return null;
+  }
+}
+
+function holds(check: Check, situation: Situation): boolean {
+  const { doc, started, finished, answer } = situation;
+  const blocks = Object.values(doc.model.blocks);
+  const kindOf = (id: string) => doc.model.blocks[id]?.settings.kind;
+  /** Any object of the kind counts, so extra ones do not get in the way. */
+  const some = (kind: string, key: string, test: (value: unknown) => boolean) =>
+    blocks.some(
+      ({ settings }) =>
+        settings.kind === kind && test(settingOf(settings, key)),
+    );
+  switch (check.check) {
+    case "object":
+      return blocks.some(({ settings }) => settings.kind === check.kind);
+    case "link":
+      return Object.values(doc.model.connections).some(
+        ({ from, to }) =>
+          kindOf(from) === check.from && kindOf(to) === check.to,
+      );
+    case "setting": {
+      const { kind, key, min = -Infinity, max = Infinity } = check;
+      return some(kind, key, (value) => {
+        const number = numberOf(value);
+        // A little room, because 4.2 min is not a round number of seconds.
+        return number !== null && number >= min - 1e-6 && number <= max + 1e-6;
+      });
+    }
+    case "variation":
+      return some(
+        check.kind,
+        check.key,
+        (value) => (value as ValueSource | null)?.from === check.from,
+      );
+    case "started":
+      return started;
+    case "finished":
+      return finished;
+    case "answered":
+      return answer !== null;
+  }
+}
+
+export const isDone = ({ checks }: Step, situation: Situation): boolean =>
+  checks.every((check) => holds(check, situation));

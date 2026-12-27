@@ -1,3 +1,22 @@
+import {
+  DEFAULT_HEIGHT,
+  type Doc,
+  examples,
+  linkLength,
+  parseCount,
+  parseMetres,
+  parsePercent,
+  parseQuantity,
+  placeOf,
+  round,
+  STANDARD_SPEED,
+  settingOf,
+  showDuration,
+  showQuantity,
+  specOf,
+  standardUnits,
+  titleOf,
+} from "@jamlong/document";
 import { groupColors, standardWidth } from "@jamlong/renderer";
 import type {
   Connection,
@@ -18,28 +37,7 @@ import {
   setTyped,
 } from "./commands";
 import { smallest } from "./FloorView";
-import {
-  DEFAULT_HEIGHT,
-  type Doc,
-  linkLength,
-  placeOf,
-  STANDARD_SPEED,
-  settingOf,
-  specOf,
-  titleOf,
-} from "./model";
 import { Arrow, arrows, CollapseButton, SideButton } from "./ObjectsPanel";
-import {
-  examples,
-  parseCount,
-  parseMetres,
-  parsePercent,
-  parseQuantity,
-  round,
-  showDuration,
-  showQuantity,
-  standardUnits,
-} from "./quantity";
 import { edit, endStep, toggleFold, useStudio } from "./store";
 import { text } from "./strings";
 
@@ -643,6 +641,7 @@ function ValueSetting(props: {
       )}
       <ChoiceField
         label={t.variation}
+        field={`${field}-variation`}
         help={text.tips.variation}
         value={value.from}
         options={spreads}

@@ -1,0 +1,62 @@
+// The models in examples/, with their results. Pages name a model and never
+// contain one, and every number in the text comes from here.
+import type { LayoutDocument, ModelDocument } from "@jamlong/schema-types";
+
+interface Kpi {
+  mean: number | null;
+  halfWidth: number | null;
+}
+export interface Results {
+  replications: number;
+  created: Kpi;
+  left: Kpi;
+  timeInSystem: Kpi;
+  mostWaiting: Kpi;
+  utilisation: Kpi | null;
+}
+export interface Example {
+  model: ModelDocument;
+  layout: LayoutDocument;
+  results: Results;
+}
+
+const files = import.meta.glob<unknown>("../../../examples/*/*.json", {
+  eager: true,
+  import: "default",
+});
+export const names = [
+  ...new Set(Object.keys(files).map((path) => path.split("/").at(-2) ?? "")),
+].sort();
+
+export function example(name: string): Example {
+  const read = (file: string) =>
+    files[`../../../examples/${name}/${file}.json`];
+  if (!read("model")) throw new Error(`There is no example "${name}"`);
+  return {
+    model: read("model"),
+    layout: read("layout"),
+    results: read("results"),
+  } as Example;
+}
+
+/** Where the studio is. */
+export const studio = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/studio/`;
+
+export type Measure = "timeInSystem" | "mostWaiting" | "utilisation" | "left";
+/** A result in the unit that people read: minutes, orders or percent. */
+export function measure(name: string, of: Measure) {
+  const { results } = example(name);
+  const [size, unit] = {
+    timeInSystem: [1 / 60, "minutes"],
+    mostWaiting: [1, "orders"],
+    utilisation: [100, "%"],
+    left: [1, "orders"],
+  }[of] as [number, string];
+  const { mean, halfWidth } = results[of] ?? {};
+  if (mean == null) throw new Error(`"${name}" has no ${of}`);
+  return {
+    ...{ unit, runs: results.replications },
+    mean: mean * size,
+    halfWidth: (halfWidth ?? 0) * size,
+  };
+}

@@ -1,8 +1,8 @@
+import { specs, titleOf } from "@jamlong/document";
 import { groupColors, icon } from "@jamlong/renderer";
 import type { BlockSpec, Group } from "@jamlong/schema-types";
 import { useState } from "react";
 import { addObject } from "./commands";
-import { specs, titleOf } from "./model";
 import { prefer, set, toggleFold, togglePanel, useStudio } from "./store";
 import { text } from "./strings";
 
@@ -79,6 +79,7 @@ export function ObjectTile({
     <button
       type="button"
       className="button tile"
+      data-tour={spec.kind}
       title={spec.description}
       draggable
       onDragStart={(event) => {

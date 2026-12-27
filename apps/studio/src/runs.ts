@@ -1,10 +1,16 @@
 // The list of runs. A scenario is a model with its settings: two runs of the
 // same model share one scenario and one name.
+
+import {
+  type Doc,
+  settingOf,
+  showQuantity,
+  specOf,
+  titleOf,
+} from "@jamlong/document";
 import type { Frame, Results, Samples } from "@jamlong/engine-host";
 import type { SettingSpec, Settings, ValueSource } from "@jamlong/schema-types";
 import { openAsEdit } from "./commands";
-import { type Doc, settingOf, specOf, titleOf } from "./model";
-import { showQuantity } from "./quantity";
 import { engine, get, type Studio, set } from "./store";
 import { text } from "./strings";
 

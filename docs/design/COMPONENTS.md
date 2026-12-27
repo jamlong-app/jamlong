@@ -10,6 +10,7 @@ MenuBar            Menu
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool
 FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
                    AddButton, QuickAdd, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote
+LessonPanel
 BottomPanel        ResultsTab, OutputTab, RunsTab
 DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip,
                    NodeFields, TurningPointList, VisualizationSection, LogicSection
@@ -238,7 +239,7 @@ Renames an object or link where it stands. Code: `apps/studio`.
 Helps someone who opens a new model. Code: `apps/studio`.
 
 - **On screen:** First steps on an empty floor.
-- **Contains:** A sentence on how to begin and buttons to start.
+- **Contains:** A sentence on how to begin and buttons to start, one of them the first lesson.
 - **States:** Shown only while the model has no objects.
 - **Behaviour:** Disappears with the first object.
 - **Data:** Number of objects.
@@ -252,6 +253,20 @@ Shows the notes of an object or link on the floor. Code: `apps/studio`.
 - **States:** Off (standard), on.
 - **Behaviour:** Turned on in the Visualization section. Never changes results.
 - **Data:** notes, show on floor.
+
+## Lesson panel
+
+Between the objects and the floor, only while a lesson is open.
+
+### LessonPanel
+
+Teaches by building: says what to do, checks it, and helps. Code: `apps/studio`; the lessons are data in `packages/learn`.
+
+- **On screen:** The lesson's name, "Step 2 of 5", the step.
+- **Contains:** Text, a question with an explanation for every answer, "Give me a hint", "Do it for me", Next.
+- **States:** To do, hint shown, done with the reason why it works, last page with what was learned.
+- **Behaviour:** Opens from Help, EmptyFloor or a link on the website. A yellow ring marks what the step is about. It checks the model and its results, not clicks, so any way of getting there counts. Closing keeps the place in the lesson. The learner's own model is one Undo away.
+- **Data:** Lesson, step, answer; kept in this browser.
 
 ## Details panel
 

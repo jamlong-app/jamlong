@@ -665,6 +665,9 @@ textarea.field {
   display: flex;
   gap: 14px;
 }
+.legend {
+  white-space: nowrap;
+}
 .legend .swatch {
   display: inline-block;
   margin-right: 5px;
@@ -903,6 +906,65 @@ textarea.field {
 }
 .status .warning {
   color: var(--warn);
+}
+
+/* Lesson */
+.lesson {
+  width: 264px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+}
+.lesson-body {
+  padding: 4px 12px 16px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  overflow: auto;
+  font-size: var(--text-title);
+  line-height: 1.45;
+}
+.lesson h2 {
+  font-size: var(--text-clock);
+  line-height: 1.2;
+}
+.lesson ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+}
+.lesson fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.lesson legend {
+  padding: 0 0 6px;
+  font-weight: 600;
+}
+.option {
+  white-space: normal;
+  padding: 6px 8px;
+}
+.option[aria-pressed="true"]:disabled {
+  opacity: 1;
+  outline: 2px solid var(--in);
+}
+.lesson-buttons {
+  display: flex;
+  gap: 6px;
+}
+.lesson-why {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--note);
+  color: var(--on-accent);
 }
 
 /* About */

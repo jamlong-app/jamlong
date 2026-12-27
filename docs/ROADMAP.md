@@ -125,6 +125,15 @@ The UI is designed in Claude Design before it is built (`design/README.md`, "Cha
   - [ ] The UI budget on a laptop with an integrated GPU; the numbers so far are in ADR 0005
 
 **1.6 Interactive documentation.** `packages/learn` with `<LiveModel>`, `<Predict>` and the lesson runner; the website; generated block reference; lessons 1 and 2; deployment to GitHub Pages.
+- Tasks:
+  - [x] Lessons as data, with checks that look at the model and its results
+  - [x] Lesson panel in the studio, resumable, with hints and "Do it for me"
+  - [x] An automated run finishes lessons 1 and 2
+  - [x] `<LiveModel>` and `<Predict>`, with a picture and text without scripts
+  - [x] Website with quick start, guides, concepts, examples and generated reference
+  - [x] `pnpm docs:check`: object pages, examples, links, basic accessibility
+  - [x] Publishing workflow, switched off until the owner turns on GitHub Pages
+  - [ ] Three people who have never used the app finish lesson 1
 - Done when: an automated run completes both lessons, `pnpm docs:check` passes, and three people who have never used the app finish lesson 1 without help.
 
 **Release 0.1 alpha.** Public demo with two templates and the docs website.

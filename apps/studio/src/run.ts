@@ -1,15 +1,12 @@
 // Connects the document to the engine: problems after each edit, and the run.
-import { type EngineHost, WorkerHost } from "@jamlong/engine-host";
-import type { Doc } from "./model";
+
+import type { Doc } from "@jamlong/document";
+import { openEngine } from "@jamlong/engine-host";
 import { addSamples, begin, record } from "./runs";
 import { engine, get, noFrame, set, useStudio } from "./store";
 
 export function connect(): () => void {
-  const host: EngineHost = new WorkerHost(
-    new Worker(new URL("./engine.worker.ts", import.meta.url), {
-      type: "module",
-    }),
-  );
+  const host = openEngine();
   let loaded: Doc | null = null;
   let checked: Doc | null = null;
   let timer = 0;
