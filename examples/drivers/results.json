@@ -1,0 +1,198 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 48.53333333333334,
+    "halfWidth": 2.7188503660500034
+  },
+  "left": {
+    "mean": 41.13333333333334,
+    "halfWidth": 2.9463015178690344
+  },
+  "timeInSystem": {
+    "mean": 3343.676063912125,
+    "halfWidth": 579.7604208194292
+  },
+  "mostWaiting": {
+    "mean": 8.233333333333334,
+    "halfWidth": 1.3362382886870074
+  },
+  "utilisation": {
+    "mean": 0.6910695783571191,
+    "halfWidth": 0.05997878952136217
+  },
+  "blocks": [
+    {
+      "id": "drivers",
+      "entered": {
+        "mean": 23.733333333333334,
+        "halfWidth": 1.5284139912447439
+      },
+      "left": {
+        "mean": 23.733333333333334,
+        "halfWidth": 1.5284139912447439
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "gate",
+      "entered": {
+        "mean": 45.7,
+        "halfWidth": 2.4713576557265142
+      },
+      "left": {
+        "mean": 41.2,
+        "halfWidth": 2.978222203727501
+      },
+      "averageWaiting": {
+        "mean": 3.6508965358212224,
+        "halfWidth": 0.9570975954645629
+      },
+      "mostWaiting": {
+        "mean": 7.6,
+        "halfWidth": 1.4026530637817634
+      },
+      "waitingTime": {
+        "mean": 2147.7163538524546,
+        "halfWidth": 560.6458971981748
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "gone",
+      "entered": {
+        "mean": 20.56666666666667,
+        "halfWidth": 1.4731507589345172
+      },
+      "left": {
+        "mean": 20.56666666666667,
+        "halfWidth": 1.4731507589345172
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "loading",
+      "entered": {
+        "mean": 24.799999999999997,
+        "halfWidth": 2.046169761530607
+      },
+      "left": {
+        "mean": 21.96666666666667,
+        "halfWidth": 1.7167255911267796
+      },
+      "averageWaiting": {
+        "mean": 1.3850627601276781,
+        "halfWidth": 0.4781683819423375
+      },
+      "mostWaiting": {
+        "mean": 5.133333333333333,
+        "halfWidth": 1.0083316794854034
+      },
+      "waitingTime": {
+        "mean": 1497.465991026938,
+        "halfWidth": 479.7920519355305
+      },
+      "utilisation": {
+        "mean": 0.6910695783571191,
+        "halfWidth": 0.05997878952136217
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "signed",
+      "entered": {
+        "mean": 20.56666666666667,
+        "halfWidth": 1.4731507589345172
+      },
+      "left": {
+        "mean": 20.56666666666667,
+        "halfWidth": 1.4731507589345172
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "trucks",
+      "entered": {
+        "mean": 24.799999999999997,
+        "halfWidth": 2.046169761530607
+      },
+      "left": {
+        "mean": 24.799999999999997,
+        "halfWidth": 2.046169761530607
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": []
+}

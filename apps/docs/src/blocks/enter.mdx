@@ -1,0 +1,13 @@
+## When to use it
+
+An Enter is the other end of an [Exit](../exit/). Orders come out here and go on along its link.
+
+It does not create orders. For that, use a [Source](../source/).
+
+<Live
+  example="rework"
+  description="Orders are packed and checked. Some are not right and go back to be packed again."
+  controls={[
+    { block: "packing", setting: "workers", label: "Packers", min: 1, max: 3 },
+  ]}
+/>

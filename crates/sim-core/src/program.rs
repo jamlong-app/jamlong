@@ -39,10 +39,79 @@ pub enum Kind {
         setup: f64,
         workers: Workers,
         max_finished: Option<u32>,
+        /// Entities from its second entrance that become part of each one from
+        /// the first. 0 for a Service that has only one entrance.
+        parts: u32,
+    },
+    /// Takes no time by itself, but may have to wait for something.
+    Step {
+        waiting: Waiting,
+        step: Step,
     },
     Sink,
     /// A block that is turned off. Entities pass straight through.
     PassThrough,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Step {
+    /// Sends each entity to one of its exits.
+    Select(Choice),
+    /// Waits until this many are here. Then all of them go.
+    Hold {
+        release_at: u32,
+    },
+    /// Open for `open` nanoseconds, once in each `every`. It starts open.
+    Gate {
+        every: SimTime,
+        open: SimTime,
+    },
+    /// Packs this many entities into a load.
+    Batch {
+        size: u32,
+    },
+    /// Takes a load apart. Other entities pass.
+    Unbatch,
+    /// The entity takes the first exit, and this many copies the second.
+    Split {
+        copies: u32,
+    },
+    /// One from each entrance: the first goes on, the second is used up.
+    Combine,
+    /// One from each entrance: each leaves by its own exit.
+    Match,
+    /// Each entity from the first entrance takes along up to this many that
+    /// wait at the second.
+    PickUp {
+        most: u32,
+    },
+    /// What an entity took along takes the second exit.
+    DropOff,
+    /// Waits for units of a pool and takes them along.
+    Seize {
+        pool: u32,
+        each: u32,
+    },
+    /// Gives back all that the entity has from this pool.
+    Release {
+        pool: u32,
+    },
+    StartTimer,
+    /// Measures the time since the entity passed that block.
+    StopTimer {
+        start: u32,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Choice {
+    /// By the route of the block, when there is space.
+    Route,
+    /// Those in a rush take the first exit, all others the second.
+    RushFirst,
+    /// This share, from 0 to 1, takes the first exit. The others are divided
+    /// evenly over the rest.
+    Chance { share: f64 },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -102,10 +171,14 @@ pub struct Link {
     /// Time to travel it.
     pub travel: SimTime,
     pub max_moving: Option<u32>,
+    /// Where it ends, for a block with two entrances: 0 for the first.
+    pub entrance: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pool {
     pub id: String,
     pub size: u32,
+    /// False for places in an area, which nobody works in.
+    pub workers: bool,
 }

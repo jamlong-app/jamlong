@@ -1,0 +1,15 @@
+## When to use it
+
+Use a Start timer and a [Stop timer](../stoptimer/) to measure one part of the way, such as the time from the order to the packed box.
+
+The time in the whole model is always measured, so you do not need a timer for that.
+
+<Live
+  example="shared-workers"
+  description="A worker takes an order, picks it, packs it, and is only then free for the next one."
+  controls={[
+    { block: "crew", setting: "size", label: "Workers", min: 2, max: 6 },
+  ]}
+/>
+
+If an order passes the Start timer again, its time starts again.

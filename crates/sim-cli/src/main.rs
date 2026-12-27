@@ -157,17 +157,34 @@ fn table(summary: &Summary) -> String {
             half_width: kpi.half_width.map(|v| v * 100.0),
         })
     };
+    let pool_of = |id: &String| {
+        let pool = summary.pools.iter().find(|p| p.id == *id)?;
+        Some(pool.utilisation)
+    };
     for block in &summary.blocks {
         row([
             &block.id,
             &value(block.entered),
             &value(block.average_waiting),
             &value(block.waiting_time),
-            &block.utilisation.map_or("-".to_owned(), percent),
+            // For an area with a limit, how full it was.
+            &(block
+                .utilisation
+                .or(pool_of(&block.id))
+                .map_or("-".to_owned(), percent)),
         ]);
     }
-    for pool in &summary.pools {
+    let is_block = |id: &String| summary.blocks.iter().any(|b| b.id == *id);
+    for pool in summary.pools.iter().filter(|p| !is_block(&p.id)) {
         row([&pool.id, "-", "-", "-", &percent(pool.utilisation)]);
+    }
+    let timed = summary
+        .blocks
+        .iter()
+        .filter_map(|b| Some((&b.id, b.timed?)));
+    for (i, (id, time)) in timed.enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let _ = writeln!(text, "{before}Measured at {id} (s): {}", value(time));
     }
     let _ = write!(
         text,
@@ -175,5 +192,8 @@ fn table(summary: &Summary) -> String {
         value(summary.left),
         value(summary.time_in_system)
     );
+    if let Some(used) = summary.used {
+        let _ = writeln!(text, "Became part of another: {}", value(used));
+    }
     text
 }

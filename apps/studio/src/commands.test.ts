@@ -1,4 +1,10 @@
-import { emptyDoc, placeOf, starterDoc } from "@jamlong/document";
+import {
+  emptyDoc,
+  linksAt,
+  numbersOf,
+  placeOf,
+  starterDoc,
+} from "@jamlong/document";
 import { beforeEach, expect, test } from "vitest";
 import {
   addLink,
@@ -7,7 +13,9 @@ import {
   duplicate,
   linkProblem,
   openDoc,
+  paste,
   remove,
+  renumber,
   reverse,
 } from "./commands";
 import { pack, unpack } from "./files";
@@ -125,4 +133,69 @@ test("a saved file opens as the same model, and other files are refused", () => 
   expect(() => unpack(pack(broken))).toThrow("not a Jamlong model");
   const newer = { ...doc, model: { ...doc.model, schemaVersion: 99 } };
   expect(() => unpack(pack(newer))).toThrow("another version");
+});
+
+test("links are numbered as they are drawn, and can change places", () => {
+  addObject("select");
+  const select = get().selected as string;
+  const ends = Array.from({ length: 4 }, () => {
+    addNext(select, "sink");
+    return get().selected as string;
+  });
+  const targets = () =>
+    linksAt(get().doc, select, "exit").map(
+      (id) => get().doc.model.connections[id]?.to,
+    );
+  expect(targets()).toEqual(ends);
+  const [, , third = ""] = linksAt(get().doc, select, "exit");
+  expect(numbersOf(get().doc, third)).toEqual({ exit: 3, entrance: null });
+  renumber(third, "exit", 1);
+  const [a, b, c, d] = ends;
+  expect(targets()).toEqual([c, a, b, d]);
+
+  // An object in the middle of a link keeps the numbers at both ends.
+  addObject("combine");
+  const combine = get().selected as string;
+  addLink(select, combine);
+  addNext(select, "queue");
+  addLink(get().selected as string, combine);
+  const [first = ""] = linksAt(get().doc, combine, "entrance");
+  addObject("delay", { x: 0, y: 0 }, { into: first });
+  const delay = get().selected;
+  const [now = ""] = linksAt(get().doc, combine, "entrance");
+  expect(get().doc.model.connections[now]?.from).toBe(delay);
+  expect(numbersOf(get().doc, now).entrance).toBe(1);
+  expect(numbersOf(get().doc, first).exit).toBe(5);
+});
+
+test("an object that needs another one finds the only one, and forgets it", () => {
+  addObject("startTimer");
+  const start = get().selected as string;
+  addObject("stopTimer");
+  const stop = get().selected as string;
+  const settings = () => get().doc.model.blocks[stop]?.settings;
+  expect(settings()).toMatchObject({ start });
+  duplicate();
+  expect(
+    get().doc.model.blocks[get().selected as string]?.settings,
+  ).toMatchObject({ start });
+  remove(start);
+  expect(settings()).not.toHaveProperty("start");
+
+  // Pasted into a model without it, it names nobody.
+  undo();
+  set({ selected: stop });
+  duplicate();
+  const { clip } = get();
+  const block = get().doc.model.blocks[stop];
+  const layout = get().doc.layout.blocks[stop];
+  if (!block || !layout) throw new Error("it is there");
+  openDoc(emptyDoc());
+  set({ clip: { block, layout } });
+  paste();
+  expect(Object.values(get().doc.model.blocks)[0]?.settings).toEqual({
+    kind: "stopTimer",
+    route: "shortestQueue",
+  });
+  set({ clip });
 });

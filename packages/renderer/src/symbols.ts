@@ -4,7 +4,10 @@ import type { Group, Point } from "@jamlong/schema-types";
 
 export const groupColors: Record<Group, string> = {
   flow: "#3f474c",
+  routing: "#7d4a78",
+  grouping: "#1f7a76",
   resources: "#a9572b",
+  timing: "#4b5a9c",
 };
 
 /** Draws in a square from -1 to 1. */
@@ -35,6 +38,30 @@ const arrow = (pen: Pen, x0: number, x1: number) => {
   path(pen, [x0, 0], [x1, 0]);
   path(pen, [x1 - 0.31, -0.29], [x1, 0], [x1 - 0.31, 0.29]);
 };
+/** An arrow in any direction. */
+const pointer = (pen: Pen, x0: number, y0: number, x1: number, y1: number) => {
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  const side = (turn: number): [number, number] => [
+    x1 - 0.42 * Math.cos(a + turn),
+    y1 - 0.42 * Math.sin(a + turn),
+  ];
+  path(pen, [x0, y0], [x1, y1]);
+  path(pen, side(-0.75), [x1, y1], side(0.75));
+};
+const dots = (pen: Pen, r: number, ...all: number[]) => {
+  for (const x of all) pen.fill(arc(x, 0, r));
+};
+const blocks = (pen: Pen, size: number, ...all: Numbers) => {
+  for (const [x, y] of all) pen.fill(box(x, y, size, size));
+};
+const watch = (pen: Pen) => {
+  pen.stroke(arc(-0.3, 0.12, 0.6), true);
+  path(pen, [-0.3, -0.62], [-0.3, -0.85]);
+  path(pen, [-0.55, -0.88], [-0.05, -0.88]);
+  path(pen, [-0.3, 0.12], [-0.3, -0.18]);
+};
+const tray = (pen: Pen) =>
+  path(pen, [-0.8, 0.15], [-0.8, 0.8], [0.8, 0.8], [0.8, 0.15]);
 const person = (pen: Pen, x: number, y: number, s: number) => {
   pen.fill(arc(x, y - 0.45 * s, 0.32 * s));
   pen.fill(arc(x, y + 0.62 * s, 0.56 * s, 1, 2));
@@ -80,6 +107,104 @@ const symbols: Record<string, Symbol> = {
     person(pen, 0.55, -0.1, 0.8);
     person(pen, 0, 0.3, 0.9);
   },
+  select: (pen) => {
+    path(pen, [-0.95, 0], [-0.3, 0]);
+    pointer(pen, -0.3, 0, 0.75, -0.65);
+    pointer(pen, -0.3, 0, 0.75, 0.65);
+  },
+  hold: (pen) => {
+    for (const x of [-0.55, 0.17]) pen.fill(box(x, -0.75, 0.38, 1.5));
+  },
+  gate: (pen) => {
+    pen.fill(box(-0.85, -0.3, 0.34, 1.15));
+    path(pen, [-0.68, -0.1], [0.8, -0.8]);
+    path(pen, [-0.3, 0.75], [0.9, 0.75]);
+  },
+  exit: (pen) => {
+    pointer(pen, -0.95, 0, 0.1, 0);
+    dots(pen, 0.13, 0.42, 0.7, 0.95);
+  },
+  enter: (pen) => {
+    dots(pen, 0.13, -0.98, -0.72, -0.45);
+    pointer(pen, -0.15, 0, 0.9, 0);
+  },
+  batch: (pen) => {
+    pen.stroke(box(-0.8, -0.8, 1.6, 1.6), true);
+    const [a, b] = [-0.5, 0.08];
+    blocks(pen, 0.42, [a, a], [b, a], [a, b], [b, b]);
+  },
+  unbatch: (pen) => {
+    path(pen, [-0.1, -0.8], [-0.85, -0.8], [-0.85, 0.8], [-0.1, 0.8]);
+    blocks(pen, 0.42, [-0.58, -0.21], [0.1, -0.75], [0.1, 0.33], [0.55, -0.21]);
+  },
+  split: (pen) => {
+    pen.fill(box(-0.8, -0.8, 1, 1));
+    const corner: Numbers = [
+      [0.45, -0.3],
+      [0.8, -0.3],
+      [0.8, 0.8],
+      [-0.3, 0.8],
+      [-0.3, 0.45],
+    ];
+    path(pen, ...corner);
+  },
+  combine: (pen) => {
+    blocks(pen, 0.46, [-0.95, -0.8], [-0.95, 0.34]);
+    path(pen, [-0.35, -0.57], [0.05, -0.1]);
+    path(pen, [-0.35, 0.57], [0.05, 0.1]);
+    pen.fill(box(0.18, -0.4, 0.8, 0.8));
+  },
+  match: (pen) => {
+    blocks(pen, 0.7, [-0.95, -0.35], [0.25, -0.35]);
+    for (const y of [-0.72, 0.72]) path(pen, [-0.35, y], [0.35, y]);
+  },
+  assemble: (pen) => {
+    pen.fill(box(-0.98, -0.35, 0.68, 0.7));
+    path(pen, [-0.15, 0], [0.25, 0]);
+    path(pen, [0.05, -0.2], [0.05, 0.2]);
+    pen.fill(arc(0.68, 0, 0.36));
+  },
+  pickUp: (pen) => {
+    tray(pen);
+    pointer(pen, 0, 0.4, 0, -0.9);
+  },
+  dropOff: (pen) => {
+    tray(pen);
+    pointer(pen, 0, -0.9, 0, 0.4);
+  },
+  seize: (pen) => {
+    person(pen, -0.45, 0, 1);
+    path(pen, [0.3, 0], [0.9, 0]);
+    path(pen, [0.6, -0.3], [0.6, 0.3]);
+  },
+  release: (pen) => {
+    person(pen, -0.45, 0, 1);
+    path(pen, [0.3, 0], [0.9, 0]);
+  },
+  startTimer: (pen) => {
+    watch(pen);
+    pen.fill(
+      at([
+        [0.5, -0.32],
+        [1, 0.1],
+        [0.5, 0.52],
+      ]),
+    );
+  },
+  stopTimer: (pen) => {
+    watch(pen);
+    pen.fill(box(0.5, -0.2, 0.46, 0.6));
+  },
+  zoneStart: (pen) => {
+    path(pen, [0, -0.8], [-0.45, -0.8], [-0.45, 0.8], [0, 0.8]);
+    path(pen, [-0.95, 0], [-0.7, 0]);
+    dots(pen, 0.17, 0.15, 0.65);
+  },
+  zoneEnd: (pen) => {
+    path(pen, [0, -0.8], [0.45, -0.8], [0.45, 0.8], [0, 0.8]);
+    path(pen, [0.7, 0], [0.95, 0]);
+    dots(pen, 0.17, -0.15, -0.65);
+  },
 };
 
 export const drawSymbol = (name: string, pen: Pen) => symbols[name]?.(pen);
@@ -87,7 +212,28 @@ export const drawSymbol = (name: string, pen: Pen) => symbols[name]?.(pen);
 /** The outline of a tile in a square from 0 to 1. */
 export const shapes: Record<Group, Point[]> = {
   flow: box(0, 0, 1, 1),
+  routing: at([
+    [0.5, 0],
+    [1, 0.5],
+    [0.5, 1],
+    [0, 0.5],
+  ]),
+  grouping: at([
+    [0.2, 0],
+    [0.8, 0],
+    [1, 0.5],
+    [0.8, 1],
+    [0.2, 1],
+    [0, 0.5],
+  ]),
   resources: arc(0.5, 0.5, 0.5, 0, 2, 32),
+  timing: at([
+    [0, 0.08],
+    [0.78, 0.08],
+    [1, 0.5],
+    [0.78, 0.92],
+    [0, 0.92],
+  ]),
 };
 
 export interface Tile {
@@ -101,6 +247,12 @@ export interface Tile {
   shift: number;
 }
 
+const standard: Tile = {
+  ...{ x: 0.08, y: 0.08, width: 2.84, length: 2.84 },
+  ...{ symbol: 0.88, shift: 0 },
+};
+const diamond: Tile = { ...standard, symbol: 0.68 };
+const tag: Tile = { ...standard, shift: -0.22 };
 const tiles: Record<string, Tile> = {
   source: { x: 0.3, y: 0.3, width: 4.4, length: 2.4, symbol: 0.98, shift: 0 },
   sink: { x: 0.3, y: 0.3, width: 4.4, length: 2.4, symbol: 0.98, shift: 0 },
@@ -113,26 +265,21 @@ const tiles: Record<string, Tile> = {
     symbol: 0.66,
     shift: -1.15,
   },
-  delay: {
-    x: 0.08,
-    y: 0.08,
-    width: 2.84,
-    length: 2.84,
-    symbol: 0.88,
-    shift: 0,
+  assemble: {
+    x: 0.1,
+    y: 0.1,
+    width: 3.8,
+    length: 1.6,
+    symbol: 0.66,
+    shift: -0.85,
   },
-  resourcePool: {
-    x: 1.08,
-    y: 0.08,
-    width: 2.84,
-    length: 2.84,
-    symbol: 0.88,
-    shift: 0,
-  },
+  resourcePool: { ...standard, x: 1.08 },
+  ...{ select: diamond, hold: diamond, gate: diamond },
+  ...{ exit: diamond, enter: diamond },
+  ...{ startTimer: tag, stopTimer: tag, zoneStart: tag, zoneEnd: tag },
 };
 
-export const tileOf = (kind: string): Tile =>
-  tiles[kind] ?? (tiles.delay as Tile);
+export const tileOf = (kind: string): Tile => tiles[kind] ?? standard;
 
 const svgPath = (points: Point[], closed: boolean) =>
   `M${points.map((p) => `${+p.x.toFixed(3)} ${+p.y.toFixed(3)}`).join("L")}${closed ? "Z" : ""}`;

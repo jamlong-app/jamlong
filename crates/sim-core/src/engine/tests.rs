@@ -35,6 +35,7 @@ fn service(limit: Option<u32>, workers: Workers, time: Sampler, out: Option<u32>
         setup: 0.0,
         workers,
         max_finished: out,
+        parts: 0,
     }
 }
 
@@ -71,6 +72,7 @@ fn program(seconds: f64, kinds: Vec<Kind>, links: &[(u32, u32, f64)]) -> Program
                 length: travel,
                 travel: duration(travel),
                 max_moving: None,
+                entrance: u32::from(links[..i].iter().any(|l| l.1 == to)),
             })
             .collect(),
         pools: vec![],
@@ -250,6 +252,7 @@ fn a_pool_serves_in_the_order_of_asking() {
     program.pools.push(Pool {
         id: "crew".to_owned(),
         size: 3,
+        workers: true,
     });
     let report = run(program).report();
     // One order at a time, from 1 s on.
@@ -277,6 +280,7 @@ fn a_block_accepts_again_when_its_pool_is_free() {
     program.pools.push(Pool {
         id: "crew".to_owned(),
         size: 1,
+        workers: true,
     });
     let report = run(program).report();
     assert!(report.pools[0].utilisation > 0.99, "{report:?}");
@@ -433,6 +437,239 @@ fn matches_theory_with_three_servers() {
     assert!(busy.contains(0.8), "{busy:?}");
 }
 
+fn step(step: Step) -> Kind {
+    Kind::Step {
+        waiting: Waiting::default(),
+        step,
+    }
+}
+
+/// Orders at 1, 2, 3 ... s, and `middle` between them and the end.
+fn steps_by_hand(seconds: f64, middle: Vec<Step>, links: &[(u32, u32, f64)]) -> Simulation {
+    let mut kinds = vec![source(fixed(1.0))];
+    kinds.extend(middle.into_iter().map(step));
+    kinds.extend([Kind::Sink, Kind::Sink]);
+    run(program(seconds, kinds, links))
+}
+
+/// Waits 3, 2, 1 and 0 s for a group of 4, and nothing is lost on the way.
+#[test]
+fn packs_and_unpacks_by_hand() {
+    let line = [(0, 1, 0.0), (1, 2, 0.0), (2, 3, 0.0)];
+    let middle = vec![Step::Batch { size: 4 }, Step::Unbatch];
+    let report = steps_by_hand(10.5, middle, &line).report();
+    assert_eq!((report.created, report.left, report.inside), (10, 8, 2));
+    assert_eq!(report.time_in_system.mean(), Some(1.5));
+    // Two loads go from one block to the other, and count nowhere else.
+    assert_eq!((report.blocks[1].left, report.blocks[2].entered), (2, 2));
+    assert_eq!(report.blocks[2].left, 8);
+
+    // A load that leaves takes its orders with it.
+    let middle = vec![Step::Batch { size: 4 }];
+    let report = steps_by_hand(10.5, middle, &[(0, 1, 0.0), (1, 2, 0.0)]).report();
+    assert_eq!((report.left, report.blocks[2].left), (8, 8));
+
+    // All that wait go at once, not only as many as it needs.
+    let middle = vec![Step::Hold { release_at: 4 }];
+    let report = steps_by_hand(10.5, middle, &[(0, 1, 0.0), (1, 2, 0.0)]).report();
+    assert_eq!((report.left, report.time_in_system.mean()), (8, Some(1.5)));
+}
+
+#[test]
+fn copies_pairs_and_parts_by_hand() {
+    // Copies take the second exit, or the only one.
+    let split = || vec![Step::Split { copies: 2 }];
+    let s = steps_by_hand(5.5, split(), &[(0, 1, 0.0), (1, 2, 0.0), (1, 3, 0.0)]).report();
+    assert_eq!((s.created, s.left), (15, 15));
+    assert_eq!((s.blocks[2].left, s.blocks[3].left), (5, 10));
+    let s = steps_by_hand(5.5, split(), &[(0, 1, 0.0), (1, 2, 0.0)]).report();
+    assert_eq!(s.blocks[2].left, 15);
+
+    // An order goes straight to b2, and its copy arrives there 10 s later.
+    let paired = |second| {
+        let middle = vec![Step::Split { copies: 1 }, second];
+        let links = [
+            (0, 1, 0.0),
+            (1, 2, 0.0),
+            (1, 2, 10.0),
+            (2, 3, 0.0),
+            (2, 4, 0.0),
+        ];
+        steps_by_hand(20.5, middle, &links).report()
+    };
+    let s = paired(Step::Combine);
+    assert_eq!((s.created, s.left, s.used, s.inside), (40, 10, 10, 20));
+    // Those that wait to become a part count as well: ten waited 10 s, ten 0 s.
+    assert_eq!(s.blocks[2].waiting_time.mean(), Some(5.0));
+    assert_eq!(s.time_in_system.mean(), Some(10.0));
+    let s = paired(Step::Match);
+    assert_eq!((s.blocks[3].left, s.blocks[4].left, s.used), (10, 10, 0));
+    // Nobody waits for something to pick up: the first ten find nothing, and
+    // each of the others takes the copy that came just before.
+    let s = paired(Step::PickUp { most: 5 });
+    assert_eq!((s.left, s.blocks[2].left), (30, 20));
+}
+
+#[test]
+fn drops_off_what_it_picked_up() {
+    let kinds = vec![
+        source(fixed(5.0)),
+        source(fixed(1.0)),
+        step(Step::PickUp { most: 3 }),
+        step(Step::DropOff),
+        Kind::Sink,
+        Kind::Sink,
+    ];
+    let links = [
+        (0, 2, 0.0),
+        (1, 2, 0.0),
+        (2, 3, 0.0),
+        (3, 4, 0.0),
+        (3, 5, 0.0),
+    ];
+    let report = run(program(20.5, kinds, &links)).report();
+    assert_eq!((report.blocks[4].left, report.blocks[5].left), (4, 12));
+    assert_eq!(report.inside, 8);
+}
+
+/// One frame and two wheels make one bike in 3 s. Wheels come every second.
+#[test]
+fn assembles_by_hand() {
+    let work = Kind::Service {
+        waiting: Waiting::default(),
+        time: fixed(3.0),
+        setup: 0.0,
+        workers: Workers::Own(1),
+        max_finished: None,
+        parts: 2,
+    };
+    let kinds = vec![source(fixed(1.0)), source(fixed(1.0)), work, Kind::Sink];
+    let links = [(0, 2, 0.0), (1, 2, 0.0), (2, 3, 0.0)];
+    let report = run(program(20.5, kinds, &links)).report();
+    // It starts at 2, 5, 8, 11, 14, 17 and 20 s.
+    assert_eq!((report.left, report.used, report.inside), (6, 14, 20));
+    assert_eq!(report.blocks[2].working, 18.5 / 20.5);
+}
+
+#[test]
+fn a_gate_opens_and_closes_by_hand() {
+    let gate = |open: f64| Step::Gate {
+        every: duration(10.0),
+        open: duration(open),
+    };
+    let middle = vec![Step::StartTimer, gate(3.0), Step::StopTimer { start: 1 }];
+    let links = [(0, 1, 0.5), (1, 2, 0.0), (2, 3, 0.0), (3, 4, 0.0)];
+    let report = steps_by_hand(20.0, middle, &links).report();
+    // They come at 1.5, 2.5 ... 18.5 s. It is open to 3 s and from 10 to 13 s.
+    assert_eq!(report.left, 12);
+    let waits = (4..=10).map(|i| f64::from(i) - 0.5);
+    let expected = waits.map(|at| 10.0 - at).sum::<f64>() / 12.0;
+    let timed = report.blocks[3].timed;
+    assert!((timed.mean().unwrap() - expected).abs() < 1e-9);
+    // Always open: nothing waits, and there are no events for it.
+    let links = [(0, 1, 0.0), (1, 2, 0.0)];
+    assert_eq!(
+        steps_by_hand(20.5, vec![gate(10.0)], &links).report().left,
+        20
+    );
+}
+
+#[test]
+fn select_uses_the_exit_it_says() {
+    let share = |choice, rush_share| {
+        let mut first = Source {
+            every: fixed(1.0),
+            at_a_time: 1,
+            rush_share,
+            start_after: 0.0,
+            stop_after: None,
+        };
+        first.at_a_time = 5;
+        let kinds = vec![
+            Kind::Source(first),
+            step(Step::Select(choice)),
+            Kind::Sink,
+            Kind::Sink,
+            Kind::Sink,
+        ];
+        let links = [(0, 1, 0.0), (1, 2, 0.0), (1, 3, 0.0), (1, 4, 0.0)];
+        let report = run(program(20_000.5, kinds, &links)).report();
+        [2, 3, 4].map(|i| report.blocks[i].left as f64 / 100_000.0)
+    };
+    let near = |got: [f64; 3], expected: [f64; 3]| {
+        // Four standard errors of a share of 100,000.
+        let ok = got
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| (a - b).abs() < 0.0064);
+        assert!(ok, "{got:?} {expected:?}");
+    };
+    near(share(Choice::Chance { share: 0.5 }, 0.0), [0.5, 0.25, 0.25]);
+    near(share(Choice::RushFirst, 0.3), [0.3, 0.7, 0.0]);
+    assert_eq!(share(Choice::Chance { share: 1.0 }, 0.0), [1.0, 0.0, 0.0]);
+}
+
+/// Mean of a result over 30 runs with random arrivals, one a second.
+fn theory(middle: Vec<Kind>, pools: Vec<Pool>, result: impl Fn(&Report) -> f64) -> Interval {
+    let mut kinds = vec![source(Sampler::Exponential { mean: 1.0 })];
+    kinds.extend(middle);
+    kinds.push(Kind::Sink);
+    let links: Vec<_> = (1..kinds.len() as u32).map(|i| (i - 1, i, 0.0)).collect();
+    let mut program = program(10_000.0, kinds, &links);
+    program.pools = pools;
+    let runs = (0..30).map(|replication| {
+        let key = RunKey {
+            seed: 42,
+            replication,
+        };
+        let mut simulation = Simulation::new(program.clone(), key);
+        simulation.run_until(duration(1_000.0)).unwrap();
+        simulation.restart_statistics();
+        simulation.run_to_end().unwrap();
+        result(&simulation.report())
+    });
+    confidence_interval(&runs.collect(), 0.95).unwrap()
+}
+
+/// Seize, stay and Release is the same as three servers at 80% load, and the
+/// average order waits (n - 1) / 2 arrivals for a group of n.
+#[test]
+fn steps_match_theory() {
+    let pool = Pool {
+        id: "crew".to_owned(),
+        size: 3,
+        workers: true,
+    };
+    let stay = Kind::Delay {
+        waiting: Waiting::default(),
+        time: Sampler::Exponential { mean: 2.4 },
+        at_once: None,
+    };
+    let middle = vec![
+        step(Step::Seize { pool: 0, each: 1 }),
+        stay,
+        step(Step::Release { pool: 0 }),
+    ];
+    let wait = |block: usize| move |r: &Report| r.blocks[block].waiting_time.mean().unwrap();
+    let load: f64 = 2.4;
+    let all_busy = load * load * load / 6.0 / (1.0 - 0.8);
+    let chance = all_busy / (1.0 + load + load * load / 2.0 + all_busy);
+    let found = theory(middle.clone(), vec![pool.clone()], wait(1));
+    assert!(found.contains(chance * 0.8 / 0.2), "{found:?}");
+    let found = theory(middle, vec![pool], |r| r.pools[0].utilisation);
+    assert!(found.contains(0.8), "{found:?}");
+
+    let found = theory(vec![step(Step::Batch { size: 6 })], vec![], wait(1));
+    assert!(found.contains(2.5), "{found:?}");
+    // Who comes in the 6 s that it is closed, waits half of that on average.
+    let gate = Step::Gate {
+        every: duration(10.0),
+        open: duration(4.0),
+    };
+    let found = theory(vec![step(gate)], vec![], wait(1));
+    assert!(found.contains(6.0 * 6.0 / 2.0 / 10.0), "{found:?}");
+}
+
 fn any_sampler() -> impl Strategy<Value = Sampler> {
     prop_oneof![
         (1..20_u32).prop_map(|s| fixed(s.into())),
@@ -472,10 +709,51 @@ fn any_kind() -> impl Strategy<Value = Kind> {
                 time,
                 setup: 0.0,
                 workers,
-                max_finished
+                max_finished,
+                parts: 0,
             }
         ),
         1 => Just(Kind::PassThrough),
+        8 => (any_waiting(), any_step()).prop_map(|(w, step)| {
+            let limit = w.limit.map(|l| l + 1);
+            // Those that wait for a group would never get it with less space.
+            let gathers = matches!(
+                step,
+                Step::Hold { .. } | Step::Batch { .. } | Step::Combine | Step::Match | Step::PickUp { .. }
+            );
+            Kind::Step { waiting: Waiting { limit: limit.filter(|_| !gathers), ..w }, step }
+        }),
+        1 => (any_sampler(), 1..3_u32).prop_map(|(time, parts)| Kind::Service {
+            waiting: Waiting::default(),
+            time,
+            setup: 0.0,
+            workers: Workers::Own(2),
+            max_finished: Some(1),
+            parts,
+        }),
+    ]
+}
+
+fn any_step() -> impl Strategy<Value = Step> {
+    prop_oneof![
+        Just(Step::Select(Choice::RushFirst)),
+        Just(Step::Select(Choice::Chance { share: 0.4 })),
+        (1..5_u32).prop_map(|release_at| Step::Hold { release_at }),
+        (1..9_u32, 1..9_u32).prop_map(|(open, closed)| Step::Gate {
+            every: duration((open + closed).into()),
+            open: duration(open.into()),
+        }),
+        (1..4_u32).prop_map(|size| Step::Batch { size }),
+        Just(Step::Unbatch),
+        Just(Step::Split { copies: 1 }),
+        Just(Step::Combine),
+        Just(Step::Match),
+        (1..4_u32).prop_map(|most| Step::PickUp { most }),
+        Just(Step::DropOff),
+        (0..2_u32, 1..3_u32).prop_map(|(pool, each)| Step::Seize { pool, each }),
+        (0..2_u32).prop_map(|pool| Step::Release { pool }),
+        Just(Step::StartTimer),
+        (0..6_u32).prop_map(|start| Step::StopTimer { start }),
     ]
 }
 
@@ -534,6 +812,20 @@ fn any_program() -> impl Strategy<Value = Program> {
                 links.push((from as u32, to as u32, travel.into()));
                 limits.push(limit);
             }
+            // Copies that go round make more and more copies.
+            if links.iter().any(|&(from, to, _)| to <= from) {
+                for kind in &mut kinds {
+                    if matches!(
+                        kind,
+                        Kind::Step {
+                            step: Step::Split { .. },
+                            ..
+                        }
+                    ) {
+                        *kind = Kind::PassThrough;
+                    }
+                }
+            }
             let mut program = program(300.0, kinds, &links);
             for (link, limit) in program.links.iter_mut().zip(limits) {
                 link.max_moving = limit;
@@ -549,6 +841,7 @@ fn any_program() -> impl Strategy<Value = Program> {
                 program.pools.push(Pool {
                     id: id.to_owned(),
                     size,
+                    workers: true,
                 });
             }
             program
@@ -562,17 +855,29 @@ fn limits() -> impl Strategy<Value = Option<u32>> {
 /// What must hold after every event, whatever the model.
 fn check(s: &Simulation) -> Result<(), TestCaseError> {
     let in_blocks: usize = (s.blocks.iter())
-        .map(|b| b.waiting.len() as usize + b.working as usize + b.held.len() + b.finished.len())
+        .map(|b| {
+            let waiting = b.waiting.len() + b.second.len();
+            (waiting + b.working) as usize + b.held.len() + b.finished.len()
+        })
         .sum();
     let on_links: u32 = s.links.iter().map(|l| l.moving.value()).sum();
-    prop_assert_eq!(s.entities.len(), in_blocks + on_links as usize);
-    prop_assert_eq!(s.created, s.left + s.entities.len() as u64);
+    let extras = &s.entities.extras;
+    let inside_others: usize = extras.iter().map(|e| e.contents.len()).sum();
+    prop_assert_eq!(
+        s.entities.len() + s.entities.loads,
+        in_blocks + on_links as usize + inside_others
+    );
+    prop_assert_eq!(s.created, s.left + s.used + s.entities.len() as u64);
     let mut taken = vec![0; s.pools.len()];
+    for (pool, units) in extras.iter().flat_map(|e| &e.taken) {
+        taken[*pool as usize] += units;
+    }
     for (i, state) in s.blocks.iter().enumerate() {
         if let Role::Work {
             servers,
             pool,
             max_finished,
+            parts,
         } = state.role
         {
             prop_assert!(servers.is_none_or(|most| state.busy() <= most));
@@ -581,10 +886,31 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
                 taken[pool as usize] += each * state.busy();
             } else {
                 // Nobody waits next to a free worker.
-                prop_assert!(state.waiting.len() == 0 || !state.has_free_server());
+                prop_assert!(
+                    state.waiting.len() == 0
+                        || !state.has_free_server()
+                        || state.second.len() < parts
+                );
             }
         }
-        if state.role == Role::Store {
+        if let Role::Step(step) = state.role
+            && state.finished.is_empty()
+            && state.waiting.len() > 0
+        {
+            // Only these wait, and only for what is missing.
+            let has_reason = match step {
+                Step::Hold { release_at } => {
+                    state.releasing == 0 && state.waiting.len() < release_at
+                }
+                Step::Gate { .. } => !state.open,
+                Step::Batch { size } => state.waiting.len() < size,
+                Step::Combine | Step::Match => state.second.len() == 0,
+                Step::Seize { pool, .. } => s.pools[pool as usize].refused.contains(&(i as u32)),
+                _ => false,
+            };
+            prop_assert!(has_reason, "block {i} could take a step");
+        }
+        if matches!(state.role, Role::Store | Role::Step(_)) {
             prop_assert!(state.limit.is_none_or(|most| state.expected() <= most));
         }
         // Nobody waits for a block that would accept it: no lost wake-up.
@@ -595,7 +921,12 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
         if stuck {
             let block = &s.program.blocks[i];
             let mut exits = block.exits.iter();
-            let open = if block.route == Route::TakeTurns {
+            let next = state.finished.front().or(state.held.front());
+            let wanted = next.map_or(ANY_EXIT, |&e| s.entities.slots[e as u32 as usize].exit);
+            let open = if wanted != ANY_EXIT {
+                let last = block.exits.len() - 1;
+                s.is_open(block.exits[last.min(wanted as usize)])
+            } else if block.route == Route::TakeTurns {
                 exits.nth(state.next_exit).is_some_and(|&l| s.is_open(l))
             } else {
                 exits.any(|&l| s.is_open(l))
@@ -608,12 +939,13 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
         prop_assert!(state.used.value() <= s.program.pools[pool].size);
         // The first in line really does not fit.
         if let Some(&first) = state.refused.front() {
-            let Role::Work {
-                pool: Some((_, each)),
-                ..
-            } = s.blocks[first as usize].role
-            else {
-                panic!("only blocks with a pool ask")
+            let each = match s.blocks[first as usize].role {
+                Role::Work {
+                    pool: Some((_, each)),
+                    ..
+                }
+                | Role::Step(Step::Seize { each, .. }) => each,
+                _ => panic!("only blocks with a pool ask"),
             };
             prop_assert!(state.used.value() + each > s.program.pools[pool].size);
         }
@@ -632,7 +964,9 @@ proptest! {
             // Everybody is on screen, and nobody twice.
             let mut seen = BTreeSet::new();
             simulation.seen(usize::MAX, |e| { seen.insert(e.slot); });
-            prop_assert_eq!(seen.len(), simulation.entities.len());
+            let entities = &simulation.entities;
+            let inside: usize = entities.extras.iter().map(|e| e.contents.len()).sum();
+            prop_assert_eq!(seen.len(), entities.len() + entities.loads - inside);
             prop_assert!(more.is_ok(), "{more:?}");
             check(&simulation)?;
             if more == Ok(false) {

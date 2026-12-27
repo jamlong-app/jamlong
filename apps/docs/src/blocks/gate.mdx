@@ -1,0 +1,13 @@
+## When to use it
+
+Use a Gate for something that is open only now and then: a dock door while the truck is there, or a road with a traffic light.
+
+It is open when the run starts, stays open for a while, and opens again after each full cycle. Orders that come while it is closed wait in front of it.
+
+<Live
+  example="waves"
+  description="Orders wait until ten are there, are picked together, and leave when the dock door opens."
+  controls={[
+    { block: "picking", setting: "workers", label: "Pickers", min: 2, max: 6 },
+  ]}
+/>

@@ -1,8 +1,10 @@
 import {
   type Doc,
   linkLength,
+  numbersOf,
   placeOf,
   settingOf,
+  showDuration,
   specOf,
   specs,
   starterDoc,
@@ -378,7 +380,9 @@ function NamePlate(props: {
       if (value === "waiting")
         counts.push(["--in", t.in, of(live.waiting, "maxWaiting")]);
       if (value === "working") {
-        const service = settings.kind === "service" && !settings.pool;
+        const service =
+          settings.kind === "assemble" ||
+          (settings.kind === "service" && !settings.pool);
         counts.push([
           "--ink",
           service ? t.work : t.stays,
@@ -387,8 +391,15 @@ function NamePlate(props: {
       }
       if (value === "finished")
         counts.push(["--out", t.out, of(live.finished, "maxFinished")]);
+      if (value === "inside")
+        counts.push(["--ink", t.stays, of(frame.pools[id]?.used ?? 0, "most")]);
+      if (value === "timed")
+        counts.push(["--ink", t.timed, showDuration(live.timed)]);
     }
-    if (!spec.hasOut) counts.push(["--ink", t.finished, `${live.passed}`]);
+    if (settings.kind === "sink")
+      counts.push(["--ink", t.finished, `${live.passed}`]);
+    else if (counts.length === 0 && spec.live.includes("passed"))
+      counts.push(["--ink", t.passed, `${live.passed}`]);
   } else if (id in frame.pools) {
     counts.push(["--ink", t.used, of(frame.pools[id]?.used ?? 0, "size")]);
   }
@@ -461,6 +472,7 @@ function LinkTag(props: {
     );
   const place = toScreen(view, free.find(clear) ?? along(link.points, 0.5));
   const length = linkLength(doc, link.id);
+  const { exit, entrance } = numbersOf(doc, link.id);
   const moving = frame.links[link.id];
   const busy =
     data.maxMoving != null && moving !== undefined
@@ -482,6 +494,8 @@ function LinkTag(props: {
       }}
     >
       {data.name ? `${data.name}, ` : ""}
+      {exit !== null && `${text.link.exit(exit)}, `}
+      {entrance !== null && `${text.link.entrance(entrance)}, `}
       {Math.round(length.value * 10) / 10} {length.unit}
       {busy}
     </button>

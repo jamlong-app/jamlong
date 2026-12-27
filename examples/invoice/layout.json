@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "orders": {
+      "x": 0,
+      "y": 3
+    },
+    "copy": {
+      "x": 12,
+      "y": 3
+    },
+    "packing": {
+      "x": 22,
+      "y": 0
+    },
+    "checking": {
+      "x": 22,
+      "y": 7
+    },
+    "together": {
+      "x": 37,
+      "y": 3
+    },
+    "shipped": {
+      "x": 47,
+      "y": 3
+    }
+  },
+  "connections": {}
+}

@@ -11,7 +11,7 @@ description: The words of the studio and of simulation.
 
 **Link.** The way between two objects. Its length and speed say how long the trip takes.
 
-**Load.** The share of their time that workers are needed. Also called utilisation.
+**Load.** Several orders that move as one, made by a Batch. Also the share of their time that workers are needed. Also called utilisation.
 
 **Object.** A thing on the floor that does something with orders: a Source, a Service and so on.
 

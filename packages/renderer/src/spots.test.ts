@@ -14,7 +14,7 @@ const service = (change: Partial<FloorBlock> = {}): FloorBlock => {
     place: { x: 0, y: 0, width: 10, length: 3 },
     limits: { incoming: null, outgoing: null },
     draw: { waiting: null, finished: null },
-    ...{ workers: 2, takes: null },
+    ...{ workers: 2 },
     ...change,
   } as FloorBlock;
 };

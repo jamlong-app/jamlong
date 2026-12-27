@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "name": "Picking in waves",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 3,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "wave": {
+      "name": "Wave",
+      "settings": {
+        "kind": "hold",
+        "releaseAt": 10
+      }
+    },
+    "picking": {
+      "name": "Picking",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 5,
+            "unit": "min"
+          }
+        },
+        "workers": 3,
+        "maxFinished": null
+      }
+    },
+    "door": {
+      "name": "Dock door",
+      "settings": {
+        "kind": "gate",
+        "every": {
+          "value": 60,
+          "unit": "min"
+        },
+        "open": {
+          "value": 10,
+          "unit": "min"
+        }
+      }
+    },
+    "truck": {
+      "name": "Truck",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "wave"
+    },
+    "l2": {
+      "from": "wave",
+      "to": "picking"
+    },
+    "l3": {
+      "from": "picking",
+      "to": "door"
+    },
+    "l4": {
+      "from": "door",
+      "to": "truck"
+    }
+  }
+}

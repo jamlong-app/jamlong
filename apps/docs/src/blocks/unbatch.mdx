@@ -1,0 +1,13 @@
+## When to use it
+
+Use an Unbatch where a load from a [Batch](../batch/) is taken apart. Its orders go on one by one, and each still knows when it arrived in the model.
+
+Orders that are not in a load pass straight through.
+
+<Live
+  example="pallets"
+  description="Boxes are packed on pallets, a forklift takes the pallets away, and they are unpacked in the store."
+  controls={[
+    { block: "pallet", setting: "size", label: "Boxes on a pallet", min: 1, max: 30 },
+  ]}
+/>

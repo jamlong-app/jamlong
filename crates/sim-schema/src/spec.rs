@@ -22,6 +22,10 @@ pub struct BlockSpec {
     pub footprint: Footprint,
     pub has_in: bool,
     pub has_out: bool,
+    /// What waits at its second entrance, if it tells its links apart.
+    pub second_in: Option<&'static str>,
+    /// Its exits have numbers that matter.
+    pub numbered_out: bool,
     pub settings: Vec<SettingSpec>,
     /// Settings of a new block.
     pub defaults: Map<String, Value>,
@@ -35,7 +39,10 @@ pub struct BlockSpec {
 #[serde(rename_all = "camelCase")]
 pub enum Group {
     Flow,
+    Routing,
+    Grouping,
     Resources,
+    Timing,
 }
 
 /// Standard size in metres. The width is the sum of the three parts.
@@ -74,6 +81,8 @@ pub struct SettingSpec {
 pub struct Condition {
     pub key: &'static str,
     pub filled: bool,
+    /// Then the other setting must have this value.
+    pub value: Option<&'static str>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, JsonSchema)]
@@ -99,9 +108,11 @@ pub enum SettingKind {
     Choice {
         options: &'static [ChoiceOption],
     },
-    /// Another block, or empty.
+    /// Another block.
     Reference {
         kinds: &'static [&'static str],
+        /// What it means when it is empty. Absent if it has to be filled in.
+        empty: Option<&'static str>,
     },
 }
 
@@ -119,6 +130,10 @@ pub enum LiveValue {
     Finished,
     Passed,
     InUse,
+    /// Average time that it measured.
+    Timed,
+    /// How many are in its area.
+    Inside,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -174,7 +189,11 @@ const fn setting(
 }
 
 const fn when(mut setting: SettingSpec, key: &'static str, filled: bool) -> SettingSpec {
-    setting.when = Some(Condition { key, filled });
+    setting.when = Some(Condition {
+        key,
+        filled,
+        value: None,
+    });
     setting
 }
 
@@ -203,7 +222,33 @@ const ROUTE: SettingSpec = setting(
 /// Every kind of block, in the order of the Objects panel.
 #[must_use]
 pub fn block_specs() -> Vec<BlockSpec> {
-    vec![source(), sink(), queue(), service(), delay(), pool()]
+    vec![
+        source(),
+        sink(),
+        queue(),
+        service(),
+        delay(),
+        select(),
+        hold(),
+        gate(),
+        exit(),
+        enter(),
+        batch(),
+        unbatch(),
+        split(),
+        combine(),
+        match_(),
+        assemble(),
+        pick_up(),
+        drop_off(),
+        pool(),
+        seize(),
+        release(),
+        start_timer(),
+        stop_timer(),
+        zone_start(),
+        zone_end(),
+    ]
 }
 
 /// The spec of the kind that these settings belong to.
@@ -216,6 +261,25 @@ pub fn spec_of(settings: &Settings) -> BlockSpec {
         Settings::Service(_) => service(),
         Settings::ResourcePool(_) => pool(),
         Settings::Sink(_) => sink(),
+        Settings::Select(_) => select(),
+        Settings::Hold(_) => hold(),
+        Settings::Gate(_) => gate(),
+        Settings::Exit(_) => exit(),
+        Settings::Enter(_) => enter(),
+        Settings::Batch(_) => batch(),
+        Settings::Unbatch(_) => unbatch(),
+        Settings::Split(_) => split(),
+        Settings::Combine(_) => combine(),
+        Settings::Match(_) => match_(),
+        Settings::Assemble(_) => assemble(),
+        Settings::PickUp(_) => pick_up(),
+        Settings::DropOff(_) => drop_off(),
+        Settings::Seize(_) => seize(),
+        Settings::Release(_) => release(),
+        Settings::StartTimer(_) => start_timer(),
+        Settings::StopTimer(_) => stop_timer(),
+        Settings::ZoneStart(_) => zone_start(),
+        Settings::ZoneEnd(_) => zone_end(),
     }
 }
 
@@ -286,6 +350,8 @@ fn source() -> BlockSpec {
         ],
         defaults: defaults(&Settings::Source(Source::default())),
         live: &[LiveValue::Finished, LiveValue::Passed],
+        second_in: None,
+        numbered_out: false,
         hooks: &[Hook::OnCreate, Hook::OnLeave],
     }
 }
@@ -304,6 +370,8 @@ fn sink() -> BlockSpec {
         settings: vec![],
         defaults: defaults(&Settings::Sink(Sink::default())),
         live: &[LiveValue::Passed],
+        second_in: None,
+        numbered_out: false,
         hooks: &[Hook::OnArrive],
     }
 }
@@ -332,6 +400,8 @@ fn queue() -> BlockSpec {
         ],
         defaults: defaults(&Settings::Queue(Queue::default())),
         live: &[LiveValue::Waiting, LiveValue::Passed],
+        second_in: None,
+        numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
     }
 }
@@ -365,6 +435,7 @@ fn service() -> BlockSpec {
                 "From",
                 SettingKind::Reference {
                     kinds: &["resourcePool"],
+                    empty: Some("Its own"),
                 },
                 "The pool that its workers come from. Empty means that it has its own.",
             ),
@@ -409,6 +480,8 @@ fn service() -> BlockSpec {
             LiveValue::Finished,
             LiveValue::Passed,
         ],
+        second_in: None,
+        numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnStart, Hook::OnFinish, Hook::OnLeave],
     }
 }
@@ -440,6 +513,8 @@ fn delay() -> BlockSpec {
         ],
         defaults: defaults(&Settings::Delay(Delay::default())),
         live: &[LiveValue::Waiting, LiveValue::Working, LiveValue::Passed],
+        second_in: None,
+        numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnStart, Hook::OnFinish, Hook::OnLeave],
     }
 }
@@ -464,9 +539,17 @@ fn pool() -> BlockSpec {
         )],
         defaults: defaults(&Settings::ResourcePool(ResourcePool::default())),
         live: &[LiveValue::InUse],
+        second_in: None,
+        numbered_out: false,
         hooks: &[],
     }
 }
+
+mod steps;
+use steps::{
+    assemble, batch, combine, drop_off, enter, exit, gate, hold, match_, pick_up, release, seize,
+    select, split, start_timer, stop_timer, unbatch, zone_end, zone_start,
+};
 
 #[cfg(test)]
 mod tests {

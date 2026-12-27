@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "orders": {
+      "x": 0,
+      "y": 0
+    },
+    "inside": {
+      "x": 12,
+      "y": 0
+    },
+    "picking": {
+      "x": 21,
+      "y": 0
+    },
+    "packing": {
+      "x": 36,
+      "y": 0
+    },
+    "outside": {
+      "x": 51,
+      "y": 0
+    },
+    "shipped": {
+      "x": 60,
+      "y": 0
+    }
+  },
+  "connections": {}
+}

@@ -1,0 +1,15 @@
+## When to use it
+
+Use a Batch when several orders move as one: boxes on a pallet, letters in a bag, parts in a bin.
+
+The load counts as one at the objects that follow. A forklift takes a whole pallet at a time. To take it apart again, use an [Unbatch](../unbatch/). If a load leaves the model, all its orders leave with it.
+
+<Live
+  example="pallets"
+  description="Boxes are packed on pallets, a forklift takes the pallets away, and they are unpacked in the store."
+  controls={[
+    { block: "pallet", setting: "size", label: "Boxes on a pallet", min: 1, max: 30 },
+  ]}
+/>
+
+Small pallets need many trips. Large ones keep the first box waiting for the last.

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "frames": {
+      "x": 0,
+      "y": 0
+    },
+    "wheels": {
+      "x": 0,
+      "y": 8
+    },
+    "build": {
+      "x": 14,
+      "y": 3
+    },
+    "sold": {
+      "x": 30,
+      "y": 3
+    }
+  },
+  "connections": {}
+}

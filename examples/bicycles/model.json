@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "name": "Bicycles",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "frames": {
+      "name": "Frames",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 10,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "wheels": {
+      "name": "Wheels",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 10,
+            "unit": "min"
+          }
+        },
+        "atATime": 2
+      }
+    },
+    "build": {
+      "name": "Build a bicycle",
+      "settings": {
+        "kind": "assemble",
+        "parts": 2,
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 8,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "sold": {
+      "name": "Bicycles",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "frames",
+      "to": "build"
+    },
+    "l2": {
+      "from": "wheels",
+      "to": "build",
+      "entranceOrder": 1
+    },
+    "l3": {
+      "from": "build",
+      "to": "sold"
+    }
+  }
+}

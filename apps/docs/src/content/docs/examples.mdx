@@ -42,3 +42,57 @@ A shelf, a crew that works in pairs, a drying rack and a dock. Some orders are i
     { block: "crew", setting: "size", label: "People in the crew", min: 2, max: 8 },
   ]}
 />
+
+## Packing with rework
+
+A share of all orders goes back through an Exit and an Enter. The packer has more work than the arrivals suggest.
+
+<Live example="rework" description="Orders are packed and checked. Some are not right and go back to be packed again." />
+
+## Picking in waves
+
+A Hold releases ten orders at a time, and a Gate opens the dock door once an hour.
+
+<Live example="waves" description="Orders wait until ten are there, are picked together, and leave when the dock door opens." />
+
+## Boxes on pallets
+
+A Batch packs twelve boxes, so the forklift makes one trip instead of twelve.
+
+<Live example="pallets" description="Boxes are packed on pallets, a forklift takes the pallets away, and they are unpacked in the store." />
+
+## An order and its invoice
+
+A Split starts two jobs at once, and a Combine waits for the slower one.
+
+<Live example="invoice" description="Each order gets an invoice. The order is packed while the invoice is checked, and both leave together." />
+
+## Drivers and trucks
+
+A Match holds each until the other is there.
+
+<Live example="drivers" description="Trucks are loaded while their drivers arrive. A truck and a driver leave the gate at the same moment." />
+
+## Bicycles
+
+An Assemble needs one frame and two wheels.
+
+<Live example="bicycles" description="One worker builds a bicycle from a frame and two wheels." />
+
+## A trolley on its round
+
+A Pick up and a Drop off. Parcels wait for the next trolley.
+
+<Live example="trolley" description="A trolley comes past every 15 minutes and takes along the parcels that wait." />
+
+## Workers who stay with an order
+
+A Seize and a Release around two jobs, with a timer around both.
+
+<Live example="shared-workers" description="A worker takes an order, picks it, packs it, and is only then free for the next one." />
+
+## A packing area with a limit
+
+No more than four orders in the area at a time.
+
+<Live example="limited-area" description="Two tables in a row, in an area that holds only so many orders." />

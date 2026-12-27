@@ -126,6 +126,25 @@ pub enum Settings {
     Service(Service),
     ResourcePool(ResourcePool),
     Sink(Sink),
+    Select(Select),
+    Hold(Hold),
+    Gate(Gate),
+    Exit(Exit),
+    Enter(Enter),
+    Batch(Batch),
+    Unbatch(Unbatch),
+    Split(Split),
+    Combine(Combine),
+    Match(Match),
+    Assemble(Assemble),
+    PickUp(PickUp),
+    DropOff(DropOff),
+    Seize(Seize),
+    Release(Release),
+    StartTimer(StartTimer),
+    StopTimer(StopTimer),
+    ZoneStart(ZoneStart),
+    ZoneEnd(ZoneEnd),
 }
 
 /// Which link an entity takes when there are several.
@@ -275,6 +294,302 @@ impl Default for ResourcePool {
 #[serde(deny_unknown_fields)]
 pub struct Sink {}
 
+/// How a Select picks an exit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum SelectRule {
+    /// Rush orders take exit 1, all others exit 2.
+    #[default]
+    Rush,
+    /// `share` percent take exit 1. The others are divided over the rest.
+    Chance,
+    ShortestQueue,
+    TakeTurns,
+    FirstWithSpace,
+}
+
+/// Sends each entity to one of its exits.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Select {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    pub rule: SelectRule,
+    /// Percentage that takes exit 1. Only used by the rule `chance`.
+    pub share: f64,
+}
+
+impl Default for Select {
+    fn default() -> Self {
+        Self {
+            max_waiting: None,
+            rule: SelectRule::default(),
+            share: 50.0,
+        }
+    }
+}
+
+/// Keeps entities until enough are waiting. Then all of them go.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Hold {
+    pub release_at: u32,
+    pub route: Route,
+}
+
+impl Default for Hold {
+    fn default() -> Self {
+        Self {
+            release_at: 10,
+            route: Route::default(),
+        }
+    }
+}
+
+/// Opens and closes on a cycle. It is open when the run starts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Gate {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    /// From one opening to the next.
+    pub every: Quantity,
+    /// How long it stays open each time.
+    pub open: Quantity,
+    pub route: Route,
+}
+
+impl Default for Gate {
+    fn default() -> Self {
+        Self {
+            max_waiting: None,
+            every: Quantity::new(60.0, Unit::Minute),
+            open: Quantity::new(10.0, Unit::Minute),
+            route: Route::default(),
+        }
+    }
+}
+
+/// Entities go on at an Enter, without a link and without taking time.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Exit {
+    /// The Enter where they come out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to: Option<Id>,
+}
+
+/// Where entities from an Exit come out.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Enter {
+    pub route: Route,
+}
+
+/// Packs entities into a load, which then moves as one.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Batch {
+    /// Entities in one load.
+    pub size: u32,
+    pub route: Route,
+}
+
+impl Default for Batch {
+    fn default() -> Self {
+        Self {
+            size: 4,
+            route: Route::default(),
+        }
+    }
+}
+
+/// Takes loads apart. Other entities pass.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Unbatch {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    pub route: Route,
+}
+
+/// Makes copies. The entity takes exit 1 and its copies exit 2.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Split {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    pub copies: u32,
+}
+
+impl Default for Split {
+    fn default() -> Self {
+        Self {
+            max_waiting: None,
+            copies: 1,
+        }
+    }
+}
+
+/// Waits for one entity from each of two links. The one from link 1 goes on,
+/// and the other becomes a part of it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Combine {
+    pub route: Route,
+}
+
+/// Waits for one entity from each of two links. Then each takes its own exit.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Match {}
+
+/// Workers build one entity from link 1 and several from link 2 together.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Assemble {
+    /// Entities from link 2 for each one from link 1.
+    pub parts: u32,
+    /// Time to build one.
+    pub time: ValueSource,
+    /// Each worker builds one at a time.
+    pub workers: u32,
+    /// As in a Service.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_finished: Option<u32>,
+    pub route: Route,
+}
+
+impl Default for Assemble {
+    fn default() -> Self {
+        Self {
+            parts: 1,
+            time: ValueSource::exponential(4.0, Unit::Minute),
+            workers: 1,
+            max_finished: None,
+            route: Route::default(),
+        }
+    }
+}
+
+/// Each entity from link 1 takes along those that wait from link 2.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct PickUp {
+    /// Most that one takes along.
+    pub most: u32,
+    pub route: Route,
+}
+
+impl Default for PickUp {
+    fn default() -> Self {
+        Self {
+            most: 5,
+            route: Route::default(),
+        }
+    }
+}
+
+/// What an entity took along takes exit 2, and the entity itself exit 1.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct DropOff {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+}
+
+/// Entities take workers from a pool, and keep them until a Release.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Seize {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    pub order: QueueOrder,
+    /// The Resource pool to take from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pool: Option<Id>,
+    /// Workers for each entity.
+    pub per_order: u32,
+    pub route: Route,
+}
+
+impl Default for Seize {
+    fn default() -> Self {
+        Self {
+            max_waiting: None,
+            order: QueueOrder::default(),
+            pool: None,
+            per_order: 1,
+            route: Route::default(),
+        }
+    }
+}
+
+/// Entities give back all workers that they have from a pool.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Release {
+    /// The Resource pool to give back to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pool: Option<Id>,
+    pub route: Route,
+}
+
+/// Starts to time each entity.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct StartTimer {
+    pub route: Route,
+}
+
+/// Measures the time since a Start timer.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct StopTimer {
+    /// The Start timer to measure from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start: Option<Id>,
+    pub route: Route,
+}
+
+/// Lets only so many entities into an area.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct ZoneStart {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    /// Most entities between here and the Zone end.
+    pub most: u32,
+    pub route: Route,
+}
+
+impl Default for ZoneStart {
+    fn default() -> Self {
+        Self {
+            max_waiting: None,
+            most: 3,
+            route: Route::default(),
+        }
+    }
+}
+
+/// Where the area of a Zone start ends.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct ZoneEnd {
+    /// The Zone start that this belongs to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start: Option<Id>,
+    pub route: Route,
+}
+
 /// A link from the OUT node of one block to the IN node of another.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -292,6 +607,21 @@ pub struct Connection {
     /// How many can be on their way at once. Absent means no limit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_moving: Option<u32>,
+    /// The exits of an object are numbered from the lowest, and by ID where it
+    /// is the same.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub exit_order: u32,
+    /// The same for the links into an object.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub entrance_order: u32,
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 
 fn walking() -> Quantity {

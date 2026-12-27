@@ -72,8 +72,9 @@ impl StudioRun {
     }
 
     /// For each block: waiting, working, blocked, finished, passed, the shares
-    /// of time that its workers were busy and blocked, and the average wait in
-    /// seconds. NaN where there is none. Then the number on each link, the
+    /// of time that its workers were busy and blocked, the average wait in
+    /// seconds, and the average that a Stop timer measured. NaN where there is
+    /// none. Then the number on each link, the
     /// workers in use of each pool, and the shares of their time.
     #[must_use]
     pub fn live(&self) -> Vec<f64> {
@@ -91,10 +92,18 @@ impl StudioRun {
                 or_nan(b.busy_share),
                 or_nan(b.blocked_share),
                 or_nan(b.waiting_time),
+                or_nan(b.timed),
             ]
         });
         let rest = run.live_links().chain(run.live_pools()).map(f64::from);
         blocks.chain(rest).chain(run.pool_shares()).collect()
+    }
+
+    /// Units in use of each pool.
+    #[wasm_bindgen(js_name = inUse)]
+    #[must_use]
+    pub fn in_use(&self) -> Vec<u32> {
+        self.run.simulation().live_pools().collect()
     }
 
     /// Samples from number `from` on, as in `sim_experiments::Watched`.
@@ -126,8 +135,8 @@ impl StudioRun {
         all
     }
 
-    /// The newest lines before line `before`, 6 numbers each: line, time,
-    /// element, what, number of the entity, seconds. `kinds` has a bit for each
+    /// The newest lines before line `before`, 7 numbers each: line, time,
+    /// element, what, number of the entity, seconds, and 1 for a load. `kinds` has a bit for each
     /// `What`. A negative element means all.
     #[must_use]
     pub fn log(&self, before: f64, kinds: u32, element: i32, most: usize) -> Vec<f64> {
@@ -146,6 +155,7 @@ impl StudioRun {
                     what,
                     number,
                     l.seconds,
+                    f64::from(u8::from(l.load)),
                 ]
             })
             .collect()

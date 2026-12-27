@@ -3,6 +3,7 @@
 import {
   type Doc,
   linkLength,
+  linksAt,
   placeOf,
   specOf,
   titleOf,
@@ -18,7 +19,7 @@ import {
   turnIndex,
   zoomAt,
 } from "@jamlong/renderer";
-import type { Point, Settings } from "@jamlong/schema-types";
+import type { Connection, Point, Settings } from "@jamlong/schema-types";
 import { edit, get, prefer, set } from "./store";
 import { text } from "./strings";
 
@@ -29,6 +30,56 @@ const newId = () =>
   [...crypto.getRandomValues(new Uint8Array(5))]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
+
+/** The number after the last link at one side of an object. */
+function nextOrder(doc: Doc, block: string, side: "exit" | "entrance") {
+  const key = side === "exit" ? "exitOrder" : "entranceOrder";
+  const last = linksAt(doc, block, side).at(-1);
+  return last ? (doc.model.connections[last]?.[key] ?? 0) + 1 : 0;
+}
+
+/** A link that comes after the others at both ends. */
+const newLink = (doc: Doc, from: string, to: string): Connection => {
+  const exitOrder = nextOrder(doc, from, "exit");
+  const entranceOrder = nextOrder(doc, to, "entrance");
+  return {
+    ...{ from, to },
+    ...(exitOrder > 0 && { exitOrder }),
+    ...(entranceOrder > 0 && { entranceOrder }),
+  };
+};
+
+/** Gives a link another number, from 1, and moves the others up or down. */
+export function renumber(id: string, side: "exit" | "entrance", to: number) {
+  const { doc } = get();
+  const link = doc.model.connections[id];
+  if (!link) return;
+  const at = side === "exit" ? link.from : link.to;
+  const key = side === "exit" ? "exitOrder" : "entranceOrder";
+  const list = linksAt(doc, at, side).filter((it) => it !== id);
+  list.splice(to - 1, 0, id);
+  edit(({ model }) => {
+    for (const [i, it] of list.entries()) {
+      const other = model.connections[it];
+      if (other) other[key] = i;
+    }
+  });
+}
+
+/** Settings of an object that name another one. */
+const references = (settings: Settings) =>
+  specOf(settings.kind).settings.flatMap(({ key, type }) =>
+    type.type === "reference" ? [{ key, ...type }] : [],
+  );
+/** Takes away what an object says about others, where `gone` says so. */
+function forget(settings: Settings, gone: (id: string) => boolean) {
+  const values = settings as unknown as Record<string, unknown>;
+  for (const { key } of references(settings)) {
+    if (typeof values[key] === "string" && gone(values[key])) {
+      delete values[key];
+    }
+  }
+}
 
 function freeName(doc: Doc, wanted: string) {
   const names = new Set(Object.values(doc.model.blocks).map((b) => b.name));
@@ -99,16 +150,28 @@ export function addObject(
     ...([width, footprint.length] as const),
   );
   edit(({ model, layout }) => {
-    model.blocks[id] = {
-      name: freeName(doc, name),
-      settings: { ...defaults, kind } as Settings,
-    };
+    const settings = { ...defaults, kind } as Settings;
+    for (const { key, kinds, empty } of references(settings)) {
+      // With only one that fits, there is nothing to choose.
+      const fits = Object.entries(doc.model.blocks).filter(([, it]) =>
+        kinds.includes(it.settings.kind),
+      );
+      if (empty == null && fits.length === 1) {
+        Object.assign(settings, { [key]: fits[0]?.[0] });
+      }
+    }
+    model.blocks[id] = { name: freeName(doc, name), settings };
     layout.blocks[id] = place;
     const old = into ? model.connections[into] : undefined;
-    if (from && hasIn) model.connections[newId()] = { from, to: id };
+    if (from && hasIn) model.connections[newId()] = newLink(doc, from, id);
     if (old && hasIn && hasOut) {
-      model.connections[newId()] = { from: id, to: old.to };
+      const { entranceOrder } = old;
+      model.connections[newId()] = {
+        ...{ from: id, to: old.to },
+        ...(entranceOrder && { entranceOrder }),
+      };
       old.to = id;
+      delete old.entranceOrder;
       delete old.distance;
       const own = layout.connections[into as string];
       if (own) own.turns = [];
@@ -146,7 +209,7 @@ export function addLink(from: string, to: string) {
   if (notice) return set({ notice, linking: null });
   const id = newId();
   edit(({ model }) => {
-    model.connections[id] = { from, to };
+    model.connections[id] = newLink(get().doc, from, to);
   });
   set({ selected: id, linking: null, notice: "" });
 }
@@ -166,8 +229,7 @@ export function remove(id = get().selected) {
       delete model.blocks[id];
       delete layout.blocks[id];
       for (const { settings } of Object.values(model.blocks)) {
-        if (settings.kind === "service" && settings.pool === id)
-          delete settings.pool;
+        forget(settings, (it) => it === id);
       }
     }
   });
@@ -194,7 +256,7 @@ export function paste(at?: Point) {
   const { clip, doc } = get();
   if (!clip) return;
   const id = newId();
-  const { footprint, kind } = specOf(clip.block.settings.kind);
+  const { footprint } = specOf(clip.block.settings.kind);
   const [width, length] = [
     clip.layout.width ?? standardWidth(footprint),
     clip.layout.length ?? footprint.length,
@@ -206,13 +268,10 @@ export function paste(at?: Point) {
   edit(({ model, layout }) => {
     model.blocks[id] = { ...clip.block, name: freeName(doc, clip.block.name) };
     layout.blocks[id] = { ...clip.layout, ...place, locked: false };
-    // In another model the pool may not exist.
-    const { settings } = model.blocks[id];
-    if (kind === "service" && settings.kind === "service") {
-      if (settings.pool && !model.blocks[settings.pool]) {
-        model.blocks[id].settings = { ...settings, pool: null };
-      }
-    }
+    // In another model, the objects that it names may not exist.
+    const settings = { ...clip.block.settings };
+    forget(settings, (it) => !model.blocks[it]);
+    model.blocks[id].settings = settings;
   });
   set({ selected: id, popup: null });
 }
@@ -320,7 +379,11 @@ export function reverse(id: string) {
   if (notice) return set({ notice, popup: null });
   edit(({ model, layout }) => {
     const it = model.connections[id];
-    if (it) [it.from, it.to] = [it.to, it.from];
+    if (it) {
+      const { exitOrder: _, entranceOrder: __, ...rest } = it;
+      const { from, to } = it;
+      model.connections[id] = { ...rest, ...newLink(doc, to, from) };
+    }
     layout.connections[id]?.turns?.reverse();
   });
 }

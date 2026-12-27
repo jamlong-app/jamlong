@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "name": "An order and its invoice",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 5,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "copy": {
+      "name": "Print invoice",
+      "settings": {
+        "kind": "split",
+        "copies": 1
+      }
+    },
+    "packing": {
+      "name": "Packing",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "checking": {
+      "name": "Checking",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 2,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "together": {
+      "name": "Put together",
+      "settings": {
+        "kind": "combine"
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "copy"
+    },
+    "l2": {
+      "from": "copy",
+      "to": "packing"
+    },
+    "l3": {
+      "from": "copy",
+      "to": "checking",
+      "exitOrder": 1
+    },
+    "l4": {
+      "from": "packing",
+      "to": "together"
+    },
+    "l5": {
+      "from": "checking",
+      "to": "together",
+      "entranceOrder": 1
+    },
+    "l6": {
+      "from": "together",
+      "to": "shipped"
+    }
+  }
+}

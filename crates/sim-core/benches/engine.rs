@@ -98,6 +98,7 @@ fn block_engine(c: &mut Criterion) {
                 setup: 0.0,
                 workers: Workers::Own(90),
                 max_finished: Some(3),
+                parts: 0,
             },
             Kind::Sink,
         ];
@@ -118,6 +119,7 @@ fn block_engine(c: &mut Criterion) {
                     length: 0.0,
                     travel: SimTime(0),
                     max_moving: None,
+                    entrance: 0,
                 });
             }
         }

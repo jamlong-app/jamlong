@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "orders": {
+      "x": 0,
+      "y": 0
+    },
+    "wave": {
+      "x": 12,
+      "y": 0
+    },
+    "picking": {
+      "x": 21,
+      "y": 0
+    },
+    "door": {
+      "x": 36,
+      "y": 0
+    },
+    "truck": {
+      "x": 46,
+      "y": 0
+    }
+  },
+  "connections": {}
+}

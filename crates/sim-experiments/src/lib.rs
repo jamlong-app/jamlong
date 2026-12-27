@@ -21,6 +21,9 @@ pub struct Summary {
     /// Entities created and gone, per run.
     pub created: Kpi,
     pub left: Kpi,
+    /// Those that became a part of another one. Absent if none did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub used: Option<Kpi>,
     /// In seconds.
     pub time_in_system: Kpi,
     /// The longest line at any one block.
@@ -41,6 +44,9 @@ pub struct BlockSummary {
     pub most_waiting: Kpi,
     /// In seconds.
     pub waiting_time: Kpi,
+    /// Seconds since the Start timer. Only for a Stop timer that measured.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timed: Option<Kpi>,
     /// From 0 to 1. Absent for blocks without their own workers.
     pub utilisation: Option<Kpi>,
     /// Average number of finished entities that keep a worker or a place.
@@ -123,6 +129,7 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
         replications: reports.len() as u64,
         created: all(&|r| Some(r.created as f64)),
         left: all(&|r| Some(r.left as f64)),
+        used: (reports.iter().any(|r| r.used > 0)).then(|| all(&|r| Some(r.used as f64))),
         time_in_system: all(&|r| r.time_in_system.mean()),
         most_waiting: all(&|r| {
             r.blocks
@@ -144,6 +151,9 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                     average_waiting: of(&|b| Some(b.waiting.0)),
                     most_waiting: of(&|b| Some(b.waiting.1.into())),
                     waiting_time: of(&|b| b.waiting_time.mean()),
+                    timed: (reports.iter())
+                        .any(|r| r.blocks[i].timed.mean().is_some())
+                        .then(|| of(&|b| b.timed.mean())),
                     utilisation: block.utilisation.map(|_| of(&|b| b.utilisation)),
                     blocked: of(&|b| Some(b.blocked)),
                 }
@@ -176,7 +186,9 @@ fn busy_workers(report: &Report) -> Option<f64> {
         .blocks
         .iter()
         .filter_map(|b| Some((b.working, b.workers?)));
-    let pools = report.pools.iter().map(|p| (p.in_use, p.size));
+    let pools = (report.pools.iter())
+        .filter(|p| p.workers)
+        .map(|p| (p.in_use, p.size));
     let (busy, all) = own
         .chain(pools)
         .fold((0.0, 0.0), |(busy, all), (b, count)| {

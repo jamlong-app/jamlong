@@ -21,6 +21,8 @@
     },
     "hasIn": false,
     "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
     "settings": [
       {
         "key": "every",
@@ -149,6 +151,8 @@
     },
     "hasIn": true,
     "hasOut": false,
+    "secondIn": null,
+    "numberedOut": false,
     "settings": [],
     "defaults": {
       "kind": "sink"
@@ -180,6 +184,8 @@
     },
     "hasIn": true,
     "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
     "settings": [
       {
         "key": "maxWaiting",
@@ -277,6 +283,8 @@
     },
     "hasIn": true,
     "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
     "settings": [
       {
         "key": "maxWaiting",
@@ -344,7 +352,8 @@
           "type": "reference",
           "kinds": [
             "resourcePool"
-          ]
+          ],
+          "empty": "Its own"
         },
         "when": null
       },
@@ -359,7 +368,8 @@
         },
         "when": {
           "key": "pool",
-          "filled": false
+          "filled": false,
+          "value": null
         }
       },
       {
@@ -373,7 +383,8 @@
         },
         "when": {
           "key": "pool",
-          "filled": true
+          "filled": true,
+          "value": null
         }
       },
       {
@@ -465,6 +476,8 @@
     },
     "hasIn": true,
     "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
     "settings": [
       {
         "key": "maxWaiting",
@@ -573,6 +586,913 @@
     ]
   },
   {
+    "kind": "select",
+    "name": "Select",
+    "description": "Sends each order down one of its exits.",
+    "search": [
+      "decision",
+      "branch",
+      "route",
+      "if",
+      "choose"
+    ],
+    "group": "routing",
+    "symbol": "select",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": true,
+    "settings": [
+      {
+        "key": "maxWaiting",
+        "section": "Incoming",
+        "label": "Max waiting",
+        "help": "When it is full, orders wait at the object before.",
+        "type": {
+          "type": "limit",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "rule",
+        "section": "Decision",
+        "label": "Choose by",
+        "help": "How each order picks its exit. The numbers on the links show which exit is which.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "rush",
+              "label": "Rush or not"
+            },
+            {
+              "value": "chance",
+              "label": "Chance"
+            },
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      },
+      {
+        "key": "share",
+        "section": "Decision",
+        "label": "Exit 1 share",
+        "help": "How many orders take exit 1. The rest share the other exits.",
+        "type": {
+          "type": "percent"
+        },
+        "when": {
+          "key": "rule",
+          "filled": true,
+          "value": "chance"
+        }
+      }
+    ],
+    "defaults": {
+      "kind": "select",
+      "rule": "rush",
+      "share": 50
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "hold",
+    "name": "Hold",
+    "description": "Keeps orders back until enough are waiting.",
+    "search": [
+      "stop",
+      "release",
+      "wave",
+      "until"
+    ],
+    "group": "routing",
+    "symbol": "hold",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "releaseAt",
+        "section": "Hold",
+        "label": "Release at",
+        "help": "Orders wait until this many are here, then all of them go.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "hold",
+      "releaseAt": 10,
+      "route": "shortestQueue"
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "gate",
+    "name": "Gate",
+    "description": "Opens and closes on a cycle.",
+    "search": [
+      "open",
+      "close",
+      "barrier",
+      "time"
+    ],
+    "group": "routing",
+    "symbol": "gate",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "maxWaiting",
+        "section": "Incoming",
+        "label": "Max waiting",
+        "help": "When it is full, orders wait at the object before.",
+        "type": {
+          "type": "limit",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "every",
+        "section": "Cycle",
+        "label": "Opens every",
+        "help": "Time from one opening to the next. It is open when the day starts.",
+        "type": {
+          "type": "quantity",
+          "dimension": "time"
+        },
+        "when": null
+      },
+      {
+        "key": "open",
+        "section": "Cycle",
+        "label": "Stays open",
+        "help": "How long it stays open each time.",
+        "type": {
+          "type": "quantity",
+          "dimension": "time"
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "every": {
+        "unit": "min",
+        "value": 60
+      },
+      "kind": "gate",
+      "open": {
+        "unit": "min",
+        "value": 10
+      },
+      "route": "shortestQueue"
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "exit",
+    "name": "Exit",
+    "description": "Sends orders to an Enter, without a link.",
+    "search": [
+      "jump",
+      "leave",
+      "teleport"
+    ],
+    "group": "routing",
+    "symbol": "exit",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": false,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "to",
+        "section": "Jump",
+        "label": "Goes to",
+        "help": "The Enter where orders come out.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "enter"
+          ],
+          "empty": null
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "exit"
+    },
+    "live": [
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive"
+    ]
+  },
+  {
+    "kind": "enter",
+    "name": "Enter",
+    "description": "Where orders from an Exit come back in.",
+    "search": [
+      "jump",
+      "arrive",
+      "teleport"
+    ],
+    "group": "routing",
+    "symbol": "enter",
+    "footprint": {
+      "incoming": 0,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": false,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "enter",
+      "route": "shortestQueue"
+    },
+    "live": [
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive"
+    ]
+  },
+  {
+    "kind": "batch",
+    "name": "Batch",
+    "description": "Packs several orders into one load.",
+    "search": [
+      "pallet",
+      "group",
+      "pack",
+      "box"
+    ],
+    "group": "grouping",
+    "symbol": "batch",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "size",
+        "section": "Load",
+        "label": "Orders in one",
+        "help": "Waits for this many orders, then packs them into one load.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "batch",
+      "route": "shortestQueue",
+      "size": 4
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "unbatch",
+    "name": "Unbatch",
+    "description": "Unpacks a load into its orders.",
+    "search": [
+      "unpack",
+      "pallet",
+      "box"
+    ],
+    "group": "grouping",
+    "symbol": "unbatch",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "maxWaiting",
+        "section": "Incoming",
+        "label": "Max waiting",
+        "help": "When it is full, orders wait at the object before.",
+        "type": {
+          "type": "limit",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "unbatch",
+      "route": "shortestQueue"
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "split",
+    "name": "Split",
+    "description": "Makes copies of an order.",
+    "search": [
+      "copy",
+      "duplicate",
+      "document"
+    ],
+    "group": "grouping",
+    "symbol": "split",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": true,
+    "settings": [
+      {
+        "key": "maxWaiting",
+        "section": "Incoming",
+        "label": "Max waiting",
+        "help": "When it is full, orders wait at the object before.",
+        "type": {
+          "type": "limit",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "copies",
+        "section": "Copies",
+        "label": "Copies",
+        "help": "The order takes exit 1. Its copies take exit 2, or exit 1 if there is no other.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "copies": 1,
+      "kind": "split"
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "combine",
+    "name": "Combine",
+    "description": "Merges one order from each link into one.",
+    "search": [
+      "merge",
+      "join"
+    ],
+    "group": "grouping",
+    "symbol": "combine",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": "Parts",
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "combine",
+      "route": "shortestQueue"
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "match",
+    "name": "Match",
+    "description": "Holds two orders until both are here.",
+    "search": [
+      "pair",
+      "sync",
+      "wait"
+    ],
+    "group": "grouping",
+    "symbol": "match",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": "Partners",
+    "numberedOut": true,
+    "settings": [],
+    "defaults": {
+      "kind": "match"
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "assemble",
+    "name": "Assemble",
+    "description": "Workers build one order from several parts.",
+    "search": [
+      "build",
+      "parts",
+      "bill",
+      "material"
+    ],
+    "group": "grouping",
+    "symbol": "assemble",
+    "footprint": {
+      "incoming": 3,
+      "model": 4,
+      "outgoing": 3,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": "Parts",
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "parts",
+        "section": "Parts",
+        "label": "From link 2",
+        "help": "Parts needed from link 2 for each order from link 1.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "time",
+        "section": "Work",
+        "label": "Time each",
+        "help": "Use any unit: 90 s, 1.5 min or 1 h.",
+        "type": {
+          "type": "value",
+          "dimension": "time"
+        },
+        "when": null
+      },
+      {
+        "key": "workers",
+        "section": "Work",
+        "label": "Workers",
+        "help": "Each worker builds one at a time.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "maxFinished",
+        "section": "Outgoing",
+        "label": "Max waiting",
+        "help": "When it is full, workers are blocked and the light turns red.",
+        "type": {
+          "type": "limit",
+          "min": 0
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "assemble",
+      "maxFinished": 3,
+      "parts": 1,
+      "route": "shortestQueue",
+      "time": {
+        "from": "exponential",
+        "mean": {
+          "unit": "min",
+          "value": 4
+        }
+      },
+      "workers": 1
+    },
+    "live": [
+      "waiting",
+      "working",
+      "finished",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_start",
+      "on_finish",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "pickUp",
+    "name": "Pick up",
+    "description": "An order collects others as it passes.",
+    "search": [
+      "load",
+      "collect",
+      "trolley"
+    ],
+    "group": "grouping",
+    "symbol": "pickUp",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": "To pick up",
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "most",
+        "section": "Pick up",
+        "label": "Up to",
+        "help": "Each order from link 1 takes up to this many waiting from link 2. It does not wait for more.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "pickUp",
+      "most": 5,
+      "route": "shortestQueue"
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "dropOff",
+    "name": "Drop off",
+    "description": "An order leaves behind what it collected.",
+    "search": [
+      "unload",
+      "trolley"
+    ],
+    "group": "grouping",
+    "symbol": "dropOff",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": true,
+    "settings": [
+      {
+        "key": "maxWaiting",
+        "section": "Incoming",
+        "label": "Max waiting",
+        "help": "When it is full, orders wait at the object before.",
+        "type": {
+          "type": "limit",
+          "min": 1
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "dropOff"
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
     "kind": "resourcePool",
     "name": "Resource pool",
     "description": "Workers or machines that several objects share.",
@@ -594,6 +1514,8 @@
     },
     "hasIn": false,
     "hasOut": false,
+    "secondIn": null,
+    "numberedOut": false,
     "settings": [
       {
         "key": "size",
@@ -615,5 +1537,495 @@
       "inUse"
     ],
     "hooks": []
+  },
+  {
+    "kind": "seize",
+    "name": "Seize",
+    "description": "An order takes workers from a pool and keeps them.",
+    "search": [
+      "worker",
+      "get",
+      "resource",
+      "take"
+    ],
+    "group": "resources",
+    "symbol": "seize",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "maxWaiting",
+        "section": "Incoming",
+        "label": "Max waiting",
+        "help": "When it is full, orders wait at the object before.",
+        "type": {
+          "type": "limit",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "order",
+        "section": "Incoming",
+        "label": "Goes first",
+        "help": "Who goes next.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "firstCome",
+              "label": "First come"
+            },
+            {
+              "value": "newestFirst",
+              "label": "Newest first"
+            },
+            {
+              "value": "rushFirst",
+              "label": "Rush first"
+            }
+          ]
+        },
+        "when": null
+      },
+      {
+        "key": "pool",
+        "section": "Seize",
+        "label": "From",
+        "help": "The pool to take from.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "resourcePool"
+          ],
+          "empty": null
+        },
+        "when": null
+      },
+      {
+        "key": "perOrder",
+        "section": "Seize",
+        "label": "How many",
+        "help": "Each order waits until this many are free.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "seize",
+      "order": "firstCome",
+      "perOrder": 1,
+      "route": "shortestQueue"
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "release",
+    "name": "Release",
+    "description": "An order gives its workers back.",
+    "search": [
+      "worker",
+      "free",
+      "resource",
+      "return"
+    ],
+    "group": "resources",
+    "symbol": "release",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "pool",
+        "section": "Release",
+        "label": "To",
+        "help": "The pool to give back to.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "resourcePool"
+          ],
+          "empty": null
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "release",
+      "route": "shortestQueue"
+    },
+    "live": [
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "startTimer",
+    "name": "Start timer",
+    "description": "Starts timing each order.",
+    "search": [
+      "measure",
+      "clock",
+      "begin"
+    ],
+    "group": "timing",
+    "symbol": "startTimer",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "startTimer",
+      "route": "shortestQueue"
+    },
+    "live": [
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "stopTimer",
+    "name": "Stop timer",
+    "description": "Measures the time since a Start timer.",
+    "search": [
+      "measure",
+      "clock",
+      "end"
+    ],
+    "group": "timing",
+    "symbol": "stopTimer",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "start",
+        "section": "Timer",
+        "label": "Since",
+        "help": "The Start timer to measure from.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "startTimer"
+          ],
+          "empty": null
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "stopTimer",
+      "route": "shortestQueue"
+    },
+    "live": [
+      "timed",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "zoneStart",
+    "name": "Zone start",
+    "description": "Lets only so many orders into an area.",
+    "search": [
+      "limit",
+      "area",
+      "capacity",
+      "wip",
+      "kanban"
+    ],
+    "group": "timing",
+    "symbol": "zoneStart",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "maxWaiting",
+        "section": "Incoming",
+        "label": "Max waiting",
+        "help": "When it is full, orders wait at the object before.",
+        "type": {
+          "type": "limit",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "most",
+        "section": "Limit",
+        "label": "Max inside",
+        "help": "Orders wait here while this many are inside.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "zoneStart",
+      "most": 3,
+      "route": "shortestQueue"
+    },
+    "live": [
+      "waiting",
+      "inside"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "zoneEnd",
+    "name": "Zone end",
+    "description": "Marks where the limited area ends.",
+    "search": [
+      "limit",
+      "area",
+      "capacity",
+      "wip",
+      "kanban"
+    ],
+    "group": "timing",
+    "symbol": "zoneEnd",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "start",
+        "section": "Zone",
+        "label": "Ends",
+        "help": "The Zone start that this belongs to.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "zoneStart"
+          ],
+          "empty": null
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "zoneEnd",
+      "route": "shortestQueue"
+    },
+    "live": [
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
   }
 ]

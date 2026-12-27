@@ -3,9 +3,22 @@
 /**
  * Decides the shape and colour of the tile.
  */
-export type Group = "flow" | "resources";
+export type Group = "flow" | "routing" | "grouping" | "resources" | "timing";
 export type Hook = "on_create" | "on_arrive" | "on_start" | "on_finish" | "on_leave";
-export type LiveValue = "waiting" | "working" | "finished" | "passed" | "inUse";
+export type LiveValue =
+  | "waiting"
+  | "working"
+  | "finished"
+  | "passed"
+  | "inUse"
+  /**
+   * Average time that it measured.
+   */
+  | "timed"
+  /**
+   * How many are in its area.
+   */
+  | "inside";
 export type SettingKind =
   /**
    * A `ValueSource`.
@@ -43,9 +56,13 @@ export type SettingKind =
       type: "choice";
     }
   /**
-   * Another block, or empty.
+   * Another block.
    */
   | {
+      /**
+       * What it means when it is empty. Absent if it has to be filled in.
+       */
+      empty?: string | null;
       kinds: string[];
       type: "reference";
     };
@@ -163,6 +180,231 @@ export type Settings =
     }
   | {
       kind: "sink";
+    }
+  /**
+   * Sends each entity to one of its exits.
+   */
+  | {
+      kind: "select";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+      rule?: SelectRule;
+      /**
+       * Percentage that takes exit 1. Only used by the rule `chance`.
+       */
+      share?: number;
+    }
+  /**
+   * Keeps entities until enough are waiting. Then all of them go.
+   */
+  | {
+      kind: "hold";
+      releaseAt?: number;
+      route?: Route;
+    }
+  /**
+   * Opens and closes on a cycle. It is open when the run starts.
+   */
+  | {
+      /**
+       * From one opening to the next.
+       */
+      every?: Quantity;
+      kind: "gate";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+      /**
+       * How long it stays open each time.
+       */
+      open?: Quantity;
+      route?: Route;
+    }
+  /**
+   * Entities go on at an Enter, without a link and without taking time.
+   */
+  | {
+      kind: "exit";
+      /**
+       * The Enter where they come out.
+       */
+      to?: string | null;
+    }
+  /**
+   * Where entities from an Exit come out.
+   */
+  | {
+      kind: "enter";
+      route?: Route;
+    }
+  /**
+   * Packs entities into a load, which then moves as one.
+   */
+  | {
+      kind: "batch";
+      route?: Route;
+      /**
+       * Entities in one load.
+       */
+      size?: number;
+    }
+  /**
+   * Takes loads apart. Other entities pass.
+   */
+  | {
+      kind: "unbatch";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+      route?: Route;
+    }
+  /**
+   * Makes copies. The entity takes exit 1 and its copies exit 2.
+   */
+  | {
+      copies?: number;
+      kind: "split";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+    }
+  /**
+   * Waits for one entity from each of two links. The one from link 1 goes on,
+   * and the other becomes a part of it.
+   */
+  | {
+      kind: "combine";
+      route?: Route;
+    }
+  /**
+   * Waits for one entity from each of two links. Then each takes its own exit.
+   */
+  | {
+      kind: "match";
+    }
+  /**
+   * Workers build one entity from link 1 and several from link 2 together.
+   */
+  | {
+      kind: "assemble";
+      /**
+       * As in a Service.
+       */
+      maxFinished?: number | null;
+      /**
+       * Entities from link 2 for each one from link 1.
+       */
+      parts?: number;
+      route?: Route;
+      /**
+       * Time to build one.
+       */
+      time?: ValueSource;
+      /**
+       * Each worker builds one at a time.
+       */
+      workers?: number;
+    }
+  /**
+   * Each entity from link 1 takes along those that wait from link 2.
+   */
+  | {
+      kind: "pickUp";
+      /**
+       * Most that one takes along.
+       */
+      most?: number;
+      route?: Route;
+    }
+  /**
+   * What an entity took along takes exit 2, and the entity itself exit 1.
+   */
+  | {
+      kind: "dropOff";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+    }
+  /**
+   * Entities take workers from a pool, and keep them until a Release.
+   */
+  | {
+      kind: "seize";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+      order?: QueueOrder;
+      /**
+       * Workers for each entity.
+       */
+      perOrder?: number;
+      /**
+       * The Resource pool to take from.
+       */
+      pool?: string | null;
+      route?: Route;
+    }
+  /**
+   * Entities give back all workers that they have from a pool.
+   */
+  | {
+      kind: "release";
+      /**
+       * The Resource pool to give back to.
+       */
+      pool?: string | null;
+      route?: Route;
+    }
+  /**
+   * Starts to time each entity.
+   */
+  | {
+      kind: "startTimer";
+      route?: Route;
+    }
+  /**
+   * Measures the time since a Start timer.
+   */
+  | {
+      kind: "stopTimer";
+      route?: Route;
+      /**
+       * The Start timer to measure from.
+       */
+      start?: string | null;
+    }
+  /**
+   * Lets only so many entities into an area.
+   */
+  | {
+      kind: "zoneStart";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+      /**
+       * Most entities between here and the Zone end.
+       */
+      most?: number;
+      route?: Route;
+    }
+  /**
+   * Where the area of a Zone start ends.
+   */
+  | {
+      kind: "zoneEnd";
+      route?: Route;
+      /**
+       * The Zone start that this belongs to.
+       */
+      start?: string | null;
     };
 /**
  * Where a setting gets its value.
@@ -215,6 +457,21 @@ export type Route = "shortestQueue" | "takeTurns" | "firstWithSpace";
  * Which waiting entity goes next.
  */
 export type QueueOrder = "firstCome" | "newestFirst" | "rushFirst";
+/**
+ * How a Select picks an exit.
+ */
+export type SelectRule =
+  | "shortestQueue"
+  | "takeTurns"
+  | "firstWithSpace"
+  /**
+   * Rush orders take exit 1, all others exit 2.
+   */
+  | "rush"
+  /**
+   * `share` percent take exit 1. The others are divided over the rest.
+   */
+  | "chance";
 export type Distance =
   /**
    * The length of the line in `layout.json`.
@@ -260,9 +517,17 @@ export interface BlockSpec {
   live: LiveValue[];
   name: string;
   /**
+   * Its exits have numbers that matter.
+   */
+  numberedOut: boolean;
+  /**
    * Everyday words that find it in the Objects panel.
    */
   search: string[];
+  /**
+   * What waits at its second entrance, if it tells its links apart.
+   */
+  secondIn?: string | null;
   settings: SettingSpec[];
   /**
    * Name of its drawing in the renderer.
@@ -305,6 +570,10 @@ export interface ChoiceOption {
 export interface Condition {
   filled: boolean;
   key: string;
+  /**
+   * Then the other setting must have this value.
+   */
+  value?: string | null;
 }
 export interface Diagnostic {
   /**
@@ -438,6 +707,15 @@ export interface Quantity {
  */
 export interface Connection {
   distance?: Distance;
+  /**
+   * The same for the links into an object.
+   */
+  entranceOrder?: number;
+  /**
+   * The exits of an object are numbered from the lowest, and by ID where it
+   * is the same.
+   */
+  exitOrder?: number;
   from: string;
   /**
    * How many can be on their way at once. Absent means no limit.

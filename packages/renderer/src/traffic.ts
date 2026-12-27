@@ -15,6 +15,7 @@ import { Batch } from "./batch";
 import type { Floor, FloorBlock } from "./floor";
 import { pairs } from "./geometry";
 import {
+  isStaffed,
   PARCEL_HEIGHT,
   type Pile,
   poolSpots,
@@ -30,6 +31,8 @@ export interface Motion {
   elements: string[];
   /** Goes up with each new run, so nobody glides over from the last one. */
   run: number;
+  /** Workers in use of each pool. */
+  inUse: Record<string, number>;
   /**
    * 7 numbers for each entity: slot, generation, index of the element, place
    * (plus 4 for rush), index there, start and end of its work or trip in
@@ -271,7 +274,6 @@ export class Traffic {
     const { values = new Float32Array(0), rate = 0 } = this.#motion ?? {};
     const ahead = (Math.min(AHEAD, now - this.#arrived) / 1000) * rate;
     const busy = new Map<Station, "working" | "blocked">();
-    const taken = new Map<string, number>();
 
     for (let i = 0; i < values.length; i += FIELDS) {
       const place = this.#places[values[i + 2] as number];
@@ -298,14 +300,10 @@ export class Traffic {
       let x: number;
       let y: number;
       let z: number;
-      if (where === WORKING && block.spec.kind === "service") {
+      if (where === WORKING && isStaffed(block.spec.kind)) {
         const isBlocked = end <= 0;
         if (isBlocked || !busy.has(place)) {
           busy.set(place, isBlocked ? "blocked" : "working");
-        }
-        if (block.takes) {
-          const { pool, each } = block.takes;
-          taken.set(pool, (taken.get(pool) ?? 0) + each);
         }
         const worker = spots.workers[index];
         if (!worker) continue;
@@ -327,20 +325,18 @@ export class Traffic {
       }
       this.#glide(slot, generation, x, y, z, glide, color);
     }
-    this.#drawStaff(busy, taken);
+    this.#drawStaff(busy);
     for (const swarm of this.#all) swarm.finish();
   }
 
   /** Workers who are always there, free workers of pools, and the lights. */
-  #drawStaff(
-    busy: Map<Station, "working" | "blocked">,
-    taken: Map<string, number>,
-  ) {
+  #drawStaff(busy: Map<Station, "working" | "blocked">) {
+    const inUse = this.#motion?.inUse ?? {};
     for (const station of this.#stations) {
       const { block, spots } = station;
       if (block.off) continue;
       if (block.spec.kind === "resourcePool") {
-        const free = (block.workers ?? 0) - (taken.get(block.id) ?? 0);
+        const free = (block.workers ?? 0) - (inUse[block.id] ?? 0);
         for (const p of poolSpots(block).slice(0, Math.max(0, free))) {
           this.#people.add(p.x, p.y, 0, "#ffffff");
         }

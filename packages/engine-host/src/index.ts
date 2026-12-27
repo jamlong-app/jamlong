@@ -45,6 +45,8 @@ export interface LiveBlock {
   blockedShare: number | null;
   /** Average seconds between entering and the start of work. */
   waitingTime: number | null;
+  /** Average seconds that a Stop timer measured. */
+  timed: number | null;
 }
 
 export interface LivePool {
@@ -72,6 +74,7 @@ export interface Motion {
   rate: number;
   elements: string[];
   run: number;
+  inUse: Record<string, number>;
   values: Float32Array;
 }
 
@@ -85,6 +88,15 @@ export const logKinds = [
   "done",
   "blocked",
   "leaves",
+  "copied",
+  "packed",
+  "unpacked",
+  "usedUp",
+  "pickedUp",
+  "putDown",
+  "timed",
+  "opens",
+  "closes",
 ] as const;
 export type LogKind = (typeof logKinds)[number];
 
@@ -105,7 +117,10 @@ export interface LogLine {
   kind: LogKind;
   /** The order that it is about, from 1. */
   number: number;
+  /** Seconds, or how many orders for a load. */
   seconds: number;
+  /** Whether it is about a load of orders. */
+  load: boolean;
 }
 
 export interface Frame {
@@ -134,6 +149,8 @@ export interface Frame {
 export interface Results {
   created: Kpi;
   left: Kpi;
+  /** Those that became a part of another one, if any. */
+  used?: Kpi;
   timeInSystem: Kpi;
   mostWaiting: Kpi;
   utilisation: Kpi | null;
@@ -145,6 +162,7 @@ export interface BlockResults {
   entered: Kpi;
   averageWaiting: Kpi;
   waitingTime: Kpi;
+  timed?: Kpi;
   utilisation: Kpi | null;
 }
 

@@ -1,0 +1,213 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 94.69999999999999,
+    "halfWidth": 3.453301989076542
+  },
+  "left": {
+    "mean": 83.86666666666667,
+    "halfWidth": 2.263353482342711
+  },
+  "timeInSystem": {
+    "mean": 2421.7259742845868,
+    "halfWidth": 469.5512024988373
+  },
+  "mostWaiting": {
+    "mean": 13.100000000000001,
+    "halfWidth": 2.671786840206338
+  },
+  "utilisation": {
+    "mean": 0.7109978226721332,
+    "halfWidth": 0.02083771162790099
+  },
+  "blocks": [
+    {
+      "id": "inside",
+      "entered": {
+        "mean": 94.69999999999999,
+        "halfWidth": 3.453301989076542
+      },
+      "left": {
+        "mean": 87.56666666666669,
+        "halfWidth": 2.2717289065774326
+      },
+      "averageWaiting": {
+        "mean": 4.652643978869921,
+        "halfWidth": 1.5043384767196724
+      },
+      "mostWaiting": {
+        "mean": 13.100000000000001,
+        "halfWidth": 2.671786840206338
+      },
+      "waitingTime": {
+        "mean": 1346.541565103681,
+        "halfWidth": 435.1294011681037
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "orders",
+      "entered": {
+        "mean": 94.69999999999999,
+        "halfWidth": 3.453301989076542
+      },
+      "left": {
+        "mean": 94.69999999999999,
+        "halfWidth": 3.453301989076542
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "outside",
+      "entered": {
+        "mean": 83.86666666666667,
+        "halfWidth": 2.263353482342711
+      },
+      "left": {
+        "mean": 83.86666666666667,
+        "halfWidth": 2.263353482342711
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "packing",
+      "entered": {
+        "mean": 85.46666666666667,
+        "halfWidth": 2.3692162182645946
+      },
+      "left": {
+        "mean": 83.89999999999999,
+        "halfWidth": 2.249752606345972
+      },
+      "averageWaiting": {
+        "mean": 0.8250950934151319,
+        "halfWidth": 0.08125197463850183
+      },
+      "mostWaiting": {
+        "mean": 3.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": 277.4504219312289,
+        "halfWidth": 27.25720429375712
+      },
+      "utilisation": {
+        "mean": 0.683816121293449,
+        "halfWidth": 0.0276953037656911
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "picking",
+      "entered": {
+        "mean": 87.56666666666669,
+        "halfWidth": 2.2717289065774326
+      },
+      "left": {
+        "mean": 85.46666666666667,
+        "halfWidth": 2.3692162182645946
+      },
+      "averageWaiting": {
+        "mean": 0.9883317885617336,
+        "halfWidth": 0.08477793424579459
+      },
+      "mostWaiting": {
+        "mean": 3.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": 324.2810154931812,
+        "halfWidth": 26.93844567318651
+      },
+      "utilisation": {
+        "mean": 0.738179524050817,
+        "halfWidth": 0.02585012401420784
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "shipped",
+      "entered": {
+        "mean": 83.86666666666667,
+        "halfWidth": 2.263353482342711
+      },
+      "left": {
+        "mean": 83.86666666666667,
+        "halfWidth": 2.263353482342711
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": [
+    {
+      "id": "inside",
+      "inUse": {
+        "mean": 3.2713240646350057,
+        "halfWidth": 0.16328456777371517
+      },
+      "utilisation": {
+        "mean": 0.8178310161587514,
+        "halfWidth": 0.04082114194342879
+      }
+    }
+  ]
+}

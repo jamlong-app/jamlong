@@ -113,6 +113,9 @@ function ResultsTab() {
             : `${Math.round(results.utilisation.mean * 100)}%`,
         ],
         [r.left, number(results.left.mean)],
+        ...(results.used
+          ? [[r.used, number(results.used.mean)] as [string, string]]
+          : []),
       ]
     : [];
   const { start } = periodOf(doc.model.run);
@@ -184,7 +187,7 @@ function Chart(props: {
     link >= 0
       ? r.chartLink(name)
       : pool >= 0
-        ? r.chartPool(name)
+        ? (block >= 0 ? r.chartZone : r.chartPool)(name)
         : block >= 0
           ? r.chartOf(name)
           : r.chart;

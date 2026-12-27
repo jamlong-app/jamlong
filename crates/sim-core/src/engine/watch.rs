@@ -29,6 +29,23 @@ pub enum What {
     Blocked,
     /// It leaves the model, these seconds after it was created.
     Leaves,
+    /// A copy was made.
+    Copied,
+    /// A load was made of this many entities.
+    Packed,
+    /// A load was taken apart.
+    Unpacked,
+    /// It became a part of another one.
+    UsedUp,
+    /// Another one took it along.
+    PickedUp,
+    /// It got off again.
+    PutDown,
+    /// Seconds since the Start timer.
+    Timed,
+    /// A Gate. No entity belongs to these.
+    Opens,
+    Closes,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,6 +56,9 @@ pub struct Line {
     pub what: What,
     /// Entities are numbered from 1 in the order they were created.
     pub number: u64,
+    /// Whether that is a load. Loads and other entities are numbered together.
+    pub load: bool,
+    /// Or how many, for a load.
     pub seconds: f64,
 }
 
@@ -71,6 +91,7 @@ pub struct Seen {
 #[derive(Clone, Copy, Default)]
 struct Trip {
     number: u64,
+    load: bool,
     /// Index in `inside`.
     index: u32,
     start: SimTime,
@@ -105,33 +126,37 @@ impl Watch {
         }
     }
 
-    pub fn created(&mut self, now: SimTime, block: u32, entity: Handle) {
+    pub fn created(&mut self, now: SimTime, block: u32, entity: Handle, what: What, count: f64) {
         self.created += 1;
         let slot = entity as u32 as usize;
         if self.trips.len() <= slot {
             self.trips.resize(slot + 1, Trip::default());
         }
         self.trips[slot].number = self.created;
-        self.say(now, block, What::Arrives, entity, 0.0);
+        self.trips[slot].load = what == What::Packed;
+        self.say(now, block, what, entity, count);
     }
 
     pub fn say(&mut self, time: SimTime, element: u32, what: What, entity: Handle, seconds: f64) {
-        let number = self.trips[entity as u32 as usize].number;
+        let Trip { number, load, .. } = self.trips[entity as u32 as usize];
         self.push(Line {
             time,
             element,
             what,
             number,
+            load,
             seconds,
         });
     }
 
-    pub fn next_arrival(&mut self, time: SimTime, element: u32, seconds: f64) {
+    /// Something that is not about one entity.
+    pub fn say_alone(&mut self, time: SimTime, element: u32, what: What, seconds: f64) {
         self.push(Line {
             time,
             element,
-            what: What::NextArrival,
+            what,
             number: 0,
+            load: false,
             seconds,
         });
     }

@@ -252,6 +252,7 @@ function send() {
         busyShare: share(),
         blockedShare: share(),
         waitingTime: share(),
+        timed: share(),
       };
     }
     for (const id of ids.links) frame.links[id] = next();
@@ -282,6 +283,9 @@ function sendMotion() {
     rate: status === "running" ? speed : 0,
     elements: [...ids.blocks, ...ids.links],
     run: runs,
+    inUse: Object.fromEntries(
+      Array.from(run.inUse(), (used, i) => [ids.pools[i] ?? "", used]),
+    ),
     values,
   };
   reply({ type: "motion", motion }, [values.buffer]);
@@ -304,7 +308,7 @@ function search({ kinds, element, find, most }: LogQuery): LogLine[] {
       const line = {
         ...{ line: next(), time: next(), element: elements[next()] ?? "" },
         ...{ kind: logKinds[next()] ?? "enters", number: next() },
-        seconds: next(),
+        ...{ seconds: next(), load: next() === 1 },
       };
       before = line.line;
       const words = () => `${names[line.element] ?? ""} ${describe(line)}`;

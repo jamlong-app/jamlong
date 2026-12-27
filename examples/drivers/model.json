@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "name": "Drivers and trucks",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "trucks": {
+      "name": "Trucks",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 20,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "loading": {
+      "name": "Loading",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 15,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "drivers": {
+      "name": "Drivers",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 20,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "gate": {
+      "name": "Meet at the gate",
+      "settings": {
+        "kind": "match"
+      }
+    },
+    "gone": {
+      "name": "Trucks leave",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "signed": {
+      "name": "Papers signed",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "trucks",
+      "to": "loading"
+    },
+    "l2": {
+      "from": "loading",
+      "to": "gate"
+    },
+    "l3": {
+      "from": "drivers",
+      "to": "gate",
+      "entranceOrder": 1
+    },
+    "l4": {
+      "from": "gate",
+      "to": "gone"
+    },
+    "l5": {
+      "from": "gate",
+      "to": "signed",
+      "exitOrder": 1
+    }
+  }
+}

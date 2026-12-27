@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "name": "Packing with rework",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 5,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "packing": {
+      "name": "Packing",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 3,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "check": {
+      "name": "Check",
+      "settings": {
+        "kind": "select",
+        "rule": "chance",
+        "share": 15
+      }
+    },
+    "back": {
+      "name": "Not right",
+      "settings": {
+        "kind": "exit",
+        "to": "again"
+      }
+    },
+    "again": {
+      "name": "Pack again",
+      "settings": {
+        "kind": "enter"
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "packing"
+    },
+    "l2": {
+      "from": "packing",
+      "to": "check"
+    },
+    "l3": {
+      "from": "check",
+      "to": "back"
+    },
+    "l4": {
+      "from": "check",
+      "to": "shipped",
+      "exitOrder": 1
+    },
+    "l5": {
+      "from": "again",
+      "to": "packing",
+      "entranceOrder": 1
+    }
+  }
+}

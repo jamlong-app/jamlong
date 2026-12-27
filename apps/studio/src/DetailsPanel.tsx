@@ -2,7 +2,10 @@ import {
   DEFAULT_HEIGHT,
   type Doc,
   examples,
+  isShown,
   linkLength,
+  linksAt,
+  numbersOf,
   parseCount,
   parseMetres,
   parsePercent,
@@ -34,6 +37,7 @@ import {
   duplicate,
   remove,
   removeTurn,
+  renumber,
   setTyped,
 } from "./commands";
 import { smallest } from "./FloorView";
@@ -129,14 +133,16 @@ function LiveFacts({ id }: { id: string }) {
   const pool = frame.pools[id];
   const percent = (share: number) => `${Math.round(share * 100)}%`;
   const list: [string, string][] = [];
-  if (pool) {
+  if (pool && !live) {
     const settings = doc.model.blocks[id]?.settings;
     const size = settings && settingOf(settings, "size");
     list.push([f.inUse, `${pool.used}/${size}`]);
     list.push([f.average, percent(pool.share)]);
   } else if (live) {
     const kind = doc.model.blocks[id]?.settings.kind;
-    const { busyShare, blockedShare, waitingTime } = live;
+    const { busyShare, blockedShare, waitingTime, timed } = live;
+    if (pool) list.push([f.average, percent(pool.share)]);
+    if (timed !== null) list.push([f.timed, showDuration(timed)]);
     if (busyShare !== null) list.push([f.busy, percent(busyShare)]);
     if (blockedShare !== null) list.push([f.blocked, percent(blockedShare)]);
     if (kind === "source") list.push([f.created, `${live.passed}`]);
@@ -513,7 +519,7 @@ function BlockSetting({
           {...common}
           value={(value as string | null) ?? ""}
           options={[
-            ["", t.ownWorkers],
+            ["", type.empty ?? t.choose],
             ...fits.map(([key, b]): [string, string] => [key, b.name]),
           ]}
           change={(next) => change(next || null)}
@@ -804,8 +810,6 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
       }}
     />
   );
-  const isShown = ({ when }: SettingSpec) =>
-    !when || when.filled === (settingOf(settings, when.key) != null);
   const sections = [...new Set(spec.settings.map((s) => s.section))];
   const colors: Record<string, string> = {
     Incoming: "var(--in)",
@@ -848,7 +852,7 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
       {sections.map((name) => (
         <Section key={name} name={name} color={colors[name] ?? "var(--work)"}>
           {spec.settings
-            .filter((s) => s.section === name && isShown(s))
+            .filter((s) => s.section === name && isShown(s, settings))
             .map((s) => (
               <BlockSetting key={s.key} {...{ id, settings, doc }} spec={s} />
             ))}
@@ -898,6 +902,7 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
   const layout = doc.layout.connections[id] ?? {};
   const turns = layout.turns ?? [];
   const typed = link.distance?.mode === "typed";
+  const numbers = numbersOf(doc, id);
   const lay = (key: string, change: Parameters<typeof changeLinkLayout>[1]) =>
     changeLinkLayout(id, change, `${id}.${key}`);
   const change = (key: string, recipe: (it: Connection) => void) =>
@@ -957,6 +962,25 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
           }
         />
       </Section>
+      {(["exit", "entrance"] as const).map((side) => {
+        const now = numbers[side];
+        const all = linksAt(doc, side === "exit" ? link.from : link.to, side);
+        return now === null || all.length < 2 ? null : (
+          <Section key={side} name={t[side]}>
+            <ChoiceField
+              label={t.order}
+              field={`${side}Order`}
+              help={text.tips[side]}
+              value={`${all.indexOf(id) + 1}`}
+              options={all.map((_, i) => [
+                `${i + 1}`,
+                text.link[side](side === "exit" ? i + 1 : Math.min(2, i + 1)),
+              ])}
+              change={(to) => renumber(id, side, Number(to))}
+            />
+          </Section>
+        );
+      })}
       <Section name={t.turns}>
         {turns.length === 0 && <p className="mute">{t.noTurns}</p>}
         {turns.map((turn, i) => (

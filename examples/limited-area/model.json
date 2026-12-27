@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "name": "A packing area with a limit",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 5,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "inside": {
+      "name": "Area begins",
+      "settings": {
+        "kind": "zoneStart",
+        "most": 4
+      }
+    },
+    "picking": {
+      "name": "Picking",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "workers": 1,
+        "maxFinished": null
+      }
+    },
+    "packing": {
+      "name": "Packing",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "workers": 1,
+        "maxFinished": null
+      }
+    },
+    "outside": {
+      "name": "Area ends",
+      "settings": {
+        "kind": "zoneEnd",
+        "start": "inside"
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "inside"
+    },
+    "l2": {
+      "from": "inside",
+      "to": "picking"
+    },
+    "l3": {
+      "from": "picking",
+      "to": "packing"
+    },
+    "l4": {
+      "from": "packing",
+      "to": "outside"
+    },
+    "l5": {
+      "from": "outside",
+      "to": "shipped"
+    }
+  }
+}

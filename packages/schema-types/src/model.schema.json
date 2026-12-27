@@ -191,12 +191,23 @@
         "name": {
           "type": "string"
         },
+        "numberedOut": {
+          "description": "Its exits have numbers that matter.",
+          "type": "boolean"
+        },
         "search": {
           "description": "Everyday words that find it in the Objects panel.",
           "type": "array",
           "items": {
             "type": "string"
           }
+        },
+        "secondIn": {
+          "description": "What waits at its second entrance, if it tells its links apart.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "settings": {
           "type": "array",
@@ -219,6 +230,7 @@
         "footprint",
         "hasIn",
         "hasOut",
+        "numberedOut",
         "settings",
         "defaults",
         "live",
@@ -248,6 +260,13 @@
         },
         "key": {
           "type": "string"
+        },
+        "value": {
+          "description": "Then the other setting must have this value.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -264,6 +283,18 @@
           "default": {
             "mode": "drawn"
           }
+        },
+        "entranceOrder": {
+          "description": "The same for the links into an object.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "exitOrder": {
+          "description": "The exits of an object are numbered from the lowest, and by ID where it\nis the same.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
         },
         "from": {
           "type": "string"
@@ -442,7 +473,10 @@
       "type": "string",
       "enum": [
         "flow",
-        "resources"
+        "routing",
+        "grouping",
+        "resources",
+        "timing"
       ]
     },
     "Hook": {
@@ -503,13 +537,27 @@
       ]
     },
     "LiveValue": {
-      "type": "string",
-      "enum": [
-        "waiting",
-        "working",
-        "finished",
-        "passed",
-        "inUse"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "working",
+            "finished",
+            "passed",
+            "inUse"
+          ]
+        },
+        {
+          "description": "Average time that it measured.",
+          "type": "string",
+          "const": "timed"
+        },
+        {
+          "description": "How many are in its area.",
+          "type": "string",
+          "const": "inside"
+        }
       ]
     },
     "ModelDocument": {
@@ -651,6 +699,29 @@
         "stop"
       ]
     },
+    "SelectRule": {
+      "description": "How a Select picks an exit.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "shortestQueue",
+            "takeTurns",
+            "firstWithSpace"
+          ]
+        },
+        {
+          "description": "Rush orders take exit 1, all others exit 2.",
+          "type": "string",
+          "const": "rush"
+        },
+        {
+          "description": "`share` percent take exit 1. The others are divided over the rest.",
+          "type": "string",
+          "const": "chance"
+        }
+      ]
+    },
     "SettingKind": {
       "oneOf": [
         {
@@ -757,9 +828,16 @@
           ]
         },
         {
-          "description": "Another block, or empty.",
+          "description": "Another block.",
           "type": "object",
           "properties": {
+            "empty": {
+              "description": "What it means when it is empty. Absent if it has to be filled in.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "kinds": {
               "type": "array",
               "items": {
@@ -1063,6 +1141,530 @@
             "kind": {
               "type": "string",
               "const": "sink"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Sends each entity to one of its exits.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "select"
+            },
+            "maxWaiting": {
+              "description": "Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "rule": {
+              "$ref": "#/$defs/SelectRule",
+              "default": "rush"
+            },
+            "share": {
+              "description": "Percentage that takes exit 1. Only used by the rule `chance`.",
+              "type": "number",
+              "format": "double",
+              "default": 50
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Keeps entities until enough are waiting. Then all of them go.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "hold"
+            },
+            "releaseAt": {
+              "type": "integer",
+              "format": "uint32",
+              "default": 10,
+              "minimum": 0
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Opens and closes on a cycle. It is open when the run starts.",
+          "type": "object",
+          "properties": {
+            "every": {
+              "description": "From one opening to the next.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "min",
+                "value": 60
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "gate"
+            },
+            "maxWaiting": {
+              "description": "Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "open": {
+              "description": "How long it stays open each time.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "min",
+                "value": 10
+              }
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Entities go on at an Enter, without a link and without taking time.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "exit"
+            },
+            "to": {
+              "description": "The Enter where they come out.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Where entities from an Exit come out.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "enter"
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Packs entities into a load, which then moves as one.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "batch"
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            },
+            "size": {
+              "description": "Entities in one load.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 4,
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Takes loads apart. Other entities pass.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "unbatch"
+            },
+            "maxWaiting": {
+              "description": "Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Makes copies. The entity takes exit 1 and its copies exit 2.",
+          "type": "object",
+          "properties": {
+            "copies": {
+              "type": "integer",
+              "format": "uint32",
+              "default": 1,
+              "minimum": 0
+            },
+            "kind": {
+              "type": "string",
+              "const": "split"
+            },
+            "maxWaiting": {
+              "description": "Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Waits for one entity from each of two links. The one from link 1 goes on,\nand the other becomes a part of it.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "combine"
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Waits for one entity from each of two links. Then each takes its own exit.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "match"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Workers build one entity from link 1 and several from link 2 together.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "assemble"
+            },
+            "maxFinished": {
+              "description": "As in a Service.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "parts": {
+              "description": "Entities from link 2 for each one from link 1.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 1,
+              "minimum": 0
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            },
+            "time": {
+              "description": "Time to build one.",
+              "$ref": "#/$defs/ValueSource",
+              "default": {
+                "from": "exponential",
+                "mean": {
+                  "unit": "min",
+                  "value": 4
+                }
+              }
+            },
+            "workers": {
+              "description": "Each worker builds one at a time.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 1,
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Each entity from link 1 takes along those that wait from link 2.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "pickUp"
+            },
+            "most": {
+              "description": "Most that one takes along.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 5,
+              "minimum": 0
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "What an entity took along takes exit 2, and the entity itself exit 1.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "dropOff"
+            },
+            "maxWaiting": {
+              "description": "Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Entities take workers from a pool, and keep them until a Release.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "seize"
+            },
+            "maxWaiting": {
+              "description": "Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "order": {
+              "$ref": "#/$defs/QueueOrder",
+              "default": "firstCome"
+            },
+            "perOrder": {
+              "description": "Workers for each entity.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 1,
+              "minimum": 0
+            },
+            "pool": {
+              "description": "The Resource pool to take from.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Entities give back all workers that they have from a pool.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "release"
+            },
+            "pool": {
+              "description": "The Resource pool to give back to.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Starts to time each entity.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "startTimer"
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Measures the time since a Start timer.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "stopTimer"
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            },
+            "start": {
+              "description": "The Start timer to measure from.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Lets only so many entities into an area.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "zoneStart"
+            },
+            "maxWaiting": {
+              "description": "Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "most": {
+              "description": "Most entities between here and the Zone end.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 3,
+              "minimum": 0
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Where the area of a Zone start ends.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "zoneEnd"
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            },
+            "start": {
+              "description": "The Zone start that this belongs to.",
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "additionalProperties": false,

@@ -129,7 +129,7 @@ function showValue(value: unknown, spec: SettingSpec, doc: Doc): string {
   const { type } = spec;
   if (value === null || value === undefined) {
     return type.type === "reference"
-      ? text.details.ownWorkers
+      ? (type.empty ?? text.details.nobody)
       : text.details.noLimit.toLowerCase();
   }
   if (type.type === "choice") {
@@ -195,6 +195,11 @@ export function changes(was: Doc, is: Doc): string[] {
         const { line, turns } = doc.layout.connections[id] ?? {};
         return [line ?? "straight", turns ?? []];
       };
+      const order = (it: typeof link) => [
+        it.exitOrder ?? 0,
+        it.entranceOrder ?? 0,
+      ];
+      if (!same(order(old), order(link))) list.push(c.order(title));
       const travel = (it: typeof link) => [it.distance, it.speed, it.maxMoving];
       if (!same(line(was), line(is))) list.push(c.line(title));
       if (!same(travel(old), travel(link))) list.push(c.travel(title));

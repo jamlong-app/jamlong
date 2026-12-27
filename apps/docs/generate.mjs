@@ -55,7 +55,7 @@ function expects({ type, ...rest }) {
     case "choice":
       return rest.options.map(({ label }) => label).join(", ");
     case "reference":
-      return "Another object, or empty";
+      return rest.empty ? "Another object, or empty" : "Another object";
     default:
       throw new Error(`Say what a setting of type "${type}" expects`);
   }

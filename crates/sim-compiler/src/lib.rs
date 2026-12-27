@@ -2,6 +2,7 @@
 
 mod clock_time;
 pub mod geometry;
+mod steps;
 
 use clock_time::parse_clock_time;
 use geometry::Place;
@@ -98,7 +99,7 @@ impl<'a> Compiler<'a> {
         };
         let (pool_at, block_at) = (positions(&pools), positions(&blocks));
 
-        let pools = pools
+        let mut pools: Vec<_> = pools
             .iter()
             .map(|(id, block)| {
                 let Settings::ResourcePool(pool) = &block.settings else {
@@ -108,22 +109,48 @@ impl<'a> Compiler<'a> {
                 program::Pool {
                     id: (*id).clone(),
                     size: pool.size,
+                    workers: true,
                 }
             })
             .collect();
+        // An area with room for 3 is a pool of 3 places.
+        let mut pool_at = pool_at;
+        for (id, block) in &blocks {
+            if let Settings::ZoneStart(zone) = &block.settings {
+                self.at_least_one(id, "most", zone.most);
+                pool_at.insert(id.as_str(), pools.len() as u32);
+                pools.push(program::Pool {
+                    id: (*id).clone(),
+                    size: zone.most,
+                    workers: false,
+                });
+            }
+        }
         let mut compiled: Vec<_> = blocks
             .iter()
-            .map(|(id, block)| self.block(id, block, &pool_at))
+            .map(|(id, block)| self.block(id, block, &pool_at, &block_at))
             .collect();
 
         let mut links = Vec::new();
+        let (mut exits, mut entrances) = (Vec::new(), Vec::new());
         for (id, connection) in &model.connections {
-            let link = self.link(id, connection, &block_at);
-            if let Some(link) = link {
-                compiled[link.from as usize].exits.push(links.len() as u32);
+            if let Some(link) = self.link(id, connection, &block_at) {
+                exits.push((connection.exit_order, links.len()));
+                entrances.push((connection.entrance_order, links.len()));
                 links.push(link);
             }
         }
+        // Links are in the order of their IDs, and their numbers come first.
+        exits.sort_unstable();
+        for (_, i) in exits {
+            compiled[links[i].from as usize].exits.push(i as u32);
+        }
+        entrances.sort_unstable();
+        let mut entered = BTreeSet::new();
+        for (_, i) in entrances {
+            links[i].entrance = u32::from(!entered.insert(links[i].to));
+        }
+        self.jumps(&block_at, &mut compiled, &mut links);
         let program = Program {
             start,
             length,
@@ -153,7 +180,13 @@ impl<'a> Compiler<'a> {
         (start, SimTime(stop.0 + next_day - start.0))
     }
 
-    fn block(&mut self, id: &str, block: &Block, pools: &BTreeMap<&str, u32>) -> program::Block {
+    fn block(
+        &mut self,
+        id: &str,
+        block: &Block,
+        pools: &BTreeMap<&str, u32>,
+        blocks: &BTreeMap<&str, u32>,
+    ) -> program::Block {
         // Settings of a block that is off still have to be right, so that turning
         // it on again never brings a surprise.
         let (kind, route) = match &block.settings {
@@ -207,6 +240,10 @@ impl<'a> Compiler<'a> {
                     Some(pool) => {
                         self.at_least_one(id, "perOrder", s.per_order);
                         self.pool(id, pool, s.per_order, pools)
+                            .map_or(Workers::Own(1), |pool| Workers::FromPool {
+                                pool,
+                                per_entity: s.per_order,
+                            })
                     }
                 };
                 let kind = Kind::Service {
@@ -215,11 +252,13 @@ impl<'a> Compiler<'a> {
                     setup: self.quantity(id, "setup", s.setup, Dimension::Time),
                     workers,
                     max_finished: s.max_finished,
+                    parts: 0,
                 };
                 (kind, s.route)
             }
             Settings::Sink(_) => (Kind::Sink, Route::default()),
             Settings::ResourcePool(_) => unreachable!("pools are compiled on their own"),
+            _ => self.step(id, &block.settings, pools, blocks),
         };
         program::Block {
             id: id.to_owned(),
@@ -237,23 +276,18 @@ impl<'a> Compiler<'a> {
         }
     }
 
-    fn pool(&mut self, id: &str, pool: &str, need: u32, pools: &BTreeMap<&str, u32>) -> Workers {
+    fn pool(
+        &mut self,
+        id: &str,
+        pool: &str,
+        need: u32,
+        pools: &BTreeMap<&str, u32>,
+    ) -> Option<u32> {
         let at = At {
             element: id,
             setting: "pool",
         };
-        let Some(&position) = pools.get(pool) else {
-            self.error(
-                at,
-                if self.model.blocks.contains_key(pool) {
-                    "Its workers must come from a Resource pool"
-                } else {
-                    "The Resource pool that its workers come from no longer exists"
-                },
-            );
-            return Workers::Own(1);
-        };
-        let block = &self.model.blocks[pool];
+        let block = self.other(at, Some(pool), "resourcePool", "Resource pool")?;
         if block.off {
             self.error(at, format!("{} is turned off", block.name));
         }
@@ -270,10 +304,7 @@ impl<'a> Compiler<'a> {
                 format!("It needs {need} workers per order, but {name} has only {size}"),
             );
         }
-        Workers::FromPool {
-            pool: position,
-            per_entity: need,
-        }
+        pools.get(pool).copied()
     }
 
     fn link(
@@ -333,6 +364,7 @@ impl<'a> Compiler<'a> {
             length,
             travel,
             max_moving: connection.max_moving,
+            entrance: 0,
         })
     }
 
@@ -440,12 +472,16 @@ impl<'a> Compiler<'a> {
             }
         }
         for (i, block) in program.blocks.iter().enumerate() {
+            self.check_pairs(i, program);
             let document = &self.model.blocks[&block.id];
             let name = &document.name;
             if !reached.contains(&i) {
                 if !document.off {
-                    let message =
-                        format!("No orders reach {name}. Link it to the objects before it");
+                    let message = if matches!(document.settings, Settings::Enter(_)) {
+                        format!("No Exit goes to {name}")
+                    } else {
+                        format!("No orders reach {name}. Link it to the objects before it")
+                    };
                     self.diagnostics
                         .push(Diagnostic::warning(&block.id, message));
                 }

@@ -1,6 +1,7 @@
 // The document that is open, and what the studio works out from it.
 import {
   type Floor,
+  isStaffed,
   lengthOf,
   line,
   type Place,
@@ -15,6 +16,7 @@ import type {
   LayoutDocument,
   ModelDocument,
   Quantity,
+  SettingSpec,
   Settings,
 } from "@jamlong/schema-types";
 import blockSpecs from "@jamlong/schema-types/block-specs.json" with {
@@ -146,13 +148,8 @@ export function toFloorData(
         waiting: layout?.drawWaiting ?? null,
         finished: layout?.drawFinished ?? null,
       },
-      workers: count(settings.kind === "service" ? "workers" : "size"),
-      takes: null,
-      ...(settings.kind === "service" &&
-        settings.pool && {
-          workers: null,
-          takes: { pool: settings.pool, each: count("perOrder") ?? 1 },
-        }),
+      workers: count(isStaffed(settings.kind) ? "workers" : "size"),
+      ...(settings.kind === "service" && settings.pool && { workers: null }),
     };
   });
   const links = Object.keys(doc.model.connections).flatMap((id) => {
@@ -173,6 +170,48 @@ export const linkLength = (doc: Doc, id: string) => {
   const typed = doc.model.connections[id]?.distance;
   if (typed?.mode === "typed") return typed.length;
   return { value: lengthOf(lineOf(doc, id) ?? []), unit: "m" as const };
+};
+
+/** The links at one side of an object, in the order of their numbers. */
+export function linksAt(doc: Doc, block: string, side: "exit" | "entrance") {
+  const [end, order] = (
+    side === "exit" ? ["from", "exitOrder"] : ["to", "entranceOrder"]
+  ) as ["from" | "to", "exitOrder" | "entranceOrder"];
+  return Object.entries(doc.model.connections)
+    .filter(([, link]) => link[end] === block)
+    .sort(
+      ([a, x], [b, y]) =>
+        (x[order] ?? 0) - (y[order] ?? 0) || (a < b ? -1 : a > b ? 1 : 0),
+    )
+    .map(([id]) => id);
+}
+
+/** The numbers of a link at the objects that tell their links apart, from 1. */
+export function numbersOf(doc: Doc, id: string) {
+  const link = doc.model.connections[id];
+  const spec = (block = "") => {
+    const kind = doc.model.blocks[block]?.settings.kind;
+    return kind && specOf(kind);
+  };
+  const number = (block: string, side: "exit" | "entrance") =>
+    linksAt(doc, block, side).indexOf(id) + 1;
+  if (!link) return { exit: null, entrance: null };
+  const [from, to] = [spec(link.from), spec(link.to)];
+  return {
+    exit: from?.numberedOut ? number(link.from, "exit") : null,
+    // All links after the first bring the same.
+    entrance: to?.secondIn ? Math.min(2, number(link.to, "entrance")) : null,
+  };
+}
+
+/** Whether a setting applies, given the others. */
+export const isShown = ({ when }: SettingSpec, settings: Settings) => {
+  if (!when) return true;
+  const other = settingOf(settings, when.key);
+  return (
+    when.filled === (other != null) &&
+    (when.value == null || when.value === other)
+  );
 };
 
 export const titleOf = (doc: Doc, id: string): string => {

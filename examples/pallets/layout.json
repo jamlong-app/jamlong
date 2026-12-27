@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "boxes": {
+      "x": 0,
+      "y": 0
+    },
+    "pallet": {
+      "x": 12,
+      "y": 0
+    },
+    "forklift": {
+      "x": 21,
+      "y": 0
+    },
+    "unpack": {
+      "x": 36,
+      "y": 0
+    },
+    "store": {
+      "x": 46,
+      "y": 0
+    }
+  },
+  "connections": {}
+}
