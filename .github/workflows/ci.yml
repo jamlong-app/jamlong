@@ -114,9 +114,15 @@ jobs:
         run: pnpm --filter @jamlong/spike-rendering browser chrome ${{ runner.os != 'macOS' && 'smoke' || '' }}
         env:
           SOFTWARE_GPU: ${{ runner.os != 'macOS' && '1' || '' }}
+      # Without a display, even headless Firefox has no WebGL on Linux.
+      - name: Rendering in Firefox (Linux)
+        if: always() && runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" pnpm --filter @jamlong/spike-rendering browser firefox smoke
       - name: Rendering in Firefox
-        if: always() && runner.os != 'macOS'
+        if: always() && runner.os == 'Windows'
         run: pnpm --filter @jamlong/spike-rendering browser firefox smoke
+        env:
+          SOFTWARE_GPU: 1
       - name: Rendering in Safari
         if: always() && runner.os == 'macOS'
         run: pnpm --filter @jamlong/spike-rendering browser safari

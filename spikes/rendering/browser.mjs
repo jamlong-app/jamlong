@@ -45,6 +45,12 @@ const browsers = {
         prefs: {
           "dom.webgpu.enabled": true,
           "gfx.webgpu.ignore-blocklist": true,
+          ...(process.env.SOFTWARE_GPU && {
+            "webgl.force-enabled": true,
+            "webgl.forbid-software": false,
+            // Only Windows reads this one.
+            "webgl.angle.force-warp": true,
+          }),
         },
       },
     },

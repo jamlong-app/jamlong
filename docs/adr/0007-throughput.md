@@ -1,6 +1,6 @@
 # 0007: Throughput
 
-Date: 28 December 2026. Milestone: 0.5. Status: proposed, until the CI rows below are filled in.
+Date: 28 December 2026. Milestone: 0.5. Status: proposed, until macOS and Safari are measured.
 
 ## Question
 
@@ -16,17 +16,23 @@ The script computes the same formula as the native Delay, with one random draw a
 
 ## Results
 
-Release build on a desktop PC (i7-14700, Linux under WSL 2), much faster than the reference laptop. Median of five rounds in browsers; `cargo bench` for native.
+Release build. The desktop PC is an i7-14700 with Linux under WSL 2, much faster than the reference laptop. The other rows are GitHub runners, 27 December 2026. Median of five rounds in browsers; `cargo bench` for native.
 
 | Host | Native values, events/s | Script in every Delay, events/s | Time that scripts add | Longest pause |
 | :-- | --: | --: | --: | --: |
-| Native | 8.6 M | 5.1 M | 41% | |
-| Chrome 159 | 7.5 M | 3.6 M | 51% | 9 ms |
-| Firefox 162 | 7.1 M | 3.2 M | 55% | 9 ms |
+| Desktop PC, native | 8.6 M | 5.1 M | 41% | |
+| Desktop PC, Chrome 159 | 7.5 M | 3.6 M | 51% | 9 ms |
+| Desktop PC, Firefox 162 | 7.1 M | 3.2 M | 55% | 9 ms |
+| Linux runner, native | 7.9 M | 4.6 M | 41% | |
+| Linux runner, Chrome 159 | 6.4 M | 3.0 M | 53% | 8 ms |
+| Linux runner, Firefox 162 | 5.8 M | 2.7 M | 54% | 9 ms |
+| Windows runner, native | 4.7 M | 2.2 M | 53% | |
+| Windows runner, Chrome 159 | 4.0 M | 1.8 M | 54% | 11 ms |
+| Windows runner, Firefox 162 | 3.3 M | 1.5 M | 56% | 9 ms |
 
 The budgets are 1 M native, 0.5 M WASM and 100 ms. Working in slices costs under 3%.
 
-Still to come from CI: Windows, macOS and Safari. The reference laptop has not been measured.
+Still to come from CI: macOS and Safari. The reference laptop has not been measured.
 
 ## Findings
 
@@ -37,4 +43,4 @@ Still to come from CI: Windows, macOS and Safari. The reference laptop has not b
 ## Decision
 
 - Keep the loop of section 7, with slices of 8 ms.
-- Scripts take more than half of the run time in the browser, so compiling the arithmetic subset to native instructions is scheduled as milestone 4.6. It is not urgent: scripted runs are far above the budget.
+- Scripts take more than half of the run time in every browser, and natively on Windows, so compiling the arithmetic subset to native instructions is scheduled as milestone 4.6. It is not urgent: scripted runs are far above the budget.

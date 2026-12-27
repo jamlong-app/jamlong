@@ -26,6 +26,7 @@ It runs each load with `WebGPURenderer` on WebGPU, `WebGPURenderer` on WebGL 2, 
 - Moving all 300 labels is the largest cost on the main thread: 0.5 to 1.5 ms in each frame. It is needed only while the camera moves.
 - The whole floor takes about 40 draw calls.
 - Three.js 0.188 has removed `trackTimestamp`. The test waits for the GPU instead, which works in every browser.
+- Without a display, headless Firefox on Linux has no WebGL. CI runs it under `xvfb-run`.
 - `WebGPURenderer` changes to WebGL 2 without an error. The test asks which backend is in use, so a fallback never counts as WebGPU.
 
 ## Results
@@ -56,9 +57,11 @@ An earlier run of the same loads gave 1.1 to 1.4 ms for the main thread while tu
 | :-- | :-- | :-- |
 | Chrome, Linux | Yes, on software: WebGPU and WebGL 2 | Not measured |
 | Firefox, Linux | Yes, on software: WebGPU and WebGL 2 | Not measured |
-| Chrome and Firefox, Windows | Edge only | Edge only |
+| Chrome, Windows | Yes, on software: WebGPU and WebGL 2 | Edge only |
+| Firefox, Windows | Not yet: the runner offered no WebGL | Not measured |
 | Chrome and Safari, macOS | Not run yet | Not measured |
-| Tauri on Windows, macOS and Linux | Not run yet | Not measured |
+| Tauri, Linux (WebKitGTK) and Windows (WebView2) | Yes, on software: WebGL 2. The runners offered no WebGPU there | Not measured |
+| Tauri, macOS | Not run yet | Not measured |
 | The reference laptop with an integrated GPU | Not run yet | Not measured |
 
 ## Decision
