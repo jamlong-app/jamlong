@@ -113,4 +113,4 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 
 - Importing AnyLogic `.alp` files. Models contain Java, so faithful conversion is not realistic.
 - Physics-grade rigid bodies, finite elements and robot kinematics.
-- A hosted cloud service. The app stays useful with no server.
+- A hosted cloud service in this repository. The app stays useful with no server. A paid service that runs simulations in the cloud may be built separately (ADR 0006).

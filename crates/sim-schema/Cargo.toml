@@ -2,7 +2,8 @@
 name = "sim-schema"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+# The file format stays permissive, so any tool can read and write models. See docs/adr/0006-licence.md.
+license = "MIT OR Apache-2.0"
 repository.workspace = true
 publish.workspace = true
 

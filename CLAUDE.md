@@ -2,7 +2,7 @@
 
 From Thai *จำลอง*, "to simulate". Write the name as "Jamlong" in text and `jamlong` in commands, packages and URLs. Website: jamlong.app.
 
-Open-source multimethod simulation platform (discrete-event, agent-based, system dynamics, and hybrids of the three) with 2D/3D animation. One codebase ships as an offline web app, a desktop app and a CLI. Licence: MIT OR Apache-2.0.
+Open-source multimethod simulation platform (discrete-event, agent-based, system dynamics, and hybrids of the three) with 2D/3D animation. One codebase ships as an offline web app, a desktop app and a CLI. Licence: AGPL-3.0-only; the file format (`sim-schema`, `schema-types`), templates, examples and domain packs are MIT OR Apache-2.0 (ADR 0006).
 
 First target user: a logistics or manufacturing analyst who can build a warehouse model without writing code.
 
@@ -66,7 +66,7 @@ Dependencies point one way. `sim-core` uses `sim-script` and `sim-stats`, and ne
 7. **Statistics are computed in `sim-stats` only.** Web, desktop and CLI print the same numbers.
 8. **The app works offline.** Every runtime asset is bundled or self-hosted.
 9. **No cross-origin isolation.** The app runs without COOP/COEP headers, `SharedArrayBuffer` or nightly Rust. Parallelism is one engine per Web Worker, or Rayon on native.
-10. **Permissive dependencies only:** MIT, Apache-2.0, BSD, ISC, Zlib, Unicode. CI enforces this; ask before adding an exception. Agreed exceptions are in `docs/adr/0001-repository.md`.
+10. **Permissive dependencies only:** MIT, Apache-2.0, BSD, ISC, Zlib, Unicode. The app itself is AGPL-3.0, but a GPL or AGPL dependency would end the owner's option to sell other licences (ADR 0006). CI enforces this; ask before adding an exception. Agreed exceptions are in `docs/adr/0001-repository.md`.
 11. **Visual by default, script by choice.** Every feature is fully usable by drag and drop, forms and logic flows (flowcharts). Every logic slot also accepts a script, for users who prefer code. A feature that requires a script for its common case is unfinished. See `docs/UX.md`, "Building logic".
 12. **Clean-room.** Build from published simulation literature and our own design. Do not copy AnyLogic's names for branded libraries, icons, documentation text or example models.
 

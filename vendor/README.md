@@ -1,6 +1,6 @@
 # Vendored code
 
-`luau0-src` is the published crate of that name (MIT), which holds the source of Luau, with the changes in `luau0-src.patch`. They make a script behave the same on every platform and on every run:
+`luau0-src` is the published crate of that name, under the MIT licence, and so is our patch. It holds the source of Luau, with the changes in `luau0-src.patch`. They make a script behave the same on every platform and on every run:
 
 - Maths functions come from our pinned `libm` instead of each platform's C library.
 - Tables keyed by objects keep the same order, and printed objects show a number instead of a memory address.

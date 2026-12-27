@@ -1,5 +1,7 @@
 # Permissive licences only (CLAUDE.md, invariant 10). Ask before adding an exception.
 [licenses]
+# Our own unpublished crates are AGPL-3.0; the rule is for code by others.
+private = { ignore = true }
 allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0"]
 unused-allowed-license = "allow"
 
