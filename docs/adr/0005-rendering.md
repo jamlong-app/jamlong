@@ -65,7 +65,7 @@ An earlier run of the same loads gave 1.1 to 1.4 ms for the main thread while tu
 | Tauri, macOS | Yes: WebGL 2, on the virtual GPU of the runner, which offered no WebGPU | Not measured. The runner shows 18 to 60 frames per second, at 1 to 5 ms on the main thread |
 | The reference laptop with an integrated GPU | Not run yet | Not measured |
 
-**Safari on the runner.** In the first two runs, Safari lost its WebGL context during the first frame, after about 16 seconds. Tauri uses the same WebKit and drew everything a minute later. The test, like the studio, now starts again after such a loss.
+**Safari on the runner.** In every run so far, the first frame took about 16 seconds and came back empty, because Safari had lost its WebGL context. It reports that loss only a moment later. Tauri uses the same WebKit and drew everything a minute later. The test, like the studio, starts again after such a loss, and fails if it happens three times.
 
 ## Decision
 
