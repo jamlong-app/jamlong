@@ -3,3 +3,5 @@
 *.glb binary
 *.wasm binary
 *.ico binary
+vendor/luau0-src/** linguist-vendored -whitespace
+vendor/*.patch -whitespace

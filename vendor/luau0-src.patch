@@ -1,0 +1,324 @@
+diff --git a/vendor/luau0-src/jamlong/math.h b/vendor/luau0-src/jamlong/math.h
+new file mode 100644
+index 0000000..4aa7537
+--- /dev/null
++++ b/vendor/luau0-src/jamlong/math.h
+@@ -0,0 +1,86 @@
++// Found before the system's <math.h> when Luau is compiled (../src/lib.rs). C maths
++// libraries give different bits on each platform, so Luau calls the functions in
++// crates/sim-script/src/math.rs instead. This covers `math.*`,
++// the `^` operator and constants that the compiler works out in advance.
++//
++// Not listed, because IEEE 754 makes them exact: sqrt, fmod, ldexp, floor, ceil.
++
++#ifndef JAMLONG_MATH_H
++#define JAMLONG_MATH_H
++
++#ifdef _MSC_VER
++#include <../ucrt/math.h>
++#else
++#include_next <math.h>
++#endif
++
++#ifdef __cplusplus
++// Read first, so that the macros below do not reach into the C++ library.
++#include <algorithm>
++#include <cmath>
++#include <functional>
++#include <memory>
++#include <optional>
++#include <string>
++#include <unordered_map>
++#include <vector>
++
++extern "C"
++{
++    double jamlong_acos(double x);
++    double jamlong_asin(double x);
++    double jamlong_atan(double x);
++    double jamlong_atan2(double y, double x);
++    double jamlong_cos(double x);
++    double jamlong_cosh(double x);
++    double jamlong_exp(double x);
++    double jamlong_log(double x);
++    double jamlong_log10(double x);
++    double jamlong_log2(double x);
++    double jamlong_pow(double x, double y);
++    double jamlong_sin(double x);
++    double jamlong_sinh(double x);
++    double jamlong_tan(double x);
++    double jamlong_tanh(double x);
++}
++
++// For callers that write `std::log2(x)`.
++namespace std
++{
++using ::jamlong_acos;
++using ::jamlong_asin;
++using ::jamlong_atan;
++using ::jamlong_atan2;
++using ::jamlong_cos;
++using ::jamlong_cosh;
++using ::jamlong_exp;
++using ::jamlong_log;
++using ::jamlong_log10;
++using ::jamlong_log2;
++using ::jamlong_pow;
++using ::jamlong_sin;
++using ::jamlong_sinh;
++using ::jamlong_tan;
++using ::jamlong_tanh;
++}
++
++// clang-format off
++#define acos(x) jamlong_acos(x)
++#define asin(x) jamlong_asin(x)
++#define atan(x) jamlong_atan(x)
++#define atan2(y, x) jamlong_atan2(y, x)
++#define cos(x) jamlong_cos(x)
++#define cosh(x) jamlong_cosh(x)
++#define exp(x) jamlong_exp(x)
++#define log(x) jamlong_log(x)
++#define log10(x) jamlong_log10(x)
++#define log2(x) jamlong_log2(x)
++#define pow(x, y) jamlong_pow(x, y)
++#define sin(x) jamlong_sin(x)
++#define sinh(x) jamlong_sinh(x)
++#define tan(x) jamlong_tan(x)
++#define tanh(x) jamlong_tanh(x)
++// clang-format on
++#endif
++
++#endif
+diff --git a/vendor/luau0-src/luau/Ast/src/Parser.cpp b/vendor/luau0-src/luau/Ast/src/Parser.cpp
+index 9f7bde0..484e005 100644
+--- a/vendor/luau0-src/luau/Ast/src/Parser.cpp
++++ b/vendor/luau0-src/luau/Ast/src/Parser.cpp
+@@ -14,7 +14,8 @@
+ #include <stdio.h>
+ #include <string.h>
+ 
+-LUAU_FASTINTVARIABLE(LuauRecursionLimit, 1000)
++// JAMLONG: 1000 overflows the stack of a browser worker
++LUAU_FASTINTVARIABLE(LuauRecursionLimit, 100)
+ LUAU_FASTINTVARIABLE(LuauTypeLengthLimit, 1000)
+ LUAU_FASTINTVARIABLE(LuauParseErrorLimit, 100)
+ 
+diff --git a/vendor/luau0-src/luau/VM/include/lua.h b/vendor/luau0-src/luau/VM/include/lua.h
+index 5a16941..4e0ba5d 100644
+--- a/vendor/luau0-src/luau/VM/include/lua.h
++++ b/vendor/luau0-src/luau/VM/include/lua.h
+@@ -375,6 +375,7 @@ LUA_API void lua_concat(lua_State* L, int n);
+ 
+ LUA_API void lua_setpointerencodekey(lua_State* L, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
+ LUA_API uintptr_t lua_encodepointer(lua_State* L, uintptr_t p);
++LUA_API unsigned lua_objectid(lua_State* L, int idx);
+ 
+ LUA_API double lua_clock();
+ 
+diff --git a/vendor/luau0-src/luau/VM/include/luaconf.h b/vendor/luau0-src/luau/VM/include/luaconf.h
+index 6265773..1375a4f 100644
+--- a/vendor/luau0-src/luau/VM/include/luaconf.h
++++ b/vendor/luau0-src/luau/VM/include/luaconf.h
+@@ -88,7 +88,8 @@
+ 
+ // LUAI_MAXCCALLS is the maximum depth for nested C calls; this limit depends on native stack size
+ #ifndef LUAI_MAXCCALLS
+-#define LUAI_MAXCCALLS 200
++// JAMLONG: 200 overflows the 512 KB stack of a Safari worker
++#define LUAI_MAXCCALLS 50
+ #endif
+ 
+ // buffer size used for on-stack string operations; this limit depends on native stack size
+diff --git a/vendor/luau0-src/luau/VM/src/lapi.cpp b/vendor/luau0-src/luau/VM/src/lapi.cpp
+index 40d5ce0..c5ff047 100644
+--- a/vendor/luau0-src/luau/VM/src/lapi.cpp
++++ b/vendor/luau0-src/luau/VM/src/lapi.cpp
+@@ -1833,6 +1833,12 @@ void lua_setpointerencodekey(lua_State* L, uint64_t a, uint64_t b, uint64_t c, u
+     }
+ }
+ 
++unsigned lua_objectid(lua_State* L, int idx)
++{
++    const TValue* o = index2addr(L, idx);
++    return iscollectable(o) ? gcvalue(o)->gch.objectid : 0;
++}
++
+ uintptr_t lua_encodepointer(lua_State* L, uintptr_t p)
+ {
+     global_State* g = L->global;
+diff --git a/vendor/luau0-src/luau/VM/src/laux.cpp b/vendor/luau0-src/luau/VM/src/laux.cpp
+index 0839d92..69edadd 100644
+--- a/vendor/luau0-src/luau/VM/src/laux.cpp
++++ b/vendor/luau0-src/luau/VM/src/laux.cpp
+@@ -638,8 +638,7 @@ const char* luaL_tolstring(lua_State* L, int idx, size_t* len)
+         break;
+     default:
+     {
+-        const void* ptr = lua_topointer(L, idx);
+-        unsigned long long enc = lua_encodepointer(L, uintptr_t(ptr));
++        unsigned long long enc = lua_objectid(L, idx);
+         lua_pushfstring(L, "%s: 0x%016llx", luaL_typename(L, idx), enc);
+         break;
+     }
+diff --git a/vendor/luau0-src/luau/VM/src/lgc.cpp b/vendor/luau0-src/luau/VM/src/lgc.cpp
+index 50c95a9..005a5f2 100644
+--- a/vendor/luau0-src/luau/VM/src/lgc.cpp
++++ b/vendor/luau0-src/luau/VM/src/lgc.cpp
+@@ -334,11 +334,8 @@ static void reallymarkobject(global_State* g, GCObject* o)
+ 
+ static const char* gettablemode(global_State* g, LuaTable* h)
+ {
+-    const TValue* mode = gfasttm(g, h->metatable, TM_MODE);
+-
+-    if (mode && ttisstring(mode))
+-        return svalue(mode);
+-
++    // JAMLONG: weak tables act as normal ones, because the moment at which garbage is
++    // collected differs between platforms
+     return NULL;
+ }
+ 
+diff --git a/vendor/luau0-src/luau/VM/src/lgc.h b/vendor/luau0-src/luau/VM/src/lgc.h
+index 9b60859..b4c8e16 100644
+--- a/vendor/luau0-src/luau/VM/src/lgc.h
++++ b/vendor/luau0-src/luau/VM/src/lgc.h
+@@ -124,11 +124,14 @@
+             luaC_barrierback(L, obj2gco(L), &L->gclist); \
+     }
+ 
++// JAMLONG: strings get no objectid, because garbage collection decides whether a string
++// is created again or reused
+ #define luaC_init(L, o, tt_) \
+     { \
+         o->marked = luaC_white(L->global); \
+         o->tt = tt_; \
+         o->memcat = L->activememcat; \
++        o->objectid = (tt_) == LUA_TSTRING ? 0 : ++L->global->lastobjectid; \
+     }
+ 
+ LUAI_FUNC void luaC_freeall(lua_State* L);
+diff --git a/vendor/luau0-src/luau/VM/src/lmem.cpp b/vendor/luau0-src/luau/VM/src/lmem.cpp
+index c698256..d0a4354 100644
+--- a/vendor/luau0-src/luau/VM/src/lmem.cpp
++++ b/vendor/luau0-src/luau/VM/src/lmem.cpp
+@@ -123,12 +123,12 @@ static_assert(sizeof(TValue) == ABISWITCH(16, 16, 16), "size mismatch for value"
+ static_assert(sizeof(LuaNode) == ABISWITCH(32, 32, 32), "size mismatch for table entry");
+ #endif
+ 
+-static_assert(offsetof(TString, data) == ABISWITCH(24, 20, 20), "size mismatch for string header");
+-static_assert(sizeof(LuaTable) == ABISWITCH(48, 32, 32), "size mismatch for table header");
+-static_assert(offsetof(Buffer, data) == ABISWITCH(8, 8, 8), "size mismatch for buffer header");
++static_assert(offsetof(TString, data) == ABISWITCH(32, 24, 24), "size mismatch for string header");
++static_assert(sizeof(LuaTable) == ABISWITCH(56, 40, 40), "size mismatch for table header");
++static_assert(offsetof(Buffer, data) == 16, "size mismatch for buffer header");
+ 
+ // The userdata is designed to provide 16 byte alignment for 16 byte and larger userdata sizes
+-static_assert(offsetof(Udata, data) == 16, "data must be at precise offset provide proper alignment");
++static_assert(offsetof(Udata, data) == 32, "data must be at precise offset provide proper alignment");
+ 
+ const size_t kSizeClasses = LUA_SIZECLASSES;
+ 
+diff --git a/vendor/luau0-src/luau/VM/src/lobject.h b/vendor/luau0-src/luau/VM/src/lobject.h
+index f774937..496f5b2 100644
+--- a/vendor/luau0-src/luau/VM/src/lobject.h
++++ b/vendor/luau0-src/luau/VM/src/lobject.h
+@@ -15,8 +15,11 @@ typedef union GCObject GCObject;
+ ** Common Header for all collectible objects (in macro form, to be included in other objects)
+ */
+ // clang-format off
++// JAMLONG: objectid counts objects in order of creation. It replaces the address in
++// hashes and in text, because addresses differ on every run.
+ #define CommonHeader \
+-     uint8_t tt; uint8_t marked; uint8_t memcat
++     uint8_t tt; uint8_t marked; uint8_t memcat; \
++    uint32_t objectid
+ // clang-format on
+ 
+ /*
+@@ -308,7 +311,7 @@ typedef struct Udata
+ 
+     // userdata is allocated right after the header
+     // while the alignment is only 8 here, for sizes starting at 16 bytes, 16 byte alignment is provided
+-    alignas(8) char data[1];
++    alignas(16) char data[1];
+ } Udata;
+ 
+ typedef struct LuauBuffer
+diff --git a/vendor/luau0-src/luau/VM/src/lstate.cpp b/vendor/luau0-src/luau/VM/src/lstate.cpp
+index 03558f4..edc7ea4 100644
+--- a/vendor/luau0-src/luau/VM/src/lstate.cpp
++++ b/vendor/luau0-src/luau/VM/src/lstate.cpp
+@@ -223,6 +223,7 @@ lua_State* lua_newstate(lua_Alloc allocator, void* ud)
+     g->gcstepmul = LUAI_GCSTEPMUL;
+     g->gcstepsize = LUAI_GCSTEPSIZE << 10;
+ 
++    g->lastobjectid = 0;
+     g->cb = lua_Callbacks();
+     g->ecb = lua_ExecutionCallbacks();
+     g->gcstats = GCStats();
+diff --git a/vendor/luau0-src/luau/VM/src/lstate.h b/vendor/luau0-src/luau/VM/src/lstate.h
+index 940449f..ae566c6 100644
+--- a/vendor/luau0-src/luau/VM/src/lstate.h
++++ b/vendor/luau0-src/luau/VM/src/lstate.h
+@@ -252,6 +252,7 @@ typedef struct global_State
+     int registryfree; // next free slot in registry
+ 
+     struct lua_jmpbuf* errorjmp; // jump buffer data for longjmp-style error handling
++    uint32_t lastobjectid;
+ 
+     uint64_t rngstate; // PCG random number generator state
+     uint64_t ptrenckey[4]; // pointer encoding key for display (remove when unreferenced)
+diff --git a/vendor/luau0-src/luau/VM/src/ltable.cpp b/vendor/luau0-src/luau/VM/src/ltable.cpp
+index 10d8430..3c34cad 100644
+--- a/vendor/luau0-src/luau/VM/src/ltable.cpp
++++ b/vendor/luau0-src/luau/VM/src/ltable.cpp
+@@ -81,6 +81,11 @@ static LuaNode* hashpointer(const LuaTable* t, const void* p)
+     return hashpow2(t, h);
+ }
+ 
++static LuaNode* hashobject(const LuaTable* t, const GCObject* o)
++{
++    return hashpointer(t, (const void*)uintptr_t(o->gch.objectid));
++}
++
+ static LuaNode* hashnum(const LuaTable* t, double n)
+ {
+     static_assert(sizeof(double) == sizeof(unsigned int) * 2, "expected a 8-byte double");
+@@ -189,7 +194,7 @@ static LuaNode* mainposition(const LuaTable* t, const TValue* key)
+     case LUA_TLIGHTUSERDATA:
+         return hashpointer(t, pvalue(key));
+     default:
+-        return hashpointer(t, gcvalue(key));
++        return hashobject(t, gcvalue(key));
+     }
+ }
+ 
+@@ -232,7 +237,7 @@ LUAU_FORCEINLINE LuaNode* mainpositiontagged<LUA_TSTRING>(const LuaTable* t, TSt
+ template<>
+ LUAU_FORCEINLINE LuaNode* mainpositiontagged<LUA_TGCO>(const LuaTable* t, GCObject* key)
+ {
+-    return hashpointer(t, key);
++    return hashobject(t, key);
+ }
+ 
+ // For static raw equality dispatch on a known tag
+diff --git a/vendor/luau0-src/src/lib.rs b/vendor/luau0-src/src/lib.rs
+index 92c578c..a411001 100644
+--- a/vendor/luau0-src/src/lib.rs
++++ b/vendor/luau0-src/src/lib.rs
+@@ -171,6 +171,14 @@ impl Build {
+             config.flag_if_supported("-fno-math-errno");
+         }
+ 
++        // JAMLONG: our math.h comes before the system's. See the comment inside it.
++        let jamlong_include_dir = source_base_dir.join("jamlong");
++        println!("cargo:rerun-if-changed={}", source_base_dir.display());
++        config.include(&jamlong_include_dir);
++        // JAMLONG: stops ARM compilers from fusing a multiply and an add, which changes
++        // the result.
++        config.flag_if_supported("-ffp-contract=off");
++
+         config.include(&common_include_dir);
+ 
+         // Build `Ast` library

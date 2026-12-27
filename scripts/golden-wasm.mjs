@@ -1,15 +1,18 @@
-// WASM half of `pnpm test:golden`. The native half is crates/sim-wasm/tests/golden.rs.
-import assert from "node:assert/strict";
+// WASM half of `pnpm test:golden`. Takes the same arguments as the native half,
+// crates/sim-core/examples/determinism.rs.
 import { readFileSync } from "node:fs";
 import {
+  determinismHashes,
+  determinismWindow,
   initSync,
-  selfCheckHash,
 } from "../apps/studio/src/generated/wasm/sim_wasm.js";
 
-const read = (path) => readFileSync(new URL(path, import.meta.url));
+const wasm = "../apps/studio/src/generated/wasm/sim_wasm_bg.wasm";
+initSync({ module: readFileSync(new URL(wasm, import.meta.url)) });
 
-initSync({
-  module: read("../apps/studio/src/generated/wasm/sim_wasm_bg.wasm"),
-});
-const golden = read("../crates/sim-core/goldens/self_check.txt");
-assert.equal(selfCheckHash(), golden.toString().trim());
+const [first, second] = process.argv.slice(2);
+process.stdout.write(
+  first === "--window"
+    ? determinismWindow(Number(second))
+    : determinismHashes(Number(first)),
+);

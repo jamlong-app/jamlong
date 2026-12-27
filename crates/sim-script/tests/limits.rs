@@ -117,7 +117,7 @@ fn deep_nesting_is_a_normal_error() {
 
 #[test]
 fn nested_calls_stop_at_the_same_depth_everywhere() {
-    // Set by LUAU_CXXFLAGS in .cargo/config.toml.
+    // Set in vendor/luau0-src.patch.
     let source = "local depth = 0
         local function f() depth += 1 pcall(f) end f()
         return depth";

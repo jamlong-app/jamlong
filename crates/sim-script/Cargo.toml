@@ -13,6 +13,7 @@ workspace = true
 bench = false
 
 [dependencies]
+libm.workspace = true
 mlua.workspace = true
 
 [dev-dependencies]

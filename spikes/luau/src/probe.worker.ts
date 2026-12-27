@@ -3,10 +3,11 @@ import {
   oldBrowserMessage,
 } from "../../../apps/studio/src/browser-support";
 import init, {
+  determinismHashes,
   ScriptProbe,
   scriptChecks,
-  selfCheckHash,
 } from "../../../apps/studio/src/generated/wasm/sim_wasm.js";
+import golden from "../../../crates/sim-core/goldens/determinism.txt?raw";
 
 export interface Report {
   passed: boolean;
@@ -36,7 +37,15 @@ async function main() {
   const { memory } = await init();
   const loading = performance.now() - started;
   report.lines.push(`     load: ${loading.toFixed(0)} ms`);
-  report.lines.push(`     self-check hash: ${selfCheckHash()}`);
+
+  started = performance.now();
+  const hashes = determinismHashes(MILLION);
+  const seconds = (performance.now() - started) / 1000;
+  check(
+    "a million events match the golden hashes",
+    hashes !== "" && golden.startsWith(hashes),
+    `${hashes.trim().split("\n").at(-1)}, ${seconds.toFixed(1)} s`,
+  );
 
   const failures = scriptChecks();
   check("errors and limits, engine keeps running", failures === "", failures);
