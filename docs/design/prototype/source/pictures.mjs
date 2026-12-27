@@ -1,4 +1,4 @@
-// Remakes the pictures in docs/design. Run: node pictures.mjs
+// Remakes the pictures in docs/design. Run: node pictures.mjs [part of a file name]
 process.chdir(import.meta.dirname);
 import {createRequire} from 'module';import fs from 'fs';const {chromium}=createRequire(new URL('../../../../apps/studio/package.json', import.meta.url))('@playwright/test');const O='../..';
 const mini=`window.__run=(src,js,props)=>{window.DCLogic=class{constructor(p){this.props=p||{}}setState(u,f){const n=typeof u=='function'?u(this.state):u;if(n)this.state={...this.state,...n};clearTimeout(this._t);this._t=setTimeout(()=>{draw();this.componentDidUpdate&&this.componentDidUpdate();f&&f()},0)}};
@@ -8,9 +8,12 @@ const go=(n,s,to)=>{if(n.nodeType===3){to.append(document.createTextNode(String(
 const draw=()=>{refs.length=0;const f=document.createDocumentFragment(),v=c.renderVals();[...doc.childNodes].forEach(n=>go(n,v,f));document.body.replaceChildren(f);refs.forEach(([r,e])=>{typeof r=='function'?r(e):r&&(r.current=e)})};draw();c.componentDidMount&&c.componentDidMount()}`;
 
 const b=await chromium.launch();const open=async(f,w,h)=>{const t=fs.readFileSync('../'+f+'.dc.html','utf8'),src=t.split('<x-dc>')[1].split('</x-dc>')[0],js=t.split(/data-dc-script[^\n]*>\n/)[1].split('</script>')[0];const p=await b.newPage({viewport:{width:w,height:h},reducedMotion:'reduce'});await p.setContent('<!doctype html><head>'+src.split('<helmet>')[1].split('</helmet>')[0]+'</head><body></body>');await p.addScriptTag({content:mini});await p.evaluate(([s,j])=>window.__run(s,j,{}),[src,js]);await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(1200);return p};
-const save=async(p,n,o={})=>{await p.waitForTimeout(500);await p.screenshot({path:O+'/'+n,type:'jpeg',quality:82,...o})};
+const only=process.argv[2]||'';
+const save=async(p,n,o={})=>{if(!n.includes(only))return;await p.waitForTimeout(500);await p.screenshot({path:O+'/'+n,type:'jpeg',quality:82,...o})};
 let p=await open('Main',1568,747);await p.evaluate(()=>{const l=app.state.doc.links[2].id;app.setMany(l,{turns:[{x:'31',y:'-1.5'}]});app.setState({sel:l,tab:'output',speedText:''})});await p.waitForTimeout(400);await p.evaluate(()=>app.fit());await save(p,'workspace-3d.jpg');
 p=await open('Main',1568,747);await p.evaluate(()=>{app.setState({tab:'runs'});app.fit({flat:true})});await save(p,'workspace-plan.jpg');
 p=await open('Main',1568,747);await p.evaluate(()=>app.openLogic('o2'));await p.waitForTimeout(300);await p.evaluate(()=>app.validate());await save(p,'logic-editor.jpg');
 p=await open('Library',1440,900);await save(p,'default-models.jpg',{fullPage:true});
-p=await open('Parts',1440,900);const h=await p.evaluate(()=>Math.ceil(document.querySelector('.fr').getBoundingClientRect().bottom)+20);await save(p,'component-map.jpg',{fullPage:true,clip:{x:0,y:0,width:1440,height:h}});await b.close();
+p=await open('Parts',1440,900);const h=await p.evaluate(()=>Math.ceil(document.querySelector('.fr').getBoundingClientRect().bottom)+20);await save(p,'component-map.jpg',{fullPage:true,clip:{x:0,y:0,width:1440,height:h}});
+for(const c of ['light','dark']){p=await open('Main',1568,747);await p.evaluate(d=>app.setState({dark:d}),c==='dark');await save(p,'workspace-'+c+'.jpg')}
+await b.close();

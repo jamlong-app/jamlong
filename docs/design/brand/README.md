@@ -16,6 +16,7 @@ This page holds the rules needed to use the files. The full guideline also cover
 | On yellow | `name-on-yellow.svg` |
 | One-colour print, other dark colours | `name-black.svg`, `name-white.svg` |
 | Opening the app, and while something loads | `mark-moving-*.svg`: one 3.6 second loop. Shows the still logo when the system asks for less motion |
+| Top of the project's README | `readme/banner-light.svg`, `readme/banner-dark.svg`: orders ride along the painted J, and stand still when the system asks for less motion. The small tiles beside them are the app's default models |
 | The J without its tile | `mark-on-*.svg`, `mark-black.svg`, `mark-white.svg`, chosen like the name |
 
 - The dot is yellow, except on yellow, where it is white. The icon is always yellow.
@@ -32,13 +33,14 @@ The shapes are our own drawing and use no font, so no font licence applies to th
 | Folder | Holds |
 | :-- | :-- |
 | `guideline/` | The boards of the "Jamlong brand" design: logo, guideline, and templates for share images, slides, a banner and a lesson cover. They run only in Claude's design viewer |
-| `source/` | The scripts that draw everything: `shapes.mjs` (the J and the letters), `motion.mjs` (the moving dot), `boards.mjs` (writes `guideline/`) and `files.mjs` (writes the logo files) |
+| `source/` | The scripts that draw everything: `shapes.mjs` (the J and the letters), `motion.mjs` (the moving dot), `boards.mjs` (writes `guideline/`), `files.mjs` (writes the logo files) and `readme.mjs` (writes `readme/`) |
 
-Do not edit the logo files or the boards by hand. Change the scripts, then run both:
+Do not edit the logo files or the boards by hand. Change the scripts, then run them:
 
 ```text
 node docs/design/brand/source/boards.mjs
 node docs/design/brand/source/files.mjs
+node docs/design/brand/source/readme.mjs
 ```
 
 ## Still open

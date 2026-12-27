@@ -8,6 +8,8 @@ Every part of the screen has a name, a purpose and a list of states in [COMPONEN
 | :-- | :-- |
 | ![Workspace in 3D](workspace-3d.jpg) | ![Workspace in plan view](workspace-plan.jpg) |
 
+`workspace-light.jpg` and `workspace-dark.jpg` are the main picture of the project's README.
+
 ![Logic pop-up, after Validate](logic-editor.jpg)
 
 ![Default model of every object, in 3D and plan](default-models.jpg)
