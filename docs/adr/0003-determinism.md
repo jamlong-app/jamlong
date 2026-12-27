@@ -1,6 +1,6 @@
 # 0003: Determinism
 
-Date: 27 December 2026. Milestone: 0.3. Status: proposed, until CI has run on Windows and macOS.
+Date: 27 December 2026. Milestone: 0.3. Status: accepted.
 
 ## Question
 
@@ -34,5 +34,5 @@ Keep a patched copy of Luau in `vendor/` (3 MB), because the second and third fi
 | System | 10 million events |
 | :-- | :-- |
 | Linux x86-64, native and WASM | Same hash |
-| Windows x86-64, native and WASM | Not run yet |
-| macOS ARM, native and WASM | Not run yet |
+| Windows x86-64, native and WASM | Same hash |
+| macOS ARM, native and WASM | Same hash |

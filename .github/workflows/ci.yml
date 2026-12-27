@@ -85,3 +85,34 @@ jobs:
       - name: Luau in Tauri
         if: always() && runner.os != 'Linux'
         run: pnpm --filter @jamlong/spike-luau tauri
+
+      # Milestone 0.4: the renderer in the same hosts (spikes/rendering). Linux
+      # and Windows runners have no GPU, so there it only shows that it draws.
+      - name: Build the rendering test page
+        if: always()
+        run: pnpm --filter @jamlong/spike-rendering build
+      - name: Rendering in Chrome
+        if: always()
+        run: pnpm --filter @jamlong/spike-rendering browser chrome ${{ runner.os != 'macOS' && 'smoke' || '' }}
+        env:
+          SOFTWARE_GPU: ${{ runner.os != 'macOS' && '1' || '' }}
+      - name: Rendering in Firefox
+        if: always() && runner.os != 'macOS'
+        run: pnpm --filter @jamlong/spike-rendering browser firefox smoke
+      - name: Rendering in Safari
+        if: always() && runner.os == 'macOS'
+        run: pnpm --filter @jamlong/spike-rendering browser safari
+      - name: Rendering in Tauri (Linux)
+        if: always() && runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" pnpm --filter @jamlong/spike-rendering tauri
+        env:
+          SPIKE_QUERY: smoke
+          # The same dependencies as the Luau app, so build them once.
+          CARGO_TARGET_DIR: ${{ github.workspace }}/spikes/luau/src-tauri/target
+      - name: Rendering in Tauri
+        if: always() && runner.os != 'Linux'
+        run: pnpm --filter @jamlong/spike-rendering tauri
+        env:
+          SPIKE_QUERY: ${{ runner.os == 'Windows' && 'smoke' || '' }}
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --enable-unsafe-webgpu --enable-unsafe-swiftshader --ignore-gpu-blocklist
+          CARGO_TARGET_DIR: ${{ github.workspace }}/spikes/luau/src-tauri/target

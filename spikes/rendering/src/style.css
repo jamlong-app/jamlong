@@ -1,0 +1,30 @@
+body {
+  margin: 0;
+  background: #fff;
+  font: 13px system-ui;
+}
+#stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+#stage canvas {
+  position: absolute;
+  inset: 0;
+}
+.labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.label {
+  position: absolute;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #fffd;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  will-change: transform;
+}

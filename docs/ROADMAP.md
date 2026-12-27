@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 0.3.** Update this line when a milestone closes.
+**Current milestone: 0.4.** Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -49,12 +49,20 @@ Throwaway code is fine here; the findings are the output. Record each result in 
   - [x] Script maths and `math.random` go through our library and streams
   - [x] Patched Luau (`vendor/`): table order, addresses and weak tables
   - [x] 10 million events, native and WASM, with a report of the first difference
-  - [ ] CI passes on Linux, Windows and macOS
-  - [ ] Results recorded in `docs/adr/0003-determinism.md`
+  - [x] CI passes on Linux, Windows and macOS
+  - [x] Results recorded in `docs/adr/0003-determinism.md`
 
 **0.4 Rendering.** 10,000 entities moving along paths from synthetic motion segments, in one orthographic and one perspective view. The floor in `UX.md` depends on this renderer, so the scene also has 300 default tiles with links and HTML labels.
 - Done when: budgets in `ARCHITECTURE.md` section 10 are measured in Chrome, Firefox, Safari, and Tauri on Windows, macOS and Linux, with WebGPU and with WebGL 2.
 - If WebGPURenderer misses on the fallback: use `WebGLRenderer` for v1 and hide it behind the renderer package.
+- Tasks:
+  - [x] Motion segments, paths and the test scene in Plan and 3D (`spikes/rendering`)
+  - [x] Three renderers side by side: WebGPU, its WebGL 2 fallback, `WebGLRenderer`
+  - [x] Frame times, main-thread time and a check of the picture
+  - [x] Chrome and Firefox runner; address to open by hand on a real machine
+  - [ ] CI passes on Linux, Windows and macOS, with every browser and Tauri
+  - [ ] Budgets measured on real GPUs: the reference laptop, a Mac, Tauri on each system
+  - [ ] Renderer chosen, and results recorded in `docs/adr/0005-rendering.md`
 
 **0.5 Throughput.** Source, Queue, Delay and Sink with 10,000 entities inside, in a worker, once with native values and once with a Luau script in every Delay.
 - Done when: events per second are recorded for WASM and native, and pause answers within 100 ms.
