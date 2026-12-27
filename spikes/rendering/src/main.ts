@@ -196,7 +196,11 @@ async function run() {
     } catch (error) {
       // WebGPU may be missing. WebGL 2 may not.
       print(`-- ${titles[kind]}: not available: ${error}`);
-      if (kind !== "webgpu") passed = false;
+      // Right after a loss, a browser may refuse new graphics for a while.
+      if (kind !== "webgpu") {
+        if (await startAgain(kind)) return new Promise<never>(() => {});
+        passed = false;
+      }
       continue;
     }
     print(`-- ${titles[kind]} on ${candidate.device}`);
@@ -208,6 +212,8 @@ async function run() {
     } catch (error) {
       const detail =
         error instanceof Error ? `${error.message}\n${error.stack}` : error;
+      // Safari gives back empty pictures first, and tells of the loss later.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
       if (candidate.isLost()) {
         print(`${detail}`);
         // The new page goes on from here, and sends the report.
