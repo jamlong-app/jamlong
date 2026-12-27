@@ -116,6 +116,19 @@ fn deep_nesting_is_a_normal_error() {
 }
 
 #[test]
+fn nested_calls_stop_at_the_same_depth_everywhere() {
+    // Set by LUAU_CXXFLAGS in .cargo/config.toml.
+    let source = "local depth = 0
+        local function f() depth += 1 pcall(f) end f()
+        return depth";
+    assert_eq!(run(&host(), source), Ok(Value::Number(49.0)));
+    fails_then_recovers(
+        "local function f() table.sort({2, 1}, function(a, b) f() return a < b end) end f()",
+        ErrorKind::Runtime,
+    );
+}
+
+#[test]
 fn unsafe_globals_are_gone() {
     let host = host();
     for name in [

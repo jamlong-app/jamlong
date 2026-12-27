@@ -46,7 +46,7 @@ const ALLOWED_GLOBALS: &[&str] = &[
 
 /// Deepest nesting of brackets and blocks in a script. Luau's own limit of 1,000
 /// overflows the stack of a browser worker, which would stop the whole engine.
-const MAX_NESTING: i32 = 150;
+const MAX_NESTING: i32 = 100;
 
 unsafe extern "C" {
     /// Luau's `FInt::LuauRecursionLimit`, whose first field is the value. It has

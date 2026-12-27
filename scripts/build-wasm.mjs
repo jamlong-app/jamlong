@@ -30,7 +30,7 @@ const env = {
   CXXSTDLIB_wasm32_unknown_unknown: "c++",
   CFLAGS_wasm32_unknown_unknown: "--target=wasm32-wasip1",
   LUAU_CXXFLAGS:
-    "--target=wasm32-wasip1 -fexceptions -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false",
+    "-DLUAI_MAXCCALLS=50 --target=wasm32-wasip1 -fexceptions -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false",
   // The encoded form allows spaces in the path to this folder.
   CARGO_ENCODED_RUSTFLAGS: [
     `-Lnative=${join(lib, "eh")}`,

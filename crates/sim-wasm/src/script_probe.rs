@@ -27,7 +27,7 @@ fn new_host() -> Result<ScriptHost, ScriptError> {
 #[must_use]
 pub fn script_checks() -> String {
     let nested = format!("return {}1{}", "(".repeat(100_000), ")".repeat(100_000));
-    let checks: [(&str, Result<Value, ErrorKind>); 15] = [
+    let checks: [(&str, Result<Value, ErrorKind>); 17] = [
         ("return 6 * 7", Ok(Value::Number(42.0))),
         ("return label(3)", Ok(Value::Text("item 3".to_owned()))),
         ("return (pcall(error, 'x'))", Ok(Value::Bool(false))),
@@ -47,6 +47,15 @@ pub fn script_checks() -> String {
         ),
         (
             "local t = setmetatable({}, {__index = function(t, k) return t[k] end}) return t.x",
+            Err(ErrorKind::Runtime),
+        ),
+        (
+            "local function f() table.sort({2, 1}, function(a, b) f() return a < b end) end f()",
+            Err(ErrorKind::Runtime),
+        ),
+        (
+            "local t t = setmetatable({}, {__tostring = function() return tostring(t) end})
+            return tostring(t)",
             Err(ErrorKind::Runtime),
         ),
         ("while true do end", Err(ErrorKind::TimeLimit)),
