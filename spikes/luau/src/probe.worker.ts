@@ -1,13 +1,13 @@
+import golden from "../../../crates/sim-core/goldens/determinism.txt?raw";
 import {
   canRunEngine,
   oldBrowserMessage,
-} from "../../../apps/studio/src/browser-support";
+} from "../../../packages/engine-host/src/browser-support";
 import init, {
   determinismHashes,
   ScriptChecks,
   ScriptProbe,
-} from "../../../apps/studio/src/generated/wasm/sim_wasm.js";
-import golden from "../../../crates/sim-core/goldens/determinism.txt?raw";
+} from "../../../packages/engine-host/src/generated/wasm/sim_wasm.js";
 
 export interface Report {
   passed: boolean;

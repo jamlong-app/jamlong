@@ -1,0 +1,38 @@
+---
+title: Waiting and load
+description: Why a line grows so fast when workers are almost fully busy.
+sidebar:
+  order: 2
+---
+
+import Live from "../../../components/Live.astro";
+import Number from "../../../components/Number.astro";
+
+**Load** is the share of their time that workers are needed. An order every 5 minutes that takes 4 minutes gives a load of 80%.
+
+At a low load, a worker who falls behind soon catches up. Near 100%, there is no spare time to catch up, so every bit of bad luck stays in the line. That is why waiting grows slowly at first, and then very fast.
+
+<Live
+  example="single-server-busy"
+  description="One packer at a load that you choose."
+  controls={[
+    { block: "orders", setting: "every", label: "One order every", min: 4, max: 10, step: 0.1, unit: "min" },
+  ]}
+/>
+
+The averages of 30 simulated days with one packer:
+
+| An order every | Load | Average time to finish |
+| :-- | :-- | :-- |
+| 5 min | 80% | <Number example="single-server" of="timeInSystem" /> |
+| 4.2 min | 95% | <Number example="single-server-busy" of="timeInSystem" /> |
+| 4.2 min, and nothing varies | 95% | <Number example="single-server-even" of="timeInSystem" /> |
+| 4.2 min, with two packers | 48% | <Number example="single-server-two" of="timeInSystem" /> |
+
+The third row is the surprise. At the same high load, nobody waits when nothing varies. It takes both to make a long line: a high load, and variation.
+
+## In a formula
+
+For one worker, with arrivals and work that vary as **Often short** does, theory gives the average time in a system that runs forever: the time of the work, divided by 1 minus the load. With 4 minutes of work that is 20 minutes at 80%, and 84 minutes at 95%.
+
+The numbers in the table are lower, because each day starts with an empty table and ends after eight hours. At 95%, a line needs far longer than a day to reach its full length. Ask which of the two you want to know: a normal day, or a place that never closes.

@@ -92,6 +92,17 @@ impl<T> EventQueue<T> {
         None
     }
 
+    /// Time of the next event. Drops cancelled entries on the way.
+    pub fn next_time(&mut self) -> Option<SimTime> {
+        while let Some(Reverse(entry)) = self.heap.peek() {
+            if self.slots[entry.slot as usize].generation == entry.generation {
+                return Some(entry.time);
+            }
+            self.heap.pop();
+        }
+        None
+    }
+
     /// Events still to happen.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -200,6 +211,7 @@ mod tests {
                     }
                 }
                 prop_assert_eq!(queue.len(), list.len());
+                prop_assert_eq!(queue.next_time(), list.iter().min().map(|e| SimTime(e.0)));
             }
         }
     }

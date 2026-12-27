@@ -1,26 +1,150 @@
-import { useEffect, useState } from "react";
-import type { EngineReply } from "./engine.worker";
+import { useEffect, useRef } from "react";
+import { itemActions, keysOf, menus, runActions } from "./actions";
+import { BottomPanel } from "./BottomPanel";
+import { move, openDoc, paste, readClipboard } from "./commands";
+import { DetailsPanel } from "./DetailsPanel";
+import { FloorView } from "./FloorView";
+import { loadAutosave, startAutosave } from "./files";
+import { LessonPanel } from "./LessonPanel";
+import { Logo } from "./Logo";
+import { openAddress } from "./lesson";
+import { ContextMenu, MenuBar } from "./MenuBar";
+import { ObjectsPanel, OutlinePanel } from "./ObjectsPanel";
+import { connect } from "./run";
+import { get, set, useStudio } from "./store";
+import { text } from "./strings";
+import { StatusBar, TimelineBar } from "./TimelineBar";
+
+const arrowKeys: Record<string, [number, number]> = {
+  ArrowLeft: [-0.5, 0],
+  ArrowRight: [0.5, 0],
+  ArrowUp: [0, -0.5],
+  ArrowDown: [0, 0.5],
+};
+
+function onKeyDown(event: KeyboardEvent) {
+  const { selected, popup } = get();
+  const target = event.target as Element;
+  const typing = target.matches(
+    "input:not([type=range], [type=checkbox]), textarea, select",
+  );
+  const keys = keysOf(event);
+  if (event.key === "Escape") {
+    if (typing) (target as HTMLElement).blur();
+    set({ popup: null, linking: null, notice: "" });
+    return;
+  }
+  // In a field, only undo and redo are ours, so both always mean the model.
+  if (typing && !["Ctrl+Z", "Ctrl+Y"].includes(keys)) return;
+  if (popup?.type === "about" || target.closest("[role=menu], [role=menubar]"))
+    return;
+  const step = arrowKeys[event.key];
+  if (step && selected && !target.matches("[type=range]")) {
+    event.preventDefault();
+    return move(selected, ...step, `arrows.${selected}`);
+  }
+  if (keys === "Space") {
+    if (target.closest("button, input")) return;
+    event.preventDefault();
+    const { run, pause } = runActions();
+    const action = pause.disabled ? run : pause;
+    if (!action.disabled) action.run();
+    return;
+  }
+  const all = [...itemActions(selected), ...Object.values(menus()).flat()];
+  const action = all.find((it) => it.keys === keys);
+  // The browser reports a paste by itself, with what is on the clipboard.
+  if (!action || keys === "Ctrl+V") return;
+  event.preventDefault();
+  if (!action.disabled) action.run();
+}
+
+function onPaste(event: ClipboardEvent) {
+  if ((event.target as Element).matches("input, textarea")) return;
+  readClipboard(event.clipboardData?.getData("text") ?? "");
+  paste();
+}
 
 export function App() {
-  const [status, setStatus] = useState("Loading the engine…");
-
+  const { dark } = useStudio((s) => s.preferences);
+  const name = useStudio((s) => s.doc.model.name);
   useEffect(() => {
-    const worker = new Worker(new URL("./engine.worker.ts", import.meta.url), {
-      type: "module",
-    });
-    worker.onmessage = ({ data }: MessageEvent<EngineReply>) =>
-      setStatus(
-        data.ok ? `Engine ready (self-check ${data.hash})` : data.error,
-      );
-    worker.onerror = (event) =>
-      setStatus(`The engine failed to load: ${event.message}`);
-    return () => worker.terminate();
+    const saved = loadAutosave();
+    if (saved) openDoc(saved);
+    const stops = [connect(), startAutosave()];
+    openAddress();
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("paste", onPaste);
+      for (const stop of stops) stop();
+    };
   }, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  }, [dark]);
 
   return (
-    <main>
-      <h1>Jamlong</h1>
-      <p role="status">{status}</p>
-    </main>
+    <div className="app">
+      <header className="header">
+        <Logo height={22} />
+        <span className="mute">{name}</span>
+      </header>
+      <MenuBar />
+      <div className="workspace">
+        <ObjectsPanel />
+        <OutlinePanel />
+        <LessonPanel />
+        <div className="centre">
+          <FloorView />
+          <BottomPanel />
+        </div>
+        <DetailsPanel />
+      </div>
+      <TimelineBar />
+      <StatusBar />
+      <ContextMenu />
+      <AboutWindow />
+    </div>
+  );
+}
+
+function AboutWindow() {
+  const open = useStudio((s) => s.popup?.type === "about");
+  const engineHash = useStudio((s) => s.engineHash);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+  }, [open]);
+  if (!open) return null;
+  const t = text.about;
+  const close = () => set({ popup: null });
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes a dialog by itself.
+    <dialog
+      ref={dialog}
+      className="popup"
+      aria-label={text.commands.about}
+      onClose={close}
+      onClick={(event) => event.target === dialog.current && close()}
+    >
+      <div className="about">
+        <Logo height={44} />
+        <p>{t.origin}</p>
+        <p>{t.licence}</p>
+        <p className="mute">{t.engine(engineHash)}</p>
+        <p>
+          <a href="https://jamlong.app">jamlong.app</a>,{" "}
+          <a href="https://github.com/jamlong-app/jamlong">{t.source}</a>,{" "}
+          <a href="./licences.txt" target="_blank" rel="noreferrer">
+            {t.libraries}
+          </a>
+        </p>
+        <button type="button" className="button main" onClick={close}>
+          {t.close}
+        </button>
+      </div>
+    </dialog>
   );
 }

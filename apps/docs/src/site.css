@@ -1,0 +1,12 @@
+/* The colours of the brand guideline, on Starlight's own names. */
+:root {
+  --sl-color-accent-low: #3d3109;
+  --sl-color-accent: #f2b90f;
+  --sl-color-accent-high: #ffe08a;
+  --sl-font: system-ui, "Segoe UI", sans-serif;
+}
+:root[data-theme="light"] {
+  --sl-color-accent-low: #fbe9b0;
+  --sl-color-accent: #7a5c00;
+  --sl-color-accent-high: #4a3800;
+}

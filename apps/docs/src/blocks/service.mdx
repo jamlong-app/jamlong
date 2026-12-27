@@ -1,0 +1,18 @@
+## When to use it
+
+Use a Service wherever someone or something works on one order at a time: a packing table, a machine, a counter. **Workers** says how many can work at once.
+
+It has three parts. Orders wait on the left, are worked on in the middle, and stand on the right until they can leave. If the right side is full, the worker keeps the order and is **blocked**: the light turns red.
+
+<Live
+  example="single-server-busy"
+  description="Orders arrive a little slower than one packer can pack them."
+  controls={[
+    { block: "packing", setting: "workers", label: "Workers", min: 1, max: 4 },
+    { block: "packing", setting: "time", label: "Time each", min: 1, max: 8, step: 0.5, unit: "min" },
+  ]}
+/>
+
+With one worker, an order takes <Number example="single-server-busy" of="timeInSystem" /> on average here, over 30 days. With two, it takes <Number example="single-server-two" of="timeInSystem" />.
+
+Workers who also help elsewhere belong in a [Resource pool](../resourcepool/).

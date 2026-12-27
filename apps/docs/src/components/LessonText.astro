@@ -1,0 +1,67 @@
+---
+// The web version of a lesson: the same data as in the studio.
+import { lessons } from "@jamlong/learn";
+import { studio } from "../examples";
+
+interface Props {
+  id: string;
+}
+const lesson = lessons.find((it) => it.id === Astro.props.id);
+if (!lesson) throw new Error(`There is no lesson "${Astro.props.id}"`);
+const { goal, minutes, steps, learned, id } = lesson;
+---
+
+<p>{goal} It takes about {minutes} minutes.</p>
+<p>
+  <a class="lesson-start" href={`${studio}?lesson=${id}`}>
+    Take this lesson in the studio
+  </a>
+</p>
+<p>
+  The studio shows each step beside your model, checks it, and helps when you
+  are stuck. This page is for reading along.
+</p>
+{
+  steps.map((step, i) => (
+    <>
+      <h2 id={`step-${i + 1}`}>
+        {i + 1}. {step.title}
+      </h2>
+      {step.say.map((line) => (
+        <p>{line}</p>
+      ))}
+      {step.question && (
+        <>
+          <p>
+            <strong>{step.question.ask}</strong>
+          </p>
+          {step.question.options.map(({ text, why }) => (
+            <details>
+              <summary>{text}</summary>
+              <p>{why}</p>
+            </details>
+          ))}
+        </>
+      )}
+      {step.why?.map((line) => (
+        <p>{line}</p>
+      ))}
+    </>
+  ))
+}
+<h2 id="learned">What you learned</h2>
+<ul>
+  {learned.map((line) => <li>{line}</li>)}
+</ul>
+
+<style>
+  .lesson-start {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    background: #f2b90f;
+    color: #1d1f1b;
+    font-weight: 600;
+    text-decoration: none;
+  }
+</style>

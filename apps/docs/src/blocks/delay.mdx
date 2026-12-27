@@ -1,0 +1,15 @@
+## When to use it
+
+Use a Delay when time passes but nobody is needed: paint dries, a shipment crosses the sea, dough rises. If a worker is needed, use a [Service](../service/).
+
+**At once** limits how many fit. A drying rack with 10 places is a Delay with 10 at once.
+
+In this model, orders dry after they are packed.
+
+<Live
+  example="packing"
+  description="Orders wait on a shelf, a crew packs them two people at a time, they dry, and they leave from the dock."
+  controls={[
+    { block: "drying", setting: "atOnce", label: "Places to dry", min: 1, max: 10 },
+  ]}
+/>

@@ -1,0 +1,470 @@
+//! Turns documents into a [`Program`], or explains per element what is wrong.
+
+mod clock_time;
+pub mod geometry;
+
+use clock_time::parse_clock_time;
+use geometry::Place;
+use sim_core::program::{self, Kind, Program, Sampler, Waiting, Workers};
+use sim_core::time::SimTime;
+use sim_schema::diagnostics::{Diagnostic, Severity};
+use sim_schema::layout::LayoutDocument;
+use sim_schema::load::{load_layout, load_model};
+use sim_schema::model::{
+    Block, Connection, Distance, ModelDocument, QueueOrder, Route, Settings, ValueSource,
+};
+use sim_schema::spec::{BlockSpec, spec_of};
+use sim_schema::units::{Dimension, Quantity};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Without errors there is a program, possibly with warnings.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Compiled {
+    pub program: Option<Program>,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// Compiles the text of `model.json` and `layout.json`.
+#[must_use]
+pub fn compile_text(model: &str, layout: &str) -> Compiled {
+    match (load_model(model), load_layout(layout)) {
+        (Ok(model), Ok(layout)) => compile(&model, &layout),
+        (model, layout) => Compiled {
+            program: None,
+            diagnostics: [model.err(), layout.err()]
+                .into_iter()
+                .flatten()
+                .flatten()
+                .collect(),
+        },
+    }
+}
+
+#[must_use]
+pub fn compile(model: &ModelDocument, layout: &LayoutDocument) -> Compiled {
+    let mut compiler = Compiler {
+        model,
+        layout,
+        specs: model
+            .blocks
+            .iter()
+            .map(|(id, block)| (id.as_str(), spec_of(&block.settings)))
+            .collect(),
+        diagnostics: Vec::new(),
+    };
+    let program = compiler.program();
+    let failed = compiler
+        .diagnostics
+        .iter()
+        .any(|d| d.severity == Severity::Error);
+    Compiled {
+        program: (!failed).then_some(program),
+        diagnostics: compiler.diagnostics,
+    }
+}
+
+struct Compiler<'a> {
+    model: &'a ModelDocument,
+    layout: &'a LayoutDocument,
+    specs: BTreeMap<&'a str, BlockSpec>,
+    diagnostics: Vec<Diagnostic>,
+}
+
+/// The setting that a value belongs to, for messages.
+#[derive(Clone, Copy)]
+struct At<'a> {
+    element: &'a str,
+    setting: &'a str,
+}
+
+impl<'a> Compiler<'a> {
+    fn error(&mut self, at: At, message: impl Into<String>) {
+        let problem = Diagnostic::error(Some(at.element), Some(at.setting), message.into());
+        self.diagnostics.push(problem);
+    }
+
+    fn program(&mut self) -> Program {
+        let model = self.model;
+        let (start, length) = self.period();
+
+        // Pools serve blocks; every other block is a stop on the way of an entity.
+        let (pools, blocks): (Vec<_>, Vec<_>) = model
+            .blocks
+            .iter()
+            .partition(|(_, b)| matches!(b.settings, Settings::ResourcePool(_)));
+        let positions = |list: &[(&'a String, &'a Block)]| -> BTreeMap<&'a str, u32> {
+            let ids = list.iter().map(|(id, _)| id.as_str());
+            ids.zip(0..).collect()
+        };
+        let (pool_at, block_at) = (positions(&pools), positions(&blocks));
+
+        let pools = pools
+            .iter()
+            .map(|(id, block)| {
+                let Settings::ResourcePool(pool) = &block.settings else {
+                    unreachable!("selected above")
+                };
+                self.at_least_one(id, "size", pool.size);
+                program::Pool {
+                    id: (*id).clone(),
+                    size: pool.size,
+                }
+            })
+            .collect();
+        let mut compiled: Vec<_> = blocks
+            .iter()
+            .map(|(id, block)| self.block(id, block, &pool_at))
+            .collect();
+
+        let mut links = Vec::new();
+        for (id, connection) in &model.connections {
+            let link = self.link(id, connection, &block_at);
+            if let Some(link) = link {
+                compiled[link.from as usize].exits.push(links.len() as u32);
+                links.push(link);
+            }
+        }
+        let program = Program {
+            start,
+            length,
+            blocks: compiled,
+            links,
+            pools,
+        };
+        self.check_flow(&program);
+        program
+    }
+
+    fn period(&mut self) -> (SimTime, SimTime) {
+        const DAY: u64 = 24 * 3600 * 1_000_000_000;
+        let mut read = |setting: &str, text: &str| {
+            parse_clock_time(text).unwrap_or_else(|| {
+                self.diagnostics.push(Diagnostic::error(
+                    None,
+                    Some(setting),
+                    format!("\"{text}\" is not a time of day. Write it like 08:00 or 16:30:15"),
+                ));
+                SimTime(0)
+            })
+        };
+        let start = read("start", &self.model.run.start);
+        let stop = read("stop", &self.model.run.stop);
+        let next_day = if stop > start { 0 } else { DAY };
+        (start, SimTime(stop.0 + next_day - start.0))
+    }
+
+    fn block(&mut self, id: &str, block: &Block, pools: &BTreeMap<&str, u32>) -> program::Block {
+        // Settings of a block that is off still have to be right, so that turning
+        // it on again never brings a surprise.
+        let (kind, route) = match &block.settings {
+            Settings::Source(s) => {
+                self.at_least_one(id, "atATime", s.at_a_time);
+                if let Some(count) = s.stop_after {
+                    self.at_least_one(id, "stopAfter", count);
+                }
+                if !(0.0..=100.0).contains(&s.rush_share) {
+                    let at = At {
+                        element: id,
+                        setting: "rushShare",
+                    };
+                    self.error(at, "A share is a percentage from 0 to 100");
+                }
+                let every = self.sampler(id, "every", &s.every);
+                if every == Sampler::Constant(0.0) {
+                    let at = At {
+                        element: id,
+                        setting: "every",
+                    };
+                    self.error(at, "Time between arrivals must be more than 0");
+                }
+                let source = program::Source {
+                    every,
+                    at_a_time: s.at_a_time,
+                    rush_share: s.rush_share / 100.0,
+                    start_after: self.quantity(id, "startAfter", s.start_after, Dimension::Time),
+                    stop_after: s.stop_after,
+                };
+                (Kind::Source(source), s.route)
+            }
+            Settings::Queue(q) => (Kind::Queue(waiting(q.max_waiting, q.order)), q.route),
+            Settings::Delay(d) => {
+                if let Some(count) = d.at_once {
+                    self.at_least_one(id, "atOnce", count);
+                }
+                let kind = Kind::Delay {
+                    waiting: waiting(d.max_waiting, d.order),
+                    time: self.sampler(id, "time", &d.time),
+                    at_once: d.at_once,
+                };
+                (kind, d.route)
+            }
+            Settings::Service(s) => {
+                let workers = match &s.pool {
+                    None => {
+                        self.at_least_one(id, "workers", s.workers);
+                        Workers::Own(s.workers)
+                    }
+                    Some(pool) => {
+                        self.at_least_one(id, "perOrder", s.per_order);
+                        self.pool(id, pool, s.per_order, pools)
+                    }
+                };
+                let kind = Kind::Service {
+                    waiting: waiting(s.max_waiting, s.order),
+                    time: self.sampler(id, "time", &s.time),
+                    setup: self.quantity(id, "setup", s.setup, Dimension::Time),
+                    workers,
+                    max_finished: s.max_finished,
+                };
+                (kind, s.route)
+            }
+            Settings::Sink(_) => (Kind::Sink, Route::default()),
+            Settings::ResourcePool(_) => unreachable!("pools are compiled on their own"),
+        };
+        program::Block {
+            id: id.to_owned(),
+            kind: if block.off && !matches!(kind, Kind::Sink) {
+                Kind::PassThrough
+            } else {
+                kind
+            },
+            exits: Vec::new(),
+            route: match route {
+                Route::ShortestQueue => program::Route::ShortestQueue,
+                Route::TakeTurns => program::Route::TakeTurns,
+                Route::FirstWithSpace => program::Route::FirstWithSpace,
+            },
+        }
+    }
+
+    fn pool(&mut self, id: &str, pool: &str, need: u32, pools: &BTreeMap<&str, u32>) -> Workers {
+        let at = At {
+            element: id,
+            setting: "pool",
+        };
+        let Some(&position) = pools.get(pool) else {
+            self.error(
+                at,
+                if self.model.blocks.contains_key(pool) {
+                    "Its workers must come from a Resource pool"
+                } else {
+                    "The Resource pool that its workers come from no longer exists"
+                },
+            );
+            return Workers::Own(1);
+        };
+        let block = &self.model.blocks[pool];
+        if block.off {
+            self.error(at, format!("{} is turned off", block.name));
+        }
+        if let Settings::ResourcePool(found) = &block.settings
+            && need > found.size
+        {
+            let at = At {
+                setting: "perOrder",
+                ..at
+            };
+            let (size, name) = (found.size, &block.name);
+            self.error(
+                at,
+                format!("It needs {need} workers per order, but {name} has only {size}"),
+            );
+        }
+        Workers::FromPool {
+            pool: position,
+            per_entity: need,
+        }
+    }
+
+    fn link(
+        &mut self,
+        id: &'a str,
+        connection: &Connection,
+        blocks: &BTreeMap<&str, u32>,
+    ) -> Option<program::Link> {
+        let mut end = |setting: &str, block: &str, leaves: bool| {
+            let at = At {
+                element: id,
+                setting,
+            };
+            let Some(spec) = self.specs.get(block) else {
+                self.error(at, "The object at this end of the link no longer exists");
+                return None;
+            };
+            let (name, allowed) = (spec.name, if leaves { spec.has_out } else { spec.has_in });
+            if !allowed {
+                let direction = if leaves { "start at" } else { "end at" };
+                self.error(at, format!("A link cannot {direction} a {name}"));
+                return None;
+            }
+            blocks.get(block).copied()
+        };
+        let from = end("from", &connection.from, true);
+        let to = end("to", &connection.to, false);
+
+        let length = match connection.distance {
+            Distance::Typed { length } => self.quantity(id, "distance", length, Dimension::Length),
+            Distance::Drawn => self.measure(id, connection),
+        };
+        let speed = self.quantity(id, "speed", connection.speed, Dimension::Speed);
+        if speed <= 0.0 {
+            let at = At {
+                element: id,
+                setting: "speed",
+            };
+            self.error(at, "Speed must be more than 0");
+            return None;
+        }
+        if let Some(count) = connection.max_moving {
+            self.at_least_one(id, "maxMoving", count);
+        }
+        let Some(travel) = SimTime::from_seconds(length / speed) else {
+            let at = At {
+                element: id,
+                setting: "distance",
+            };
+            self.error(at, "This distance takes too long to travel");
+            return None;
+        };
+        Some(program::Link {
+            id: id.to_owned(),
+            from: from?,
+            to: to?,
+            length,
+            travel,
+            max_moving: connection.max_moving,
+        })
+    }
+
+    fn measure(&mut self, id: &str, connection: &Connection) -> f64 {
+        let place = |block: &str| {
+            let layout = self.layout.blocks.get(block)?;
+            Some(Place::new(layout, self.specs.get(block)?.footprint))
+        };
+        let (Some(from), Some(to)) = (place(&connection.from), place(&connection.to)) else {
+            // A missing block is reported already.
+            if [&connection.from, &connection.to]
+                .iter()
+                .all(|b| self.specs.contains_key(b.as_str()))
+            {
+                let at = At {
+                    element: id,
+                    setting: "distance",
+                };
+                self.error(
+                    at,
+                    "Its length cannot be measured, because an object at one end has no place on the floor",
+                );
+            }
+            return 0.0;
+        };
+        let drawing = self.layout.connections.get(id).cloned();
+        geometry::length(&geometry::line(from, to, &drawing.unwrap_or_default()))
+    }
+
+    fn sampler(&mut self, element: &str, setting: &str, source: &ValueSource) -> Sampler {
+        let at = At { element, setting };
+        let parameters = &self.model.parameters;
+        let mut time = |quantity| self.quantity(element, setting, quantity, Dimension::Time);
+        match source {
+            ValueSource::Constant { value } => Sampler::Constant(time(*value)),
+            ValueSource::Exponential { mean } => {
+                let mean = time(*mean);
+                if mean == 0.0 {
+                    self.error(at, "An average must be more than 0");
+                }
+                Sampler::Exponential { mean }
+            }
+            ValueSource::Uniform { min, max } => {
+                let (min, max) = (time(*min), time(*max));
+                if min > max {
+                    self.error(at, "The shortest time is longer than the longest");
+                }
+                Sampler::Uniform { min, max }
+            }
+            ValueSource::Triangular { min, mode, max } => {
+                let (min, mode, max) = (time(*min), time(*mode), time(*max));
+                if min > mode || mode > max {
+                    self.error(at, "The most likely time must lie between the other two");
+                }
+                Sampler::Triangular { min, mode, max }
+            }
+            ValueSource::Parameter { id } => match parameters.get(id) {
+                Some(parameter) => Sampler::Constant(time(parameter.value)),
+                None => {
+                    self.error(at, "The parameter that it uses no longer exists");
+                    Sampler::Constant(0.0)
+                }
+            },
+        }
+    }
+
+    /// Converts to seconds, metres or metres per second. Never negative.
+    fn quantity(&mut self, element: &str, setting: &str, q: Quantity, wanted: Dimension) -> f64 {
+        let at = At { element, setting };
+        if q.unit.dimension() != wanted {
+            self.error(at, format!("This needs {}", wanted.description()));
+            return 0.0;
+        }
+        let value = q.in_base_units();
+        // JSON has no infinity, but a large number of days can still overflow.
+        if !(0.0..1e10).contains(&value) {
+            self.error(at, "This must be 0 or more, and not extremely large");
+            return 0.0;
+        }
+        value
+    }
+
+    fn at_least_one(&mut self, element: &str, setting: &str, count: u32) {
+        if count == 0 {
+            self.error(At { element, setting }, "This must be at least 1");
+        }
+    }
+
+    /// Every entity needs a way in and a way out.
+    fn check_flow(&mut self, program: &Program) {
+        let sources = |b: &program::Block| matches!(b.kind, Kind::Source(_));
+        if !program.blocks.iter().any(sources) {
+            let message = "Nothing arrives in this model. Add a Source";
+            self.diagnostics
+                .push(Diagnostic::error(None, None, message.to_owned()));
+        }
+        let mut reached: BTreeSet<usize> = BTreeSet::new();
+        let mut next: Vec<usize> = (0..program.blocks.len())
+            .filter(|&i| sources(&program.blocks[i]))
+            .collect();
+        while let Some(block) = next.pop() {
+            if reached.insert(block) {
+                let exits = &program.blocks[block].exits;
+                next.extend(exits.iter().map(|&l| program.links[l as usize].to as usize));
+            }
+        }
+        for (i, block) in program.blocks.iter().enumerate() {
+            let document = &self.model.blocks[&block.id];
+            let name = &document.name;
+            if !reached.contains(&i) {
+                if !document.off {
+                    let message =
+                        format!("No orders reach {name}. Link it to the objects before it");
+                    self.diagnostics
+                        .push(Diagnostic::warning(&block.id, message));
+                }
+            } else if block.exits.is_empty() && self.specs[block.id.as_str()].has_out {
+                let message = format!("Orders cannot leave {name}. Link it to the next object");
+                self.diagnostics
+                    .push(Diagnostic::error(Some(&block.id), None, message));
+            }
+        }
+    }
+}
+
+fn waiting(limit: Option<u32>, order: QueueOrder) -> Waiting {
+    Waiting {
+        limit,
+        order: match order {
+            QueueOrder::FirstCome => program::Order::FirstCome,
+            QueueOrder::NewestFirst => program::Order::NewestFirst,
+            QueueOrder::RushFirst => program::Order::RushFirst,
+        },
+    }
+}

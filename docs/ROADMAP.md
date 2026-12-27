@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 0.3.** Update this line when a milestone closes.
+**Current milestone: 1.6.** 0.4, 0.5 and 1.5 are finished but stay open for measurements on real machines. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -49,16 +49,31 @@ Throwaway code is fine here; the findings are the output. Record each result in 
   - [x] Script maths and `math.random` go through our library and streams
   - [x] Patched Luau (`vendor/`): table order, addresses and weak tables
   - [x] 10 million events, native and WASM, with a report of the first difference
-  - [ ] CI passes on Linux, Windows and macOS
-  - [ ] Results recorded in `docs/adr/0003-determinism.md`
+  - [x] CI passes on Linux, Windows and macOS
+  - [x] Results recorded in `docs/adr/0003-determinism.md`
 
 **0.4 Rendering.** 10,000 entities moving along paths from synthetic motion segments, in one orthographic and one perspective view. The floor in `UX.md` depends on this renderer, so the scene also has 300 default tiles with links and HTML labels.
 - Done when: budgets in `ARCHITECTURE.md` section 10 are measured in Chrome, Firefox, Safari, and Tauri on Windows, macOS and Linux, with WebGPU and with WebGL 2.
 - If WebGPURenderer misses on the fallback: use `WebGLRenderer` for v1 and hide it behind the renderer package.
+- Tasks:
+  - [x] Motion segments, paths and the test scene in Plan and 3D (`spikes/rendering`)
+  - [x] Three renderers side by side: WebGPU, its WebGL 2 fallback, `WebGLRenderer`
+  - [x] Frame times, main-thread time and a check of the picture
+  - [x] Chrome and Firefox runner; address to open by hand on a real machine
+  - [ ] CI passes on Linux, Windows and macOS, with every browser and Tauri
+  - [ ] Budgets measured on real GPUs: the reference laptop, a Mac, Tauri on each system
+  - [ ] Renderer chosen, and results recorded in `docs/adr/0005-rendering.md`
 
 **0.5 Throughput.** Source, Queue, Delay and Sink with 10,000 entities inside, in a worker, once with native values and once with a Luau script in every Delay.
 - Done when: events per second are recorded for WASM and native, and pause answers within 100 ms.
 - If scripts still exceed half the run time in the scripted case: schedule native compilation of the arithmetic subset (`ARCHITECTURE.md`, end of section 6) for Phase 4.
+- Tasks:
+  - [x] Model with blocks that refuse and wake, checked against theory (`sim_core::throughput`)
+  - [x] Same trace with native values and with a script, native and WASM
+  - [x] Worker page with run and pause (`spikes/throughput`), measured in Chrome and Firefox
+  - [x] Native benchmark in `pnpm bench`
+  - [x] Scripts exceed half the run time in the browser: milestone 4.6 added
+  - [ ] CI passes on Linux, Windows and macOS, and its numbers are in `docs/adr/0007-throughput.md`
 
 ## Phase 1: One queue, end to end
 
@@ -68,20 +83,57 @@ The UI is designed in Claude Design before it is built (`design/README.md`, "Cha
 
 **1.1 Schema and compiler.** Document types for Source, Queue, Delay, Service, ResourcePool, Sink; units; `ValueSource`; diagnostics; migrations; type generation. `BlockSpec` as described in `ARCHITECTURE.md` section 3, for these six blocks. Connections with drawn or typed distance, nodes and turning points. Start and stop time of the run.
 - Done when: a hand-written `model.json` compiles, ten broken variants each give an error naming the right element, and moving a block, a node or a turning point changes the compiled link length.
+- Tasks:
+  - [x] Documents: units, `ValueSource`, six blocks, connections, layout, run period (`sim-schema`)
+  - [x] `BlockSpec` for the six blocks, tested against the document types
+  - [x] Loading with migrations; every problem names its element
+  - [x] `sim-compiler`: checks, link lengths, flat program for the engine
+  - [x] Generated TypeScript types and `block-specs.json`
+- Not in the format yet, although the prototype shows them: "by chance" routes and "highest priority" order (2.1), and tables, schedules, logic and scripts as a value (from 2.1).
 
 **1.2 Engine.** Offer/accept protocol, incoming and outgoing capacity, travel time on connections, state times, resource requests, distributions, `sim-stats` basics.
 - Done when: M/M/1 and M/M/3 match theory inside a 95% interval over 30 replications, and conservation holds on 1,000 random models.
+- Tasks:
+  - [x] `sim-stats`: levels over time, observations, confidence intervals
+  - [x] Samplers: uniform and triangular beside exponential
+  - [x] Blocks, links with travel time, shared pools (`sim_core::engine`)
+  - [x] Hand-worked traces, M/M/1 and M/M/3, 1,000 random models checked after every event
 
 **1.3 CLI.** `jamlong run model.json --replications 30 --seed 42 --json`.
 - Done when: the CLI and a WASM test print identical KPIs.
+- Tasks:
+  - [x] `sim-experiments`: replications and their summary with confidence intervals
+  - [x] `jamlong run`, on all processor cores, as a table or JSON
+  - [x] `pnpm test:golden` compares the CLI, WASM and the stored results of every example
 
 **1.4 Studio.** The workspace in `UX.md`, in Plan view: floor with default tiles and links, movable nodes and turning points, Objects and Details panels generated from `BlockSpec`, collapsible panels, menu bar, right-click menu and shortcuts, quick add, resizing, the three line types, undo/redo, autosave, problem strip, outline, run controls (run, pause, stop, fast-forward, step), start and stop time, status bar, logo. Parts are named as in `docs/design/COMPONENTS.md`. All colours, sizes and type from one token file.
 - Done when: a Playwright test builds M/M/1 from an empty floor, runs it, undoes every step and redoes them, and every row for 1.4 in `STUDIO_FEATURES.md` is ticked.
+- Tasks:
+  - [x] `sim-wasm`: a run that the studio controls, with live counts
+  - [x] `packages/engine-host`: the engine in a worker; an edit during a run replays the same period
+  - [x] `packages/renderer`: one scene for Plan and 3D; its links have the length that the compiler measures (shared fixture)
+  - [x] Document store with undo, autosave, `.jamlong` files, copy and paste between windows
+  - [x] Floor, Objects, Details, menus, keys, outline, run controls, status bar, About
+  - [x] Speed, timeline and jumping to a time came early from 1.5, because a run is of little use without them
+  - [x] Browser tests: build M/M/1, run it, undo and redo every step
 
 **1.5 Live view.** Moving orders, workers, zones and status lights; the 3D camera with default tiles; live charts; the Output tab; timeline; clock to the millisecond with jump to a typed time; the Runs tab with scenario names and replay; speed control; offline PWA. Licence texts of every library in the build, generated and shown from the About window, with a link to the source code.
 - Done when: the single-server template runs with the network off in Plan and 3D, the UI budget holds, and every row for 1.5 in `STUDIO_FEATURES.md` is ticked.
+  - [x] Orders, workers, rings and lights move; places in a zone are marked when it has a limit
+  - [x] Results with a chart, Output with filters and search, Runs with scenarios, comparison and replay
+  - [x] Works with the network off, and lists the licences of everything it contains
+  - [ ] The UI budget on a laptop with an integrated GPU; the numbers so far are in ADR 0005
 
 **1.6 Interactive documentation.** `packages/learn` with `<LiveModel>`, `<Predict>` and the lesson runner; the website; generated block reference; lessons 1 and 2; deployment to GitHub Pages.
+- Tasks:
+  - [x] Lessons as data, with checks that look at the model and its results
+  - [x] Lesson panel in the studio, resumable, with hints and "Do it for me"
+  - [x] An automated run finishes lessons 1 and 2
+  - [x] `<LiveModel>` and `<Predict>`, with a picture and text without scripts
+  - [x] Website with quick start, guides, concepts, examples and generated reference
+  - [x] `pnpm docs:check`: object pages, examples, links, basic accessibility
+  - [x] Publishing workflow, switched off until the owner turns on GitHub Pages
+  - [ ] Three people who have never used the app finish lesson 1
 - Done when: an automated run completes both lessons, `pnpm docs:check` passes, and three people who have never used the app finish lesson 1 without help.
 
 **Release 0.1 alpha.** Public demo with two templates and the docs website.
@@ -120,6 +172,7 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 **4.3** Populations, messages, networks, space, neighbour queries.
 **4.4** System dynamics: stock-and-flow editor, solver, table functions.
 **4.5** Hybrid links: agents as entities, events that change stocks, thresholds that raise events.
+**4.6** Native compilation of the arithmetic subset of scripts, sharing the instruction list of logic flows (`docs/adr/0007-throughput.md`).
 - Phase done when: the epidemic, stock-and-flow and hybrid supply-chain templates pass the checks in `ARCHITECTURE.md` section 13, and 10,000 agents meet the budget.
 
 ## Phase 5: Version 1.0
@@ -148,6 +201,6 @@ Community packs, Python bindings, reinforcement-learning environment, databases 
 | Lawyer's review of the licence choice and of `CLA.md` (ADR 0006) | First outside contribution or paid service | No outside code is merged |
 | MPL-2.0 packages inside Tauri, not on the allowed list (`CLAUDE.md`, invariant 10) | 5.1 | Accept them for the desktop app; MPL covers changes to its own files only |
 | UI languages beyond English | 0.5 beta | English only, strings ready for translation |
-| Changing a setting during a run, and dragging the timeline back: replay the day from the start with the same seed, or apply changes from this moment | 1.5 | Replay, as in the prototype. If a replay takes over a second, the change waits for the next run and the app says so |
+| Changing a setting during a run, and dragging the timeline back: replay the day from the start with the same seed, or apply changes from this moment | 1.5 | Replay, as in the prototype. A replay that takes long shows that it is catching up, and can be interrupted |
 | Interface font: Barlow uses the SIL Open Font License, which is not on the allowed list (`CLAUDE.md`, invariant 10) | 1.4 | The system font |
 | First real model to rebuild as the reference case | Phase 3 | A generic pick-and-pack warehouse |

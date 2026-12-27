@@ -1,0 +1,15 @@
+## When to use it
+
+A [Service](../service/) and a [Delay](../delay/) have a waiting line of their own. Use a Queue when the waiting place matters by itself: a shelf with 20 places, a yard for trucks, or one line in front of several tables.
+
+When a Queue with a limit is full, it takes nothing in. Whatever is before it stops too, so a full shelf shows up as blocked workers upstream.
+
+In this model, the shelf is the first object after the orders.
+
+<Live
+  example="packing"
+  description="Orders wait on a shelf, a crew packs them two people at a time, they dry, and they leave from the dock."
+  controls={[
+    { block: "orders", setting: "every", label: "One order every", min: 3, max: 10, step: 0.5, unit: "min" },
+  ]}
+/>

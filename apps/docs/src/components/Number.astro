@@ -1,0 +1,15 @@
+---
+// A computed number in the text, so it can never differ from the model.
+import { type Measure, measure } from "../examples";
+
+interface Props {
+  example: string;
+  of: Measure;
+  digits?: number;
+}
+const { example: name, of, digits = 0 } = Astro.props;
+const { mean, unit } = measure(name, of);
+const text = mean.toFixed(digits) + (unit === "%" ? "%" : ` ${unit}`);
+---
+
+{text}

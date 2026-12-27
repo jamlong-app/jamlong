@@ -1,0 +1,15 @@
+## When to use it
+
+Use a Resource pool when the same people, forklifts or tools serve several places. Set **From** of each [Service](../service/) to the pool. An order then waits until enough of them are free.
+
+If the workers never leave their table, set **Workers** of the Service instead. That is simpler, and gives the same result.
+
+Here, every order needs two people from the crew.
+
+<Live
+  example="packing"
+  description="A crew serves the packing table. Each order takes two of them."
+  controls={[
+    { block: "crew", setting: "size", label: "People in the crew", min: 2, max: 8 },
+  ]}
+/>

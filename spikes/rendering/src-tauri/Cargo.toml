@@ -1,0 +1,15 @@
+[package]
+name = "spike-rendering"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+# Its own workspace, so Tauri's dependencies stay out of the main one.
+[workspace]
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = { version = "2.13", features = ["custom-protocol"] }

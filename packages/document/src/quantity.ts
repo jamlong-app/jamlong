@@ -1,0 +1,103 @@
+// Values with units, as people type them: 90 s, 1.5 min, 2.5 m, 10%.
+import type { Dimension, Quantity, Unit } from "@jamlong/schema-types";
+
+const units: Record<Dimension, Partial<Record<string, Unit>>> = {
+  time: {
+    ...{
+      ms: "ms",
+      s: "s",
+      sec: "s",
+      min: "min",
+      h: "h",
+      hour: "h",
+      hours: "h",
+    },
+    ...{ d: "d", day: "d", days: "d" },
+  },
+  length: { cm: "cm", m: "m", km: "km", ft: "ft" },
+  speed: { "m/s": "m/s", "km/h": "km/h" },
+};
+
+export const examples: Record<Dimension, string> = {
+  time: "90 s, 5 min or 1.5 h",
+  length: "2.5 m",
+  speed: "1.2 m/s",
+};
+
+export const standardUnits: Record<Dimension, Unit> = {
+  time: "min",
+  length: "m",
+  speed: "m/s",
+};
+
+const NUMBER = /^(\d+(?:[.,]\d+)?|[.,]\d+)\s*(.*)$/;
+
+export function parseQuantity(
+  text: string,
+  dimension: Dimension,
+): Quantity | null {
+  const [, number = "", name = ""] = NUMBER.exec(text.trim()) ?? [];
+  const unit = units[dimension][name.trim().toLowerCase()];
+  return unit ? { value: Number(number.replace(",", ".")), unit } : null;
+}
+
+export const showQuantity = (q: Quantity) => `${round(q.value)} ${q.unit}`;
+
+/** A place or size on the floor. Without a unit it is in metres. */
+export function parseMetres(text: string): number | null {
+  const clean = text.trim().replace(",", ".");
+  const value = /^-?(\d+\.?\d*|\.\d+)\s*m?$/.test(clean)
+    ? Number.parseFloat(clean)
+    : NaN;
+  return Number.isNaN(value) || Math.abs(value) > 1e5 ? null : value;
+}
+
+export function parseCount(text: string, min: number): number | null {
+  const clean = text.trim();
+  const value = /^\d{1,9}$/.test(clean) ? Number(clean) : NaN;
+  return value >= min ? value : null;
+}
+
+export function parsePercent(text: string): number | null {
+  const [, number = ""] = /^(\d+(?:[.,]\d+)?)\s*%?$/.exec(text.trim()) ?? [];
+  const value = Number(number.replace(",", "."));
+  return number && value <= 100 ? value : null;
+}
+
+/** Hides noise such as 0.30000000000000004. */
+export const round = (value: number) => Number(value.toPrecision(9));
+
+const pad = (value: number, size = 2) => String(value).padStart(size, "0");
+
+/** Seconds after midnight from hh:mm, hh:mm:ss or hh:mm:ss.mmm. */
+export function parseClock(text: string): number | null {
+  const parts = /^(\d{1,2}):([0-5]\d)(?::([0-5]\d)(?:\.(\d{1,3}))?)?$/.exec(
+    text.trim(),
+  );
+  if (!parts) return null;
+  const [, h, min, s = "0", ms = "0"] = parts;
+  const seconds = Number(h) * 3600 + Number(min) * 60 + Number(`${s}.${ms}`);
+  return seconds <= 86400 ? seconds : null;
+}
+
+export function showClock(seconds: number, precise = true): string {
+  const ms = Math.floor(seconds * 1000 + 1e-4);
+  const text = `${pad(Math.floor(ms / 3_600_000) % 24)}:${pad(Math.floor(ms / 60_000) % 60)}`;
+  return precise
+    ? `${text}:${pad(Math.floor(ms / 1000) % 60)}.${pad(ms % 1000, 3)}`
+    : text;
+}
+
+/** Length of the simulated period. A stop at or before the start is a day later. */
+export function periodOf(run: { start: string; stop: string }) {
+  const start = parseClock(run.start) ?? 0;
+  const stop = parseClock(run.stop) ?? 0;
+  return { start, length: stop > start ? stop - start : stop + 86400 - start };
+}
+
+export function showDuration(seconds: number | null): string {
+  if (seconds === null) return "–";
+  if (seconds < 60) return `${seconds.toFixed(1)} s`;
+  if (seconds < 7200) return `${(seconds / 60).toFixed(1)} min`;
+  return `${(seconds / 3600).toFixed(1)} h`;
+}

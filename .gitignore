@@ -2,10 +2,15 @@ target/
 /.tools/
 node_modules/
 dist/
-spikes/luau/src-tauri/gen/
-apps/studio/src/generated/
+spikes/*/src-tauri/gen/
+packages/engine-host/src/generated/
 test-results/
 playwright-report/
 *.tsbuildinfo
 .DS_Store
 .claude/settings.local.json
+apps/studio/public/licences.txt
+apps/docs/src/content/docs/reference/objects/
+apps/docs/src/content/docs/reference/file-format.md
+apps/docs/src/content/docs/reference/command-line.md
+apps/docs/.astro/

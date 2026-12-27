@@ -1,0 +1,24 @@
+---
+title: Why queues explode near full load
+description: Find out why a table with enough time for every order still has a long line.
+sidebar:
+  order: 2
+---
+
+import Guess from "../../../components/Guess.astro";
+import LessonText from "../../../components/LessonText.astro";
+
+<LessonText id="near-full-load" />
+
+## Test yourself
+
+<Guess
+  example="single-server-busy"
+  of="timeInSystem"
+  question="An order comes every 4.2 minutes, and packing takes 4 minutes on average. Both vary. How long does an order take on average, with its wait?"
+  min={4}
+  max={60}
+  explain="Four minutes are work. All the rest is waiting, at a table that has time for every order."
+/>
+
+Why this happens is explained in [Waiting and load](../../concepts/waiting-and-load/).

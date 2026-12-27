@@ -1,0 +1,28 @@
+---
+title: Glossary
+description: The words of the studio and of simulation.
+---
+
+**Blocked.** A worker is done, but cannot put the order down because there is no space after them.
+
+**Entity.** In simulation books, anything that moves through a model. The studio says *order*.
+
+**Exponential.** The pattern behind **Often short**: many short times, and now and then a long one. Usual for customers who don't know of each other.
+
+**Link.** The way between two objects. Its length and speed say how long the trip takes.
+
+**Load.** The share of their time that workers are needed. Also called utilisation.
+
+**Object.** A thing on the floor that does something with orders: a Source, a Service and so on.
+
+**Replication.** One of many independent runs of the same model, each with other random numbers.
+
+**Resource.** Someone or something that is needed for work and can be busy elsewhere, such as a forklift.
+
+**Run.** One simulated day, from the start time to the stop time.
+
+**Scenario.** A model with its settings. Two runs of the same model belong to one scenario.
+
+**Seed.** The number that decides which random numbers a run gets. The same seed gives the same day.
+
+**Zone.** The marked space at an object where orders wait or stand when they are done.

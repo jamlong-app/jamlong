@@ -17,6 +17,7 @@ libm.workspace = true
 rand_chacha.workspace = true
 rand_core.workspace = true
 sim-script.workspace = true
+sim-stats.workspace = true
 
 [dev-dependencies]
 criterion.workspace = true

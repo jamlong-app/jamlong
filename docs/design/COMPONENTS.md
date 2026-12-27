@@ -10,6 +10,7 @@ MenuBar            Menu
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool
 FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
                    AddButton, QuickAdd, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote
+LessonPanel
 BottomPanel        ResultsTab, OutputTab, RunsTab
 DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip,
                    NodeFields, TurningPointList, VisualizationSection, LogicSection
@@ -238,7 +239,7 @@ Renames an object or link where it stands. Code: `apps/studio`.
 Helps someone who opens a new model. Code: `apps/studio`.
 
 - **On screen:** First steps on an empty floor.
-- **Contains:** A sentence on how to begin and buttons to start.
+- **Contains:** A sentence on how to begin and buttons to start, one of them the first lesson.
 - **States:** Shown only while the model has no objects.
 - **Behaviour:** Disappears with the first object.
 - **Data:** Number of objects.
@@ -252,6 +253,20 @@ Shows the notes of an object or link on the floor. Code: `apps/studio`.
 - **States:** Off (standard), on.
 - **Behaviour:** Turned on in the Visualization section. Never changes results.
 - **Data:** notes, show on floor.
+
+## Lesson panel
+
+Between the objects and the floor, only while a lesson is open.
+
+### LessonPanel
+
+Teaches by building: says what to do, checks it, and helps. Code: `apps/studio`; the lessons are data in `packages/learn`.
+
+- **On screen:** The lesson's name, "Step 2 of 5", the step.
+- **Contains:** Text, a question with an explanation for every answer, "Give me a hint", "Do it for me", Next.
+- **States:** To do, hint shown, done with the reason why it works, last page with what was learned.
+- **Behaviour:** Opens from Help, EmptyFloor or a link on the website. A yellow ring marks what the step is about. It checks the model and its results, not clicks, so any way of getting there counts. Closing keeps the place in the lesson. The learner's own model is one Undo away.
+- **Data:** Lesson, step, answer; kept in this browser.
 
 ## Details panel
 
@@ -376,7 +391,7 @@ Shows how the most recent run went. Code: `apps/studio`.
 Lists everything the engine did up to the current time. For finding out why. Code: `apps/studio`.
 
 - **On screen:** Output.
-- **Contains:** Time, kind, object, text. Filters for six kinds, Only selected, search.
+- **Contains:** Time, kind, object, text. Filters for events, calculations, warnings and errors, Only selected, search. Logic and written lines join in 2.4.
 - **States:** No run, lines, nothing matches.
 - **Behaviour:** Newest at the bottom. Click a line to jump to that time and select the object. Problems found before the run come first.
 - **Data:** Trace of the run, compiler problems, print from scripts.
@@ -387,7 +402,7 @@ Lists every run, so an earlier one can be replayed. Code: `apps/studio`.
 
 - **On screen:** Runs.
 - **Contains:** One row per run, newest first: when it started (real date and time), ID, scenario, what changed since the run before, orders finished, average time, status. Rename and Replay act on the chosen row.
-- **States:** No run yet, rows, renaming. A row reads Running, Paused, Stopped at a time, Finished or Replaying.
+- **States:** No run yet, rows, renaming. A run joins the list when it finishes or stops. A row reads Finished, Stopped at a time, or Replaying.
 - **Behaviour:** Click chooses a row; double-click or Rename changes the name of its scenario, in every run of it. Replay brings back the model and settings of that run and plays it from the start: same results, same ID, no new row. Undo returns to the model that was open.
 - **Data:** Per run: ID (seven random hex digits), start time, a copy of the model with its settings and seed, results.
 
@@ -460,7 +475,7 @@ What opens on top of the workspace.
 Says what the app is and under which licence it is shared. Code: `apps/studio`.
 
 - **On screen:** About Jamlong.
-- **Contains:** The moving J, name, where the name comes from, licence, website.
+- **Contains:** The moving J, name, where the name comes from, licence, website, source code, licences of the libraries.
 - **States:** Open. The dot travels once, then rests.
 - **Behaviour:** Opens from Help. Escape, Close or a click outside closes it.
 - **Data:** App version, once there is one.

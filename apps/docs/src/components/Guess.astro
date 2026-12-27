@@ -1,0 +1,17 @@
+---
+import { Predict } from "@jamlong/learn/components";
+import { type Measure, measure } from "../examples";
+
+interface Props {
+  example: string;
+  of: Measure;
+  question: string;
+  min: number;
+  max: number;
+  step?: number;
+  explain: string;
+}
+const { example: name, of, ...rest } = Astro.props;
+---
+
+<Predict client:visible {...rest} {...measure(name, of)} />

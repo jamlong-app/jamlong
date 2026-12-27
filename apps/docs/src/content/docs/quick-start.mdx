@@ -1,0 +1,25 @@
+---
+title: Quick start
+description: Build and run your first model in five minutes.
+---
+
+import { studio } from "../../examples";
+
+<p>Open the <a href={studio}>studio</a>. You see an empty floor, drawn to scale: one square is 1 metre.</p>
+
+1. Click **Source** in the Objects panel on the left. Orders enter the model here.
+2. Click the yellow **+** on the Source and choose **Service**. This is a table with one worker.
+3. Click the **+** on the Service and choose **Sink**. Orders leave here.
+4. Press **Run**. Each second shows a minute of the working day.
+5. Press **Fast-forward** to see the rest of the day at once, with its results.
+
+Now change something. Select the Service, and set **Workers** to 2 in the Details panel on the right. Press Fast-forward again, and open the **Runs** tab to compare both days.
+
+## Good to know
+
+- Undo takes back anything, so you can try whatever you like.
+- Your model is kept in this browser. To keep it elsewhere or share it, choose **Save a copy** in the File menu.
+- Type units as you say them: `90 s`, `4 min` or `1.5 h`.
+- The space bar runs and pauses.
+
+The same steps, with someone looking over your shoulder: [Your first queue](../lessons/first-queue/).

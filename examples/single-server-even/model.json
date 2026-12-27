@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "name": "Single server, busy but even",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "constant",
+          "value": {
+            "value": 4.2,
+            "unit": "min"
+          }
+        },
+        "atATime": 1,
+        "startAfter": {
+          "unit": "min",
+          "value": 0
+        },
+        "rushShare": 0,
+        "route": "shortestQueue"
+      }
+    },
+    "packing": {
+      "name": "Packing",
+      "settings": {
+        "kind": "service",
+        "order": "firstCome",
+        "time": {
+          "from": "constant",
+          "value": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "setup": {
+          "value": 0,
+          "unit": "min"
+        },
+        "workers": 1,
+        "perOrder": 1,
+        "maxFinished": 3,
+        "route": "shortestQueue"
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "packing"
+    },
+    "l2": {
+      "from": "packing",
+      "to": "shipped"
+    }
+  }
+}

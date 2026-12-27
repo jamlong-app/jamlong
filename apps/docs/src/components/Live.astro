@@ -1,0 +1,17 @@
+---
+import { type Control, LiveModel } from "@jamlong/learn/components";
+import { example, studio } from "../examples";
+
+interface Props {
+  example: string;
+  description: string;
+  controls?: Control[];
+}
+const { example: name, description, controls = [] } = Astro.props;
+const { model, layout } = example(name);
+---
+
+<LiveModel
+  client:visible
+  {...{ model, layout, description, controls, studio }}
+/>

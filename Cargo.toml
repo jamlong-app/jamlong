@@ -11,7 +11,11 @@ repository = "https://github.com/jamlong-app/jamlong"
 publish = false
 
 [workspace.dependencies]
+sim-compiler = { path = "crates/sim-compiler" }
 sim-core = { path = "crates/sim-core" }
+sim-experiments = { path = "crates/sim-experiments" }
+sim-schema = { path = "crates/sim-schema" }
+sim-stats = { path = "crates/sim-stats" }
 sim-script = { path = "crates/sim-script" }
 criterion = { version = "0.8.2", default-features = false }
 # Default features are off because `arch` picks CPU-specific code paths.

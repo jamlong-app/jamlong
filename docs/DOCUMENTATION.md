@@ -10,7 +10,7 @@ Documentation ships with each feature, in the same commit. It is interactive by 
 | Docs website (`apps/docs`) | Everyone | Guides, reference and concepts, with live models in the page |
 | Help panel in the studio | Someone mid-task | The reference page for the selected block, readable offline |
 
-Built with Astro Starlight (MIT): MDX pages, React components inside pages, built-in search, translations. Tours in the studio use driver.js (MIT). Check licences before adding alternatives; Shepherd.js, for example, is AGPL.
+Built with Astro Starlight (MIT): MDX pages, React components inside pages, built-in search, translations. Lessons in the studio need no library: the lesson panel puts a ring around the part that a step is about.
 
 ## Interactive components (`packages/learn`)
 

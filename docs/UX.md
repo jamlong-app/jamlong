@@ -215,7 +215,7 @@ The floor is the product, so panels stay quiet and the model carries the colour.
 - Default 3D look: soft key light, ambient occlusion baked into assets, a subtle floor grid, clean low-poly models. It should look good with no user effort.
 - Motion in the UI is 120-200 ms, only to explain a change of state, and off under `prefers-reduced-motion`. The logo is the exception: its dot travels once when the app or About opens, and repeats while something loads.
 
-Components: shadcn/ui on Tailwind, copied into the repo and themed through the tokens. Build custom components only for the floor, timeline and unit-aware inputs.
+Components: our own, small and in plain HTML and CSS, as in the prototype. All values come from `apps/studio/src/tokens.css`.
 
 ## Accessibility
 

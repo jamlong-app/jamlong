@@ -1,6 +1,9 @@
 //! WASM bridge. Keep it thin: logic belongs in the engine crates.
 
+pub mod experiments;
 pub mod script_probe;
+pub mod studio;
+pub mod throughput;
 
 use sim_core::determinism;
 use wasm_bindgen::prelude::wasm_bindgen;

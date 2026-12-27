@@ -1,0 +1,184 @@
+//! What a run shows on screen: who is where, and what happened.
+//!
+//! It only listens. A watched run has the same trace as any other, and a run
+//! that nobody watches pays nothing for it.
+
+use super::Handle;
+use crate::time::SimTime;
+use std::collections::VecDeque;
+
+/// Older lines are dropped, so a long run does not fill the memory.
+const MOST_LINES: usize = 100_000;
+const EMPTY: Handle = Handle::MAX;
+
+/// What a line of the log says. Hosts put it into words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum What {
+    /// An entity was created.
+    Arrives,
+    /// Seconds until the next one, as drawn.
+    NextArrival,
+    Enters,
+    /// Work begins, after waiting for these seconds.
+    Starts,
+    /// How long it will take, as drawn, with the setup.
+    WorkTime,
+    Done,
+    /// Work is done, but the entity cannot leave its worker.
+    Blocked,
+    /// It leaves the model, these seconds after it was created.
+    Leaves,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Line {
+    pub time: SimTime,
+    /// Blocks first and then links, as in events.
+    pub element: u32,
+    pub what: What,
+    /// Entities are numbered from 1 in the order they were created.
+    pub number: u64,
+    pub seconds: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Where {
+    Waiting,
+    /// With a worker, also when it cannot leave.
+    Working,
+    Finished,
+    Travelling,
+}
+
+/// One entity at one moment.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Seen {
+    /// Slot and generation tell entities apart when a slot is used again.
+    pub slot: u32,
+    pub generation: u32,
+    pub element: u32,
+    pub place: Where,
+    /// Its place in the line, or the number of its worker.
+    pub index: u32,
+    pub rush: bool,
+    /// Of the work or the trip.
+    pub start: SimTime,
+    pub end: SimTime,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Trip {
+    number: u64,
+    /// Index in `inside`.
+    index: u32,
+    start: SimTime,
+    end: SimTime,
+}
+
+pub(super) struct Watch {
+    /// By slot of the entity.
+    trips: Vec<Trip>,
+    /// Entities with a worker or on a link. Each keeps its index, so it does not
+    /// jump to another worker on screen.
+    inside: Vec<Inside>,
+    created: u64,
+    lines: VecDeque<Line>,
+    dropped: usize,
+}
+
+#[derive(Clone, Default)]
+struct Inside {
+    entities: Vec<Handle>,
+    free: Vec<u32>,
+}
+
+impl Watch {
+    pub fn new(elements: usize) -> Self {
+        Self {
+            trips: Vec::new(),
+            inside: vec![Inside::default(); elements],
+            created: 0,
+            lines: VecDeque::new(),
+            dropped: 0,
+        }
+    }
+
+    pub fn created(&mut self, now: SimTime, block: u32, entity: Handle) {
+        self.created += 1;
+        let slot = entity as u32 as usize;
+        if self.trips.len() <= slot {
+            self.trips.resize(slot + 1, Trip::default());
+        }
+        self.trips[slot].number = self.created;
+        self.say(now, block, What::Arrives, entity, 0.0);
+    }
+
+    pub fn say(&mut self, time: SimTime, element: u32, what: What, entity: Handle, seconds: f64) {
+        let number = self.trips[entity as u32 as usize].number;
+        self.push(Line {
+            time,
+            element,
+            what,
+            number,
+            seconds,
+        });
+    }
+
+    pub fn next_arrival(&mut self, time: SimTime, element: u32, seconds: f64) {
+        self.push(Line {
+            time,
+            element,
+            what: What::NextArrival,
+            number: 0,
+            seconds,
+        });
+    }
+
+    fn push(&mut self, line: Line) {
+        if self.lines.len() == MOST_LINES {
+            self.lines.pop_front();
+            self.dropped += 1;
+        }
+        self.lines.push_back(line);
+    }
+
+    /// Work or a trip begins.
+    pub fn begin(&mut self, element: u32, entity: Handle, start: SimTime, end: SimTime) {
+        let inside = &mut self.inside[element as usize];
+        let index = inside.free.pop().unwrap_or(inside.entities.len() as u32);
+        if index as usize == inside.entities.len() {
+            inside.entities.push(EMPTY);
+        }
+        inside.entities[index as usize] = entity;
+        let trip = &mut self.trips[entity as u32 as usize];
+        (trip.index, trip.start, trip.end) = (index, start, end);
+    }
+
+    /// The entity has left its worker or its link.
+    pub fn end(&mut self, element: u32, entity: Handle) {
+        let index = self.trips[entity as u32 as usize].index;
+        let inside = &mut self.inside[element as usize];
+        inside.entities[index as usize] = EMPTY;
+        inside.free.push(index);
+    }
+
+    pub fn inside(&self, element: u32) -> impl Iterator<Item = (u32, Handle, SimTime, SimTime)> {
+        let entities = self.inside[element as usize].entities.iter();
+        (0..)
+            .zip(entities)
+            .filter(|(_, entity)| **entity != EMPTY)
+            .map(|(index, &entity)| {
+                let trip = self.trips[entity as u32 as usize];
+                (index, entity, trip.start, trip.end)
+            })
+    }
+
+    /// The newest lines first, with their numbers, from before line `before`.
+    pub fn lines(&self, before: usize) -> impl Iterator<Item = (usize, &Line)> {
+        let end = before.saturating_sub(self.dropped).min(self.lines.len());
+        let numbered = self.lines.range(..end).enumerate().rev();
+        numbered.map(|(i, line)| (i + self.dropped, line))
+    }
+}

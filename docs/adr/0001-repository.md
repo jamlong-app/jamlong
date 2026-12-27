@@ -23,6 +23,10 @@ Agreed with the project owner. Both are build tools and are not part of the ship
 
 The npm list is in `scripts/licences.mjs`; the Rust list is in `deny.toml`, with no exceptions.
 
+## Packages left out of the website
+
+Astro asks for some packages whose licences are not on our list (sharp's libvips, for example, is LGPL). `pnpm-workspace.yaml` removes the optional ones for images, SVG files and web fonts, which the site does not use, keeps two at their last ISC version, and replaces `common-ancestor-path` with a few lines of our own. So the website needs no new exception. When updating Astro, build the site and run `pnpm check` to see whether the list still fits.
+
 ## Limits
 
 - `pnpm check` reads the licences of npm packages installed on the current system. CI covers the packages specific to each system.

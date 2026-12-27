@@ -1,0 +1,168 @@
+//! One run that the studio watches and controls.
+
+use serde_json::json;
+use sim_compiler::compile_text;
+use sim_core::engine::{RunError, RunKey};
+use sim_core::time::SimTime;
+use sim_experiments::{Watched, prepare, summarise, to_json};
+use wasm_bindgen::prelude::wasm_bindgen;
+
+/// Problems of a model, as a JSON list of `Diagnostic`.
+#[wasm_bindgen(js_name = checkModel)]
+#[must_use]
+pub fn check_model(model: &str, layout: &str) -> String {
+    json!(compile_text(model, layout).diagnostics).to_string()
+}
+
+#[wasm_bindgen]
+pub struct StudioRun {
+    run: Watched,
+    seed: u64,
+}
+
+#[wasm_bindgen]
+impl StudioRun {
+    /// Fails with a JSON list of `Diagnostic`.
+    #[wasm_bindgen(constructor)]
+    pub fn new(model: &str, layout: &str, seed: u32) -> Result<StudioRun, String> {
+        let (program, _) = prepare(model, layout).map_err(|p| json!(p).to_string())?;
+        let key = RunKey {
+            seed: seed.into(),
+            replication: 0,
+        };
+        Ok(Self {
+            run: Watched::new(program, key),
+            seed: key.seed,
+        })
+    }
+
+    /// IDs in the order of [`Self::live`].
+    #[must_use]
+    pub fn ids(&self) -> String {
+        let program = self.run.simulation().program();
+        json!({
+            "blocks": program.blocks.iter().map(|b| &b.id).collect::<Vec<_>>(),
+            "links": program.links.iter().map(|l| &l.id).collect::<Vec<_>>(),
+            "pools": program.pools.iter().map(|p| &p.id).collect::<Vec<_>>(),
+        })
+        .to_string()
+    }
+
+    /// Seconds since the start.
+    #[must_use]
+    pub fn now(&self) -> f64 {
+        self.run.simulation().now().as_seconds()
+    }
+
+    #[must_use]
+    pub fn length(&self) -> f64 {
+        self.run.simulation().program().length.as_seconds()
+    }
+
+    /// Runs to a time in seconds. Fails with a JSON list of `Diagnostic`.
+    #[wasm_bindgen(js_name = runUntil)]
+    pub fn run_until(&mut self, seconds: f64) -> Result<(), String> {
+        let time = SimTime::from_seconds(seconds.max(0.0)).unwrap_or(SimTime(u64::MAX));
+        self.run.run_until(time).map_err(|e| problem(&e))
+    }
+
+    /// Runs one event. False at the end.
+    pub fn step(&mut self) -> Result<bool, String> {
+        self.run.step().map_err(|e| problem(&e))
+    }
+
+    /// For each block: waiting, working, blocked, finished, passed, the shares
+    /// of time that its workers were busy and blocked, and the average wait in
+    /// seconds. NaN where there is none. Then the number on each link, the
+    /// workers in use of each pool, and the shares of their time.
+    #[must_use]
+    pub fn live(&self) -> Vec<f64> {
+        let run = self.run.simulation();
+        let blocks = run.live_blocks().flat_map(|b| {
+            let counts = [b.waiting, b.working, b.blocked, b.finished].map(f64::from);
+            let [waiting, working, blocked, finished] = counts;
+            let or_nan = |value: Option<f64>| value.unwrap_or(f64::NAN);
+            [
+                waiting,
+                working,
+                blocked,
+                finished,
+                b.passed as f64,
+                or_nan(b.busy_share),
+                or_nan(b.blocked_share),
+                or_nan(b.waiting_time),
+            ]
+        });
+        let rest = run.live_links().chain(run.live_pools()).map(f64::from);
+        blocks.chain(rest).chain(run.pool_shares()).collect()
+    }
+
+    /// Samples from number `from` on, as in `sim_experiments::Watched`.
+    #[must_use]
+    pub fn history(&self, from: usize) -> Vec<u32> {
+        self.run.history(from).to_vec()
+    }
+
+    /// Entities to draw, 7 numbers each: slot, generation, element, place (plus
+    /// 4 if it is a rush order), index, and the start and end of its work or
+    /// trip in seconds from now.
+    #[must_use]
+    pub fn motion(&self, most: usize) -> Vec<f32> {
+        let run = self.run.simulation();
+        let now = run.now().as_seconds();
+        let mut all = Vec::new();
+        run.seen(most, |e| {
+            all.extend([
+                e.slot as f32,
+                // f32 is exact up to 2^24.
+                (e.generation & 0xff_ffff) as f32,
+                e.element as f32,
+                f32::from(e.place as u8 + if e.rush { 4 } else { 0 }),
+                e.index as f32,
+                (e.start.as_seconds() - now) as f32,
+                (e.end.as_seconds() - now) as f32,
+            ]);
+        });
+        all
+    }
+
+    /// The newest lines before line `before`, 6 numbers each: line, time,
+    /// element, what, number of the entity, seconds. `kinds` has a bit for each
+    /// `What`. A negative element means all.
+    #[must_use]
+    pub fn log(&self, before: f64, kinds: u32, element: i32, most: usize) -> Vec<f64> {
+        let wanted = u32::try_from(element).ok();
+        (self.run.simulation().log(before as usize))
+            .filter(|(_, l)| kinds >> (l.what as u8) & 1 == 1)
+            .filter(|(_, l)| wanted.is_none_or(|e| e == l.element))
+            .take(most)
+            .flat_map(|(line, l)| {
+                let what = f64::from(l.what as u8);
+                let [line, number] = [line as f64, l.number as f64];
+                [
+                    line,
+                    l.time.as_seconds(),
+                    f64::from(l.element),
+                    what,
+                    number,
+                    l.seconds,
+                ]
+            })
+            .collect()
+    }
+
+    /// The same JSON as `jamlong run --json` with one replication, up to now.
+    #[must_use]
+    pub fn report(&self) -> String {
+        to_json(&summarise(self.seed, &[self.run.simulation().report()]))
+    }
+}
+
+fn problem(error: &RunError) -> String {
+    json!([{
+        "severity": "error",
+        "element": error.elements.first(),
+        "message": error.message,
+    }])
+    .to_string()
+}

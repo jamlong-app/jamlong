@@ -1,0 +1,44 @@
+---
+title: Examples
+description: Every example model, ready to run and to open in the studio.
+---
+
+import Live from "../../components/Live.astro";
+
+Each of these is also a test: before every release, it must give exactly the results it gave before.
+
+## Single server
+
+One packer, with a load of 80%. The studio opens it as the starter model.
+
+<Live example="single-server" description="Orders arrive, one packer packs them, and they are shipped." />
+
+## Single server, busy
+
+The same, with an order every 4.2 minutes. The load is 95%, and the line gets long.
+
+<Live example="single-server-busy" description="Orders arrive a little slower than one packer can pack them." />
+
+## Single server, busy but even
+
+The same load, and nothing varies. Nobody waits.
+
+<Live example="single-server-even" description="An order every 4.2 minutes exactly, each packed in exactly 4 minutes." />
+
+## Single server, two packers
+
+The busy table with a second packer.
+
+<Live example="single-server-two" description="Orders arrive, two packers pack them, and they are shipped." />
+
+## Packing
+
+A shelf, a crew that works in pairs, a drying rack and a dock. Some orders are in a rush and go first.
+
+<Live
+  example="packing"
+  description="Orders wait on a shelf, a crew packs them two people at a time, they dry, and they leave from the dock."
+  controls={[
+    { block: "crew", setting: "size", label: "People in the crew", min: 2, max: 8 },
+  ]}
+/>

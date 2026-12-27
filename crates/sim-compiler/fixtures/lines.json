@@ -1,0 +1,54 @@
+{
+  "about": "Links between two blocks of 4 x 2 m. The lengths were computed by the compiler; the renderer has to draw lines of the same length.",
+  "cases": [
+    {
+      "from": [0, 0],
+      "to": [7, 4],
+      "layout": { "line": "straight" },
+      "length": 5
+    },
+    {
+      "from": [0, 0],
+      "to": [7, 4],
+      "layout": { "line": "straight", "turns": [{ "x": 4, "y": 5 }] },
+      "length": 7
+    },
+    { "from": [0, 0], "to": [7, 4], "layout": { "line": "grid" }, "length": 7 },
+    {
+      "from": [9, 1],
+      "to": [0, 0],
+      "layout": { "line": "grid" },
+      "length": 27.200000000000003
+    },
+    {
+      "from": [9, 11],
+      "to": [0, 0],
+      "layout": { "line": "grid" },
+      "length": 29.200000000000003
+    },
+    {
+      "from": [0, 0],
+      "to": [12, 4],
+      "layout": {
+        "line": "grid",
+        "turns": [{ "x": 6, "y": 9 }, { "x": 8, "y": 2 }]
+      },
+      "length": 26
+    },
+    {
+      "from": [0, 0],
+      "to": [20, 4],
+      "layout": { "line": "curve" },
+      "length": 16.683046873525527
+    },
+    {
+      "from": [0, 0],
+      "to": [20, 4],
+      "layout": {
+        "line": "curve",
+        "turns": [{ "x": 10, "y": 12 }, { "x": 3, "y": -4.5 }]
+      },
+      "length": 51.200221048648984
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 114.0,
+    "halfWidth": 0.0
+  },
+  "left": {
+    "mean": 113.0,
+    "halfWidth": 0.0
+  },
+  "timeInSystem": {
+    "mean": 246.666666666,
+    "halfWidth": 0.0
+  },
+  "mostWaiting": {
+    "mean": 0.0,
+    "halfWidth": 0.0
+  },
+  "utilisation": {
+    "mean": 0.9440509259259375,
+    "halfWidth": 0.0
+  },
+  "blocks": [
+    {
+      "id": "orders",
+      "entered": {
+        "mean": 114.0,
+        "halfWidth": 0.0
+      },
+      "left": {
+        "mean": 114.0,
+        "halfWidth": 0.0
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "packing",
+      "entered": {
+        "mean": 114.0,
+        "halfWidth": 0.0
+      },
+      "left": {
+        "mean": 113.0,
+        "halfWidth": 0.0
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "utilisation": {
+        "mean": 0.9440509259259375,
+        "halfWidth": 0.0
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "shipped",
+      "entered": {
+        "mean": 113.0,
+        "halfWidth": 0.0
+      },
+      "left": {
+        "mean": 113.0,
+        "halfWidth": 0.0
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": []
+}
