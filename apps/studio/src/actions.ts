@@ -108,8 +108,7 @@ export function objectActions(id: string): Action[] {
     spec.hooks.length > 0 && {
       label: c.editLogic,
       keys: "L",
-      disabled: true,
-      run: () => {},
+      run: () => set({ popup: { type: "logic", id } }),
     },
     spec.hasOut && {
       ...{ label: c.linkFrom, keys: "K", gap: true },

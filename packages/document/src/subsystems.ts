@@ -10,6 +10,7 @@ import type {
   Subsystem,
 } from "@jamlong/schema-types";
 import { type Doc, linkLength, placeOf, settingOf, specOf } from "./document";
+import { logicPools, withPools } from "./logic";
 
 /** One copy that was opened, and what it is a copy of. */
 export interface Opened {
@@ -187,14 +188,21 @@ export function whyNotGroup(doc: Doc, ids: string[]): [string, string] | null {
   for (const [id, block] of Object.entries(blocks)) {
     if (inside.has(id)) continue;
     const values = block.settings as unknown as Record<string, unknown>;
-    const used =
+    const settings =
       block.settings.kind === "subsystem"
         ? shownOf(doc, block.settings.of)
             .filter(({ spec }) => spec.type.type === "reference")
             .map((it) => (block.settings as Copy).values?.[it.id])
         : references(block.settings).map(({ key }) => values[key]);
+    const used = [...settings, ...logicPools(block)];
     const other = used.find((it) => inside.has(it as string));
     if (other) return [block.name, blocks[other as string]?.name ?? ""];
+  }
+  // A copy has settings for what it uses outside, but not for logic.
+  for (const id of ids) {
+    const block = blocks[id];
+    const other = block && logicPools(block).find((it) => !inside.has(it));
+    if (other && blocks[other]) return [block.name, blocks[other].name];
   }
   return null;
 }
@@ -436,6 +444,9 @@ export function ungroup(
   for (const [id, now] of names) {
     const old = structuredClone(blocks[id]) as Block;
     const own = old.settings as unknown as Record<string, unknown>;
+    if (old.logic) {
+      old.logic = withPools(old.logic, (pool) => names.get(pool) ?? pool);
+    }
     if (old.settings.kind !== "subsystem") {
       for (const { key } of references(old.settings)) {
         const name = names.get(own[key] as string);

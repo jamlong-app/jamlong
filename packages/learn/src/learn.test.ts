@@ -76,6 +76,10 @@ function act(now: ReturnType<typeof situation>, action: Action) {
     const { id = "" } = shown.find((it) => it.spec.key === action.key) ?? {};
     if (last) last.values = { ...last.values, [id]: action.value };
   }
+  if (action.do === "logic") {
+    const block = model.blocks[idOf(action.kind)];
+    if (block) block.logic = action.logic;
+  }
   if (action.do === "name") {
     const block = model.blocks[idOf(action.kind)];
     Object.assign(block?.settings ?? {}, { [action.key]: idOf(action.of) });
@@ -86,6 +90,19 @@ function act(now: ReturnType<typeof situation>, action: Action) {
   if (action.do === "run") now.started = true;
   if (action.do === "fastForward") now.finished = true;
   if (action.do === "answer") now.answer = 0;
+}
+
+/** `UPDATE=1 pnpm exec vitest run packages/learn` writes the examples. */
+function keepExample(folder: string, name: string, doc = emptyDoc()) {
+  doc.model.name = name;
+  if (process.env.UPDATE) {
+    for (const file of ["model", "layout"] as const) {
+      const url = new URL(`${folder}/${file}.json`, examples);
+      mkdirSync(new URL(".", url), { recursive: true });
+      writeFileSync(url, `${JSON.stringify(doc[file], null, 2)}\n`);
+    }
+  }
+  expect(example(folder)).toEqual(doc);
 }
 
 test("no step is done before its actions, and each is done after them", () => {
@@ -152,6 +169,36 @@ test("lesson 3 passes through the examples that its numbers come from", () => {
   ).toEqual([5, 6, 12, 15]);
 });
 
+test("lesson 4 makes the examples that its numbers come from", () => {
+  const lesson = lessons.find(({ id }) => id === "rush-orders");
+  const now = situation(structuredClone(example("rush-line")));
+  const seen = lesson?.steps.map((step) => {
+    for (const action of step.solve) act(now, action);
+    return structuredClone(now.doc);
+  });
+  const steps: [string, number, string][] = [
+    ["rush-timed", 1, "One line, and how long rush orders take"],
+    ["rush-first", 3, "Rush orders first"],
+    ["rush-helped", 4, "Rush orders first, with help"],
+    ["rush-script", 5, "Rush orders first, with help from a script"],
+  ];
+  for (const [folder, step, name] of steps)
+    keepExample(folder, name, seen?.[step]);
+  const results = (name: string) =>
+    JSON.parse(readFileSync(new URL(`${name}/results.json`, examples), "utf8"));
+  const all = steps.map(([folder]) => results(folder));
+  const minutes = (seconds: number) => Math.round(seconds / 60);
+  // The numbers that the lesson says.
+  expect(minutes(results("rush-line").timeInSystem.mean)).toBe(15);
+  expect(all.map((it) => minutes(it.timeInSystem.mean))).toEqual([
+    15, 15, 11, 11,
+  ]);
+  const rush = all.map((it) => minutes(it.tallies[0].value.mean));
+  expect(rush).toEqual([14, 7, 5, 5]);
+  // The script does the same as the diagram, to the last order.
+  expect(all[3]).toEqual(all[2]);
+});
+
 test("lesson 6 makes the examples that its numbers come from", () => {
   const lesson = lessons.find(({ id }) => id === "reusable-blocks");
   named = 0;
@@ -165,19 +212,8 @@ test("lesson 6 makes the examples that its numbers come from", () => {
     ["tables-own", 4, "Two tables, one with help"],
     ["tables-faster", 6, "Two faster tables"],
   ];
-  for (const [folder, step, name] of steps) {
-    const doc = seen?.[step] as Doc;
-    doc.model.name = name;
-    // `UPDATE=1 pnpm exec vitest run packages/learn` writes them.
-    if (process.env.UPDATE) {
-      for (const file of ["model", "layout"] as const) {
-        const url = new URL(`${folder}/${file}.json`, examples);
-        mkdirSync(new URL(".", url), { recursive: true });
-        writeFileSync(url, `${JSON.stringify(doc[file], null, 2)}\n`);
-      }
-    }
-    expect(example(folder)).toEqual(doc);
-  }
+  for (const [folder, step, name] of steps)
+    keepExample(folder, name, seen?.[step]);
   const time = (name: string) => {
     const file = new URL(`${name}/results.json`, examples);
     const { timeInSystem } = JSON.parse(readFileSync(file, "utf8"));

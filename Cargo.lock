@@ -810,6 +810,7 @@ dependencies = [
 name = "sim-compiler"
 version = "0.0.0"
 dependencies = [
+ "proptest",
  "serde",
  "serde_json",
  "sim-core",
@@ -874,6 +875,7 @@ dependencies = [
  "sim-compiler",
  "sim-core",
  "sim-experiments",
+ "sim-schema",
  "sim-script",
  "wasm-bindgen",
 ]

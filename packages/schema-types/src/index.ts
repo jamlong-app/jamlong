@@ -1,10 +1,13 @@
 // GENERATED from crates/sim-schema by `pnpm gen`. Do not edit.
 
 /**
+ * A moment at which the logic of a block runs.
+ */
+export type Hook = "on_create" | "on_arrive" | "on_start" | "on_finish" | "on_leave";
+/**
  * Decides the shape and colour of the tile.
  */
 export type Group = "flow" | "routing" | "grouping" | "resources" | "timing" | "subsystems";
-export type Hook = "on_create" | "on_arrive" | "on_start" | "on_finish" | "on_leave";
 export type LiveValue =
   | "waiting"
   | "working"
@@ -141,6 +144,99 @@ export type Line =
    * Right angles.
    */
   | "grid";
+/**
+ * The form that the user applied last. The other one is made from it.
+ */
+export type Logic =
+  /**
+   * A diagram: the steps at each moment, from top to bottom.
+   */
+  | {
+      steps: {
+        on_arrive?: LogicStep[];
+        on_create?: LogicStep[];
+        on_finish?: LogicStep[];
+        on_leave?: LogicStep[];
+        on_start?: LogicStep[];
+      };
+    }
+  /**
+   * Luau, with a function for each moment.
+   */
+  | {
+      script: string;
+    };
+/**
+ * One step of a diagram. Steps are numbered from 1 through all moments, and a
+ * decision comes before the steps on its yes side, and those before its no side.
+ */
+export type LogicStep =
+  | {
+      do: "if";
+      no?: LogicStep[];
+      test: string;
+      yes?: LogicStep[];
+    }
+  /**
+   * Changes something of the entity, such as `order.rush`, or gives a name to
+   * a helper value that later steps at this moment can use.
+   */
+  | {
+      do: "set";
+      to: string;
+      what: string;
+    }
+  /**
+   * Counts one under a name, in the results.
+   */
+  | {
+      do: "count";
+      name: string;
+    }
+  /**
+   * Notes a number under a name, for its average in the results.
+   */
+  | {
+      do: "record";
+      name: string;
+      value: string;
+    }
+  /**
+   * Writes a line in the log.
+   */
+  | {
+      do: "print";
+      value: string;
+    }
+  /**
+   * The number of an exit, `"shortest"` or `"nearest"`.
+   */
+  | {
+      do: "send";
+      to: string;
+    }
+  /**
+   * Lets time pass.
+   */
+  | {
+      do: "wait";
+      time: string;
+    }
+  /**
+   * Waits for workers of a pool, and keeps them.
+   */
+  | {
+      count?: number;
+      do: "seize";
+      pool?: string | null;
+    }
+  /**
+   * Gives back all that it has from a pool.
+   */
+  | {
+      do: "release";
+      pool?: string | null;
+    };
 /**
  * The kind of a block and its own settings.
  */
@@ -790,6 +886,11 @@ export interface BlockSpec {
     [k: string]: unknown;
   };
   description: string;
+  /**
+   * What it does with an entity by itself, for the diagram of its logic.
+   * Empty if it has no hooks.
+   */
+  flow: BuiltIn[];
   footprint: Footprint;
   group: Group;
   hasIn: boolean;
@@ -821,6 +922,20 @@ export interface BlockSpec {
    * Name of its drawing in the renderer.
    */
   symbol: string;
+}
+/**
+ * A step that belongs to the block, and the place below it.
+ */
+export interface BuiltIn {
+  /**
+   * The user's own steps go below it.
+   */
+  hook?: Hook | null;
+  name: string;
+  /**
+   * The settings that decide about it.
+   */
+  settings: string[];
 }
 /**
  * Standard size in metres. The width is the sum of the three parts.
@@ -868,6 +983,10 @@ export interface Diagnostic {
    * The block, connection or parameter. Absent for the model as a whole.
    */
   element?: string | null;
+  /**
+   * In the logic of a block: the line of a script, or the number of a step.
+   */
+  line?: number | null;
   /**
    * For the user: what is wrong and what to do.
    */
@@ -1011,6 +1130,10 @@ export interface Attribute {
  * Something that entities pass through, or that serves those which do.
  */
 export interface Block {
+  /**
+   * What the user added to what it does by itself.
+   */
+  logic?: Logic | null;
   name: string;
   /**
    * For people. Never changes a result.

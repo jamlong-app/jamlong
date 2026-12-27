@@ -1,11 +1,12 @@
 //! One run that the studio watches and controls.
 
 use serde_json::json;
-use sim_compiler::compile_text;
+use sim_compiler::{compile_text, logic};
 use sim_core::engine::{RunError, RunKey};
 use sim_core::program::Kind;
 use sim_core::time::SimTime;
 use sim_experiments::{Watched, prepare, summarise, to_json};
+use sim_schema::load::load_model;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// Problems of a model, as a JSON list of `Diagnostic`.
@@ -13,6 +14,18 @@ use wasm_bindgen::prelude::wasm_bindgen;
 #[must_use]
 pub fn check_model(model: &str, layout: &str) -> String {
     json!(compile_text(model, layout).diagnostics).to_string()
+}
+
+/// A `sim_compiler::logic::Description` as JSON, or null if the block or the
+/// logic cannot be read.
+#[wasm_bindgen(js_name = describeLogic)]
+#[must_use]
+pub fn describe_logic(model: &str, id: &str, logic: &str) -> String {
+    let found = || {
+        let logic = serde_json::from_str(logic).ok()?;
+        logic::describe(&load_model(model).ok()?, id, &logic)
+    };
+    json!(found()).to_string()
 }
 
 #[wasm_bindgen]
@@ -183,6 +196,23 @@ impl StudioRun {
             .collect()
     }
 
+    /// The text that logic wrote in this line of the log.
+    #[must_use]
+    pub fn written(&self, line: f64) -> Option<String> {
+        let text = self.run.simulation().written(line as usize);
+        text.map(str::to_owned)
+    }
+
+    /// How often each step in the diagram of a block went on with yes and with
+    /// no, from step 0, which does not exist.
+    #[must_use]
+    pub fn branches(&self, block: &str) -> Vec<f64> {
+        let run = self.run.simulation();
+        let at = run.program().blocks.iter().position(|b| b.id == block);
+        let counts = at.map_or(&[][..], |at| run.branches(at as u32));
+        counts.iter().flatten().map(|&n| n as f64).collect()
+    }
+
     /// The same JSON as `jamlong run --json` with one replication, up to now.
     #[must_use]
     pub fn report(&self) -> String {
@@ -195,6 +225,8 @@ fn problem(error: &RunError) -> String {
         "severity": "error",
         "element": error.elements.first(),
         "message": error.message,
+        "setting": error.line.map(|_| "logic"),
+        "line": error.line,
     }])
     .to_string()
 }

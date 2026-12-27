@@ -20,6 +20,7 @@ import {
   ungroup,
   waysOf,
   whyNotGroup,
+  withPools,
 } from "@jamlong/document";
 import {
   distance,
@@ -680,6 +681,11 @@ export function paste(at?: Point) {
     layout.blocks[id] = { ...clip.layout, ...place, locked: false };
     // In another model, the objects that it names may not exist.
     const settings = structuredClone(clip.block.settings);
+    if (clip.block.logic) {
+      model.blocks[id].logic = withPools(clip.block.logic, (pool) =>
+        model.blocks[pool] ? pool : null,
+      );
+    }
     const { parameters, attributes, entityTypes } = model;
     const all = { ...parameters, ...attributes, ...entityTypes };
     forget(draft as Doc, settings, (it) => !model.blocks[it] && !all[it]);
@@ -931,9 +937,12 @@ export function look(change: { plan?: boolean; turn?: number }) {
 }
 
 /** Opens Details at the name of an object or link. */
-export function openProperty(full: string, setting = "name") {
+export function openProperty(full: string, setting = "name", line?: number) {
   // A message can be about something inside a subsystem.
   const id = full.includes("/") ? goTo(full) : full;
+  if (setting === "logic" && id in get().doc.model.blocks) {
+    return set({ selected: id, popup: { type: "logic", id, line } });
+  }
   const { panels, folded } = get().preferences;
   prefer({
     panels: { ...panels, details: true },

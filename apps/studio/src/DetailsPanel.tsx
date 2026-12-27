@@ -1,5 +1,6 @@
 import {
   allFloors,
+  allSteps,
   contains,
   DEFAULT_HEIGHT,
   type Doc,
@@ -25,12 +26,14 @@ import {
   showQuantity,
   specOf,
   standardUnits,
+  stepsOf,
   titleOf,
   usualOf,
   waysOf,
 } from "@jamlong/document";
 import { groupColors, standardWidth } from "@jamlong/renderer";
 import type {
+  Block,
   Connection,
   Dimension,
   EntityType,
@@ -63,7 +66,7 @@ import {
 import { smallest } from "./FloorView";
 import { Arrow, arrows, CollapseButton, SideButton } from "./ObjectsPanel";
 import { useLive } from "./scope";
-import { edit, editAll, endStep, toggleFold, useStudio } from "./store";
+import { edit, editAll, endStep, set, toggleFold, useStudio } from "./store";
 import { text } from "./strings";
 
 const t = text.details;
@@ -205,7 +208,11 @@ function LiveFacts({ id }: { id: string }) {
   );
 }
 
-function Section(props: { name: string; color?: string; children: ReactNode }) {
+export function Section(props: {
+  name: string;
+  color?: string;
+  children: ReactNode;
+}) {
   const { folded } = useStudio((s) => s.preferences);
   const key = `section.${props.name}`;
   const open = !folded.includes(key);
@@ -244,7 +251,7 @@ interface RowProps {
 }
 
 /** One line: label, field, help beside it and a message below. */
-function SettingRow({
+export function SettingRow({
   label,
   help,
   standard,
@@ -305,7 +312,7 @@ interface TextFieldProps {
   field?: string | undefined;
 }
 
-function TextField({
+export function TextField({
   label,
   value,
   change,
@@ -343,7 +350,7 @@ function TextField({
   );
 }
 
-function ChoiceField(props: {
+export function ChoiceField(props: {
   label: string;
   value: string;
   options: [string, string][];
@@ -1330,7 +1337,31 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
           }
         />
       </Section>
+      {spec.hooks.length > 0 && <LogicSection {...{ id, block }} />}
     </>
+  );
+}
+
+/** What the object does beyond its settings, and the way to change that. */
+function LogicSection({ id, block }: { id: string; block: Block }) {
+  const l = text.logic;
+  const { logic } = block;
+  const count = allSteps(stepsOf(logic)).length;
+  const now = !logic ? l.standard : count > 0 ? l.added(count) : l.isScript;
+  return (
+    <Section name={l.section} color="var(--plum)">
+      <div className="row">
+        <span className="label mute">{now}</span>
+        <button
+          type="button"
+          id="setting-logic"
+          className="button soft"
+          onClick={() => set({ popup: { type: "logic", id } })}
+        >
+          {l.edit}
+        </button>
+      </div>
+    </Section>
   );
 }
 

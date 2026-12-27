@@ -133,7 +133,7 @@ export function addSamples(old: History | null, s: Samples, run: string) {
 /** As in `sim_experiments::Watched`, with the one at the start. */
 export const SAMPLES = 241;
 
-function showValue(value: unknown, spec: SettingSpec, doc: Doc): string {
+export function showValue(value: unknown, spec: SettingSpec, doc: Doc): string {
   const { type } = spec;
   if (value === null || value === undefined) {
     if (type.type === "limit") return type.empty.toLowerCase();
@@ -226,6 +226,7 @@ function changesOn(was: Doc, is: Doc): string[] {
     if ((old.off ?? false) !== (block.off ?? false)) {
       list.push((block.off ? c.off : c.on)(block.name));
     }
+    if (!same(old.logic, block.logic)) list.push(c.logic(block.name));
     const shown =
       block.settings.kind === "subsystem"
         ? shownOf(is, block.settings.of).map((it) => ({

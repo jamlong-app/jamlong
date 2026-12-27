@@ -1,9 +1,11 @@
 import {
   allFloors,
+  allSteps,
   type Doc,
   levelAt,
   settingOf,
   shownOf,
+  stepsOf,
 } from "@jamlong/document";
 import type { Quantity, Unit, ValueSource } from "@jamlong/schema-types";
 import type { Check, Step } from "./lesson";
@@ -85,6 +87,8 @@ function holds(check: Check, situation: Situation): boolean {
         check.key,
         (value) => kindOf(value as string) === check.of,
       );
+    case "choice":
+      return some(check.kind, check.key, (value) => value === check.is);
     case "level":
       return blocks.some(({ settings }) => {
         if (settings.kind !== "schedule") return false;
@@ -129,6 +133,19 @@ function holds(check: Check, situation: Situation): boolean {
         }),
       );
     }
+    case "logic":
+      return blocks.some(({ settings, logic }) => {
+        if (settings.kind !== check.kind || !logic) return false;
+        const { script } = logic as { script?: string };
+        const parts = allSteps(stepsOf(logic)).flatMap((it) =>
+          Object.values(it).filter((part) => typeof part === "string"),
+        );
+        const as = script === undefined ? "steps" : "script";
+        return (
+          (check.as ?? as) === as &&
+          check.uses.every((it) => (script ?? parts.join("\n")).includes(it))
+        );
+      });
     case "started":
       return started;
     case "finished":

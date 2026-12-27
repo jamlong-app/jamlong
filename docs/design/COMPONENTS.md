@@ -441,7 +441,7 @@ Shows how the most recent run went. Code: `apps/studio`.
 Lists everything the engine did up to the current time. For finding out why. Code: `apps/studio`.
 
 - **On screen:** Output.
-- **Contains:** Time, kind, object, text. Filters for events, calculations, warnings and errors, Only selected, search. Logic and written lines join in 2.4.
+- **Contains:** Time, kind, object, text. Filters for events, calculations, warnings and errors, Only selected, search. Logic has a filter of its own, for decisions and written lines.
 - **States:** No run, lines, nothing matches.
 - **Behaviour:** Newest at the bottom. Click a line to jump to that time and select the object. Problems found before the run come first.
 - **Data:** Trace of the run, compiler problems, print from scripts.
@@ -555,9 +555,9 @@ Changes what an object does at certain moments, as a diagram or as a script. Cod
 The logic as a flowchart, from top to bottom. Code: `apps/studio`.
 
 - **On screen:** Process diagram.
-- **Contains:** Built-in steps (no colour), added steps (coloured by kind), decisions with a Yes and a No side, + between steps, order counts from the last run.
-- **States:** Step normal, selected, wrong.
-- **Behaviour:** Click + to add a step there, click a step to change it.
+- **Contains:** Built-in steps (no colour), added steps (coloured by kind), decisions with a Yes and a No side, + between steps, order counts from the run or from Validate.
+- **States:** Step normal, selected, wrong. A branch that an order just took lights up.
+- **Behaviour:** Click + to choose a step for that place, click a step to change it. Steps that take time are only offered below "Order arrives".
 - **Data:** Steps of each hook.
 
 ### StepDetails
@@ -566,7 +566,7 @@ The settings of the selected step. Code: `apps/studio`.
 
 - **On screen:** Panel on the right of the diagram.
 - **Contains:** Name of the step, when it runs, its fields, move up, move down, delete. In script view: the words that can be used.
-- **States:** Nothing selected, built-in step (explained, not editable), own step.
+- **States:** Nothing selected, a + (the list of steps), built-in step (explained, not editable), own step.
 - **Behaviour:** Changes show in the diagram at once.
 - **Data:** Settings of one step.
 
@@ -575,7 +575,7 @@ The settings of the selected step. Code: `apps/studio`.
 The same logic as text. Code: `apps/studio`.
 
 - **On screen:** Lua script.
-- **Contains:** Line numbers, code field, marks on lines with a problem.
+- **Contains:** Line numbers, code field with completion, marks on lines with a problem.
 - **States:** Good, with problems.
 - **Behaviour:** One function per moment. The tools and limits of the language are in the UX and architecture documents.
 - **Data:** Luau source of the object.
@@ -586,6 +586,6 @@ The outcome of Validate. Code: `apps/studio`.
 
 - **On screen:** Lines above Validate.
 - **Contains:** One line per problem with its place; a sentence when all is good; the three buttons.
-- **States:** Not checked, good, problems.
+- **States:** Not checked, trying, good, problems, refused (such as a switch that would drop comments).
 - **Behaviour:** Click a line to go to the step or the line of code.
 - **Data:** Compiler problems of this logic, plus a trial run.

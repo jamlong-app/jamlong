@@ -48,6 +48,10 @@ export function connect(): () => void {
 
   engine.clear = clear;
   engine.log = (query) => host.log(query);
+  engine.describeLogic = (...of) => host.describeLogic(...of);
+  engine.tryOut = ({ model, layout }, block) =>
+    host.tryOut(model, layout, block);
+  engine.branches = (block) => host.branches(block);
   engine.onMotion = (listener) => host.onMotion(listener);
   engine.send = async (command) => {
     // A command after an edit is about the edited model.

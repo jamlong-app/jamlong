@@ -1,6 +1,7 @@
 import {
   type Doc,
   emptyDoc,
+  followNames,
   type Path,
   putBack,
   validPath,
@@ -9,15 +10,19 @@ import {
 import type {
   Command,
   Frame,
+  LogicDescription,
   LogLine,
   LogQuery,
   Motion,
+  Trial,
 } from "@jamlong/engine-host";
 import type { View } from "@jamlong/renderer";
 import type {
   Block,
   BlockLayout,
   Diagnostic,
+  Logic,
+  ModelDocument,
   Point,
   Subsystem,
   SubsystemLayout,
@@ -52,6 +57,8 @@ export type Popup =
     }
   | { type: "next"; from: string; way?: string | undefined }
   | { type: "rename"; id: string }
+  /** The logic of an object, at a step or a line if one is named. */
+  | { type: "logic"; id: string; line?: number | undefined }
   | { type: "about" };
 
 /** Kept for each person, not in the model. */
@@ -68,7 +75,7 @@ export interface Preferences {
   lesson: Progress | null;
 }
 export type Tab = "results" | "output" | "runs";
-export type LineKind = "event" | "calculation" | "warning" | "error";
+export type LineKind = "event" | "calculation" | "logic" | "warning" | "error";
 export type Panel = "objects" | "details" | "results" | "outline";
 
 export interface Studio {
@@ -190,7 +197,9 @@ export function editAll(change: (root: Draft<Doc>) => void, step?: string) {
   if (next !== root) keep(next, step);
 }
 
-function keep(next: Doc, step?: string) {
+function keep(change: Doc, step?: string) {
+  const model = followNames(get().root.model, change.model);
+  const next = model ? { ...change, model } : change;
   set(({ root, path, past, editing }) => {
     const same = step !== undefined && step === editing;
     return {
@@ -278,11 +287,21 @@ export const engine: {
   clear: () => void;
   log: (query: LogQuery) => Promise<LogLine[]>;
   onMotion: (listener: (motion: Motion | null) => void) => () => void;
+  describeLogic: (
+    model: ModelDocument,
+    block: string,
+    logic: Logic,
+  ) => Promise<LogicDescription | null>;
+  tryOut: (root: Doc, block: string) => Promise<Trial | null>;
+  branches: (block: string) => Promise<number[]>;
 } = {
   send: () => {},
   clear: () => {},
   log: async () => [],
   onMotion: () => () => {},
+  describeLogic: async () => null,
+  tryOut: async () => null,
+  branches: async () => [],
 };
 
 export function showTab(tab: Tab) {

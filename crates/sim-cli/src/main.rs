@@ -225,5 +225,11 @@ fn table(summary: &Summary) -> String {
             value(of.time_in_system)
         );
     }
+    for (i, tally) in summary.tallies.iter().enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let (block, name, count) = (&tally.block, &tally.name, value(tally.count));
+        let average = (tally.value).map_or(String::new(), |it| format!(", average {}", value(it)));
+        let _ = writeln!(text, "{before}{name} at {block}: {count}{average}");
+    }
     text
 }

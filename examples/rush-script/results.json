@@ -1,0 +1,128 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 94.69999999999999,
+    "halfWidth": 3.453301989076542
+  },
+  "left": {
+    "mean": 92.43333333333332,
+    "halfWidth": 3.460997430749041
+  },
+  "timeInSystem": {
+    "mean": 633.3302772152111,
+    "halfWidth": 101.95685577924205
+  },
+  "mostWaiting": {
+    "mean": 7.366666666666667,
+    "halfWidth": 0.9379257088651647
+  },
+  "utilisation": {
+    "mean": 0.67229044781825,
+    "halfWidth": 0.03785383804603771
+  },
+  "blocks": [
+    {
+      "id": "orders",
+      "entered": {
+        "mean": 94.69999999999999,
+        "halfWidth": 3.453301989076542
+      },
+      "left": {
+        "mean": 94.69999999999999,
+        "halfWidth": 3.453301989076542
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "packing",
+      "entered": {
+        "mean": 94.69999999999999,
+        "halfWidth": 3.453301989076542
+      },
+      "left": {
+        "mean": 92.43333333333332,
+        "halfWidth": 3.460997430749041
+      },
+      "averageWaiting": {
+        "mean": 1.4144098861413346,
+        "halfWidth": 0.3492269849383579
+      },
+      "mostWaiting": {
+        "mean": 7.366666666666667,
+        "halfWidth": 0.9379257088651647
+      },
+      "waitingTime": {
+        "mean": 416.82502056117977,
+        "halfWidth": 94.9308736711631
+      },
+      "utilisation": {
+        "mean": 0.67229044781825,
+        "halfWidth": 0.03785383804603771
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "shipped",
+      "entered": {
+        "mean": 92.43333333333332,
+        "halfWidth": 3.460997430749041
+      },
+      "left": {
+        "mean": 92.43333333333332,
+        "halfWidth": 3.460997430749041
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": [],
+  "tallies": [
+    {
+      "block": "shipped",
+      "name": "Rush orders",
+      "count": {
+        "mean": 19.033333333333328,
+        "halfWidth": 1.485501260860111
+      },
+      "value": {
+        "mean": 275.00892712990947,
+        "halfWidth": 29.56671061462926
+      }
+    }
+  ]
+}

@@ -2,8 +2,8 @@
 //! of block (`docs/ARCHITECTURE.md` section 3). Adding a block needs no React.
 
 use crate::model::{
-    Delay, Downtime, Queue, ResourcePool, Schedule, Service, Settings, Sink, Source, SubsystemCopy,
-    Way,
+    Delay, Downtime, Hook, Queue, ResourcePool, Schedule, Service, Settings, Sink, Source,
+    SubsystemCopy, Way,
 };
 use crate::units::Dimension;
 use schemars::JsonSchema;
@@ -35,6 +35,19 @@ pub struct BlockSpec {
     pub live: &'static [LiveValue],
     /// Places where a user's own logic can go.
     pub hooks: &'static [Hook],
+    /// What it does with an entity by itself, for the diagram of its logic.
+    /// Empty if it has no hooks.
+    pub flow: Vec<BuiltIn>,
+}
+
+/// A step that belongs to the block, and the place below it.
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct BuiltIn {
+    pub name: &'static str,
+    /// The settings that decide about it.
+    pub settings: Vec<&'static str>,
+    /// The user's own steps go below it.
+    pub hook: Option<Hook>,
 }
 
 /// Decides the shape and colour of the tile.
@@ -161,16 +174,6 @@ pub enum LiveValue {
     Level,
     /// Whether a Downtime goes on.
     Down,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Hook {
-    OnCreate,
-    OnArrive,
-    OnStart,
-    OnFinish,
-    OnLeave,
 }
 
 const fn limit(min: u32) -> SettingKind {
@@ -341,7 +344,7 @@ fn route() -> SettingSpec {
 /// Every kind of block, in the order of the Objects panel.
 #[must_use]
 pub fn block_specs() -> Vec<BlockSpec> {
-    vec![
+    let mut all = vec![
         source(),
         sink(),
         queue(),
@@ -372,12 +375,84 @@ pub fn block_specs() -> Vec<BlockSpec> {
         subsystem(),
         way_in(),
         way_out(),
-    ]
+    ];
+    for spec in &mut all {
+        spec.flow = flow_of(spec);
+    }
+    all
 }
 
 /// The spec of the kind that these settings belong to.
 #[must_use]
 pub fn spec_of(settings: &Settings) -> BlockSpec {
+    let mut spec = plain_spec_of(settings);
+    spec.flow = flow_of(&spec);
+    spec
+}
+
+fn flow_of(spec: &BlockSpec) -> Vec<BuiltIn> {
+    let step = |name, keys: &[&'static str], hook| BuiltIn {
+        name,
+        settings: (keys.iter().copied())
+            .filter(|key| spec.settings.iter().any(|s| s.key == *key))
+            .collect(),
+        hook,
+    };
+    const LINE: &[&str] = &["maxWaiting", "order", "patience"];
+    let send = || step("Send it on", &["route"], None);
+    match spec.hooks {
+        [] => Vec::new(),
+        [Hook::OnCreate, ..] => vec![
+            step(
+                "Create an order",
+                &["every", "schedule", "atATime"],
+                Some(Hook::OnCreate),
+            ),
+            send(),
+        ],
+        [Hook::OnArrive, Hook::OnStart, Hook::OnFinish] if spec.kind == "delay" => vec![
+            step("Order arrives", &[], Some(Hook::OnArrive)),
+            step("Wait in IN", LINE, Some(Hook::OnStart)),
+            step("Stay here", &["time"], Some(Hook::OnFinish)),
+            send(),
+        ],
+        [Hook::OnArrive, Hook::OnStart, Hook::OnFinish] => vec![
+            step("Order arrives", &[], Some(Hook::OnArrive)),
+            step("Wait in IN", LINE, None),
+            step(
+                "Take a free worker",
+                &["workers", "pool", "perOrder", "atOnce"],
+                Some(Hook::OnStart),
+            ),
+            step("Work", &["time", "setup"], Some(Hook::OnFinish)),
+            step("Wait in OUT", &["maxFinished"], None),
+            send(),
+        ],
+        [Hook::OnArrive] if !spec.has_out && spec.kind == "sink" => vec![
+            step("Order arrives", &[], Some(Hook::OnArrive)),
+            step("Count it and remove it", &[], None),
+        ],
+        [Hook::OnArrive] => vec![
+            step("Order arrives", &[], Some(Hook::OnArrive)),
+            step("Wait for space ahead", LINE, None),
+            step("Send it on", &["route", "to"], None),
+        ],
+        _ => {
+            let own: Vec<_> = (spec.settings.iter())
+                .filter(|s| s.section != INCOMING && s.section != OUTGOING)
+                .map(|s| s.key)
+                .collect();
+            vec![
+                step("Order arrives", &[], Some(Hook::OnArrive)),
+                step("Wait in IN", LINE, None),
+                step(spec.name, &own, Some(Hook::OnLeave)),
+                send(),
+            ]
+        }
+    }
+}
+
+fn plain_spec_of(settings: &Settings) -> BlockSpec {
     match settings {
         Settings::Source(_) => source(),
         Settings::Queue(_) => queue(),
@@ -501,7 +576,8 @@ fn source() -> BlockSpec {
         live: &[LiveValue::Finished, LiveValue::Passed],
         second_in: None,
         numbered_out: false,
-        hooks: &[Hook::OnCreate, Hook::OnLeave],
+        hooks: &[Hook::OnCreate],
+        flow: Vec::new(),
     }
 }
 
@@ -522,6 +598,7 @@ fn sink() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive],
+        flow: Vec::new(),
     }
 }
 
@@ -563,7 +640,8 @@ fn queue() -> BlockSpec {
         live: &[LiveValue::Waiting, LiveValue::Passed],
         second_in: None,
         numbered_out: false,
-        hooks: &[Hook::OnArrive, Hook::OnLeave],
+        hooks: &[Hook::OnArrive],
+        flow: Vec::new(),
     }
 }
 
@@ -694,7 +772,8 @@ fn service() -> BlockSpec {
         ],
         second_in: None,
         numbered_out: false,
-        hooks: &[Hook::OnArrive, Hook::OnStart, Hook::OnFinish, Hook::OnLeave],
+        hooks: &[Hook::OnArrive, Hook::OnStart, Hook::OnFinish],
+        flow: Vec::new(),
     }
 }
 
@@ -730,7 +809,8 @@ fn delay() -> BlockSpec {
         live: &[LiveValue::Waiting, LiveValue::Working, LiveValue::Passed],
         second_in: None,
         numbered_out: false,
-        hooks: &[Hook::OnArrive, Hook::OnStart, Hook::OnFinish, Hook::OnLeave],
+        hooks: &[Hook::OnArrive, Hook::OnStart, Hook::OnFinish],
+        flow: Vec::new(),
     }
 }
 
@@ -770,6 +850,7 @@ fn pool() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[],
+        flow: Vec::new(),
     }
 }
 
@@ -796,6 +877,7 @@ fn schedule() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[],
+        flow: Vec::new(),
     }
 }
 
@@ -889,6 +971,7 @@ fn downtime() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[],
+        flow: Vec::new(),
     }
 }
 
@@ -924,6 +1007,7 @@ fn subsystem() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[],
+        flow: Vec::new(),
     }
 }
 
@@ -944,6 +1028,7 @@ fn way_in() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[],
+        flow: Vec::new(),
     }
 }
 
@@ -964,6 +1049,7 @@ fn way_out() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[],
+        flow: Vec::new(),
     }
 }
 
@@ -1014,6 +1100,14 @@ mod tests {
             let keys: BTreeSet<_> = spec.settings.iter().map(|s| s.key.to_owned()).collect();
             assert_eq!(keys, document_fields(spec.kind), "{}", spec.kind);
             assert_eq!(keys.len(), spec.settings.len(), "a key appears twice");
+        }
+    }
+
+    #[test]
+    fn the_diagram_has_every_hook_once_and_in_order() {
+        for spec in block_specs() {
+            let hooks: Vec<_> = spec.flow.iter().filter_map(|step| step.hook).collect();
+            assert_eq!(hooks, spec.hooks, "{}", spec.kind);
         }
     }
 

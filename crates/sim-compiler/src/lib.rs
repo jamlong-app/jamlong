@@ -5,6 +5,7 @@ mod entities;
 mod expand;
 pub mod geometry;
 mod hours;
+pub mod logic;
 mod steps;
 
 use clock_time::parse_clock_time;
@@ -14,7 +15,9 @@ use sim_core::time::SimTime;
 use sim_schema::diagnostics::{Diagnostic, Severity};
 use sim_schema::layout::LayoutDocument;
 use sim_schema::load::{load_layout, load_model};
-use sim_schema::model::{Block, Connection, Distance, ModelDocument, Route, Settings, ValueSource};
+use sim_schema::model::{
+    Block, Connection, Distance, Logic, ModelDocument, Route, Settings, ValueSource,
+};
 use sim_schema::spec::{BlockSpec, spec_of};
 use sim_schema::units::{Dimension, Quantity};
 use std::collections::{BTreeMap, BTreeSet};
@@ -319,8 +322,13 @@ impl<'a> Compiler<'a> {
             Settings::ResourcePool(_) => unreachable!("pools are compiled on their own"),
             _ => self.step(id, &block.settings, pools, blocks),
         };
+        let logic = match &block.logic {
+            Some(logic) => self.logic(id, block, logic, pools),
+            None => None,
+        };
         program::Block {
             id: id.to_owned(),
+            logic: logic.filter(|_| !block.off),
             kind: if block.off && !matches!(kind, Kind::Sink) {
                 Kind::PassThrough
             } else {
@@ -333,6 +341,25 @@ impl<'a> Compiler<'a> {
                 Route::FirstWithSpace => program::Route::FirstWithSpace,
             },
         }
+    }
+
+    fn logic(
+        &mut self,
+        id: &str,
+        block: &Block,
+        logic: &Logic,
+        pools: &BTreeMap<&str, u32>,
+    ) -> Option<program::Logic> {
+        let find = |id: &str| {
+            let Settings::ResourcePool(pool) = &self.model.blocks.get(id)?.settings else {
+                return None;
+            };
+            Some((*pools.get(id)?, self.most(pool)))
+        };
+        let context = logic::Context::new(self.model, id, block, &find);
+        let (logic, problems) = logic::compile(&context, id, logic);
+        self.diagnostics.extend(problems);
+        logic
     }
 
     fn pool(

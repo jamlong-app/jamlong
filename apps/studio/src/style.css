@@ -1158,3 +1158,261 @@ dialog::backdrop {
     transform: scale(1);
   }
 }
+
+/* Logic */
+.logic {
+  width: min(1000px, 94vw);
+  height: min(710px, 94vh);
+  padding: 0;
+  overflow: hidden;
+  font: var(--text) / 1.35 var(--font);
+}
+.logic[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.logic > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.logic > header h2,
+.logic > header > .button {
+  flex: 1;
+}
+.logic > header > .button {
+  flex: 0 0 auto;
+}
+.logic > header::after {
+  content: "";
+  order: 1;
+  flex: 0.8;
+}
+.logic > header > .button {
+  order: 2;
+}
+.logic-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  min-height: 0;
+}
+.diagram {
+  overflow: auto;
+  background: var(--floor);
+}
+.diagram.script {
+  overflow: hidden;
+}
+.chart-area {
+  position: relative;
+  margin: 0 auto;
+}
+.chart-area svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wire {
+  fill: none;
+  stroke: var(--mute);
+  stroke-width: 1.4;
+}
+.tip-of-wire {
+  fill: var(--mute);
+}
+.step {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  color: #fff;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+}
+.step.own {
+  background: var(--field);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.step.own span {
+  font-weight: 400;
+  color: var(--mute);
+}
+.step > .cut {
+  max-width: 100%;
+}
+.step.end {
+  border-radius: 20px;
+}
+.step.decision {
+  clip-path: polygon(
+    14px 0,
+    calc(100% - 14px) 0,
+    100% 50%,
+    calc(100% - 14px) 100%,
+    14px 100%,
+    0 50%
+  );
+  padding: 0 18px;
+}
+.step[aria-pressed="true"] {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+/* The outline of a cut shape is cut as well, so its border is inside. */
+.step.decision[aria-pressed="true"],
+.step.decision:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -5px;
+}
+.step.is-wrong::after {
+  content: "!";
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: #fff;
+  color: #b3261e;
+  font-weight: 700;
+  line-height: 16px;
+}
+.step.decision.is-wrong::after {
+  right: 16px;
+}
+.two-lines {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.add-step {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow: 0 0 0 1.4px var(--mute);
+  font-weight: 700;
+  line-height: 18px;
+}
+.add-step:hover,
+.add-step[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.tag {
+  position: absolute;
+  padding: 0 4px;
+  border-radius: var(--radius);
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translate(-100%, -50%);
+}
+.tag.no {
+  transform: translate(0, -50%);
+}
+.tag.now {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.logic-side {
+  overflow: auto;
+  padding: 12px 14px;
+  border-left: 1px solid var(--line);
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.logic-side section {
+  display: grid;
+}
+.logic-side .word {
+  display: grid;
+  gap: 1px;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border-radius: var(--radius);
+  text-align: left;
+}
+.logic-side .word .swatch {
+  display: inline-block;
+}
+.logic-side .word:hover {
+  background: var(--pick);
+}
+.logic-side code {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+/* Beside the window there is no place for help. */
+.logic-side .tip {
+  display: none;
+}
+.step-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+}
+.step-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+}
+.step-facts dt {
+  color: var(--mute);
+}
+.step-facts dd {
+  text-align: right;
+}
+.logic > footer {
+  border-top: 1px solid var(--line);
+  padding: 8px 12px;
+}
+.logic > footer ul {
+  max-height: 96px;
+  overflow: auto;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.logic > footer .line {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 4px;
+  text-align: left;
+}
+.logic > footer .error,
+.logic-buttons .refused {
+  color: var(--err);
+}
+.logic > footer .warning {
+  color: var(--warn);
+}
+.logic-buttons .good {
+  color: var(--out);
+}
+.logic-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logic-buttons p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

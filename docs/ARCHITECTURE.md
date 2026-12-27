@@ -179,7 +179,7 @@ Measured natively on one 2.1 GHz server core, without JIT:
 
 Browser speed is unmeasured until milestone 0.2. JIT stays off everywhere, so all platforms run the same way.
 
-**Script API.** The host exposes the current entity, block, parameters, simulation clock and random draws. Compile each script once and reuse the function.
+**Script API.** A function for each hook gets the entity as `order`: `rush`, `age`, `number`, `type`, `work_time` before work starts, and its attributes. Functions ask for the line and distance behind an exit, the time of day and random draws, and count, record, print and send. Times are in seconds. Formulas in diagrams are the same text and call the same functions, so both give the same trace hash. The website lists all of it (`reference/logic.md`). Compile each script once and reuse the function.
 
 **Sandbox.** Models come from strangers. Use Luau's sandbox mode, a memory limit, and an interrupt that stops a script after a fixed count of interrupt checks rather than wall time, so a stop is repeatable. Remove `os`, `debug`, `require`, `loadstring` and coroutines from what scripts can see. Load source text only, never bytecode.
 
@@ -233,7 +233,8 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 - Plan is the same scene with an orthographic top camera and flat materials. 3D uses a raised camera that turns in steps.
 - The floor is where models are built, so the renderer also draws links, nodes, turning points, zones, default tiles and the selection, and answers "what is under the pointer". It takes plain data and returns element IDs; it never edits the document.
 - Labels are HTML over the scene, so they stay sharp and reachable by keyboard. Update their live counts at most 10 times a second.
-- `@xyflow/react` is for diagrams that have no place on the floor: logic flows, statecharts, stock-and-flow. Memoise nodes, and keep live values out of React Flow's node state: draw them on an overlay.
+- Logic flows are plain HTML and SVG in the studio (`LogicDiagram.tsx`): the app places every step, so there is nothing to drag. The code field is CodeMirror 6 and loads only when a script opens.
+- `@xyflow/react` is for diagrams that have no place on the floor and that people arrange themselves: statecharts, stock-and-flow. Memoise nodes, and keep live values out of React Flow's node state: draw them on an overlay.
 
 ## 9. Results
 
@@ -305,7 +306,8 @@ Versions seen as stable on 27 Dec 2026, as a starting point. Pin exact versions 
 | Area | Choice | Version |
 | :-- | :-- | :-- |
 | UI | React, TypeScript, Vite | 19.3, 7.1, 8.4 |
-| Logic-flow and diagram editors | `@xyflow/react` | 13.1 |
+| Diagram editors for statecharts and stock-and-flow | `@xyflow/react` | 13.1 |
+| Code field | CodeMirror | 6 |
 | Rendering | `three` | 0.188 |
 | Styling | Plain CSS from the agreed prototype, with every colour, size and type value in `tokens.css` | |
 | State | Zustand; document edits with Immer. Undo keeps earlier versions, which share every part that did not change | 5.1, 11.2 |

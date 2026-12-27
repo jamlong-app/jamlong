@@ -5,7 +5,7 @@
 use super::{
     ANY_EXIT, Entity, GATE_CLOSES, GATE_OPENS, Handle, Role, Simulation, What, seconds_between,
 };
-use crate::program::{Choice, Step};
+use crate::program::{Choice, Hook, Step};
 use crate::time::SimTime;
 
 impl Simulation {
@@ -96,14 +96,7 @@ impl Simulation {
             }
             Step::Release { pool } => {
                 let entity = self.pass(block, ANY_EXIT);
-                let mut units = 0;
-                self.entities.extra(entity).taken.retain(|&(from, count)| {
-                    units += if from == pool { count } else { 0 };
-                    from != pool
-                });
-                if units > 0 {
-                    self.give_back(pool, units);
-                }
+                self.release(entity, pool);
             }
             Step::StartTimer => {
                 let entity = self.pass(block, ANY_EXIT);
@@ -128,11 +121,28 @@ impl Simulation {
 
     /// Lets the next waiting entity go, by this exit.
     fn pass(&mut self, block: u32, exit: u32) -> Handle {
+        let entity = self.take_next(block);
+        self.finish(block, entity, exit);
+        entity
+    }
+
+    fn take_next(&mut self, block: u32) -> Handle {
         let line = &mut self.blocks[block as usize].waiting;
         let entity = line.take_first().expect("checked by the caller");
         self.note_wait(block, entity);
-        self.finish(block, entity, exit);
         entity
+    }
+
+    /// Gives back all that the entity has from this pool.
+    pub(super) fn release(&mut self, entity: Handle, pool: u32) {
+        let mut units = 0;
+        self.entities.extra(entity).taken.retain(|&(from, count)| {
+            units += if from == pool { count } else { 0 };
+            from != pool
+        });
+        if units > 0 {
+            self.give_back(pool, units);
+        }
     }
 
     pub(super) fn note_wait(&mut self, block: u32, entity: Handle) {
@@ -142,6 +152,7 @@ impl Simulation {
 
     fn finish(&mut self, block: u32, entity: Handle, exit: u32) {
         self.entities.get(entity).exit = exit;
+        self.run_logic(block, Hook::Leave, entity, 0.0);
         self.blocks[block as usize].finished.push_back(entity);
     }
 
@@ -199,11 +210,10 @@ impl Simulation {
     }
 
     fn unpack(&mut self, block: u32) {
-        let entity = self.pass(block, ANY_EXIT);
+        let entity = self.take_next(block);
         if !self.entities.get(entity).load {
-            return;
+            return self.finish(block, entity, ANY_EXIT);
         }
-        self.blocks[block as usize].finished.pop_back();
         self.say(block, What::Unpacked, entity, 0.0);
         for inside in self.entities.take_contents(entity) {
             self.finish(block, inside, ANY_EXIT);
@@ -233,11 +243,10 @@ impl Simulation {
     }
 
     fn drop_off(&mut self, block: u32) {
-        let entity = self.pass(block, 0);
+        let entity = self.take_next(block);
         if self.entities.get(entity).load {
-            return;
+            return self.finish(block, entity, 0);
         }
-        self.blocks[block as usize].finished.pop_back();
         for inside in self.entities.take_contents(entity) {
             self.say(block, What::PutDown, inside, 0.0);
             self.finish(block, inside, 1);

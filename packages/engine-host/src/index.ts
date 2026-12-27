@@ -1,6 +1,7 @@
 import type {
   Diagnostic,
   LayoutDocument,
+  Logic,
   ModelDocument,
 } from "@jamlong/schema-types";
 
@@ -21,7 +22,50 @@ export interface EngineHost {
   log(query: LogQuery): Promise<LogLine[]>;
   /** Resolves to the hash of a short built-in run, the same on every platform. */
   readonly selfCheck: Promise<string>;
+  /** Both views of some logic for a block, and its problems. */
+  describeLogic(
+    model: ModelDocument,
+    block: string,
+    logic: Logic,
+  ): Promise<LogicDescription | null>;
+  /** Runs one day of a model, apart from the run there is. */
+  tryOut(
+    model: ModelDocument,
+    layout: LayoutDocument,
+    block: string,
+  ): Promise<Trial>;
+  /** `Trial.branches` in the run up to now. */
+  branches(block: string): Promise<number[]>;
   close(): void;
+}
+
+/** As in `sim_compiler::logic::Description`. */
+export interface LogicDescription {
+  /** Null if it has steps that a script cannot do. */
+  script: string | null;
+  /** Null if it does what steps cannot show. */
+  steps: Extract<Logic, { steps: unknown }>["steps"] | null;
+  /** Why one of the two is null. */
+  why: string | null;
+  hasComments: boolean;
+  problems: Diagnostic[];
+  /** What formulas can read, such as `order.lines`. */
+  fields: string[];
+}
+
+export interface Trial {
+  /** What stopped it, if anything. */
+  problems: Diagnostic[];
+  /** Whether it could begin. */
+  began: boolean;
+  /** Simulated seconds. */
+  time: number;
+  finished: number;
+  /**
+   * How often each step in the diagram of the block went on with yes and with
+   * no, from step 0, which does not exist.
+   */
+  branches: number[];
 }
 
 export type Command =
@@ -114,6 +158,9 @@ export const logKinds = [
   "changes",
   "breaks",
   "repaired",
+  "writes",
+  "yes",
+  "no",
 ] as const;
 export type LogKind = (typeof logKinds)[number];
 
@@ -138,6 +185,8 @@ export interface LogLine {
   seconds: number;
   /** Whether it is about a load of orders. */
   load: boolean;
+  /** What logic wrote. */
+  text?: string;
 }
 
 export interface Frame {
@@ -178,6 +227,16 @@ export interface Results {
   outages?: OutageResults[];
   /** Absent without any. */
   types?: TypeResults[];
+  /** What logic counted and recorded. Absent without any. */
+  tallies?: TallyResults[];
+}
+
+export interface TallyResults {
+  block: string;
+  name: string;
+  count: Kpi;
+  /** The average. Absent if it was only counted. */
+  value?: Kpi;
 }
 
 export interface OutageResults {
@@ -213,13 +272,22 @@ export type ToWorker =
   | { type: "check"; id: number; model: string; layout: string }
   | { type: "load"; model: string; layout: string; run: string }
   | { type: "log"; id: number; query: LogQuery }
+  | { type: "logic"; id: number; model: string; block: string; logic: string }
+  | {
+      type: "try";
+      id: number;
+      model: string;
+      layout: string;
+      block: string;
+    }
+  | { type: "branches"; id: number; block: string }
   | { type: "command"; command: Command };
 
 export type FromWorker =
   /** The hash of a short built-in run, to compare engines. */
   | { type: "ready"; hash: string }
-  | { type: "checked"; id: number; problems: Diagnostic[] }
-  | { type: "log"; id: number; lines: LogLine[] }
+  /** To a question with this ID. */
+  | { type: "answer"; id: number; answer: unknown }
   | { type: "motion"; motion: Motion | null }
   | { type: "frame"; frame: Frame };
 
@@ -249,8 +317,7 @@ export class WorkerHost implements EngineHost {
         this.#motion = data.motion;
         for (const watcher of this.#watchers) watcher(data.motion);
       } else {
-        const answer = data.type === "log" ? data.lines : data.problems;
-        this.#waiting.get(data.id)?.(answer as never);
+        this.#waiting.get(data.id)?.(data.answer as never);
         this.#waiting.delete(data.id);
       }
     };
@@ -265,6 +332,25 @@ export class WorkerHost implements EngineHost {
 
   log(query: LogQuery) {
     return this.#ask<LogLine[]>((id) => ({ type: "log", id, query }));
+  }
+
+  describeLogic(model: ModelDocument, block: string, logic: Logic) {
+    return this.#ask<LogicDescription | null>((id) => ({
+      ...{ type: "logic", id, block },
+      model: JSON.stringify(model),
+      logic: JSON.stringify(logic),
+    }));
+  }
+
+  tryOut(model: ModelDocument, layout: LayoutDocument, block: string) {
+    return this.#ask<Trial>((id) => ({
+      ...{ type: "try", id, block },
+      ...texts(model, layout),
+    }));
+  }
+
+  branches(block: string) {
+    return this.#ask<number[]>((id) => ({ type: "branches", id, block }));
   }
 
   #ask<T>(message: (id: number) => ToWorker) {

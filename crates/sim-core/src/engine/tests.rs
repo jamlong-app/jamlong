@@ -1,6 +1,7 @@
 use super::*;
 use crate::program::{
-    AtStop, Downtime, EntityType, Link, Patience, Pool, Sampler, Source, Stops, Waiting,
+    self, AtStop, Binary, Downtime, EntityType, Field, Flow, Link, Op, Patience, Pool, Sampler,
+    Source, Stops, Waiting,
 };
 use proptest::prelude::*;
 use sim_stats::{Interval, confidence_interval};
@@ -62,6 +63,7 @@ fn program(seconds: f64, kinds: Vec<Kind>, links: &[(u32, u32, f64)]) -> Program
             kind,
             exits: vec![],
             route: Route::ShortestQueue,
+            logic: None,
         })
         .collect();
     for (i, link) in links.iter().enumerate() {
@@ -737,6 +739,41 @@ fn impatient(time: Sampler, to: Option<u32>) -> Waiting {
     }
 }
 
+/// One order needs 3 of 2 workers, from 10 s on, and gives up at 22 s. Until
+/// then nobody overtakes it. The other comes at 15 s to a block without space
+/// to wait, works from 22 to 27 s, and has then been there for 12 s.
+#[test]
+fn giving_up_lets_others_ask_the_pool() {
+    let once = |at| match source(fixed(at)) {
+        Kind::Source(it) => Kind::Source(Source {
+            stop_after: Some(1),
+            ..it
+        }),
+        _ => unreachable!("it is a source"),
+    };
+    let seize = Kind::Step {
+        waiting: impatient(fixed(12.0), None),
+        step: Step::Seize { pool: 0, each: 3 },
+    };
+    let workers = Workers::FromPool {
+        pool: 0,
+        per_entity: 1,
+    };
+    let work = service(Some(0), workers, fixed(5.0), None);
+    let kinds = vec![once(10.0), once(15.0), seize, work, Kind::Sink];
+    let links = [(0, 2, 0.0), (1, 3, 0.0), (2, 4, 0.0), (3, 4, 0.0)];
+    let mut program = program(100.0, kinds, &links);
+    program.pools.push(Pool {
+        id: "p0".to_owned(),
+        size: 2,
+        workers: true,
+        schedule: None,
+    });
+    let report = run(program).report();
+    assert_eq!((report.left, report.blocks[2].gave_up), (1, 1));
+    assert_eq!(report.time_in_system.mean(), Some(12.0));
+}
+
 /// One order every 10 s, 25 s of work, and nobody waits longer than 12 s.
 /// Work starts at 10, 35, 60 and 85. Those of 20, 40, 60 and 70 s give up.
 #[test]
@@ -1060,6 +1097,50 @@ fn any_step() -> impl Strategy<Value = Step> {
     ]
 }
 
+/// Steps that rush entities take on arrival: seize, wait and perhaps release.
+/// Before work, one that halves it. Afterwards, one that chooses the exit.
+fn any_flow() -> impl Strategy<Value = Option<Flow>> {
+    prop::option::weighted(0.3, (0..2_u32, 0..3_u32, any::<bool>(), 0..3_u32)).prop_map(|it| {
+        let (pool, wait, releases, send) = it?;
+        let timed = [
+            (Op::Read(Field::Rush), 1),
+            (Op::Decide(6), 1),
+            (Op::Seize { pool, each: 1 }, 2),
+            (Op::Number(wait.into()), 3),
+            (Op::Wait, 3),
+            (
+                if releases {
+                    Op::Release { pool }
+                } else {
+                    Op::Jump(6)
+                },
+                4,
+            ),
+            (Op::End, 4),
+        ];
+        let halves = [
+            (Op::Read(Field::WorkTime), 5),
+            (Op::Number(0.5), 5),
+            (Op::Binary(Binary::Multiply), 5),
+            (Op::Set(Field::WorkTime), 5),
+            (Op::End, 5),
+        ];
+        let sends = match send {
+            0 => vec![(Op::SendToShortest, 6)],
+            1 => vec![(Op::SendToNearest, 6)],
+            _ => vec![(Op::Number(1.0), 6), (Op::SendTo, 6)],
+        };
+        let all = timed.into_iter().chain(halves).chain(sends);
+        let (code, steps) = all.chain([(Op::End, 6)]).unzip();
+        Some(Flow {
+            starts: [None, Some(0), Some(7), Some(12), Some(12)],
+            code,
+            steps,
+            ..Flow::default()
+        })
+    })
+}
+
 /// Sources first, then other blocks, then a Sink. Links go forward at any speed,
 /// and back only with travel time, so that no loop is free.
 fn any_program() -> impl Strategy<Value = Program> {
@@ -1073,7 +1154,7 @@ fn any_program() -> impl Strategy<Value = Program> {
         ),
         0..8,
     );
-    let routes = prop::collection::vec(0..3_usize, 10);
+    let routes = prop::collection::vec((0..3_usize, any_flow()), 10);
     (
         sources,
         prop::collection::vec(any_kind(), 1..6),
@@ -1140,7 +1221,16 @@ fn any_program() -> impl Strategy<Value = Program> {
                 for (link, limit) in program.links.iter_mut().zip(limits) {
                     link.max_moving = limit;
                 }
-                for (block, route) in program.blocks.iter_mut().zip(routes) {
+                for (block, (route, flow)) in program.blocks.iter_mut().zip(routes) {
+                    let waits = match &block.kind {
+                        Kind::Queue(_) | Kind::Delay { .. } => true,
+                        Kind::Service { parts, .. } => *parts == 0,
+                        Kind::Step { step, .. } => {
+                            !matches!(step, Step::Combine | Step::Match | Step::PickUp { .. })
+                        }
+                        _ => false,
+                    };
+                    block.logic = flow.filter(|_| waits).map(program::Logic::Flow);
                     block.route = [
                         Route::ShortestQueue,
                         Route::TakeTurns,
@@ -1220,6 +1310,7 @@ fn any_program() -> impl Strategy<Value = Program> {
                         kind,
                         exits: vec![],
                         route: Route::default(),
+                        logic: None,
                     });
                 }
                 program
@@ -1333,7 +1424,10 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
         prop_assert!(state.used.value() <= state.places);
         // The first in line really does not fit.
         if let Some(&first) = state.refused.front() {
+            let in_steps = first & logic::IN_STEPS != 0;
+            let first = first & !logic::IN_STEPS;
             let each = match s.blocks[first as usize].role {
+                _ if in_steps => 1,
                 Role::Work {
                     pool: Some((_, each)),
                     ..

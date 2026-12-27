@@ -1,7 +1,9 @@
 import {
   type Doc,
+  findIn,
   periodOf,
   prefixOf,
+  round,
   showClock,
   showDuration,
   titleOf,
@@ -13,8 +15,10 @@ import {
   type LogLine,
   logKinds,
 } from "@jamlong/engine-host";
+import type { Diagnostic } from "@jamlong/schema-types";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { openProperty } from "./commands";
+import { recordsTime } from "./logic";
 import { Arrow, arrows } from "./ObjectsPanel";
 import {
   type History,
@@ -126,6 +130,20 @@ function ResultsTab() {
           titleOf(run?.doc ?? doc, it.id),
           r.outage(number(it.count.mean), number((it.down.mean ?? 0) * 100)),
         ]),
+        ...(results.tallies ?? []).map((it): [string, string] => {
+          const { name, block, count, value } = it;
+          // The same name in two objects needs both.
+          const same = results.tallies?.filter((other) => other.name === name);
+          const where = titleOf(run?.doc ?? doc, block);
+          const title = same?.length === 1 ? name : `${name}, ${where}`;
+          if (!value) return [title, number(count.mean)];
+          const from = findIn(run?.doc ?? doc, block);
+          const floor = viewOf(run?.doc ?? doc, from.path);
+          const average = recordsTime(floor, from.id, name)
+            ? showDuration(value.mean)
+            : `${round(Number((value.mean ?? 0).toPrecision(3)))}`;
+          return [title, r.tally(number(count.mean), average)];
+        }),
         ...(results.types ?? []).map((it): [string, string] => [
           titleOf(run?.doc ?? doc, it.id),
           r.typed(number(it.left.mean), showDuration(it.timeInSystem.mean)),
@@ -307,16 +325,32 @@ function Chart(props: {
 
 /* Output */
 
-const kinds: LineKind[] = ["event", "calculation", "warning", "error"];
+/** With the step or line, if it is about logic. */
+const sayProblem = ({ element, line, message }: Diagnostic) => {
+  if (!line || !element) return message;
+  const { path, id } = findIn(get().root, element);
+  const { logic } = viewOf(get().root, path).model.blocks[id] ?? {};
+  const l = text.logic;
+  const isScript = logic && "script" in logic;
+  return `${(isScript ? l.atLine : l.atStep)(line)}: ${message}`;
+};
+
+const kinds: LineKind[] = ["event", "calculation", "logic", "warning", "error"];
 const kindColors: Record<LineKind, string> = {
   event: "--mute",
   calculation: "--in",
+  logic: "--plum",
   warning: "--warn",
   error: "--err",
 };
 const calculations: LogKind[] = ["nextArrival", "workTime"];
+const fromLogic: LogKind[] = ["writes", "yes", "no"];
 const kindOf = (kind: LogKind): LineKind =>
-  calculations.includes(kind) ? "calculation" : "event";
+  calculations.includes(kind)
+    ? "calculation"
+    : fromLogic.includes(kind)
+      ? "logic"
+      : "event";
 const MOST_LINES = 150;
 
 const onlyOf = () => {
@@ -469,9 +503,10 @@ function OutputTab() {
           o.model,
           p.severity,
           p.element ? nameOf(p.element) : "",
-          p.message,
+          sayProblem(p),
           () => {
-            if (p.element) openProperty(p.element, p.setting ?? "name");
+            if (!p.element) return;
+            openProperty(p.element, p.setting ?? "name", p.line ?? undefined);
           },
         ),
       )}

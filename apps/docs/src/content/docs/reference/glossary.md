@@ -19,6 +19,8 @@ description: The words of the studio and of simulation.
 
 **Downtime.** Time in which a machine or a place cannot work, such as a breakdown or maintenance.
 
+**Logic.** Steps of your own in what an object does, as a flowchart or as a script.
+
 **Object.** A thing on the floor that does something with orders: a Source, a Service and so on.
 
 **Preemption.** Urgent work that interrupts other work. The studio says *interrupt*.
@@ -34,6 +36,8 @@ description: The words of the studio and of simulation.
 **Scenario.** A model with its settings. Two runs of the same model belong to one scenario.
 
 **Schedule.** A number that changes during the day, such as the people on a shift.
+
+**Script.** Logic as text, in the language Luau.
 
 **Seed.** The number that decides which random numbers a run gets. The same seed gives the same day.
 

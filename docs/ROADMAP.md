@@ -174,6 +174,7 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 
 **2.4** Advanced logic (`UX.md`, "Building logic"): presets, the logic pop-up with instant steps, the script view with completion, inline errors and conversion both ways, Validate, then timed steps. Build in that order.
 - Done when: "send rush orders to the shortest queue, otherwise the nearest" is drawn as a flowchart, saved, reopened and edited without typing code, and the script generated from it gives the same trace hash and converts back to the same diagram. A process flow that seizes a worker, waits and releases passes the same tests as the Service block.
+- Built: decision, chance, set, count, record, write, send, wait, seize and release, in diagrams; everything instant also in scripts. Open, for when a template needs them: Switch, table lookup, find best or all, for each, while, wait until, create, remove, messages, a script step inside a flow, and flows that several objects share. Breakpoints on a step belong to 2.6.
 
 **2.5** Experiments: worker pool, replications, warm-up, intervals, sweeps, Monte Carlo, paired comparison, cancel and resume.
 **2.6** Entity inspector, breakpoints, trace viewer, model tests, CSV, HTML report.

@@ -158,8 +158,25 @@
       "passed"
     ],
     "hooks": [
-      "on_create",
-      "on_leave"
+      "on_create"
+    ],
+    "flow": [
+      {
+        "name": "Create an order",
+        "settings": [
+          "every",
+          "schedule",
+          "atATime"
+        ],
+        "hook": "on_create"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -195,6 +212,18 @@
     ],
     "hooks": [
       "on_arrive"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Count it and remove it",
+        "settings": [],
+        "hook": null
+      }
     ]
   },
   {
@@ -350,8 +379,30 @@
       "passed"
     ],
     "hooks": [
-      "on_arrive",
-      "on_leave"
+      "on_arrive"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait for space ahead",
+        "settings": [
+          "maxWaiting",
+          "order",
+          "patience"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -719,8 +770,54 @@
     "hooks": [
       "on_arrive",
       "on_start",
-      "on_finish",
-      "on_leave"
+      "on_finish"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [
+          "maxWaiting",
+          "order",
+          "patience"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Take a free worker",
+        "settings": [
+          "workers",
+          "pool",
+          "perOrder"
+        ],
+        "hook": "on_start"
+      },
+      {
+        "name": "Work",
+        "settings": [
+          "time",
+          "setup"
+        ],
+        "hook": "on_finish"
+      },
+      {
+        "name": "Wait in OUT",
+        "settings": [
+          "maxFinished"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -911,8 +1008,37 @@
     "hooks": [
       "on_arrive",
       "on_start",
-      "on_finish",
-      "on_leave"
+      "on_finish"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [
+          "maxWaiting",
+          "order",
+          "patience"
+        ],
+        "hook": "on_start"
+      },
+      {
+        "name": "Stay here",
+        "settings": [
+          "time"
+        ],
+        "hook": "on_finish"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -1082,6 +1208,36 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [
+          "maxWaiting"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Select",
+        "settings": [
+          "rule",
+          "share",
+          "entityType",
+          "attribute",
+          "atLeast"
+        ],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [],
+        "hook": null
+      }
     ]
   },
   {
@@ -1155,6 +1311,32 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [],
+        "hook": null
+      },
+      {
+        "name": "Hold",
+        "settings": [
+          "releaseAt"
+        ],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -1284,6 +1466,36 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [
+          "maxWaiting"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Gate",
+        "settings": [
+          "schedule",
+          "every",
+          "open"
+        ],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -1331,6 +1543,25 @@
     ],
     "hooks": [
       "on_arrive"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait for space ahead",
+        "settings": [],
+        "hook": null
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "to"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -1389,6 +1620,25 @@
     ],
     "hooks": [
       "on_arrive"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait for space ahead",
+        "settings": [],
+        "hook": null
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -1462,6 +1712,32 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [],
+        "hook": null
+      },
+      {
+        "name": "Batch",
+        "settings": [
+          "size"
+        ],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -1534,6 +1810,32 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [
+          "maxWaiting"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Unbatch",
+        "settings": [],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -1593,6 +1895,32 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [
+          "maxWaiting"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Split",
+        "settings": [
+          "copies"
+        ],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [],
+        "hook": null
+      }
     ]
   },
   {
@@ -1652,6 +1980,30 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [],
+        "hook": null
+      },
+      {
+        "name": "Combine",
+        "settings": [],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -1686,6 +2038,28 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [],
+        "hook": null
+      },
+      {
+        "name": "Match",
+        "settings": [],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [],
+        "hook": null
+      }
     ]
   },
   {
@@ -1805,8 +2179,47 @@
     "hooks": [
       "on_arrive",
       "on_start",
-      "on_finish",
-      "on_leave"
+      "on_finish"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [],
+        "hook": null
+      },
+      {
+        "name": "Take a free worker",
+        "settings": [
+          "workers"
+        ],
+        "hook": "on_start"
+      },
+      {
+        "name": "Work",
+        "settings": [
+          "time"
+        ],
+        "hook": "on_finish"
+      },
+      {
+        "name": "Wait in OUT",
+        "settings": [
+          "maxFinished"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -1879,6 +2292,32 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [],
+        "hook": null
+      },
+      {
+        "name": "Pick up",
+        "settings": [
+          "most"
+        ],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -1925,6 +2364,30 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [
+          "maxWaiting"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Drop off",
+        "settings": [],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [],
+        "hook": null
+      }
     ]
   },
   {
@@ -1991,7 +2454,8 @@
     "live": [
       "inUse"
     ],
-    "hooks": []
+    "hooks": [],
+    "flow": []
   },
   {
     "kind": "seize",
@@ -2174,6 +2638,37 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [
+          "maxWaiting",
+          "order",
+          "patience"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Seize",
+        "settings": [
+          "pool",
+          "perOrder"
+        ],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -2248,6 +2743,32 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [],
+        "hook": null
+      },
+      {
+        "name": "Release",
+        "settings": [
+          "pool"
+        ],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -2427,7 +2948,8 @@
     "live": [
       "down"
     ],
-    "hooks": []
+    "hooks": [],
+    "flow": []
   },
   {
     "kind": "schedule",
@@ -2485,7 +3007,8 @@
     "live": [
       "level"
     ],
-    "hooks": []
+    "hooks": [],
+    "flow": []
   },
   {
     "kind": "startTimer",
@@ -2544,6 +3067,30 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [],
+        "hook": null
+      },
+      {
+        "name": "Start timer",
+        "settings": [],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -2618,6 +3165,32 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [],
+        "hook": null
+      },
+      {
+        "name": "Stop timer",
+        "settings": [
+          "start"
+        ],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -2704,6 +3277,34 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [
+          "maxWaiting"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Zone start",
+        "settings": [
+          "most"
+        ],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -2779,6 +3380,32 @@
     "hooks": [
       "on_arrive",
       "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [],
+        "hook": null
+      },
+      {
+        "name": "Zone end",
+        "settings": [
+          "start"
+        ],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
     ]
   },
   {
@@ -2835,7 +3462,8 @@
       "working",
       "finished"
     ],
-    "hooks": []
+    "hooks": [],
+    "flow": []
   },
   {
     "kind": "wayIn",
@@ -2892,7 +3520,8 @@
     "live": [
       "passed"
     ],
-    "hooks": []
+    "hooks": [],
+    "flow": []
   },
   {
     "kind": "wayOut",
@@ -2949,6 +3578,7 @@
     "live": [
       "passed"
     ],
-    "hooks": []
+    "hooks": [],
+    "flow": []
   }
 ]

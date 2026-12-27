@@ -6,6 +6,7 @@ import { DetailsPanel } from "./DetailsPanel";
 import { FloorView } from "./FloorView";
 import { loadAutosave, startAutosave } from "./files";
 import { LessonPanel } from "./LessonPanel";
+import { LogicEditor } from "./LogicEditor";
 import { Logo } from "./Logo";
 import { openAddress } from "./lesson";
 import { ContextMenu, MenuBar } from "./MenuBar";
@@ -29,6 +30,8 @@ function onKeyDown(event: KeyboardEvent) {
     "input:not([type=range], [type=checkbox]), textarea, select",
   );
   const keys = keysOf(event);
+  // It has its own keys, and Escape closes it by itself.
+  if (popup?.type === "logic") return;
   if (event.key === "Escape") {
     if (typing) (target as HTMLElement).blur();
     set({ popup: null, linking: null, notice: "" });
@@ -60,7 +63,8 @@ function onKeyDown(event: KeyboardEvent) {
 }
 
 function onPaste(event: ClipboardEvent) {
-  if ((event.target as Element).matches("input, textarea")) return;
+  const target = event.target as Element;
+  if (target.closest("input, textarea, dialog")) return;
   readClipboard(event.clipboardData?.getData("text") ?? "");
   paste();
 }
@@ -106,6 +110,7 @@ export function App() {
       <StatusBar />
       <ContextMenu />
       <AboutWindow />
+      <LogicEditor />
     </div>
   );
 }

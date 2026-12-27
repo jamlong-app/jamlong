@@ -78,6 +78,8 @@ pub enum ErrorKind {
 pub struct ScriptError {
     pub kind: ErrorKind,
     pub message: String,
+    /// The line of the source, from 1, if it is known.
+    pub line: Option<u32>,
 }
 
 impl fmt::Display for ScriptError {
@@ -92,10 +94,29 @@ impl std::error::Error for ScriptError {}
 /// the script. Each call of `math.random` takes exactly one value.
 pub type Random = Box<dyn FnMut() -> u64>;
 
+type Call = Rc<dyn Fn(&[Value]) -> Result<Value, String>>;
+
 /// A Rust function that scripts can call by name.
 pub struct HostFunction {
     pub name: &'static str,
-    pub call: fn(&[Value]) -> Result<Value, String>,
+    call: Call,
+}
+
+impl HostFunction {
+    pub fn new(
+        name: &'static str,
+        call: impl Fn(&[Value]) -> Result<Value, String> + 'static,
+    ) -> Self {
+        let call = Rc::new(call);
+        Self { name, call }
+    }
+}
+
+/// A table with fixed fields that scripts read and change. The host sets and
+/// reads all of them around a call.
+pub struct Record {
+    table: mlua::Table,
+    fields: Vec<mlua::LuaString>,
 }
 
 /// A compiled script. Use it only with the host that compiled it.
@@ -105,6 +126,8 @@ pub struct Script(mlua::Function);
 struct Budget {
     left: Cell<u64>,
     exceeded: Cell<bool>,
+    /// Where the script was then.
+    line: Cell<Option<u32>>,
 }
 
 pub struct ScriptHost {
@@ -142,6 +165,79 @@ impl ScriptHost {
                 .into_function()
                 .map(Script)
         })
+    }
+
+    /// A record that scripts know as `name`. Using any other field is an error.
+    pub fn record(&self, name: &str, fields: &[&str]) -> Result<Record, ScriptError> {
+        self.guard(|| {
+            let unknown = |name: &str| {
+                let name = name.to_owned();
+                self.lua
+                    .create_function(move |_, (_, field): (mlua::Value, mlua::Value)| {
+                        let field = field.to_string()?;
+                        Err::<(), _>(mlua::Error::runtime(format!(
+                            "There is no {name}.{field} here"
+                        )))
+                    })
+            };
+            let table = self.lua.create_table()?;
+            let guard = self.lua.create_table()?;
+            guard.set("__index", unknown(name)?)?;
+            guard.set("__newindex", unknown(name)?)?;
+            guard.set("__metatable", false)?;
+            table.set_metatable(Some(guard))?;
+            let fields = (fields.iter())
+                .map(|field| self.lua.create_string(field))
+                .collect::<mlua::Result<_>>()?;
+            Ok(Record { table, fields })
+        })
+    }
+
+    /// Compiles source text that holds functions with some of these names, and
+    /// runs what is outside of them. Lines in messages are those of the source.
+    pub fn functions(
+        &self,
+        source: &str,
+        names: &[&str],
+    ) -> Result<Vec<Option<Script>>, ScriptError> {
+        // Globals are read-only, so the functions become locals of the script.
+        let list = names.join(",");
+        let text = format!("local {list}; {source}\nreturn {list}");
+        let script = self.compile("script", &text)?;
+        self.guard(|| {
+            let found = script.0.call::<MultiValue>(())?;
+            (found.into_iter().zip(names))
+                .map(|(value, name)| match value {
+                    mlua::Value::Nil => Ok(None),
+                    mlua::Value::Function(f) => Ok(Some(Script(f))),
+                    _ => Err(mlua::Error::runtime(format!("{name} must be a function"))),
+                })
+                .collect()
+        })
+    }
+
+    /// Calls a script with a record, and brings `values` up to date with it.
+    pub fn call_with_record(
+        &self,
+        script: &Script,
+        record: &Record,
+        values: &mut [Value],
+    ) -> Result<(), ScriptError> {
+        self.guard(|| {
+            for (field, value) in record.fields.iter().zip(values.iter()) {
+                record.table.raw_set(field, to_lua(&self.lua, value)?)?;
+            }
+            script.0.call::<()>(&record.table)?;
+            for (field, value) in record.fields.iter().zip(values.iter_mut()) {
+                *value = from_lua(&record.table.raw_get(field)?)?;
+            }
+            Ok(())
+        })
+    }
+
+    /// Where `math.random` gets its bits from now on.
+    pub fn set_random(&self, random: Random) {
+        *self.random.borrow_mut() = Some(random);
     }
 
     pub fn call(&self, script: &Script, args: &[Value]) -> Result<Value, ScriptError> {
@@ -185,6 +281,7 @@ impl ScriptHost {
                     "The script ran for too long (more than {} steps)",
                     self.limits.interrupt_checks
                 ),
+                line: self.budget.line.get(),
             });
         }
         result.map_err(|e| describe(&e))
@@ -228,7 +325,7 @@ fn prepare(
         }
     }
     for function in functions {
-        let call = function.call;
+        let call = Rc::clone(&function.call);
         globals.set(
             function.name,
             lua.create_function(move |lua, args: MultiValue| {
@@ -251,20 +348,23 @@ fn prepare(
             let next = random.as_mut().ok_or_else(|| {
                 mlua::Error::runtime("math.random is not available in this script")
             })?;
-            random_number(next, a, b).map_err(mlua::Error::runtime)
+            random_number(&mut **next, a, b).map_err(mlua::Error::runtime)
         })?,
     )?;
     lua.sandbox(true)?;
     // The sandbox gives scripts a writable copy that later scripts would see.
     lua.globals().set_readonly(true);
     let budget = Rc::clone(budget);
-    lua.set_interrupt(move |_| match budget.left.get().checked_sub(1) {
+    lua.set_interrupt(move |lua| match budget.left.get().checked_sub(1) {
         Some(left) => {
             budget.left.set(left);
             Ok(VmState::Continue)
         }
         None => {
-            budget.exceeded.set(true);
+            if !budget.exceeded.replace(true) {
+                let line = lua.inspect_stack(0, |it| it.current_line());
+                budget.line.set(line.flatten().map(|line| line as u32));
+            }
             Err(mlua::Error::runtime("the script ran for too long"))
         }
     });
@@ -273,7 +373,11 @@ fn prepare(
 }
 
 /// The three forms of `math.random`: a fraction, 1 to `a`, and `a` to `b`.
-fn random_number(next: &mut Random, a: Option<f64>, b: Option<f64>) -> Result<f64, &'static str> {
+pub fn random_number(
+    next: &mut dyn FnMut() -> u64,
+    a: Option<f64>,
+    b: Option<f64>,
+) -> Result<f64, &'static str> {
     const LARGEST: f64 = 9_007_199_254_740_992.0; // 2^53, above which integers have gaps
 
     let (low, high) = match (a, b) {
@@ -319,9 +423,35 @@ fn from_lua(value: &mlua::Value) -> mlua::Result<Value> {
     })
 }
 
+/// The first line that a message or a list of calls names.
+fn line_of(error: &mlua::Error) -> Option<u32> {
+    let text = match error {
+        mlua::Error::CallbackError { traceback, cause } => {
+            return line_of(cause).or_else(|| line_in(traceback));
+        }
+        mlua::Error::SyntaxError { message, .. } | mlua::Error::RuntimeError(message) => message,
+        _ => return None,
+    };
+    line_in(text)
+}
+
+fn line_in(text: &str) -> Option<u32> {
+    let numbers = text.split(':').skip(1).map(|part| {
+        let digits = part.bytes().take_while(u8::is_ascii_digit).count();
+        part[..digits].parse().ok()
+    });
+    numbers.flatten().next()
+}
+
 fn describe(error: &mlua::Error) -> ScriptError {
+    let line = line_of(error);
     let (kind, message) = match error {
-        mlua::Error::CallbackError { cause, .. } => return describe(cause),
+        mlua::Error::CallbackError { cause, .. } => {
+            return ScriptError {
+                line,
+                ..describe(cause)
+            };
+        }
         mlua::Error::SyntaxError { message, .. } => (ErrorKind::Syntax, message.clone()),
         mlua::Error::MemoryError(_) => (
             ErrorKind::MemoryLimit,
@@ -334,5 +464,6 @@ fn describe(error: &mlua::Error) -> ScriptError {
     ScriptError {
         kind,
         message: message.trim_end().to_owned(),
+        line,
     }
 }

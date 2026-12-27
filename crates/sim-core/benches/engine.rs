@@ -115,6 +115,7 @@ fn block_engine(c: &mut Criterion) {
                 kind,
                 exits: if at < 3 { vec![link] } else { vec![] },
                 route: Route::ShortestQueue,
+                logic: None,
             });
             if at < 3 {
                 program.links.push(Link {

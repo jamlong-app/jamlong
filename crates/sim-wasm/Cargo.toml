@@ -18,5 +18,6 @@ serde_json.workspace = true
 sim-compiler.workspace = true
 sim-core.workspace = true
 sim-experiments.workspace = true
+sim-schema.workspace = true
 sim-script.workspace = true
 wasm-bindgen.workspace = true

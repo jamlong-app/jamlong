@@ -3,6 +3,7 @@ import type { Diagnostic, ModelDocument } from "@jamlong/schema-types";
 import { canRunEngine, oldBrowserMessage } from "./browser-support";
 import init, {
   checkModel,
+  describeLogic,
   StudioRun,
   selfCheckHash,
 } from "./generated/wasm/sim_wasm.js";
@@ -15,6 +16,7 @@ import {
   logKinds,
   type RunStatus,
   type ToWorker,
+  type Trial,
 } from "./index";
 import { describe } from "./words";
 
@@ -71,9 +73,18 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
     const found: Diagnostic[] = why
       ? [{ severity: "error", message: why }]
       : JSON.parse(checkModel(data.model, data.layout));
-    reply({ type: "checked", id: data.id, problems: found });
+    reply({ type: "answer", id: data.id, answer: found });
   } else if (data.type === "log") {
-    reply({ type: "log", id: data.id, lines: search(data.query) });
+    reply({ type: "answer", id: data.id, answer: search(data.query) });
+  } else if (data.type === "logic") {
+    const { id, model, block, logic } = data;
+    const answer = why ? null : JSON.parse(describeLogic(model, block, logic));
+    reply({ type: "answer", id, answer });
+  } else if (data.type === "try") {
+    reply({ type: "answer", id: data.id, answer: tryOut(data, why) });
+  } else if (data.type === "branches") {
+    const answer = run ? [...run.branches(data.block)] : [];
+    reply({ type: "answer", id: data.id, answer });
   } else if (why === null) {
     if (data.type === "load") load(data);
     else command(data.command);
@@ -83,15 +94,52 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   }
 };
 
+const problemsOf = (error: unknown): Diagnostic[] =>
+  typeof error === "string"
+    ? JSON.parse(error)
+    : [{ severity: "error", message: String(error) }];
+
+const DAY = 86400;
+/** The most time for a trial, in milliseconds. */
+const TRIAL_MS = 3000;
+
+function tryOut(
+  { model, layout, block }: { model: string; layout: string; block: string },
+  why: string | null,
+): Trial {
+  const trial: Trial = {
+    ...{ problems: [], began: false, time: 0, finished: 0, branches: [] },
+  };
+  if (why) {
+    return { ...trial, problems: [{ severity: "error", message: why }] };
+  }
+  let one: StudioRun | undefined;
+  try {
+    one = new StudioRun(model, layout, SEED);
+    trial.began = true;
+    const end = Math.min(DAY, one.length());
+    const start = performance.now();
+    while (one.now() < end && performance.now() - start < TRIAL_MS) {
+      one.runUntil(Math.min(end, one.now() + 600));
+    }
+  } catch (error) {
+    trial.problems = problemsOf(error);
+  }
+  if (one) {
+    trial.time = one.now();
+    trial.finished = JSON.parse(one.report()).left.mean ?? 0;
+    trial.branches = [...one.branches(block)];
+    one.free();
+  }
+  return trial;
+}
+
 /** Runs something that can fail with a list of problems. */
 function attempt(work: () => void) {
   try {
     work();
   } catch (error) {
-    problems =
-      typeof error === "string"
-        ? JSON.parse(error)
-        : [{ severity: "error", message: String(error) }];
+    problems = problemsOf(error);
     status = "failed";
     goal = null;
   }
@@ -324,12 +372,13 @@ function search({ kinds, element, find, most }: LogQuery): LogLine[] {
     if (part.length === 0) break;
     const { next, more } = reader(part);
     while (more() && found.length < most) {
-      const line = {
+      const line: LogLine = {
         ...{ line: next(), time: next(), element: elements[next()] ?? "" },
         ...{ kind: logKinds[next()] ?? "enters", number: next() },
         ...{ seconds: next(), load: next() === 1 },
       };
       before = line.line;
+      if (line.kind === "writes") line.text = run.written(line.line) ?? "";
       if (!line.element.startsWith(inside)) continue;
       const words = () => `${names[line.element] ?? ""} ${describe(line)}`;
       if (!word || words().toLowerCase().includes(word)) found.push(line);

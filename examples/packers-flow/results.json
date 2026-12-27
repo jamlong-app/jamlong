@@ -1,0 +1,145 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 119.73333333333333,
+    "halfWidth": 3.9113208280302625
+  },
+  "left": {
+    "mean": 115.23333333333333,
+    "halfWidth": 3.737514850358672
+  },
+  "timeInSystem": {
+    "mean": 859.5991823303823,
+    "halfWidth": 111.1030760546588
+  },
+  "mostWaiting": {
+    "mean": 12.299999999999999,
+    "halfWidth": 1.481179479177695
+  },
+  "utilisation": {
+    "mean": 0.7613426089594908,
+    "halfWidth": 0.03322942256172341
+  },
+  "blocks": [
+    {
+      "id": "orders",
+      "entered": {
+        "mean": 119.73333333333333,
+        "halfWidth": 3.9113208280302625
+      },
+      "left": {
+        "mean": 119.73333333333333,
+        "halfWidth": 3.9113208280302625
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "packing",
+      "entered": {
+        "mean": 119.73333333333333,
+        "halfWidth": 3.9113208280302625
+      },
+      "left": {
+        "mean": 115.26666666666668,
+        "halfWidth": 3.7442624518609944
+      },
+      "averageWaiting": {
+        "mean": 3.598982804991334,
+        "halfWidth": 0.5435324412830377
+      },
+      "mostWaiting": {
+        "mean": 12.299999999999999,
+        "halfWidth": 1.481179479177695
+      },
+      "waitingTime": {
+        "mean": 851.5457939748065,
+        "halfWidth": 111.08063043759022
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "shipped",
+      "entered": {
+        "mean": 115.23333333333333,
+        "halfWidth": 3.737514850358672
+      },
+      "left": {
+        "mean": 115.23333333333333,
+        "halfWidth": 3.737514850358672
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": [
+    {
+      "id": "packers",
+      "inUse": {
+        "mean": 1.5226852179189816,
+        "halfWidth": 0.06645884512344682
+      },
+      "utilisation": {
+        "mean": 0.7613426089594908,
+        "halfWidth": 0.03322942256172341
+      }
+    }
+  ],
+  "tallies": [
+    {
+      "block": "packing",
+      "name": "Packed again",
+      "count": {
+        "mean": 11.8,
+        "halfWidth": 1.2224270662207575
+      }
+    },
+    {
+      "block": "packing",
+      "name": "Time at packing",
+      "count": {
+        "mean": 115.26666666666668,
+        "halfWidth": 3.7442624518609944
+      },
+      "value": {
+        "mean": 854.8791273078066,
+        "halfWidth": 111.08063043759024
+      }
+    }
+  ]
+}

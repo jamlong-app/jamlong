@@ -44,6 +44,8 @@ pub struct Block {
     /// Links that leave this block, in the order of their IDs.
     pub exits: Vec<u32>,
     pub route: Route,
+    /// What the user added to it.
+    pub logic: Option<Logic>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -280,6 +282,187 @@ pub enum Route {
     ShortestQueue,
     TakeTurns,
     FirstWithSpace,
+}
+
+/// Moments at which the logic of a user runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Hook {
+    Create,
+    Arrive,
+    /// The work time is drawn, and can still change.
+    Start,
+    Finish,
+    Leave,
+}
+
+impl Hook {
+    pub const ALL: [Self; 5] = [
+        Self::Create,
+        Self::Arrive,
+        Self::Start,
+        Self::Finish,
+        Self::Leave,
+    ];
+
+    /// The name of its function in a script.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Create => "on_create",
+            Self::Arrive => "on_arrive",
+            Self::Start => "on_start",
+            Self::Finish => "on_finish",
+            Self::Leave => "on_leave",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Logic {
+    Flow(Flow),
+    Script(Script),
+}
+
+/// Steps of a diagram as a list of instructions for a machine with a stack.
+/// Yes and no are 1 and 0.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Flow {
+    /// Where each hook starts, in the order of [`Hook::ALL`].
+    pub starts: [Option<u32>; 5],
+    pub code: Vec<Op>,
+    /// The step that each instruction belongs to, numbered from 1.
+    pub steps: Vec<u32>,
+    /// How many helper values an entity has while it is in a hook.
+    pub locals: u32,
+    pub texts: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Script {
+    pub source: String,
+    /// What scripts call each attribute of the program.
+    pub fields: Vec<String>,
+    /// The name of each type of the program.
+    pub types: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Op {
+    Number(f64),
+    Read(Field),
+    Local(u32),
+    Not,
+    Negate,
+    Binary(Binary),
+    /// With this many values from the stack.
+    Call(Function, u32),
+    /// Jumps if the value is no, and takes it off the stack otherwise.
+    AndThen(u32),
+    /// Jumps if the value is yes, and takes it off the stack otherwise.
+    OrElse(u32),
+    /// Goes on with yes, and jumps with no.
+    Decide(u32),
+    Jump(u32),
+    Set(Field),
+    SetLocal(u32),
+    /// To the exit whose number, from 1, is on the stack.
+    SendTo,
+    SendToShortest,
+    SendToNearest,
+    Count(u32),
+    Record(u32),
+    Print(Print),
+    Wait,
+    Seize {
+        pool: u32,
+        each: u32,
+    },
+    Release {
+        pool: u32,
+    },
+    End,
+}
+
+/// What an entity knows about itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field {
+    Rush,
+    /// Seconds since it was created.
+    Age,
+    /// From 1, in the order of creation.
+    Number,
+    /// Position in the types of the program, or -1.
+    Type,
+    /// In seconds, when work starts.
+    WorkTime,
+    Attribute(u32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Binary {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Modulo,
+    Less,
+    AtMost,
+    More,
+    AtLeast,
+    Equal,
+    Different,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Print {
+    Text(u32),
+    Number,
+    YesNo,
+}
+
+/// Functions that logic can use, with the names that scripts know.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Function {
+    Random,
+    Exponential,
+    Uniform,
+    Triangular,
+    Seconds,
+    Minutes,
+    Hours,
+    TimeOfDay,
+    WaitingAt,
+    DistanceTo,
+    Min,
+    Max,
+    Floor,
+    Ceil,
+    Round,
+    Abs,
+    Sqrt,
+}
+
+impl Function {
+    /// With the fewest and the most values that each takes.
+    pub const ALL: [(Self, &'static str, u32, u32); 17] = [
+        (Self::Random, "math.random", 0, 2),
+        (Self::Exponential, "exponential", 1, 1),
+        (Self::Uniform, "uniform", 2, 2),
+        (Self::Triangular, "triangular", 3, 3),
+        (Self::Seconds, "seconds", 1, 1),
+        (Self::Minutes, "minutes", 1, 1),
+        (Self::Hours, "hours", 1, 1),
+        (Self::TimeOfDay, "time_of_day", 0, 0),
+        (Self::WaitingAt, "waiting_at", 1, 1),
+        (Self::DistanceTo, "distance_to", 1, 1),
+        (Self::Min, "math.min", 1, 9),
+        (Self::Max, "math.max", 1, 9),
+        (Self::Floor, "math.floor", 1, 1),
+        (Self::Ceil, "math.ceil", 1, 1),
+        (Self::Round, "math.round", 1, 1),
+        (Self::Abs, "math.abs", 1, 1),
+        (Self::Sqrt, "math.sqrt", 1, 1),
+    ];
 }
 
 /// How to draw a number of seconds.

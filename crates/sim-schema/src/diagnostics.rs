@@ -19,6 +19,9 @@ pub struct Diagnostic {
     pub element: Option<Id>,
     /// Name of the setting in the document, if one is to blame.
     pub setting: Option<String>,
+    /// In the logic of a block: the line of a script, or the number of a step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<u32>,
     /// For the user: what is wrong and what to do.
     pub message: String,
 }
@@ -30,6 +33,7 @@ impl Diagnostic {
             severity: Severity::Error,
             element: element.map(str::to_owned),
             setting: setting.map(str::to_owned),
+            line: None,
             message,
         }
     }

@@ -174,6 +174,83 @@ pub struct Block {
     #[serde(default, skip_serializing_if = "is_false")]
     pub off: bool,
     pub settings: Settings,
+    /// What the user added to what it does by itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logic: Option<Logic>,
+}
+
+/// The form that the user applied last. The other one is made from it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Logic {
+    /// A diagram: the steps at each moment, from top to bottom.
+    Steps(BTreeMap<Hook, Vec<LogicStep>>),
+    /// Luau, with a function for each moment.
+    Script(String),
+}
+
+/// A moment at which the logic of a block runs.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Hook {
+    OnCreate,
+    OnArrive,
+    OnStart,
+    OnFinish,
+    OnLeave,
+}
+
+/// A value or a condition, written as in a script: `order.rush`,
+/// `order.lines * 2` or `minutes(5)`.
+pub type Formula = String;
+
+/// One step of a diagram. Steps are numbered from 1 through all moments, and a
+/// decision comes before the steps on its yes side, and those before its no side.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "do", rename_all = "camelCase", deny_unknown_fields)]
+pub enum LogicStep {
+    If {
+        test: Formula,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        yes: Vec<LogicStep>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        no: Vec<LogicStep>,
+    },
+    /// Changes something of the entity, such as `order.rush`, or gives a name to
+    /// a helper value that later steps at this moment can use.
+    Set { what: String, to: Formula },
+    /// Counts one under a name, in the results.
+    Count { name: String },
+    /// Notes a number under a name, for its average in the results.
+    Record { name: String, value: Formula },
+    /// Writes a line in the log.
+    Print { value: Formula },
+    /// The number of an exit, `"shortest"` or `"nearest"`.
+    Send { to: Formula },
+    /// Lets time pass.
+    Wait { time: Formula },
+    /// Waits for workers of a pool, and keeps them.
+    Seize {
+        pool: Option<Id>,
+        #[serde(default = "one", skip_serializing_if = "is_one")]
+        count: u32,
+    },
+    /// Gives back all that it has from a pool.
+    Release { pool: Option<Id> },
+}
+
+const fn one() -> u32 {
+    1
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+const fn is_one(count: &u32) -> bool {
+    *count == 1
 }
 
 #[allow(

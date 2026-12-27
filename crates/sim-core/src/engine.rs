@@ -9,18 +9,22 @@
 
 use crate::clock::{Clock, Event};
 use crate::program::{
-    Block, Choice, Kind, Link, Order, Program, Route, Rules, Sampler, Step, Workers,
+    Block, Choice, Hook, Kind, Link, Order, Program, Route, Rules, Sampler, Step, Workers,
 };
 use crate::random::{Stream, StreamKey};
 use crate::time::SimTime;
+use logic::IN_STEPS;
 use sim_stats::{Level, Observations};
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt;
 
 mod hours;
+mod logic;
 mod steps;
 mod watch;
 use hours::{Hours, Job, Outage, Paused};
+use logic::Logic;
+pub use logic::{Tally, check_script};
 use watch::Watch;
 pub use watch::{Line as LogLine, Seen, What, Where};
 
@@ -35,12 +39,17 @@ const GIVES_UP: u32 = 5;
 const STEP: u32 = 6;
 const BREAKS: u32 = 7;
 const REPAIRED: u32 = 8;
+/// An entity has waited in its timed steps.
+const GOES_ON: u32 = 9;
 
 /// The type of an entity that has none.
 const NO_TYPE: u32 = u32::MAX;
 
 /// An entity that no step has sent to a certain exit.
 const ANY_EXIT: u32 = u32::MAX;
+/// Chosen by logic, among the exits with space.
+const SHORTEST: u32 = u32::MAX - 1;
+const NEAREST: u32 = u32::MAX - 2;
 
 /// Moves at one event before it counts as an endless loop, and how many of the
 /// last ones the report looks at.
@@ -60,6 +69,8 @@ pub struct RunKey {
 pub struct RunError {
     pub elements: Vec<String>,
     pub message: String,
+    /// In the logic of that block: the line of a script, or the number of a step.
+    pub line: Option<u32>,
 }
 
 impl fmt::Display for RunError {
@@ -73,6 +84,8 @@ impl std::error::Error for RunError {}
 #[derive(Clone, Copy, Debug)]
 struct Entity {
     generation: u32,
+    /// From 1, in the order of creation. Loads are numbered too.
+    number: u64,
     created: SimTime,
     /// When it entered the block or link where it is now.
     since: SimTime,
@@ -110,6 +123,8 @@ struct Entities {
     extras: Vec<Extra>,
     /// How many of them are loads.
     loads: usize,
+    /// How many there ever were.
+    made: u64,
     /// The attributes of each slot, one after the other.
     values: Vec<f64>,
     attributes: usize,
@@ -117,8 +132,10 @@ struct Entities {
 
 impl Entities {
     fn add(&mut self, now: SimTime, rush: bool) -> Handle {
+        self.made += 1;
         let new = Entity {
             generation: 0,
+            number: self.made,
             created: now,
             since: now,
             rush,
@@ -341,6 +358,9 @@ struct State {
     refused: VecDeque<u32>,
     /// For taking turns.
     next_exit: usize,
+    logic: Option<Box<Logic>>,
+    /// Still in the timed steps of its logic, before the line.
+    in_steps: u32,
     /// Of a Gate.
     open: bool,
     /// How many a Hold still lets go.
@@ -438,6 +458,8 @@ pub struct BlockReport {
     pub waiting_time: Observations,
     /// Seconds since the Start timer, at a Stop timer.
     pub timed: Observations,
+    /// What its logic counted and recorded, by name.
+    pub tallies: Vec<Tally>,
     /// Average number of places in use for work, and kept by finished entities.
     pub working: f64,
     pub blocked: f64,
@@ -500,6 +522,8 @@ pub struct Simulation {
     used: u64,
     time_in_system: Observations,
     watch: Option<Box<Watch>>,
+    /// An error in logic, which ends the run after this event.
+    failed: Option<RunError>,
 }
 
 impl Simulation {
@@ -554,6 +578,7 @@ impl Simulation {
             types: vec![TypeState::default(); program.types.len()],
             time_in_system: Observations::default(),
             watch,
+            failed: None,
             program,
         };
         for block in 0..simulation.program.blocks.len() as u32 {
@@ -564,6 +589,7 @@ impl Simulation {
             simulation.set_up_gate(block);
         }
         simulation.set_up_hours();
+        simulation.set_up_logic(key);
         simulation
     }
 
@@ -605,7 +631,9 @@ impl Simulation {
                 state.held.push_back(event.entity);
                 self.todo.push_back(event.element);
                 self.say(event.element, What::Done, event.entity, 0.0);
+                self.run_logic(event.element, Hook::Finish, event.entity, 0.0);
             }
+            GOES_ON => self.go_on_in_steps(event.element, event.entity),
             GIVES_UP => self.give_up(event.element, event.entity),
             STEP => self.take_schedule_step(event.element, event.entity as usize),
             BREAKS => self.break_down(event.element),
@@ -657,6 +685,9 @@ impl Simulation {
             stats.waiting_time = Observations::default();
             stats.timed = Observations::default();
             (state.entered, state.left, state.gave_up) = (0, 0, 0);
+            if let Some(logic) = &mut state.logic {
+                logic.restart_statistics();
+            }
             state.outage.count = 0;
             state.outage.down.restart(now);
             state.hours.level.iter_mut().for_each(|l| l.restart(now));
@@ -723,9 +754,11 @@ impl Simulation {
         let none = SimTime(0);
         for (element, state) in (0..).zip(&self.blocks) {
             let paused = state.paused.iter().map(|it| it.entity);
+            let in_steps = state.logic.iter().flat_map(|logic| logic.in_steps());
             let waiting = paused
                 .chain(state.waiting.iter())
-                .chain(state.second.iter());
+                .chain(state.second.iter())
+                .chain(in_steps);
             for (i, entity) in (0..).zip(waiting).take(most) {
                 show(seen(element, Where::Waiting, i, entity, none, none));
             }
@@ -814,6 +847,7 @@ impl Simulation {
                         finished: summary(&stats.finished),
                         waiting_time: stats.waiting_time,
                         timed: stats.timed,
+                        tallies: state.logic.as_ref().map_or(Vec::new(), |l| l.tallies()),
                         working,
                         blocked: stats.held.average(now),
                         workers: own.map(|count| state.hours.there(count, now)),
@@ -861,6 +895,7 @@ impl Simulation {
                 "Time stands still: {moves} things happened at the same moment. \
                  Look for orders that go round without taking any time"
             ),
+            line: None,
         }
     }
 
@@ -908,9 +943,13 @@ impl Simulation {
             unreachable!("only a Source has arrivals")
         };
         let now = self.clock.now();
-        let state = &mut self.blocks[block as usize];
-        for _ in 0..source.at_a_time {
-            if source.stop_after.is_some_and(|most| state.created >= most) {
+        let (at_a_time, stop_after) = (source.at_a_time, source.stop_after);
+        for _ in 0..at_a_time {
+            let Kind::Source(source) = &self.program.blocks[block as usize].kind else {
+                unreachable!("checked above")
+            };
+            let state = &mut self.blocks[block as usize];
+            if stop_after.is_some_and(|most| state.created >= most) {
                 break;
             }
             let stream = state.rush.as_mut().expect("a Source has a stream");
@@ -927,13 +966,14 @@ impl Simulation {
                     *value = stream.draw(*sampler);
                 }
             }
-            state.finished.push_back(entity);
             if let Some(watch) = &mut self.watch {
                 watch.created(now, block, entity, What::Arrives, 0.0);
             }
             state.created += 1;
             state.entered += 1;
             self.created += 1;
+            self.run_logic(block, Hook::Create, entity, 0.0);
+            self.blocks[block as usize].finished.push_back(entity);
         }
         self.schedule_arrival(block, 0.0);
         self.todo.push_back(block);
@@ -942,10 +982,18 @@ impl Simulation {
     /// An accepted entity reaches a block.
     fn enter(&mut self, block: u32, entity: Handle, entrance: u32) {
         let now = self.clock.now();
+        self.blocks[block as usize].entered += 1;
+        self.entities.get(entity).since = now;
+        if self.blocks[block as usize].role != Role::Sink {
+            self.say(block, What::Enters, entity, 0.0);
+        }
+        // Before it takes its place in the line, which may depend on this.
+        if self.run_logic(block, Hook::Arrive, entity, 0.0).is_none() {
+            self.blocks[block as usize].in_steps += 1;
+            self.todo.push_back(block);
+            return;
+        }
         let state = &mut self.blocks[block as usize];
-        state.entered += 1;
-        let found = self.entities.get(entity);
-        found.since = now;
         match state.role {
             Role::Sink => {
                 self.leave(block, entity);
@@ -956,14 +1004,16 @@ impl Simulation {
             role if entrance > 0 && role.has_two_entrances() => {
                 state.second.push(entity, &self.entities);
             }
-            Role::Store | Role::Work { .. } | Role::Step(_) => {
-                state.waiting.push(entity, &self.entities);
-                self.lose_patience(block, entity);
-            }
+            Role::Store | Role::Work { .. } | Role::Step(_) => self.join_line(block, entity),
             Role::Source | Role::Aside => unreachable!("no link ends there"),
         }
-        self.say(block, What::Enters, entity, 0.0);
         self.todo.push_back(block);
+    }
+
+    fn join_line(&mut self, block: u32, entity: Handle) {
+        let line = &mut self.blocks[block as usize].waiting;
+        line.push(entity, &self.entities);
+        self.lose_patience(block, entity);
     }
 
     /// Plans when an entity stops waiting, if it does.
@@ -994,6 +1044,7 @@ impl Simulation {
         state.gave_up += 1;
         let waited = seconds_between(since, now);
         state.stats.waiting_time.add(waited);
+        self.entities.get(entity).exit = ANY_EXIT;
         self.say(block, What::GivesUp, entity, waited);
         let patience = self.program.blocks[block as usize].kind.waiting().patience;
         match patience.and_then(|p| p.to) {
@@ -1041,8 +1092,12 @@ impl Simulation {
     fn settle(&mut self) -> Result<(), RunError> {
         let mut moves = 0;
         let mut recent = BTreeSet::new();
-        while let Some(block) = self.todo.pop_front() {
+        while let Some(asker) = self.todo.pop_front() {
+            let block = asker & !IN_STEPS;
             loop {
+                if let Some(error) = self.failed.take() {
+                    return Err(error);
+                }
                 moves += 1;
                 if moves > MOST_MOVES - RECENT_MOVES {
                     recent.insert(block);
@@ -1054,14 +1109,15 @@ impl Simulation {
                 let started = self.start_work(block);
                 let stepped = self.take_step(block) || self.call_crew(block);
                 let sent = self.send_one(block);
-                if !(released || started || stepped || sent) {
+                let resumed = self.take_for_steps(block);
+                if !(released || started || stepped || sent || resumed) {
                     break;
                 }
             }
             self.record(block);
             self.let_in(block);
         }
-        Ok(())
+        self.failed.take().map_or(Ok(()), Err)
     }
 
     /// Moves finished entities to OUT while it has space, which frees workers.
@@ -1155,11 +1211,21 @@ impl Simulation {
         let Some((pool, _)) = pool else {
             return;
         };
-        let refused = &mut self.pools[pool as usize].refused;
-        if let Some(at) = refused.iter().position(|&b| b == block) {
-            refused.remove(at);
-            let next = refused.front().copied();
-            self.todo.extend(next);
+        let state = &mut self.pools[pool as usize];
+        if let Some(at) = state.refused.iter().position(|&b| b == block) {
+            state.refused.remove(at);
+            self.tell_next(pool);
+        }
+    }
+
+    /// After somebody has left the line of a pool: the next one may fit.
+    fn tell_next(&mut self, pool: u32) {
+        let state = &self.pools[pool as usize];
+        if let Some(&next) = state.refused.front() {
+            self.todo.push_back(next);
+        } else {
+            // Those without space to wait accept again when nobody is in line.
+            self.todo.extend(state.users.iter().copied());
         }
     }
 
@@ -1177,12 +1243,8 @@ impl Simulation {
             state.refused.pop_front();
             state.used.set(now, state.used.value() + each);
             state.hours.note(now, state.used.value());
-            // The next in line may fit too. This block goes to the back.
-            if let Some(&next) = state.refused.front() {
-                self.todo.push_back(next);
-            } else {
-                self.todo.extend(state.users.iter().copied());
-            }
+            // This block goes to the back.
+            self.tell_next(pool);
             return true;
         }
         if !state.refused.contains(&block) {
@@ -1204,14 +1266,16 @@ impl Simulation {
             .work
             .as_mut()
             .expect("a block that works has a stream");
-        let seconds = match &self.program.blocks[block as usize].kind {
-            Kind::Delay { time, .. } => stream.draw(self.entities.resolve(*time, entity)),
+        let (setup, work) = match &self.program.blocks[block as usize].kind {
+            Kind::Delay { time, .. } => (0.0, stream.draw(self.entities.resolve(*time, entity))),
             Kind::Service { time, setup, .. } => {
                 let setup = if needs_setup { *setup } else { 0.0 };
-                setup + stream.draw(self.entities.resolve(*time, entity))
+                (setup, stream.draw(self.entities.resolve(*time, entity)))
             }
             _ => unreachable!("only these work"),
         };
+        let work = self.run_logic(block, Hook::Start, entity, work);
+        let seconds = setup + work.expect("no time passes before work starts");
         self.note_job(block, entity, duration(seconds), duration(seconds));
         if let Some(watch) = &mut self.watch {
             let end = SimTime(now.0.saturating_add(duration(seconds).0));
@@ -1292,7 +1356,7 @@ impl Simulation {
     fn choose_exit(&mut self, block: u32, entity: Handle) -> Option<u32> {
         let Block { exits, route, .. } = &self.program.blocks[block as usize];
         let wanted = self.entities.get(entity).exit;
-        if wanted != ANY_EXIT {
+        if wanted < NEAREST {
             // Those for an exit that is not there take the last one.
             let link = *exits.get(wanted as usize).or(exits.last())?;
             if self.is_open(link) {
@@ -1301,7 +1365,7 @@ impl Simulation {
             self.wait_for(block, link);
             return None;
         }
-        if *route == Route::TakeTurns {
+        if wanted == ANY_EXIT && *route == Route::TakeTurns {
             // Strictly in turn, so it waits for one exit only.
             let turn = self.blocks[block as usize].next_exit;
             let link = *exits.get(turn)?;
@@ -1313,9 +1377,11 @@ impl Simulation {
             return None;
         }
         let open = exits.iter().copied().filter(|&l| self.is_open(l));
-        let chosen = match route {
-            Route::ShortestQueue => {
-                open.min_by_key(|&l| self.line_behind(self.program.links[l as usize].to))
+        let link = |l: u32| &self.program.links[l as usize];
+        let chosen = match (wanted, route) {
+            (NEAREST, _) => open.min_by(|&a, &b| link(a).length.total_cmp(&link(b).length)),
+            (SHORTEST, _) | (_, Route::ShortestQueue) => {
+                open.min_by_key(|&l| self.line_behind(link(l).to))
             }
             _ => open.into_iter().next(),
         };
@@ -1519,6 +1585,8 @@ impl State {
             finished: VecDeque::new(),
             refused: VecDeque::new(),
             next_exit: 0,
+            logic: None,
+            in_steps: 0,
             open: true,
             releasing: 0,
             choice: chooses.then(|| stream("choice")).flatten(),
@@ -1543,7 +1611,7 @@ impl State {
 
     /// Entities that wait here, now or once they arrive.
     fn expected(&self) -> u32 {
-        self.waiting.len() + self.on_the_way
+        self.waiting.len() + self.on_the_way + self.in_steps
     }
 
     /// A worker with a finished entity that cannot leave is not free.
@@ -1561,7 +1629,7 @@ impl State {
     }
 
     fn all_waiting(&self) -> u32 {
-        self.waiting.len() + self.second.len() + self.paused.len() as u32
+        self.waiting.len() + self.second.len() + self.paused.len() as u32 + self.in_steps
     }
 }
 

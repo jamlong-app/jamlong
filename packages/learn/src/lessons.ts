@@ -1,4 +1,9 @@
-import type { Quantity, ValueSource } from "@jamlong/schema-types";
+import type {
+  Logic,
+  LogicStep,
+  Quantity,
+  ValueSource,
+} from "@jamlong/schema-types";
 import type { Lesson } from "./lesson";
 
 const minutes = (value: number): Quantity => ({ value, unit: "min" });
@@ -10,6 +15,43 @@ const steady = (value: number): ValueSource => ({
   from: "constant",
   value: minutes(value),
 });
+
+const ifRush = (step: LogicStep): LogicStep[] => [
+  { do: "if", test: "order.rush", yes: [step], no: [] },
+];
+const timeRush: Logic = {
+  steps: {
+    on_arrive: ifRush({
+      ...{ do: "record", name: "Rush orders", value: "order.age" },
+    }),
+  },
+};
+const helpRush: Logic = {
+  steps: {
+    on_start: ifRush({
+      ...{ do: "set", what: "order.work_time" },
+      to: "order.work_time * 0.5",
+    }),
+  },
+};
+/** What the studio makes of `helpRush`. */
+const helpRushScript: Logic = {
+  script: `-- When an order arrives
+function on_arrive(order)
+end
+
+-- Before work starts
+function on_start(order)
+  if order.rush then
+    order.work_time = order.work_time * 0.5
+  end
+end
+
+-- After work is done
+function on_finish(order)
+end
+`,
+};
 
 export const lessons: Lesson[] = [
   {
@@ -434,6 +476,151 @@ export const lessons: Lesson[] = [
       "A Schedule holds the working hours, and other objects follow it.",
       "One hour without workers costs far more than its share of the day, because the line has to be worked away afterwards.",
       "Rare, long stops hurt more than their share of the time suggests.",
+    ],
+  },
+  {
+    id: "rush-orders",
+    title: "Rush orders",
+    minutes: 12,
+    goal: "Get rush orders out sooner: with a setting, with a flowchart, and with the same flowchart as a script.",
+    start: "rush-line",
+    steps: [
+      {
+        title: "One line for all",
+        say: [
+          "One person packs an order in about 4 minutes, and one comes about every 5 minutes. 20% of them are rush orders, in another colour.",
+          "Press Fast-forward, and look at the average time.",
+        ],
+        point: "fast-forward",
+        checks: [{ check: "finished" }],
+        hint: "Fast-forward is at the bottom. Results opens above it.",
+        solve: [{ do: "fastForward" }],
+        why: [
+          "Over 30 days, an order takes about 15 minutes. But how long do the rush orders take? The results do not say.",
+        ],
+      },
+      {
+        title: "Ask for a number of your own",
+        say: [
+          "Select Shipped. At the bottom of Details, under Advanced logic, press Edit logic. You see what a Sink does with an order. Each + is a place for a step of yours.",
+          "Click the first +, and choose Decision. It asks “Rush order?” by itself. Click the + on its Yes side, and choose Record a value: that keeps the average Age.",
+          "Give the record the name Rush orders. Press Apply, and then Fast-forward.",
+        ],
+        point: "logic",
+        checks: [
+          { check: "logic", kind: "sink", uses: ["order.rush", "order.age"] },
+          { check: "finished" },
+        ],
+        hint: "The name is on the right, after you added the step. It must be on the Yes side, or it counts all orders.",
+        solve: [
+          { do: "logic", kind: "sink", logic: timeRush },
+          { do: "fastForward" },
+        ],
+        why: [
+          "Results has a new line: how many rush orders there were, and how old they were on average. Over 30 days, that is about 14 minutes. They wait like everybody else.",
+        ],
+      },
+      {
+        title: "Make a guess",
+        say: [
+          "You could let rush orders go first in the line. The packer works as fast as before.",
+        ],
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "What happens to the average of all orders?",
+          options: [
+            {
+              text: "It falls, because rush orders are faster",
+              why: "Rush orders are, but somebody else waits in their place.",
+            },
+            {
+              text: "It stays about the same",
+              right: true,
+              why: "Right. The line is as long as before. Only the places in it change.",
+            },
+            {
+              text: "It doubles",
+              why: "Others wait a little longer, but there are four of them for each rush order.",
+            },
+          ],
+        },
+      },
+      {
+        title: "First a setting",
+        say: [
+          "Look for a setting before you build logic. Select Packing, and change Goes first to Rush first. Then press Fast-forward.",
+        ],
+        point: "order",
+        checks: [
+          { check: "choice", kind: "service", key: "order", is: "rushFirst" },
+          { check: "finished" },
+        ],
+        hint: "Goes first is in Details, under Incoming.",
+        solve: [
+          { do: "set", kind: "service", key: "order", value: "rushFirst" },
+          { do: "fastForward" },
+        ],
+        why: [
+          "Over 30 days, rush orders now take about 7 minutes, and all orders together still about 15.",
+        ],
+      },
+      {
+        title: "Then a flowchart",
+        say: [
+          "A colleague helps with each rush order, so it takes half the time. No setting does that. Select Packing, and press Edit logic.",
+          "Click the + just below “Take a free worker”, and add a Decision. On its Yes side, choose Set a value: change Work time, multiply by 0.5.",
+          "Press Validate to try it on one day. Then press Apply, and Fast-forward.",
+        ],
+        point: "logic",
+        checks: [
+          {
+            check: "logic",
+            kind: "service",
+            uses: ["order.rush", "order.work_time * 0.5"],
+          },
+          { check: "finished" },
+        ],
+        hint: "Steps below “Take a free worker” run before the work starts. Only there can you change the work time.",
+        solve: [
+          { do: "logic", kind: "service", logic: helpRush },
+          { do: "fastForward" },
+        ],
+        why: [
+          "Over 30 days, rush orders take about 5 minutes, and all orders about 11: less work makes the line shorter for everybody.",
+          "Open the logic again, and the diagram shows how many orders took each side.",
+        ],
+      },
+      {
+        title: "The same as a script",
+        say: [
+          "Some people prefer to write. Open the logic of Packing once more, and click Lua script at the top: your diagram becomes a few lines of text. Press Apply, and then Fast-forward.",
+        ],
+        point: "logic",
+        checks: [
+          {
+            check: "logic",
+            kind: "service",
+            uses: ["order.rush", "order.work_time * 0.5"],
+            as: "script",
+          },
+          { check: "finished" },
+        ],
+        hint: "Process diagram and Lua script are the two buttons at the top of the window.",
+        solve: [
+          { do: "logic", kind: "service", logic: helpRushScript },
+          { do: "fastForward" },
+        ],
+        why: [
+          "Every number is the same as before, because it is the same logic. Click Process diagram to go back.",
+        ],
+      },
+    ],
+    learned: [
+      "Look for a setting first. Most rules are one.",
+      "A flowchart adds steps of your own at the moments of an object. Nobody needs to write code for that.",
+      "A script is the same logic as text. What you can draw, you can also read as a script.",
+      "Who goes first changes who waits, not how much waiting there is. Less work does.",
     ],
   },
   {

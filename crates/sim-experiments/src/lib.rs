@@ -11,6 +11,7 @@ use sim_core::engine::{BlockReport, PoolReport, Report, RunKey, Simulation, Type
 use sim_core::program::Program;
 use sim_schema::diagnostics::{Diagnostic, Severity};
 use sim_stats::{Observations, confidence_interval};
+use std::collections::BTreeSet;
 
 /// Results across replications, the same in every host.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -41,6 +42,21 @@ pub struct Summary {
     /// Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub types: Vec<TypeSummary>,
+    /// What logic counted and recorded. Absent without any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tallies: Vec<TallySummary>,
+}
+
+/// One name that the logic of a block counted or recorded.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TallySummary {
+    pub block: String,
+    pub name: String,
+    pub count: Kpi,
+    /// The average of each run. Absent if it was only counted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<Kpi>,
 }
 
 /// Results of one Downtime.
@@ -137,6 +153,10 @@ pub fn describe(problems: &[Diagnostic]) -> String {
         let place = place.map(String::as_str).collect::<Vec<_>>().join(", ");
         match place.as_str() {
             "" => format!("{severity}: {}\n", d.message),
+            _ if d.line.is_some() => {
+                let line = d.line.unwrap_or_default();
+                format!("{severity} at {place} {line}: {}\n", d.message)
+            }
             _ => format!("{severity} at {place}: {}\n", d.message),
         }
     };
@@ -146,8 +166,12 @@ pub fn describe(problems: &[Diagnostic]) -> String {
 /// Runs one replication from start to end.
 pub fn replicate(program: &Program, seed: u64, replication: u64) -> Result<Report, String> {
     let mut run = Simulation::new(program.clone(), RunKey { seed, replication });
-    run.run_to_end()
-        .map_err(|e| format!("{} ({})", e.message, e.elements.join(", ")))?;
+    run.run_to_end().map_err(|e| {
+        let line = e
+            .line
+            .map_or(String::new(), |line| format!(", logic {line}"));
+        format!("{} ({}{line})", e.message, e.elements.join(", "))
+    })?;
     Ok(run.report())
 }
 
@@ -231,7 +255,32 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                 }
             })
             .collect(),
+        tallies: tallies(reports),
     }
+}
+
+/// A run in which a name never came up counted it 0 times.
+fn tallies(reports: &[Report]) -> Vec<TallySummary> {
+    let names: BTreeSet<(usize, &str)> = (reports.iter())
+        .flat_map(|r| r.blocks.iter().enumerate())
+        .flat_map(|(i, block)| block.tallies.iter().map(move |t| (i, t.name.as_str())))
+        .collect();
+    let summary = |(i, name): (usize, &str)| {
+        let found = |r: &Report| {
+            let tallies = &r.blocks[i].tallies;
+            tallies.iter().find(|t| t.name == name).cloned()
+        };
+        let count = |r: &Report| Some(found(r).map_or(0.0, |t| t.count as f64));
+        let value = |r: &Report| found(r).and_then(|t| t.values.mean());
+        TallySummary {
+            block: reports[0].blocks[i].id.clone(),
+            name: name.to_owned(),
+            count: Kpi::new(reports.iter().map(count)),
+            value: (reports.iter().any(|r| value(r).is_some()))
+                .then(|| Kpi::new(reports.iter().map(value))),
+        }
+    };
+    names.into_iter().map(summary).collect()
 }
 
 /// The text that every host prints, so that outputs can be compared.

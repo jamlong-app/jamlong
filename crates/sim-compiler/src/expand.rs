@@ -9,7 +9,8 @@ use serde_json::Value;
 use sim_schema::diagnostics::Diagnostic;
 use sim_schema::layout::{BlockLayout, ConnectionLayout, LayoutDocument};
 use sim_schema::model::{
-    Block, Connection, Distance, Id, ModelDocument, Settings, Subsystem, SubsystemCopy, Way,
+    Block, Connection, Distance, Id, Logic, LogicStep, ModelDocument, Settings, Subsystem,
+    SubsystemCopy, Way,
 };
 use sim_schema::spec::{SettingKind, spec_of};
 use sim_schema::units::{Quantity, Unit};
@@ -128,6 +129,7 @@ impl<'a> Expander<'a> {
             }
             let mut block = Block {
                 settings,
+                logic: block.logic.as_ref().map(|it| inside(it, prefix)),
                 ..block.clone()
             };
             if is_way {
@@ -368,6 +370,31 @@ fn complete(value: &Value, kind: Option<SettingKind>, prefix: &str) -> Value {
         (Value::String(id), Some(SettingKind::Reference { .. })) => format!("{prefix}{id}").into(),
         _ => value.clone(),
     }
+}
+
+/// Logic with the full IDs of the pools that it uses.
+fn inside(logic: &Logic, prefix: &str) -> Logic {
+    fn complete(steps: &mut [LogicStep], prefix: &str) {
+        for step in steps {
+            match step {
+                LogicStep::If { yes, no, .. } => {
+                    complete(yes, prefix);
+                    complete(no, prefix);
+                }
+                LogicStep::Seize { pool: Some(id), .. } | LogicStep::Release { pool: Some(id) } => {
+                    *id = format!("{prefix}{id}");
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut logic = logic.clone();
+    if let Logic::Steps(hooks) = &mut logic {
+        for steps in hooks.values_mut() {
+            complete(steps, prefix);
+        }
+    }
+    logic
 }
 
 /// Whether there is anything to put in place.

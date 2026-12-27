@@ -54,15 +54,15 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | Visualization section: colour and notes | `VisualizationSection` | 1.4 |
 | [x] | Visualization section: how many waiting orders to draw in each queue | `VisualizationSection` | 1.5 |
 | [ ] | Visualization section: import a 2D picture or 3D model | `VisualizationSection` | 3.2 |
-| [ ] | Advanced logic section, with a button that opens the logic pop-up | `LogicSection` | 2.4 |
+| [x] | Advanced logic section, with a button that opens the logic pop-up | `LogicSection` | 2.4 |
 
 ## Logic pop-up
 
 | Done | Feature | Part | Milestone |
 | :-: | :-- | :-- | :-: |
-| [ ] | The process diagram of an object can be customised | `ProcessDiagram`, `StepDetails` | 2.4 |
-| [ ] | Switch between process diagram (default) and Lua script, both editable | `LogicEditor`, `ScriptView` | 2.4 |
-| [ ] | A button validates the logic | `CheckList` | 2.4 |
+| [x] | The process diagram of an object can be customised | `ProcessDiagram`, `StepDetails` | 2.4 |
+| [x] | Switch between process diagram (default) and Lua script, both editable | `LogicEditor`, `ScriptView` | 2.4 |
+| [x] | A button validates the logic | `CheckList` | 2.4 |
 
 ## Menus, panels and shortcuts
 
@@ -73,7 +73,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | Right-click menu on objects, with shortcuts | `ContextMenu` | 1.4 |
 | [x] | Delete (Del), Rename (F2), Property (/) | `ContextMenu`, `RenameField` | 1.4 |
 | [x] | Other common commands: cut, copy, paste, duplicate, link from here, zoom to it, lock position, turn off, reset nodes | `ContextMenu` | 1.4 |
-| [ ] | Edit logic (L) | `ContextMenu` | 2.4 |
+| [x] | Edit logic (L) | `ContextMenu` | 2.4 |
 | [x] | Show its output (O) | `ContextMenu` | 1.5 |
 
 ## Running and time
@@ -91,7 +91,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 | Done | Feature | Part | Milestone |
 | :-: | :-- | :-- | :-: |
 | [x] | Output tab above the timeline: events, calculations, warnings and errors, for finding problems | `OutputTab` | 1.5 |
-| [ ] | Logic and written lines in the Output tab | `OutputTab` | 2.4 |
+| [x] | Logic and written lines in the Output tab | `OutputTab` | 2.4 |
 | [x] | Results show the most recent run only | `ResultsTab` | 1.5 |
 | [x] | Runs tab beside Output: every run with its real start time, a random ID like a git commit hash, and its scenario name | `RunsTab` | 1.5 |
 | [x] | Scenarios can be renamed | `RunsTab` | 1.5 |

@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "name": "Packers taken in a process flow",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "packing": {
+      "name": "Packing",
+      "settings": {
+        "kind": "queue"
+      },
+      "logic": {
+        "steps": {
+          "on_arrive": [
+            {
+              "do": "seize",
+              "pool": "packers",
+              "count": 1
+            },
+            {
+              "do": "wait",
+              "time": "exponential(minutes(6))"
+            },
+            {
+              "do": "if",
+              "test": "math.random() < 0.1",
+              "yes": [
+                {
+                  "do": "count",
+                  "name": "Packed again"
+                },
+                {
+                  "do": "wait",
+                  "time": "minutes(3)"
+                }
+              ],
+              "no": []
+            },
+            {
+              "do": "release",
+              "pool": "packers"
+            },
+            {
+              "do": "record",
+              "name": "Time at packing",
+              "value": "order.age"
+            }
+          ]
+        }
+      }
+    },
+    "packers": {
+      "name": "Packers",
+      "settings": {
+        "kind": "resourcePool",
+        "size": 2
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "packing"
+    },
+    "l2": {
+      "from": "packing",
+      "to": "shipped"
+    }
+  }
+}

@@ -217,6 +217,15 @@ export function perform(actions: Action[]) {
         if (id) set({ selected: id });
         break;
       }
+      case "logic": {
+        const id = idOf(action.kind);
+        edit(({ model }) => {
+          const block = id ? model.blocks[id] : undefined;
+          if (block) block.logic = action.logic;
+        });
+        set({ popup: null, ...(id && { selected: id }) });
+        break;
+      }
       case "name": {
         const [id, other] = [idOf(action.kind), idOf(action.of)];
         edit(({ model }) => {

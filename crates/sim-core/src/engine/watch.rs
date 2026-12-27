@@ -5,7 +5,7 @@
 
 use super::Handle;
 use crate::time::SimTime;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
 /// Older lines are dropped, so a long run does not fill the memory.
 const MOST_LINES: usize = 100_000;
@@ -56,6 +56,11 @@ pub enum What {
     /// A Downtime.
     Breaks,
     Repaired,
+    /// Logic wrote a text. See [`super::Simulation::written`].
+    Writes,
+    /// A decision in its logic: the number of the step.
+    Yes,
+    No,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -119,6 +124,8 @@ pub(super) struct Watch {
     created: u64,
     lines: VecDeque<Line>,
     dropped: usize,
+    /// What logic wrote, by line.
+    texts: BTreeMap<usize, String>,
 }
 
 #[derive(Clone, Default)]
@@ -135,6 +142,7 @@ impl Watch {
             created: 0,
             lines: VecDeque::new(),
             dropped: 0,
+            texts: BTreeMap::new(),
         }
     }
 
@@ -173,9 +181,19 @@ impl Watch {
         });
     }
 
+    pub fn write(&mut self, now: SimTime, block: u32, entity: Handle, text: String) {
+        self.say(now, block, What::Writes, entity, 0.0);
+        self.texts.insert(self.dropped + self.lines.len() - 1, text);
+    }
+
+    pub fn written(&self, line: usize) -> Option<&str> {
+        self.texts.get(&line).map(String::as_str)
+    }
+
     fn push(&mut self, line: Line) {
         if self.lines.len() == MOST_LINES {
             self.lines.pop_front();
+            self.texts.remove(&self.dropped);
             self.dropped += 1;
         }
         self.lines.push_back(line);

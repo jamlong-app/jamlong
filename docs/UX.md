@@ -52,7 +52,7 @@ The diagram starts with what the object already does, so nobody faces an empty p
 
 - Conditions and values are filled in with dropdowns that list only what exists at that point. Typing a formula is possible in the same field.
 - Steps are of two kinds. **Instant** steps decide, set values and record. **Timed** steps (the "Time and resources" group) let simulated time pass. Places where time cannot pass, such as choosing an exit, hide the timed steps.
-- During a run, the active path lights up. Users can set a breakpoint on a step and see how often each branch was taken.
+- During a run, each branch counts the orders that took it, and lights up when one just did. Users can set a breakpoint on a step (2.6).
 - The editor arranges the steps itself.
 - Switching view converts the logic, in both directions. A script that does more than the steps can show stays a script, and the app says why. It warns before a switch would drop comments. A diagram with timed steps has no script view, because scripts cannot wait.
 - **Validate** checks the logic, then tries it on one simulated day and shows how many orders took each branch. Problems name the step or line. **Apply** does the same check first, and is one undo step.

@@ -14,6 +14,7 @@ All numbers are about one run, from its start time to its stop time or the momen
 | **Became a part** | How many went into another order at a Combine or an Assemble. Only shown if there are any |
 | **Gave up** | How many left the model because they waited too long. Only shown if there are any. Those that went on at an Enter are not in it |
 | The name of a **Downtime** | How often it stopped its object, and for which share of the time |
+| A name of your own | What the logic of an object counted, and the average if it recorded a value. See [Logic](../logic/) |
 
 If orders have types, each type has a line of its own: how many finished, and their average time.
 

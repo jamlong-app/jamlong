@@ -1,13 +1,13 @@
 //! Blocks that take no time by themselves, and Assemble.
 
 use super::{
-    BlockSpec, ChoiceOption, Group, Hook, INCOMING, LiveValue, OUTGOING, PLAIN_TIME, SettingKind,
+    BlockSpec, ChoiceOption, Group, INCOMING, LiveValue, OUTGOING, PLAIN_TIME, SettingKind,
     SettingSpec, TIME, TIMES, defaults, footprint, gives_up_to, limit, option, order, order_by,
     patience, route, setting, when, when_one_of,
 };
 use crate::model::{
-    Assemble, Batch, Combine, DropOff, Enter, Exit, Gate, Hold, Match, PickUp, Release, Seize,
-    Select, Settings, Split, StartTimer, StopTimer, Unbatch, ZoneEnd, ZoneStart,
+    Assemble, Batch, Combine, DropOff, Enter, Exit, Gate, Hold, Hook, Match, PickUp, Release,
+    Seize, Select, Settings, Split, StartTimer, StopTimer, Unbatch, ZoneEnd, ZoneStart,
 };
 
 /// They are passed at once, so there must be space for one.
@@ -103,6 +103,7 @@ pub(super) fn select() -> BlockSpec {
         second_in: None,
         numbered_out: true,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -132,6 +133,7 @@ pub(super) fn hold() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -187,6 +189,7 @@ pub(super) fn gate() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -216,6 +219,7 @@ pub(super) fn exit() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive],
+        flow: Vec::new(),
     }
 }
 
@@ -236,6 +240,7 @@ pub(super) fn enter() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive],
+        flow: Vec::new(),
     }
 }
 
@@ -265,6 +270,7 @@ pub(super) fn batch() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -285,6 +291,7 @@ pub(super) fn unbatch() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -314,6 +321,7 @@ pub(super) fn split() -> BlockSpec {
         second_in: None,
         numbered_out: true,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -334,6 +342,7 @@ pub(super) fn combine() -> BlockSpec {
         second_in: Some("Parts"),
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -354,6 +363,7 @@ pub(super) fn match_() -> BlockSpec {
         second_in: Some("Partners"),
         numbered_out: true,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -405,7 +415,8 @@ pub(super) fn assemble() -> BlockSpec {
         ],
         second_in: Some("Parts"),
         numbered_out: false,
-        hooks: &[Hook::OnArrive, Hook::OnStart, Hook::OnFinish, Hook::OnLeave],
+        hooks: &[Hook::OnArrive, Hook::OnStart, Hook::OnFinish],
+        flow: Vec::new(),
     }
 }
 
@@ -435,6 +446,7 @@ pub(super) fn pick_up() -> BlockSpec {
         second_in: Some("To pick up"),
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -455,6 +467,7 @@ pub(super) fn drop_off() -> BlockSpec {
         second_in: None,
         numbered_out: true,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -499,6 +512,7 @@ pub(super) fn seize() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -531,6 +545,7 @@ pub(super) fn release() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -551,6 +566,7 @@ pub(super) fn start_timer() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -583,6 +599,7 @@ pub(super) fn stop_timer() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -613,6 +630,7 @@ pub(super) fn zone_start() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }
 
@@ -645,5 +663,6 @@ pub(super) fn zone_end() -> BlockSpec {
         second_in: None,
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
+        flow: Vec::new(),
     }
 }

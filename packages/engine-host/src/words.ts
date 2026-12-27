@@ -31,9 +31,14 @@ const lines: Record<
   changes: (_, __, n) => `The number is now ${n}`,
   breaks: () => "Breaks down",
   repaired: () => "Works again",
+  writes: (it) => it,
+  yes: (it, _, n) => `${it}: yes at step ${n}`,
+  no: (it, _, n) => `${it}: no at step ${n}`,
 };
 
-export function describe({ kind, number, load, seconds }: LogLine): string {
+export function describe(line: LogLine): string {
+  const { kind, number, load, seconds } = line;
+  if (line.text !== undefined) return line.text;
   const it = `${load ? "load" : "order"} ${number}`;
   const say = lines[kind](it, showDuration(seconds), seconds, number);
   return say.charAt(0).toUpperCase() + say.slice(1);
