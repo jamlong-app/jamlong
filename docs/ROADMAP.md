@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 0.1.** Update this line when a milestone closes.
+**Current milestone: 0.2.** Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -20,7 +20,7 @@ Throwaway code is fine here; the findings are the output. Record each result in 
   - [x] Type generation with a stale-file check
   - [x] `check`, `test`, `test:golden`, `test:e2e`, `bench`
   - [x] CI workflow
-  - [ ] CI passes on Linux, Windows and macOS
+  - [x] CI passes on Linux, Windows and macOS
 
 **0.2 Luau in the browser.** The riskiest dependency, so it goes first. Build a small Rust crate with `mlua` (`luau`, `vendored`) for `wasm32-unknown-unknown` and call it from a page. Start from `docs/wasm32.md` and `tests/wasm/` in the `mlua` repository. Details and known problems: `ARCHITECTURE.md` section 6.
 - Done when, with a release build in a Web Worker:
