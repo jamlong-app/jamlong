@@ -46,6 +46,11 @@ export interface Motion {
    */
   values: Float32Array;
 }
+/** One entity in a `Motion`. */
+export interface Mover {
+  slot: number;
+  generation: number;
+}
 const FIELDS = 7;
 const [WAITING, WORKING, , TRAVELLING] = [0, 1, 2, 3];
 
@@ -55,6 +60,7 @@ const AHEAD = 100;
 const GLIDE = 55;
 const RING_PARTS = 12;
 
+const YELLOW = "#f2b90f";
 const PARCEL = "#b98a52";
 const RUSH = "#8a4a9c";
 const TRAY = "#4a4e46";
@@ -227,7 +233,12 @@ export class Traffic {
   readonly #lights = new Swarm((batch) =>
     batch.prism(box(0, 0, 0.36, 0.36), 1.9, 0.36, "#ffffff"),
   );
+  /** Under the order that somebody follows. */
+  readonly #halo = new Swarm((batch) =>
+    batch.prism(box(0, 0, 1.15, 1.15), 0, 0.04, "#ffffff"),
+  );
   readonly #all = [
+    this.#halo,
     ...[this.#parcels, this.#labels, this.#trays, this.#people],
     ...[this.#rings, this.#posts, this.#lights],
   ];
@@ -243,6 +254,9 @@ export class Traffic {
   #drawn = 0;
   /** Generation, x, y and z of each slot, where it was drawn last. */
   #last = new Float32Array(0);
+  /** Slots that were drawn in the last frame. */
+  readonly #shown: number[] = [];
+  #followed: Mover | null = null;
 
   constructor() {
     for (const swarm of this.#all) this.group.add(swarm.group);
@@ -274,6 +288,28 @@ export class Traffic {
     this.#places = elements.map((id) => this.#byId.get(id));
   }
 
+  follow(mover: Mover | null) {
+    this.#followed = mover;
+  }
+
+  /** The entity for which `far` is smallest, if it is at most 1. */
+  find(far: (x: number, y: number, z: number) => number): Mover | null {
+    let best = 1;
+    let found: Mover | null = null;
+    for (const slot of this.#shown) {
+      const [generation = 0, x = 0, y = 0, z = 0] = this.#last.subarray(
+        slot * 4,
+        slot * 4 + 4,
+      );
+      const now = far(x, y, z);
+      // The last one lies on top.
+      if (now > best) continue;
+      best = now;
+      found = { slot, generation };
+    }
+    return found;
+  }
+
   /** Whether another frame would look different. */
   get isMoving() {
     const { rate = 0 } = this.#motion ?? {};
@@ -294,6 +330,7 @@ export class Traffic {
     const ahead = (Math.min(AHEAD, now - this.#arrived) / 1000) * rate;
     const busy = new Map<Station, "working" | "blocked">();
     this.#atWork.clear();
+    this.#shown.length = 0;
 
     for (let i = 0; i < values.length; i += FIELDS) {
       const place = this.#places[values[i + 2] as number];
@@ -406,6 +443,9 @@ export class Traffic {
       this.#last = more;
     }
     this.#last.set([generation, x, y, z], slot * 4);
+    this.#shown.push(slot);
+    const { slot: own, generation: age } = this.#followed ?? {};
+    if (own === slot && age === generation) this.#halo.add(x, y, z, YELLOW);
   }
 
   /** Goes part of the way from where it was drawn last. */

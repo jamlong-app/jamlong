@@ -1,9 +1,10 @@
 //! Experiments against queueing theory, and against themselves.
 
 use sim_experiments::experiment::{
-    Evaluation, Outcome, Prepared, Spread, What, check, evaluate, scenario_model,
+    Evaluation, Outcome, Prepared, Spread, What, check, check_tests, evaluate, scenario_model,
 };
 use sim_schema::experiments::ExperimentsDocument;
+use sim_schema::tests::TestsDocument;
 
 /// Orders every 5 min and 4 min of work, both exponential, from 8:00 to 16:00.
 const MODEL: &str = include_str!("../../../examples/single-server/model.json");
@@ -139,4 +140,33 @@ fn problems_belong_to_their_scenario() {
     assert_eq!(found[0][0].setting.as_deref(), Some("warmUp"));
     let metres = ideas(2, r#""warmUp": {"value": 2, "unit": "m"},"#);
     assert_eq!(check(MODEL, LAYOUT, &metres)[0].len(), 1);
+}
+
+#[test]
+fn tests_of_a_model_compare_averages_and_wait_for_all_runs() {
+    let experiments = ideas(5, "");
+    let mut outcomes = outcomes(&experiments);
+    let results = evaluate(&experiments, &outcomes);
+    let mean = spread(&results, What::TimeInSystem)[2].kpi.mean.unwrap();
+    let time = r#""measure": {"what": "timeInSystem"}"#;
+    let tests: TestsDocument = serde_json::from_str(&format!(
+        r#"{{"schemaVersion": 1, "tests": [
+            {{"id": "in", "scenario": "b", {time}, "min": {mean}, "max": {mean}}},
+            {{"id": "over", "scenario": "b", {time}, "max": {}}},
+            {{"id": "other", {time}, "max": {mean}}},
+            {{"id": "gone", "scenario": "z", {time}}},
+            {{"id": "never", "measure": {{"what": "count", "name": "No"}}, "min": 0}}
+        ]}}"#,
+        mean - 1.0
+    ))
+    .unwrap();
+    let passes = |results: &Evaluation| -> Vec<Option<bool>> {
+        let all = check_tests(&tests, &experiments, results);
+        all.iter().map(|it| it.passes).collect()
+    };
+    let no = Some(false);
+    assert_eq!(passes(&results), [Some(true), no, no, no, no]);
+    outcomes[2][4] = None;
+    let partly = evaluate(&experiments, &outcomes);
+    assert_eq!(passes(&partly), [None, None, no, no, no]);
 }

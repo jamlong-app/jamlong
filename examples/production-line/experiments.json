@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "replications": 50,
+  "seed": 42,
+  "factors": [
+    {
+      "id": "f1",
+      "block": "weld",
+      "key": "stop"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "s1",
+      "name": "Welders serviced more often",
+      "values": {
+        "f1": {
+          "from": "exponential",
+          "mean": {
+            "value": 12,
+            "unit": "h"
+          }
+        }
+      }
+    }
+  ]
+}

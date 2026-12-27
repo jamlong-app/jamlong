@@ -105,6 +105,46 @@ pub struct Seen {
     pub end: SimTime,
 }
 
+/// Where a watched run stops, right after the event. All that is given must fit.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Stop {
+    /// Blocks first and then links, as in events.
+    pub element: Option<u32>,
+    /// One bit for each `What`. For all of them, `u32::MAX`.
+    pub kinds: u32,
+    pub number: Option<u64>,
+    /// When an entity comes to this step in the diagram of the block. Then
+    /// `kinds` does not matter.
+    pub step: Option<u32>,
+}
+
+/// Why a watched run stopped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hit {
+    /// Position in the list of stops.
+    pub stop: usize,
+    pub time: SimTime,
+    pub element: u32,
+    /// Of the entity, or 0.
+    pub number: u64,
+    pub load: bool,
+}
+
+/// One entity that somebody follows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct About {
+    pub number: u64,
+    pub load: bool,
+    pub created: SimTime,
+    pub rush: bool,
+    /// Its type, if it has one.
+    pub of: Option<u32>,
+    /// In the order of the attributes of the program.
+    pub attributes: Vec<f64>,
+    /// Absent while it is inside another one.
+    pub seen: Option<Seen>,
+}
+
 #[derive(Clone, Copy, Default)]
 struct Trip {
     number: u64,
@@ -126,6 +166,8 @@ pub(super) struct Watch {
     dropped: usize,
     /// What logic wrote, by line.
     texts: BTreeMap<usize, String>,
+    stops: Vec<Stop>,
+    hit: Option<Hit>,
 }
 
 #[derive(Clone, Default)]
@@ -143,7 +185,60 @@ impl Watch {
             lines: VecDeque::new(),
             dropped: 0,
             texts: BTreeMap::new(),
+            stops: Vec::new(),
+            hit: None,
         }
+    }
+
+    pub fn stop_at(&mut self, stops: Vec<Stop>) {
+        self.stops = stops;
+        self.hit = None;
+    }
+
+    pub fn is_stopped(&self) -> bool {
+        self.hit.is_some()
+    }
+
+    pub fn take_hit(&mut self) -> Option<Hit> {
+        self.hit.take()
+    }
+
+    /// The first stop that fits counts, until somebody takes it.
+    fn look_for_stop(&mut self, line: &Line, step: Option<u32>) {
+        if self.hit.is_some() {
+            return;
+        }
+        let fits = |stop: &Stop| {
+            let is_kind = stop.kinds >> (line.what as u8) & 1 == 1;
+            let is_here = stop.element.is_none_or(|it| it == line.element);
+            let is_it = stop.number.is_none_or(|it| it == line.number);
+            stop.step == step && (step.is_some() || is_kind) && is_here && is_it
+        };
+        self.hit = (self.stops.iter().position(fits)).map(|stop| Hit {
+            stop,
+            time: line.time,
+            element: line.element,
+            number: line.number,
+            load: line.load,
+        });
+    }
+
+    pub fn has_stops_in_steps(&self) -> bool {
+        self.stops.iter().any(|stop| stop.step.is_some())
+    }
+
+    /// An entity comes to a step in a diagram.
+    pub fn step(&mut self, time: SimTime, element: u32, entity: Handle, step: u32) {
+        let Trip { number, load, .. } = self.trips[entity as u32 as usize];
+        let line = Line {
+            time,
+            element,
+            what: What::Yes,
+            number,
+            load,
+            seconds: 0.0,
+        };
+        self.look_for_stop(&line, Some(step));
     }
 
     pub fn created(&mut self, now: SimTime, block: u32, entity: Handle, what: What, count: f64) {
@@ -191,6 +286,7 @@ impl Watch {
     }
 
     fn push(&mut self, line: Line) {
+        self.look_for_stop(&line, None);
         if self.lines.len() == MOST_LINES {
             self.lines.pop_front();
             self.texts.remove(&self.dropped);

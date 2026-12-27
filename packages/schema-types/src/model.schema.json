@@ -24,12 +24,16 @@
     },
     "model": {
       "$ref": "#/$defs/ModelDocument"
+    },
+    "tests": {
+      "$ref": "#/$defs/TestsDocument"
     }
   },
   "required": [
     "model",
     "layout",
     "experiments",
+    "tests",
     "diagnostics",
     "blockSpecs"
   ],
@@ -1112,6 +1116,32 @@
         }
       ]
     },
+    "Measure": {
+      "description": "One number that every run has.",
+      "type": "object",
+      "properties": {
+        "element": {
+          "description": "The block, pool or type. Inside a subsystem: `copy/block`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "That logic gave it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "what": {
+          "$ref": "#/$defs/What"
+        }
+      },
+      "required": [
+        "what"
+      ]
+    },
     "ModelDocument": {
       "description": "The contents of `model.json`.\n\nElements are stored by ID in sorted order, so a small change is a small diff.",
       "type": "object",
@@ -1179,6 +1209,45 @@
       "required": [
         "schemaVersion",
         "name"
+      ]
+    },
+    "ModelTest": {
+      "description": "An average over all runs of the experiment that must lie in a range.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "max": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "measure": {
+          "$ref": "#/$defs/Measure"
+        },
+        "min": {
+          "description": "Times are in seconds, and shares are from 0 to 1.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "scenario": {
+          "description": "Of the experiment. Without one, the model as it is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "measure"
       ]
     },
     "Parameter": {
@@ -2848,6 +2917,29 @@
       },
       "additionalProperties": false
     },
+    "TestsDocument": {
+      "description": "The contents of `tests.json`.",
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "description": "Same number as in `model.json`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "tests": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ModelTest"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion"
+      ]
+    },
     "Unit": {
       "type": "string",
       "enum": [
@@ -2997,6 +3089,64 @@
             "from",
             "id"
           ]
+        }
+      ]
+    },
+    "What": {
+      "description": "What a number is about.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "left",
+            "lost",
+            "mostWaiting",
+            "typeLeft",
+            "averageWaiting",
+            "blockUtilisation",
+            "gaveUp",
+            "poolUtilisation"
+          ]
+        },
+        {
+          "description": "Seconds from creation to the Sink.",
+          "type": "string",
+          "const": "timeInSystem"
+        },
+        {
+          "description": "Share of the time of all workers.",
+          "type": "string",
+          "const": "utilisation"
+        },
+        {
+          "description": "Of a type: seconds from creation to the Sink.",
+          "type": "string",
+          "const": "typeTime"
+        },
+        {
+          "description": "Of a block, in seconds.",
+          "type": "string",
+          "const": "waitingTime"
+        },
+        {
+          "description": "Seconds that a Stop timer measured.",
+          "type": "string",
+          "const": "timed"
+        },
+        {
+          "description": "Share of the time that a Downtime took.",
+          "type": "string",
+          "const": "down"
+        },
+        {
+          "description": "What logic counted under a name.",
+          "type": "string",
+          "const": "count"
+        },
+        {
+          "description": "The average of what logic recorded under a name.",
+          "type": "string",
+          "const": "recorded"
         }
       ]
     }

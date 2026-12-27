@@ -52,7 +52,7 @@ The diagram starts with what the object already does, so nobody faces an empty p
 
 - Conditions and values are filled in with dropdowns that list only what exists at that point. Typing a formula is possible in the same field.
 - Steps are of two kinds. **Instant** steps decide, set values and record. **Timed** steps (the "Time and resources" group) let simulated time pass. Places where time cannot pass, such as choosing an exit, hide the timed steps.
-- During a run, each branch counts the orders that took it, and lights up when one just did. Users can set a breakpoint on a step (2.6).
+- During a run, each branch counts the orders that took it, and lights up when one just did. Users can stop the run at a step.
 - The editor arranges the steps itself.
 - Switching view converts the logic, in both directions. A script that does more than the steps can show stays a script, and the app says why. It warns before a switch would drop comments. A diagram with timed steps has no script view, because scripts cannot wait.
 - **Validate** checks the logic, then tries it on one simulated day and shows how many orders took each branch. Problems name the step or line. **Apply** does the same check first, and is one undo step.
@@ -90,7 +90,8 @@ The agreed design is in `docs/design/`: pictures, the name and purpose of every 
 
 - **One screen for building and running.** Editing stays possible during a run.
 - **Every panel collapses** to a thin strip, resizes and remembers its state. The floor takes the space and refits.
-- **Experiment** (E) opens over the workspace from the Run menu. Its table has the model as it is on top and one scenario in each row, so the plan and its results are in one place. Verdicts are in words first ("Could be chance"), numbers second. It goes on when the window is closed, and the status bar shows how far it is. A lesson that needs it moves into it.
+- **Experiment** (E) opens over the workspace from the Run menu. Its table has the model as it is on top and one scenario in each row, so the plan and its results are in one place. Verdicts are in words first ("Could be chance"), numbers second. It goes on when the window is closed, and the status bar shows how far it is. A lesson that needs it moves into it. Below the pictures are the **tests**: what people expect of the averages.
+- **Following an order**: a click on an order on the floor turns Details into its page. It stays until another object is selected or it is closed. Orders lie on objects, so a drag there still moves the object.
 - The full **Results** explorer (charts, SQL) opens as its own screen when it arrives.
 - **Menus** hold every command, with its shortcut. The outline and other secondary panels open from View.
 

@@ -4,6 +4,7 @@ import type {
   LayoutDocument,
   Logic,
   ModelDocument,
+  TestsDocument,
 } from "@jamlong/schema-types";
 
 import type { Evaluation } from "./experiment";
@@ -53,9 +54,55 @@ export interface EngineHost {
    */
   evaluate(
     experiments: ExperimentsDocument,
+    tests: TestsDocument | undefined,
     outcomes: string,
   ): Promise<Evaluation | null>;
+  /** Where a run stops by itself, unless it only catches up with a time. */
+  stopAt(stops: Stop[]): void;
+  /** One order by its number. Null once it has left. */
+  about(number: number): Promise<About | null>;
+  /** The number of the order in a slot of `Motion`. 0 once it has left. */
+  numberOf(slot: number, generation: number): Promise<number>;
   close(): void;
+}
+
+/** A place where the run stops, right after the event. All parts must fit. */
+export interface Stop {
+  /** A block or a link. */
+  element?: string;
+  kinds: LogKind[];
+  /** Of an order. */
+  number?: number;
+  /** In the diagram of the block. Then `kinds` does not matter. */
+  step?: number;
+}
+
+export interface Hit {
+  /** Position in the list of stops. */
+  stop: number;
+  time: number;
+  element: string;
+  /** Of the order, or 0. */
+  number: number;
+  load: boolean;
+}
+
+export interface About {
+  number: number;
+  load: boolean;
+  /** Seconds since the start of the run. */
+  created: number;
+  rush: boolean;
+  type: string | null;
+  attributes: Record<string, number>;
+  /** Null while it is part of a load. */
+  seen: {
+    element: string;
+    place: "waiting" | "working" | "finished" | "travelling";
+    index: number;
+    slot: number;
+    generation: number;
+  } | null;
 }
 
 /** As in `sim_compiler::logic::Description`. */
@@ -189,6 +236,8 @@ export interface LogQuery {
   element: string | null;
   /** Only lines with this text, or the name of their object. */
   find: string;
+  /** Only about this order. */
+  number?: number | undefined;
   most: number;
 }
 
@@ -226,6 +275,8 @@ export interface Frame {
   results?: Results;
   /** Why the run could not go on. */
   problems: Diagnostic[];
+  /** Why the run stopped by itself, until it goes on. */
+  hit?: Hit;
   /** Real milliseconds that the last fast-forward took. */
   took?: number;
 }
@@ -307,7 +358,16 @@ export type ToWorker =
       layout: string;
       experiments: string;
     }
-  | { type: "evaluate"; id: number; experiments: string; outcomes: string }
+  | {
+      type: "evaluate";
+      id: number;
+      experiments: string;
+      tests: string;
+      outcomes: string;
+    }
+  | { type: "stops"; stops: Stop[] }
+  | { type: "about"; id: number; number: number }
+  | { type: "number"; id: number; slot: number; generation: number }
   | { type: "command"; command: Command };
 
 export type FromWorker =
@@ -392,11 +452,30 @@ export class WorkerHost implements EngineHost {
     }));
   }
 
-  evaluate(experiments: ExperimentsDocument, outcomes: string) {
+  evaluate(
+    experiments: ExperimentsDocument,
+    tests: TestsDocument | undefined,
+    outcomes: string,
+  ) {
     return this.#ask<Evaluation | null>((id) => ({
       ...{ type: "evaluate", id, outcomes },
       experiments: JSON.stringify(experiments),
+      tests: JSON.stringify(tests ?? { schemaVersion: 1 }),
     }));
+  }
+
+  stopAt(stops: Stop[]) {
+    this.#send({ type: "stops", stops });
+  }
+
+  about(number: number) {
+    return this.#ask<About | null>((id) => ({ type: "about", id, number }));
+  }
+
+  numberOf(slot: number, generation: number) {
+    return this.#ask<number>((id) => {
+      return { type: "number", id, slot, generation };
+    });
   }
 
   #ask<T>(message: (id: number) => ToWorker) {

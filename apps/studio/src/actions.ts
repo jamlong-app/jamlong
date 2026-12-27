@@ -29,8 +29,9 @@ import {
 } from "./commands";
 import { openExperiment } from "./experiment";
 import { download, pickFile } from "./files";
-import { startLesson } from "./lesson";
+import { openTemplate, startLesson, templates } from "./lesson";
 import { offers } from "./offers";
+import { saveReport } from "./report";
 import {
   edit,
   engine,
@@ -306,12 +307,21 @@ export function menus(): Record<MenuName, Action[]> {
     run: () => togglePanel(name),
   });
   const run = runActions();
+  const isEmpty = Object.keys(get().root.model.blocks).length === 0;
   return {
     file: [
       { label: c.newModel, run: () => openDoc(emptyDoc()) },
       { label: c.starter, run: () => openDoc(starterDoc()) },
+      ...templates.map((name) => ({
+        label: c.template(text.templates[name]),
+        run: () => void openTemplate(name),
+      })),
       { label: c.open, keys: "Ctrl+O", run: open },
       { label: c.save, keys: "Ctrl+S", gap: true, run: download },
+      {
+        ...{ label: c.report, disabled: isEmpty },
+        run: saveReport,
+      },
     ],
     edit: [
       { label: c.undo, keys: "Ctrl+Z", disabled: past.length === 0, run: undo },

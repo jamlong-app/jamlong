@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 1,
+  "name": "Call centre with two teams",
+  "run": {
+    "start": "08:00",
+    "stop": "20:00"
+  },
+  "subsystems": {
+    "team": {
+      "name": "Team",
+      "notes": "People who answer one kind of call. Callers hang up when they wait too long, and now and then the phone system is down.",
+      "settings": {
+        "time": {
+          "name": "Time for each call",
+          "block": "answer",
+          "key": "time"
+        },
+        "shift": {
+          "name": "People on shift",
+          "block": "answer",
+          "key": "schedule"
+        }
+      },
+      "blocks": {
+        "in": {
+          "name": "Way in",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "answer": {
+          "name": "Answer",
+          "settings": {
+            "kind": "service",
+            "time": {
+              "from": "exponential",
+              "mean": {
+                "value": 5,
+                "unit": "min"
+              }
+            },
+            "workers": 1,
+            "patience": {
+              "from": "exponential",
+              "mean": {
+                "value": 8,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "phones": {
+          "name": "Phones are down",
+          "settings": {
+            "kind": "downtime",
+            "stops": "answer",
+            "every": {
+              "from": "exponential",
+              "mean": {
+                "value": 5,
+                "unit": "h"
+              }
+            },
+            "counts": "always",
+            "work": "goOn",
+            "lasts": {
+              "from": "triangular",
+              "min": {
+                "value": 3,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 6,
+                "unit": "min"
+              },
+              "max": {
+                "value": 15,
+                "unit": "min"
+              }
+            }
+          }
+        },
+        "out": {
+          "name": "Way out",
+          "settings": {
+            "kind": "wayOut"
+          }
+        }
+      },
+      "connections": {
+        "a": {
+          "from": "in",
+          "to": "answer"
+        },
+        "b": {
+          "from": "answer",
+          "to": "out"
+        }
+      }
+    }
+  },
+  "blocks": {
+    "salesCalls": {
+      "name": "Sales calls",
+      "settings": {
+        "kind": "source",
+        "schedule": "salesDemand"
+      }
+    },
+    "supportCalls": {
+      "name": "Support calls",
+      "settings": {
+        "kind": "source",
+        "schedule": "supportDemand"
+      }
+    },
+    "sales": {
+      "name": "Sales team",
+      "settings": {
+        "kind": "subsystem",
+        "of": "team",
+        "values": {
+          "time": {
+            "from": "exponential",
+            "mean": {
+              "value": 4,
+              "unit": "min"
+            }
+          },
+          "shift": "salesShift"
+        }
+      }
+    },
+    "support": {
+      "name": "Support team",
+      "settings": {
+        "kind": "subsystem",
+        "of": "team",
+        "values": {
+          "time": {
+            "from": "exponential",
+            "mean": {
+              "value": 6,
+              "unit": "min"
+            }
+          },
+          "shift": "supportShift"
+        }
+      }
+    },
+    "solved": {
+      "name": "Solved?",
+      "settings": {
+        "kind": "select",
+        "rule": "chance",
+        "share": 85
+      }
+    },
+    "expert": {
+      "name": "Expert",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "triangular",
+          "min": {
+            "value": 5,
+            "unit": "min"
+          },
+          "mode": {
+            "value": 10,
+            "unit": "min"
+          },
+          "max": {
+            "value": 25,
+            "unit": "min"
+          }
+        },
+        "workers": 1,
+        "maxFinished": null
+      }
+    },
+    "done": {
+      "name": "Calls done",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "salesDemand": {
+      "name": "Sales demand",
+      "settings": {
+        "kind": "schedule",
+        "times": [
+          {
+            "from": "08:00",
+            "level": 10
+          },
+          {
+            "from": "10:00",
+            "level": 25
+          },
+          {
+            "from": "13:00",
+            "level": 20
+          },
+          {
+            "from": "17:00",
+            "level": 8
+          }
+        ]
+      }
+    },
+    "supportDemand": {
+      "name": "Support demand",
+      "settings": {
+        "kind": "schedule",
+        "times": [
+          {
+            "from": "08:00",
+            "level": 15
+          },
+          {
+            "from": "10:00",
+            "level": 30
+          },
+          {
+            "from": "12:00",
+            "level": 20
+          },
+          {
+            "from": "13:00",
+            "level": 30
+          },
+          {
+            "from": "17:00",
+            "level": 12
+          }
+        ]
+      }
+    },
+    "salesShift": {
+      "name": "Sales shift",
+      "settings": {
+        "kind": "schedule",
+        "times": [
+          {
+            "from": "08:00",
+            "level": 2
+          },
+          {
+            "from": "10:00",
+            "level": 3
+          },
+          {
+            "from": "17:00",
+            "level": 1
+          }
+        ]
+      }
+    },
+    "supportShift": {
+      "name": "Support shift",
+      "settings": {
+        "kind": "schedule",
+        "times": [
+          {
+            "from": "08:00",
+            "level": 2
+          },
+          {
+            "from": "10:00",
+            "level": 4
+          },
+          {
+            "from": "12:00",
+            "level": 3
+          },
+          {
+            "from": "13:00",
+            "level": 4
+          },
+          {
+            "from": "17:00",
+            "level": 2
+          }
+        ]
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "salesCalls",
+      "to": "sales",
+      "toWay": "in"
+    },
+    "l2": {
+      "from": "supportCalls",
+      "to": "support",
+      "toWay": "in"
+    },
+    "l3": {
+      "from": "sales",
+      "to": "done",
+      "fromWay": "out"
+    },
+    "l4": {
+      "from": "support",
+      "to": "solved",
+      "fromWay": "out"
+    },
+    "l5": {
+      "from": "solved",
+      "to": "done",
+      "exitOrder": 0,
+      "entranceOrder": 1
+    },
+    "l6": {
+      "from": "solved",
+      "to": "expert",
+      "exitOrder": 1
+    },
+    "l7": {
+      "from": "expert",
+      "to": "done",
+      "entranceOrder": 2
+    }
+  }
+}

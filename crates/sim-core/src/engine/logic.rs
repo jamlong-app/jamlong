@@ -375,7 +375,18 @@ impl Simulation {
         const LEFT: &str = "the compiler puts a value there";
         let entity = state.entity;
         let mut stack: Vec<f64> = Vec::with_capacity(8);
+        let stops = (self.watch.as_ref()).is_some_and(|watch| watch.has_stops_in_steps());
+        let mut last = None;
         loop {
+            let step = Some(flow.steps[state.at as usize]);
+            let is_step = !matches!(flow.code[state.at as usize], Op::Jump(_) | Op::End);
+            if stops && is_step && step != last {
+                last = step;
+                let now = self.now();
+                if let (Some(watch), Some(step)) = (&mut self.watch, step) {
+                    watch.step(now, block, entity, step);
+                }
+            }
             let mut next = state.at + 1;
             let mut pop = || stack.pop().expect(LEFT);
             match flow.code[state.at as usize] {

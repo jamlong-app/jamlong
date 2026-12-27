@@ -13,11 +13,12 @@ FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, Re
 LessonPanel
 BottomPanel        ResultsTab, OutputTab, RunsTab
 DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, TimesField, CopySettings,
-                   NodeFields, TurningPointList, VisualizationSection, LogicSection
+                   NodeFields, TurningPointList, VisualizationSection, LogicSection,
+                   StopSection, StopList, or OrderPanel in place of all
 TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
 StatusBar
 On top             AboutWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
-                   ExperimentWindow > ScenarioTable, ScenarioPictures, ScenarioDetails, RangeForm, ExperimentControls
+                   ExperimentWindow > ScenarioTable, ScenarioPictures, ExperimentTests, ScenarioDetails, RangeForm, ExperimentControls
 ```
 
 ![The workspace with its eight parts named](component-map.jpg)
@@ -447,6 +448,35 @@ Lists everything the engine did up to the current time. For finding out why. Cod
 - **Behaviour:** Newest at the bottom. Click a line to jump to that time and select the object. Problems found before the run come first.
 - **Data:** Trace of the run, compiler problems, print from scripts.
 
+### CsvButton
+
+Saves the table of the open tab. Code: `apps/studio`.
+
+- **On screen:** CSV.
+- **States:** Ready, nothing to save yet.
+- **Behaviour:** Saves what the filters let through, not only the lines on screen.
+- **Data:** That of the tab, with times in seconds and shares from 0 to 1.
+
+### OrderPanel
+
+Follows one order, in the place of DetailsPanel. Code: `apps/studio`; the mark on the floor is in `packages/renderer`.
+
+- **On screen:** Order 12, or Load 12.
+- **Contains:** Type, rush, when it was created, its age, where it is, its attributes; Stop the run at its next event; Show in the output; What happened to it.
+- **States:** In the model, inside a load, left, not there yet.
+- **Behaviour:** Opens with a click on an order. Follows the clock, also backwards. A line leads to its moment. Selecting an object closes it.
+- **Data:** `EngineHost.about`, and the lines of the output with its number.
+
+### StopSection
+
+Events at which the run stops by itself. Code: `apps/studio`.
+
+- **On screen:** Stop the run when.
+- **Contains:** A tick for each event that can happen at the object. StopList has all stops of the model, while nothing is selected.
+- **States:** Off, on.
+- **Behaviour:** The run pauses right after the event, a message says where and why, and the object is selected. Not saved with the model.
+- **Data:** `EngineHost.stopAt`, `Frame.hit`.
+
 ### RunsTab
 
 Lists every run, so an earlier one can be replayed. Code: `apps/studio`.
@@ -620,6 +650,16 @@ What an average hides, for the chosen scenario. Code: `apps/studio`.
 - **States:** Fewer than five runs, settles, does not settle.
 - **Behaviour:** Pointing at a bar or at the line says its numbers below.
 - **Data:** Evaluation.
+
+### ExperimentTests
+
+What people expect of the averages, and whether it holds. Code: `apps/studio`.
+
+- **On screen:** Tests.
+- **Contains:** One row for each test: result, scenario, what, from, to, average now, ×. Keep as a test, for the chosen scenario and measure. Below it, Save as CSV, Save every run as CSV and Save a report.
+- **States:** No tests, not run, as expected, not as expected, wrong value.
+- **Behaviour:** A new test takes the average with its interval, and at least 5% to each side. An empty end is open. Deleting a scenario deletes its tests.
+- **Data:** `tests.json`, and the evaluation from `sim-experiments`.
 
 ### ScenarioDetails
 

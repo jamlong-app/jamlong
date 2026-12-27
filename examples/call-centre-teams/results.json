@@ -1,0 +1,380 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 468.7333333333333,
+    "halfWidth": 6.754088369873522
+  },
+  "left": {
+    "mean": 419.2666666666666,
+    "halfWidth": 6.0527974110249545
+  },
+  "lost": {
+    "mean": 47.33333333333333,
+    "halfWidth": 2.9635489431950273
+  },
+  "timeInSystem": {
+    "mean": 576.1672687152388,
+    "halfWidth": 41.692667243586776
+  },
+  "mostWaiting": {
+    "mean": 7.966666666666668,
+    "halfWidth": 0.756301738615807
+  },
+  "utilisation": {
+    "mean": 0.5659537025890679,
+    "halfWidth": 0.009298724729805509
+  },
+  "blocks": [
+    {
+      "id": "done",
+      "entered": {
+        "mean": 419.2666666666666,
+        "halfWidth": 6.0527974110249545
+      },
+      "left": {
+        "mean": 419.2666666666666,
+        "halfWidth": 6.0527974110249545
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "expert",
+      "entered": {
+        "mean": 35.60000000000001,
+        "halfWidth": 2.03957982569805
+      },
+      "left": {
+        "mean": 35.36666666666667,
+        "halfWidth": 2.0393047829045807
+      },
+      "averageWaiting": {
+        "mean": 1.0516622814699674,
+        "halfWidth": 0.3623035650099311
+      },
+      "mostWaiting": {
+        "mean": 5.1000000000000005,
+        "halfWidth": 1.011267842166849
+      },
+      "waitingTime": {
+        "mean": 1193.0488003043627,
+        "halfWidth": 347.77393209216206
+      },
+      "utilisation": {
+        "mean": 0.6516185451121381,
+        "halfWidth": 0.03784044537799734
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "sales/answer",
+      "entered": {
+        "mean": 195.9333333333333,
+        "halfWidth": 4.674070317654409
+      },
+      "left": {
+        "mean": 182.50000000000003,
+        "halfWidth": 4.2999049940819045
+      },
+      "averageWaiting": {
+        "mean": 0.17243421034930712,
+        "halfWidth": 0.020394423841329206
+      },
+      "mostWaiting": {
+        "mean": 4.833333333333332,
+        "halfWidth": 0.5890481212189183
+      },
+      "waitingTime": {
+        "mean": 31.398384624727356,
+        "halfWidth": 3.304731538504486
+      },
+      "gaveUp": {
+        "mean": 12.866666666666669,
+        "halfWidth": 1.4268951681899
+      },
+      "utilisation": {
+        "mean": 0.42492412922035355,
+        "halfWidth": 0.011482038776529441
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "sales/in",
+      "entered": {
+        "mean": 195.9333333333333,
+        "halfWidth": 4.674070317654409
+      },
+      "left": {
+        "mean": 195.9333333333333,
+        "halfWidth": 4.674070317654409
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "sales/out",
+      "entered": {
+        "mean": 182.50000000000003,
+        "halfWidth": 4.2999049940819045
+      },
+      "left": {
+        "mean": 182.50000000000003,
+        "halfWidth": 4.2999049940819045
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "salesCalls",
+      "entered": {
+        "mean": 195.9333333333333,
+        "halfWidth": 4.674070317654409
+      },
+      "left": {
+        "mean": 195.9333333333333,
+        "halfWidth": 4.674070317654409
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "solved",
+      "entered": {
+        "mean": 237.0333333333333,
+        "halfWidth": 4.4209025971428035
+      },
+      "left": {
+        "mean": 237.0333333333333,
+        "halfWidth": 4.4209025971428035
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "support/answer",
+      "entered": {
+        "mean": 272.80000000000007,
+        "halfWidth": 5.360642113155586
+      },
+      "left": {
+        "mean": 237.1,
+        "halfWidth": 4.40550490871788
+      },
+      "averageWaiting": {
+        "mean": 0.43803285320300234,
+        "halfWidth": 0.050333883977296046
+      },
+      "mostWaiting": {
+        "mean": 7.266666666666667,
+        "halfWidth": 0.726800849594116
+      },
+      "waitingTime": {
+        "mean": 60.18390883685683,
+        "halfWidth": 5.75811766850893
+      },
+      "gaveUp": {
+        "mean": 34.466666666666676,
+        "halfWidth": 2.8869562309187913
+      },
+      "utilisation": {
+        "mean": 0.6448589618638204,
+        "halfWidth": 0.013627537507871308
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "support/in",
+      "entered": {
+        "mean": 272.80000000000007,
+        "halfWidth": 5.360642113155586
+      },
+      "left": {
+        "mean": 272.80000000000007,
+        "halfWidth": 5.360642113155586
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "support/out",
+      "entered": {
+        "mean": 237.0666666666667,
+        "halfWidth": 4.406141491126024
+      },
+      "left": {
+        "mean": 237.0666666666667,
+        "halfWidth": 4.406141491126024
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "supportCalls",
+      "entered": {
+        "mean": 272.80000000000007,
+        "halfWidth": 5.360642113155586
+      },
+      "left": {
+        "mean": 272.80000000000007,
+        "halfWidth": 5.360642113155586
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": [],
+  "outages": [
+    {
+      "id": "sales/phones",
+      "count": {
+        "mean": 2.6333333333333337,
+        "halfWidth": 0.6003666404085116
+      },
+      "down": {
+        "mean": 0.029567049728266973,
+        "halfWidth": 0.007002228493993105
+      }
+    },
+    {
+      "id": "support/phones",
+      "count": {
+        "mean": 2.333333333333334,
+        "halfWidth": 0.5126768990674119
+      },
+      "down": {
+        "mean": 0.02583980175279938,
+        "halfWidth": 0.006060781510236273
+      }
+    }
+  ]
+}

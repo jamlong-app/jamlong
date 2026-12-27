@@ -32,6 +32,7 @@ const example = (name: string): Doc => {
   return toDoc(
     read("model.json"),
     read("layout.json"),
+    // A lesson does not make the tests of its example.
     more ? read("experiments.json") : undefined,
   );
 };

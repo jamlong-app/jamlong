@@ -27,6 +27,7 @@ import {
   specOf,
   standardUnits,
   stepsOf,
+  timesFrom,
   titleOf,
   usualOf,
   waysOf,
@@ -34,6 +35,7 @@ import {
 import { groupColors, standardWidth } from "@jamlong/renderer";
 import type {
   Block,
+  BlockSpec,
   Connection,
   Dimension,
   EntityType,
@@ -64,7 +66,10 @@ import {
   toggleShown,
 } from "./commands";
 import { smallest } from "./FloorView";
+import { pickTable } from "./files";
+import { hasStop, kindsFor, sayStop, stopAt, toggleStop } from "./follow";
 import { Arrow, arrows, CollapseButton, SideButton } from "./ObjectsPanel";
+import { OrderPanel } from "./OrderPanel";
 import { useLive } from "./scope";
 import { edit, editAll, endStep, set, toggleFold, useStudio } from "./store";
 import { text } from "./strings";
@@ -72,10 +77,11 @@ import { text } from "./strings";
 const t = text.details;
 
 export function DetailsPanel() {
-  const { doc, path, selected, preferences } = useStudio();
+  const { doc, path, selected, preferences, followed } = useStudio();
   const open = path.at(-1)?.of;
   const name = text.panels.details;
   if (!preferences.panels.details) return <SideButton panel="details" />;
+  if (followed !== null) return <OrderPanel number={followed} />;
   const block = selected ? doc.model.blocks[selected] : undefined;
   const link = selected ? doc.model.connections[selected] : undefined;
   const type = block
@@ -150,6 +156,7 @@ export function DetailsPanel() {
           <p className="mute">{t.nothing}</p>
         </div>
       )}
+      {!selected && !open && <StopList />}
       {!selected && !open && <SubsystemList />}
       {!selected && !open && <OrderDetails doc={doc} />}
       {selected && <LiveFacts id={selected} />}
@@ -205,6 +212,33 @@ function LiveFacts({ id }: { id: string }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Where runs stop, to take those away that are not needed any more. */
+function StopList() {
+  const { stops } = useStudio();
+  if (stops.length === 0) return null;
+  return (
+    <Section name={text.follow.stops}>
+      {stops.map((stop) => {
+        const say = sayStop(stop);
+        return (
+          <div className="row" key={say}>
+            <span className="label grow">{say}</span>
+            <button
+              type="button"
+              className="button"
+              aria-label={text.follow.removeStop(say)}
+              title={text.follow.removeStop(say)}
+              onClick={() => toggleStop(stop)}
+            >
+              ×
+            </button>
+          </div>
+        );
+      })}
+    </Section>
   );
 }
 
@@ -334,7 +368,7 @@ export function TextField({
           placeholder={blank}
           aria-invalid={wrong !== null}
           value={draft ?? value}
-          onFocus={tip.onFocus}
+          onFocus={() => tip?.onFocus()}
           onChange={(event) => {
             setDraft(event.target.value);
             setWrong(change(event.target.value));
@@ -384,11 +418,11 @@ export function ChoiceField(props: {
 function CheckField(props: {
   label: string;
   value: boolean;
-  help: string;
+  help?: string;
   change: (on: boolean) => void;
 }) {
   return (
-    <SettingRow label={props.label} help={props.help}>
+    <SettingRow label={props.label} help={props.help ?? ""}>
       {(id, tip) => (
         <input
           id={id}
@@ -663,6 +697,18 @@ function TimesSetting(props: {
     change([...value, { from, level: last?.level ?? 1 }]);
     endStep();
   };
+  const read = async () => {
+    try {
+      const rows = await pickTable();
+      if (!rows) return;
+      const times = timesFrom(rows);
+      if (times.length === 0) return set({ notice: t.wrongTable });
+      change(times);
+      endStep();
+    } catch (error) {
+      set({ notice: (error as Error).message });
+    }
+  };
   return (
     <>
       <SettingRow {...{ label, help, wrong, field }}>
@@ -715,18 +761,26 @@ function TimesSetting(props: {
       <button type="button" className="button soft" onClick={add}>
         {t.addTime}
       </button>
+      <button
+        type="button"
+        className="button soft"
+        title={t.importTip}
+        onClick={read}
+      >
+        {t.importTimes}
+      </button>
     </>
   );
 }
 
 /** A field without its own row. What is typed stays until it loses the focus. */
-function DraftInput(props: {
+export function DraftInput(props: {
   id?: string | undefined;
   label: string;
   value: string;
   change: (value: string) => string | null;
   setWrong: (wrong: string | null) => void;
-  tip: { onFocus: () => void; onBlur: () => void };
+  tip?: { onFocus: () => void; onBlur: () => void };
 }) {
   const { id, label, value, change, setWrong, tip } = props;
   const [draft, setDraft] = useState<string | null>(null);
@@ -743,7 +797,7 @@ function DraftInput(props: {
       aria-label={label}
       aria-invalid={isWrong}
       value={draft ?? value}
-      onFocus={tip.onFocus}
+      onFocus={() => tip?.onFocus()}
       onChange={(event) => {
         setDraft(event.target.value);
         say(change(event.target.value));
@@ -751,7 +805,7 @@ function DraftInput(props: {
       onBlur={() => {
         setDraft(null);
         say(null);
-        tip.onBlur();
+        tip?.onBlur();
       }}
     />
   );
@@ -1338,7 +1392,27 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
         />
       </Section>
       {spec.hooks.length > 0 && <LogicSection {...{ id, block }} />}
+      <StopSection id={id} spec={spec} />
     </>
+  );
+}
+
+/** Events of the object at which the run stops by itself. */
+function StopSection({ id, spec }: { id: string; spec: BlockSpec }) {
+  const { stops } = useStudio();
+  const kinds = kindsFor(spec);
+  if (kinds.length === 0) return null;
+  return (
+    <Section name={text.follow.stopWhen}>
+      {kinds.map((kind) => (
+        <CheckField
+          key={kind}
+          label={text.follow.kinds[kind] ?? kind}
+          value={hasStop(stops, stopAt(id, kind))}
+          change={() => toggleStop(stopAt(id, kind))}
+        />
+      ))}
+    </Section>
   );
 }
 

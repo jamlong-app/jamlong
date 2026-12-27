@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "parts": {
+      "x": 0,
+      "y": 0
+    },
+    "cut": {
+      "x": 14,
+      "y": 0
+    },
+    "weld": {
+      "x": 28,
+      "y": 0
+    },
+    "paint": {
+      "x": 42,
+      "y": 0
+    },
+    "check": {
+      "x": 56,
+      "y": 0
+    },
+    "ship": {
+      "x": 66,
+      "y": 0
+    },
+    "scrap": {
+      "x": 66,
+      "y": 8
+    },
+    "shifts": {
+      "x": 29,
+      "y": -8
+    },
+    "plan": {
+      "x": 1,
+      "y": -8
+    }
+  },
+  "connections": {},
+  "subsystems": {
+    "station": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "machine": {
+          "x": 8,
+          "y": 0
+        },
+        "breakdown": {
+          "x": 11,
+          "y": 7
+        },
+        "out": {
+          "x": 24,
+          "y": 0
+        }
+      },
+      "connections": {}
+    }
+  }
+}

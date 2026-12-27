@@ -1,6 +1,11 @@
 // The models in examples/, with their results. Pages name a model and never
 // contain one, and every number in the text comes from here.
-import type { LayoutDocument, ModelDocument } from "@jamlong/schema-types";
+import type {
+  ExperimentsDocument,
+  LayoutDocument,
+  ModelDocument,
+  TestsDocument,
+} from "@jamlong/schema-types";
 
 interface Kpi {
   mean: number | null;
@@ -17,6 +22,8 @@ export interface Results {
 export interface Example {
   model: ModelDocument;
   layout: LayoutDocument;
+  experiments?: ExperimentsDocument;
+  tests?: TestsDocument;
   results: Results;
 }
 
@@ -35,6 +42,8 @@ export function example(name: string): Example {
   return {
     model: read("model"),
     layout: read("layout"),
+    experiments: read("experiments"),
+    tests: read("tests"),
     results: read("results"),
   } as Example;
 }

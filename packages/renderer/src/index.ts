@@ -4,4 +4,4 @@ export * from "./floor";
 export * from "./geometry";
 export * from "./spots";
 export * from "./symbols";
-export type { Motion } from "./traffic";
+export type { Motion, Mover } from "./traffic";

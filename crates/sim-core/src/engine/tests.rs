@@ -182,6 +182,87 @@ fn the_log_tells_what_happened_by_hand() {
     assert_eq!(seen, [(1, Where::Working, 22.0, 34.0)]);
 }
 
+/// The same model as in the log above.
+#[test]
+fn a_watched_run_stops_where_it_should_and_goes_on_the_same() {
+    let kinds = vec![
+        source(fixed(10.0)),
+        service(None, Workers::Own(1), fixed(12.0), None),
+        Kind::Sink,
+    ];
+    let program = program(60.0, kinds, &[(0, 1, 0.0), (1, 2, 5.0)]);
+    let bit = |what: What| 1 << what as u32;
+    let starts = Stop {
+        element: Some(1),
+        kinds: bit(What::Starts),
+        ..Stop::default()
+    };
+    let second = Stop {
+        kinds: u32::MAX,
+        number: Some(2),
+        ..Stop::default()
+    };
+    let hits = |stops: Vec<Stop>| {
+        let mut s = Simulation::watched(program.clone(), KEY);
+        s.stop_at(stops);
+        let mut hits = vec![];
+        loop {
+            s.run_until(SimTime(u64::MAX)).unwrap();
+            let Some(hit) = s.take_hit() else {
+                return (hits, s.trace_hash());
+            };
+            assert_eq!(hit.time, s.now());
+            hits.push((hit.time.as_seconds(), hit.element, hit.number));
+        }
+    };
+    let (none, hash) = hits(vec![]);
+    assert_eq!(none, []);
+    let (work, same) = hits(vec![starts]);
+    assert_eq!(
+        work,
+        [
+            (10.0, 1, 1),
+            (22.0, 1, 2),
+            (34.0, 1, 3),
+            (46.0, 1, 4),
+            (58.0, 1, 5)
+        ]
+    );
+    assert_eq!(same, hash);
+    // Its arrival, its work, the end of that, and the exit.
+    let (order, same) = hits(vec![second]);
+    assert_eq!(
+        order,
+        [(20.0, 0, 2), (22.0, 1, 2), (34.0, 1, 2), (39.0, 2, 2)]
+    );
+    assert_eq!(same, hash);
+}
+
+#[test]
+fn an_entity_can_be_followed_by_its_number() {
+    let kinds = vec![
+        source(fixed(10.0)),
+        service(None, Workers::Own(1), fixed(12.0), None),
+        Kind::Sink,
+    ];
+    let program = program(60.0, kinds, &[(0, 1, 0.0), (1, 2, 5.0)]);
+    let mut s = Simulation::watched(program, KEY);
+    let place = |s: &Simulation, number| {
+        let seen = s.about(number)?.seen?;
+        Some((seen.element, seen.place))
+    };
+    s.run_until(SimTime::from_seconds(21.0).unwrap()).unwrap();
+    assert_eq!(place(&s, 1), Some((1, Where::Working)));
+    assert_eq!(place(&s, 2), Some((1, Where::Waiting)));
+    assert_eq!(s.about(2).unwrap().created.as_seconds(), 20.0);
+    s.run_until(SimTime::from_seconds(25.0).unwrap()).unwrap();
+    // Elements count links after blocks.
+    assert_eq!(place(&s, 1), Some((4, Where::Travelling)));
+    s.run_until(SimTime::from_seconds(28.0).unwrap()).unwrap();
+    assert_eq!(s.about(1), None, "it left at 27 s");
+    assert_eq!(s.about(99), None);
+}
+
 #[test]
 fn a_full_block_blocks_the_one_before() {
     let kinds = vec![

@@ -863,6 +863,36 @@ textarea.field {
   margin: 0;
   font-weight: 600;
 }
+.order-facts {
+  grid-template-columns: 1fr;
+}
+.order-facts div {
+  gap: 12px;
+}
+.order-facts dd {
+  text-align: right;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.journey-head {
+  margin: 0;
+  padding: 8px 12px 4px;
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+}
+.journey {
+  margin: 0;
+  padding: 0 0 12px;
+  list-style: none;
+}
+.journey .line {
+  width: 100%;
+  grid-template-columns: 92px 1fr;
+  padding-block: 4px;
+}
 .timeline {
   height: 44px;
   flex: none;
@@ -1523,6 +1553,22 @@ dialog::backdrop {
 }
 .experiment svg .base {
   stroke: var(--line);
+}
+.experiment .tests {
+  margin-top: 14px;
+}
+.experiment .tests > .button {
+  margin-top: 8px;
+}
+.experiment .tests tbody tr {
+  cursor: default;
+}
+.experiment .tests .field {
+  width: 90px;
+  background: var(--panel);
+}
+.experiment .tests [data-passes="true"] {
+  color: var(--green);
 }
 .experiment-pictures {
   display: grid;

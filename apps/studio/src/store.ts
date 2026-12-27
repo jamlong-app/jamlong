@@ -3,12 +3,14 @@ import {
   emptyDoc,
   followBlocks,
   followNames,
+  followTests,
   type Path,
   putBack,
   validPath,
   viewOf,
 } from "@jamlong/document";
 import type {
+  About,
   Command,
   Evaluation,
   Frame,
@@ -16,6 +18,7 @@ import type {
   LogLine,
   LogQuery,
   Motion,
+  Stop,
   Trial,
 } from "@jamlong/engine-host";
 import type { View } from "@jamlong/renderer";
@@ -123,8 +126,20 @@ export interface Studio {
   /** The history of the last run that ended. */
   ended: History | null;
   /** What the output tab shows. */
-  output: { hidden: LineKind[]; only: boolean; find: string };
+  output: {
+    hidden: LineKind[];
+    only: boolean;
+    find: string;
+    /** Only lines about this order. */
+    number: number | null;
+  };
   experiment: ExperimentProgress;
+  /** Where the run stops by itself. For this person and this session. */
+  stops: Stop[];
+  /** The number of the order that somebody follows. */
+  followed: number | null;
+  /** What it is now. Null once it has left. */
+  about: About | null;
   /** From the self-check of the engine. */
   engineHash: string;
 }
@@ -170,13 +185,21 @@ export const useStudio = create<Studio>(() => ({
   ...{ current: null, runs: [], scenarios: {}, picked: null },
   naming: null,
   ...{ history: null, ended: null },
-  output: { hidden: [], only: false, find: "" },
+  output: { hidden: [], only: false, find: "", number: null },
   experiment: { is: "idle", done: 0, total: 0, problems: [], results: null },
+  ...{ stops: [], followed: null, about: null },
   ...{ problems: [], frame: noFrame, preferences: loadPreferences() },
 }));
 
 export const get = useStudio.getState;
 export const set = useStudio.setState;
+
+// The Details panel shows an object or an order.
+useStudio.subscribe((now, before) => {
+  if (now.selected && now.selected !== before.selected && now.followed) {
+    set({ followed: null, about: null });
+  }
+});
 
 // Whoever selects one object does not have to think of the others.
 useStudio.subscribe((now, before) => {
@@ -208,7 +231,9 @@ function keep(change: Doc, step?: string) {
   const model = followNames(get().root.model, change.model);
   const named = model ? { ...change, model } : change;
   const experiments = followBlocks(named);
-  const next = experiments ? { ...named, experiments } : named;
+  const moved = experiments ? { ...named, experiments } : named;
+  const tests = followTests(moved);
+  const next = tests ? { ...moved, tests } : moved;
   set(({ root, path, past, editing }) => {
     const same = step !== undefined && step === editing;
     return {
@@ -311,8 +336,12 @@ export const engine: {
   ) => Promise<Diagnostic[][]>;
   evaluate: (
     experiments: ExperimentsDocument,
+    tests: Doc["tests"],
     outcomes: string,
   ) => Promise<Evaluation | null>;
+  stopAt: (stops: Stop[]) => void;
+  about: (number: number) => Promise<About | null>;
+  numberOf: (slot: number, generation: number) => Promise<number>;
 } = {
   send: () => {},
   clear: () => {},
@@ -323,6 +352,9 @@ export const engine: {
   branches: async () => [],
   checkExperiment: async () => [],
   evaluate: async () => null,
+  stopAt: () => {},
+  about: async () => null,
+  numberOf: async () => 0,
 };
 
 export function showTab(tab: Tab) {

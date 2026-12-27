@@ -4,6 +4,7 @@ use crate::diagnostics::Diagnostic;
 use crate::experiments::ExperimentsDocument;
 use crate::layout::LayoutDocument;
 use crate::model::{ModelDocument, SCHEMA_VERSION};
+use crate::tests::TestsDocument;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
@@ -33,6 +34,10 @@ pub fn load_layout(text: &str) -> Result<LayoutDocument, Vec<Diagnostic>> {
 
 pub fn load_experiments(text: &str) -> Result<ExperimentsDocument, Vec<Diagnostic>> {
     load(text, "experiments.json")
+}
+
+pub fn load_tests(text: &str) -> Result<TestsDocument, Vec<Diagnostic>> {
+    load(text, "tests.json")
 }
 
 /// Formats a document for saving. Keys of elements are sorted.
@@ -114,6 +119,8 @@ mod tests {
         assert_eq!(save(&load_layout(text).unwrap()), text);
         let text = include_str!("../fixtures/v1/experiments.json");
         assert_eq!(save(&load_experiments(text).unwrap()), text);
+        let text = include_str!("../fixtures/v1/tests.json");
+        assert_eq!(save(&load_tests(text).unwrap()), text);
     }
 
     #[test]

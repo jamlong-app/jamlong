@@ -26,7 +26,7 @@ function experiment() {
     return Array.from({ length: replications }, (_, i) => runs.run(i));
   });
   const lists = outcomes.map((list) => `[${list.join()}]`);
-  return `${evaluateExperiment(files[2], `[${lists.join()}]`)}\n`;
+  return `${evaluateExperiment(files[2], '{"schemaVersion":1}', `[${lists.join()}]`)}\n`;
 }
 const outputs = {
   "--window": () => determinismWindow(Number(second)),

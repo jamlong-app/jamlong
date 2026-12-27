@@ -2,6 +2,7 @@ import { type Doc, linksAt, parseCount, titleOf } from "@jamlong/document";
 import type { BuiltIn, LogicStep } from "@jamlong/schema-types";
 import { useState } from "react";
 import { ChoiceField, TextField } from "./DetailsPanel";
+import { hasStop, toggleStop } from "./follow";
 import { settingsOf } from "./LogicDiagram";
 import {
   fromFormula,
@@ -22,6 +23,8 @@ import {
   writeSet,
   writeTest,
 } from "./logic";
+import { fullId } from "./scope";
+import { useStudio } from "./store";
 import { text } from "./strings";
 
 const l = text.logic;
@@ -77,6 +80,8 @@ export function StepDetails(props: {
 }) {
   const { doc, id, of, change, move, remove } = props;
   const { step, hook, n, index, list } = of;
+  const { stops } = useStudio();
+  const stop = { element: fullId(id), kinds: [], step: n };
   const values = valuesAt(doc, id, hook);
   return (
     <>
@@ -85,6 +90,14 @@ export function StepDetails(props: {
         {l.atStep(n)}. {l.when[hook]}.
       </p>
       <Fields {...{ doc, id, step, values, change }} />
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={hasStop(stops, stop)}
+          onChange={() => toggleStop(stop)}
+        />
+        {text.follow.stopHere}
+      </label>
       <div className="step-buttons">
         <button
           type="button"

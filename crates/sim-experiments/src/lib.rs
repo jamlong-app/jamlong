@@ -6,7 +6,9 @@ mod watched;
 
 pub use watched::{SAMPLES, Watched};
 
-pub use sim_schema::load::load_experiments;
+pub use sim_schema::experiments::ExperimentsDocument;
+pub use sim_schema::load::{load_experiments, load_tests};
+pub use sim_schema::tests::TestsDocument;
 
 use serde::Serialize;
 use sim_compiler::compile_text;

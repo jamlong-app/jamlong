@@ -1,0 +1,309 @@
+{
+  "schemaVersion": 1,
+  "name": "Production line with three stations",
+  "run": {
+    "start": "06:00",
+    "stop": "22:00"
+  },
+  "subsystems": {
+    "station": {
+      "name": "Station",
+      "notes": "A machine that breaks down, and a technician who repairs it.",
+      "settings": {
+        "time": {
+          "name": "Time for each part",
+          "block": "machine",
+          "key": "time"
+        },
+        "crew": {
+          "name": "Machines that run",
+          "block": "machine",
+          "key": "schedule"
+        },
+        "stop": {
+          "name": "Works between breakdowns",
+          "block": "breakdown",
+          "key": "every"
+        }
+      },
+      "blocks": {
+        "in": {
+          "name": "Way in",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "machine": {
+          "name": "Machine",
+          "settings": {
+            "kind": "service",
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 3,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 4,
+                "unit": "min"
+              },
+              "max": {
+                "value": 6,
+                "unit": "min"
+              }
+            },
+            "workers": 1,
+            "maxWaiting": 6,
+            "maxFinished": 2
+          }
+        },
+        "breakdown": {
+          "name": "Breakdown",
+          "settings": {
+            "kind": "downtime",
+            "stops": "machine",
+            "every": {
+              "from": "exponential",
+              "mean": {
+                "value": 4,
+                "unit": "h"
+              }
+            },
+            "counts": "working",
+            "work": "goOn",
+            "lasts": {
+              "from": "triangular",
+              "min": {
+                "value": 5,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 15,
+                "unit": "min"
+              },
+              "max": {
+                "value": 45,
+                "unit": "min"
+              }
+            }
+          }
+        },
+        "out": {
+          "name": "Way out",
+          "settings": {
+            "kind": "wayOut"
+          }
+        }
+      },
+      "connections": {
+        "a": {
+          "from": "in",
+          "to": "machine"
+        },
+        "b": {
+          "from": "machine",
+          "to": "out"
+        }
+      }
+    }
+  },
+  "blocks": {
+    "parts": {
+      "name": "Parts arrive",
+      "settings": {
+        "kind": "source",
+        "schedule": "plan"
+      }
+    },
+    "plan": {
+      "name": "Parts in an hour",
+      "settings": {
+        "kind": "schedule",
+        "times": [
+          {
+            "from": "06:00",
+            "level": 20
+          },
+          {
+            "from": "18:00",
+            "level": 9
+          }
+        ]
+      }
+    },
+    "cut": {
+      "name": "Cut",
+      "settings": {
+        "kind": "subsystem",
+        "of": "station",
+        "values": {
+          "time": {
+            "from": "triangular",
+            "min": {
+              "value": 3,
+              "unit": "min"
+            },
+            "mode": {
+              "value": 4,
+              "unit": "min"
+            },
+            "max": {
+              "value": 6,
+              "unit": "min"
+            }
+          },
+          "crew": "shifts",
+          "stop": {
+            "from": "exponential",
+            "mean": {
+              "value": 6,
+              "unit": "h"
+            }
+          }
+        }
+      }
+    },
+    "weld": {
+      "name": "Weld",
+      "settings": {
+        "kind": "subsystem",
+        "of": "station",
+        "values": {
+          "time": {
+            "from": "triangular",
+            "min": {
+              "value": 4,
+              "unit": "min"
+            },
+            "mode": {
+              "value": 5,
+              "unit": "min"
+            },
+            "max": {
+              "value": 6,
+              "unit": "min"
+            }
+          },
+          "crew": "shifts",
+          "stop": {
+            "from": "exponential",
+            "mean": {
+              "value": 3,
+              "unit": "h"
+            }
+          }
+        }
+      }
+    },
+    "paint": {
+      "name": "Paint",
+      "settings": {
+        "kind": "subsystem",
+        "of": "station",
+        "values": {
+          "time": {
+            "from": "triangular",
+            "min": {
+              "value": 3,
+              "unit": "min"
+            },
+            "mode": {
+              "value": 4,
+              "unit": "min"
+            },
+            "max": {
+              "value": 5,
+              "unit": "min"
+            }
+          },
+          "crew": "shifts",
+          "stop": {
+            "from": "exponential",
+            "mean": {
+              "value": 8,
+              "unit": "h"
+            }
+          }
+        }
+      }
+    },
+    "check": {
+      "name": "Good?",
+      "settings": {
+        "kind": "select",
+        "rule": "chance",
+        "share": 95
+      }
+    },
+    "ship": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "scrap": {
+      "name": "Scrapped",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "shifts": {
+      "name": "Machines that run",
+      "settings": {
+        "kind": "schedule",
+        "times": [
+          {
+            "from": "06:00",
+            "level": 2
+          },
+          {
+            "from": "10:00",
+            "level": 1
+          },
+          {
+            "from": "10:15",
+            "level": 2
+          },
+          {
+            "from": "18:00",
+            "level": 1
+          }
+        ]
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "parts",
+      "to": "cut",
+      "toWay": "in"
+    },
+    "l2": {
+      "from": "cut",
+      "to": "weld",
+      "fromWay": "out",
+      "toWay": "in"
+    },
+    "l3": {
+      "from": "weld",
+      "to": "paint",
+      "fromWay": "out",
+      "toWay": "in"
+    },
+    "l4": {
+      "from": "paint",
+      "to": "check",
+      "fromWay": "out"
+    },
+    "l5": {
+      "from": "check",
+      "to": "ship",
+      "exitOrder": 0
+    },
+    "l6": {
+      "from": "check",
+      "to": "scrap",
+      "exitOrder": 1
+    }
+  }
+}

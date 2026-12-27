@@ -1,8 +1,8 @@
 //! `jamlong`: runs models without a screen.
 
-use sim_experiments::experiment::{self, Evaluation, Outcome, Prepared, What};
-use sim_experiments::{Kpi, Summary, describe, load_experiments, prepare, replicate};
-use sim_experiments::{summarise, to_json};
+use sim_experiments::experiment::{self, Evaluation, Measure, Outcome, Prepared, What};
+use sim_experiments::{ExperimentsDocument, TestsDocument, load_experiments, load_tests};
+use sim_experiments::{Kpi, Summary, describe, prepare, replicate, summarise, to_json};
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -14,10 +14,13 @@ Runs a Jamlong model and prints its results.
 
 Usage: jamlong run <model.json> [options]
        jamlong experiment <model.json> [options]
+       jamlong test <model.json> [options]
 
 The layout is read from layout.json in the same folder, if it exists.
 \"experiment\" compares the scenarios of experiments.json in that folder. Its
 number of runs and its seed count, unless you give others here.
+\"test\" runs the same, and compares the results with tests.json. It fails if a
+result is not as expected.
 
 Options:
   --replications <n>  Independent runs, for confidence intervals (default 1)
@@ -26,8 +29,15 @@ Options:
   --help              Show this text
 ";
 
+#[derive(Clone, Copy, PartialEq)]
+enum Task {
+    Run,
+    Experiment,
+    Test,
+}
+
 struct Options {
-    is_experiment: bool,
+    task: Task,
     model: PathBuf,
     replications: Option<u64>,
     seed: Option<u64>,
@@ -54,10 +64,15 @@ fn main() -> ExitCode {
 
 fn parse(args: &[String]) -> Result<Options, String> {
     let mut args = args.iter();
-    let is_experiment = match args.next().map(String::as_str) {
-        Some("run") => false,
-        Some("experiment") => true,
-        _ => return Err("The commands are \"run\" and \"experiment\". See --help".to_owned()),
+    let task = match args.next().map(String::as_str) {
+        Some("run") => Task::Run,
+        Some("experiment") => Task::Experiment,
+        Some("test") => Task::Test,
+        _ => {
+            return Err(
+                "The commands are \"run\", \"experiment\" and \"test\". See --help".to_owned(),
+            );
+        }
     };
     let (mut model, mut replications, mut seed, mut json) = (None, None, None, false);
     while let Some(arg) = args.next() {
@@ -79,7 +94,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
         return Err("--replications must be from 1 to 100000".to_owned());
     }
     Ok(Options {
-        is_experiment,
+        task,
         model: model.ok_or("Which model? Give the path of its model.json")?,
         replications,
         seed,
@@ -98,9 +113,32 @@ fn run(options: &Options) -> Result<String, String> {
     } else {
         r#"{ "schemaVersion": 1 }"#.to_owned()
     };
-    if options.is_experiment {
-        let experiments = read(&options.model.with_file_name("experiments.json"))?;
-        return compare(&model, &layout, &experiments, options);
+    let beside = |name: &str| read(&options.model.with_file_name(name));
+    if options.task == Task::Experiment {
+        let experiments = beside("experiments.json")?;
+        let experiments = load_experiments(&experiments).map_err(|p| describe(&p))?;
+        let (_, results) = compare(&model, &layout, experiments, options)?;
+        return Ok(if options.json {
+            experiment::to_json(&results)
+        } else {
+            comparison(&results)
+        });
+    }
+    if options.task == Task::Test {
+        let tests = load_tests(&beside("tests.json")?).map_err(|p| describe(&p))?;
+        let experiments = match beside("experiments.json") {
+            Ok(text) => load_experiments(&text).map_err(|p| describe(&p))?,
+            Err(_) => ExperimentsDocument::default(),
+        };
+        let (experiments, mut results) = compare(&model, &layout, experiments, options)?;
+        results.tests = experiment::check_tests(&tests, &experiments, &results);
+        let text = if options.json {
+            experiment::to_json(&results)
+        } else {
+            test_table(&tests, &experiments, &results)
+        };
+        let is_good = results.tests.iter().all(|it| it.passes == Some(true));
+        return if is_good { Ok(text) } else { Err(text) };
     }
     let (program, warnings) = prepare(&model, &layout).map_err(|p| describe(&p))?;
     eprint!("{}", describe(&warnings));
@@ -147,10 +185,9 @@ fn on_all_threads<T: Send>(
 fn compare(
     model: &str,
     layout: &str,
-    experiments: &str,
+    mut experiments: ExperimentsDocument,
     options: &Options,
-) -> Result<String, String> {
-    let mut experiments = load_experiments(experiments).map_err(|p| describe(&p))?;
+) -> Result<(ExperimentsDocument, Evaluation), String> {
     let number = |n: u64| u32::try_from(n).map_err(|_| "This number is too large".to_owned());
     if let Some(count) = options.replications {
         experiments.replications = number(count)?;
@@ -171,11 +208,69 @@ fn compare(
         .map(|_| rest.by_ref().take(runs as usize).collect())
         .collect();
     let results = experiment::evaluate(&experiments, &outcomes);
-    Ok(if options.json {
-        experiment::to_json(&results)
-    } else {
-        comparison(&results)
-    })
+    Ok((experiments, results))
+}
+
+fn test_table(
+    tests: &TestsDocument,
+    experiments: &ExperimentsDocument,
+    results: &Evaluation,
+) -> String {
+    let mut text = format!(
+        "{} run(s), seed {}\n",
+        experiments.replications, results.seed
+    );
+    for (test, result) in tests.tests.iter().zip(&results.tests) {
+        let (about, scale) = say_measure(&test.measure);
+        let number = |v: f64| format!("{:.2}", v * scale);
+        let id = test.scenario.as_ref();
+        let scenario = id.map_or("As it is", |id| {
+            let found = experiments.scenarios.iter().find(|it| it.id == *id);
+            found.map_or("a scenario that is gone", |it| &it.name)
+        });
+        let expected = match (test.min, test.max) {
+            (Some(min), Some(max)) => format!("{} to {}", number(min), number(max)),
+            (Some(min), None) => format!("{} or more", number(min)),
+            (None, Some(max)) => format!("{} or less", number(max)),
+            (None, None) => "anything".to_owned(),
+        };
+        let mark = if result.passes == Some(true) {
+            "ok  "
+        } else {
+            "FAIL"
+        };
+        let mean = result.mean.map_or("no result".to_owned(), number);
+        let _ = writeln!(
+            text,
+            "{mark} {scenario}: {about}: {mean}, expected {expected}"
+        );
+    }
+    text
+}
+
+/// What a number is, and by how much to multiply it for people.
+fn say_measure(measure: &Measure) -> (String, f64) {
+    let (what, scale) = match measure.what {
+        What::TimeInSystem => ("Time in the model (s)", 1.0),
+        What::Left => ("Left the model", 1.0),
+        What::Lost => ("Left because they gave up", 1.0),
+        What::MostWaiting => ("Longest line", 1.0),
+        What::Utilisation => ("Workers busy (%)", 100.0),
+        What::TypeTime => ("Time in the model (s) of type", 1.0),
+        What::TypeLeft => ("Left the model of type", 1.0),
+        What::WaitingTime => ("Waiting time (s) at", 1.0),
+        What::AverageWaiting => ("Average waiting at", 1.0),
+        What::BlockUtilisation => ("Busy (%) at", 100.0),
+        What::GaveUp => ("Gave up at", 1.0),
+        What::Timed => ("Measured (s) at", 1.0),
+        What::PoolUtilisation => ("Busy (%) in", 100.0),
+        What::Down => ("Down (%) by", 100.0),
+        What::Count => ("Counted at", 1.0),
+        What::Recorded => ("Average at", 1.0),
+    };
+    let about = [&measure.element, &measure.name].into_iter().flatten();
+    let about: String = about.map(|it| format!(" {it}")).collect();
+    (format!("{what}{about}"), scale)
 }
 
 fn comparison(results: &Evaluation) -> String {
@@ -184,28 +279,8 @@ fn comparison(results: &Evaluation) -> String {
         results.scenarios[0].runs, results.seed
     );
     for of in &results.measures {
-        let measure = &of.measure;
-        let (what, scale) = match measure.what {
-            What::TimeInSystem => ("Time in the model (s)", 1.0),
-            What::Left => ("Left the model", 1.0),
-            What::Lost => ("Left because they gave up", 1.0),
-            What::MostWaiting => ("Longest line", 1.0),
-            What::Utilisation => ("Workers busy (%)", 100.0),
-            What::TypeTime => ("Time in the model (s) of type", 1.0),
-            What::TypeLeft => ("Left the model of type", 1.0),
-            What::WaitingTime => ("Waiting time (s) at", 1.0),
-            What::AverageWaiting => ("Average waiting at", 1.0),
-            What::BlockUtilisation => ("Busy (%) at", 100.0),
-            What::GaveUp => ("Gave up at", 1.0),
-            What::Timed => ("Measured (s) at", 1.0),
-            What::PoolUtilisation => ("Busy (%) in", 100.0),
-            What::Down => ("Down (%) by", 100.0),
-            What::Count => ("Counted at", 1.0),
-            What::Recorded => ("Average at", 1.0),
-        };
-        let about = [&measure.element, &measure.name].into_iter().flatten();
-        let about: String = about.map(|it| format!(" {it}")).collect();
-        let _ = writeln!(text, "\n{what}{about}");
+        let (about, scale) = say_measure(&of.measure);
+        let _ = writeln!(text, "\n{about}");
         for (scenario, spread) in results.scenarios.iter().zip(&of.scenarios) {
             let name = if scenario.name.is_empty() {
                 "As it is"

@@ -61,7 +61,8 @@ import {
   zoom,
   zoomToFit,
 } from "./commands";
-import { startLesson } from "./lesson";
+import { followMover } from "./follow";
+import { openTemplate, startLesson, templates } from "./lesson";
 import { DRAG_TYPE, ObjectTile } from "./ObjectsPanel";
 import { matches, offers } from "./offers";
 import { motionOnFloor, useLive } from "./scope";
@@ -84,6 +85,8 @@ export function FloorView() {
   const { dark } = preferences;
   const box = useRef<HTMLElement>(null);
   const scene = useRef<FloorScene>(null);
+  /** Where the button of the mouse went down. */
+  const down = useRef<Point>(null);
   const [ready, setReady] = useState(false);
   /** Counts how often the graphics had to start again. */
   const [starts, setStarts] = useState(0);
@@ -122,6 +125,15 @@ export function FloorView() {
       scene.current?.move(motionOnFloor(motion, path)),
     );
   }, [ready, path]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const mark = () => scene.current?.follow(get().about?.seen ?? null);
+    mark();
+    return useStudio.subscribe((now, before) => {
+      if (now.about !== before.about) mark();
+    });
+  }, [ready]);
 
   useEffect(() => {
     const it = box.current;
@@ -339,7 +351,19 @@ export function FloorView() {
         role="presentation"
         data-testid="floor"
         style={{ cursor: linking ? "crosshair" : "default" }}
-        onPointerDown={onPointerDown}
+        onPointerDown={(event) => {
+          down.current = local(event);
+          onPointerDown(event);
+        }}
+        onClick={(event) => {
+          // Orders lie on objects, so a drag still moves the object.
+          const at = local(event);
+          const from = down.current;
+          const isClick = from && distance(from, at) < CLICK_PIXELS;
+          if (!isClick || event.shiftKey || linking) return;
+          const mover = scene.current?.entityAt(at);
+          if (mover) followMover(mover);
+        }}
         onDoubleClick={(event) => {
           const at = under(event);
           const id = hit(floor, at, view.zoom);
@@ -1076,6 +1100,16 @@ function EmptyFloor() {
         >
           {text.lesson.first}
         </button>
+        {templates.map((name) => (
+          <button
+            key={name}
+            type="button"
+            className="button soft"
+            onClick={() => openTemplate(name)}
+          >
+            {text.commands.template(text.templates[name])}
+          </button>
+        ))}
       </div>
     </section>
   );
