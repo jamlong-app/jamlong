@@ -16,12 +16,14 @@ import type {
   LayoutDocument,
   ModelDocument,
   Quantity,
+  ScheduleTime,
   SettingSpec,
   Settings,
 } from "@jamlong/schema-types";
 import blockSpecs from "@jamlong/schema-types/block-specs.json" with {
   type: "json",
 };
+import { parseClock } from "./quantity";
 
 export const specs = blockSpecs as unknown as BlockSpec[];
 const byKind = new Map(specs.map((spec) => [spec.kind, spec]));
@@ -112,10 +114,34 @@ export function settingOf(settings: Settings, key: string): unknown {
   if (value !== undefined) return value;
   const spec = specOf(settings.kind);
   // New objects start with some limits, but a file without one has none.
-  const isLimit = spec.settings.some(
-    (it) => it.key === key && it.type.type === "limit",
-  );
-  return isLimit ? null : spec.defaults[key];
+  const type = spec.settings.find((it) => it.key === key)?.type;
+  return type?.type === "limit" ? null : usualOf(settings.kind, key);
+}
+
+/** What a new object has. A choice that is not saved is the first one. */
+export function usualOf(kind: string, key: string): unknown {
+  const { settings, defaults } = specOf(kind);
+  const type = settings.find((it) => it.key === key)?.type;
+  return type?.type === "choice"
+    ? (defaults[key] ?? type.options[0]?.value)
+    : defaults[key];
+}
+
+/** The number of a schedule at a time of day. */
+export function levelAt(times: ScheduleTime[], clock: string): number {
+  const at = parseClock(clock) ?? 0;
+  const day = times
+    .map(({ from, level }) => ({ from: parseClock(from) ?? 0, level }))
+    .sort((a, b) => a.from - b.from);
+  // Before the first time, the number of the evening before still holds.
+  return (day.findLast(({ from }) => from <= at) ?? day.at(-1))?.level ?? 0;
+}
+
+/** The most that a schedule ever gives. */
+function mostOf(doc: Doc, id: unknown): number | null {
+  const block = doc.model.blocks[id as string];
+  if (block?.settings.kind !== "schedule" || block.off) return null;
+  return Math.max(0, ...(block.settings.times ?? []).map((it) => it.level));
 }
 
 export const DEFAULT_HEIGHT = 0.42;
@@ -135,6 +161,7 @@ export function toFloorData(
     const layout = doc.layout.blocks[id];
     const count = (key: string) =>
       (settingOf(settings, key) as number | null | undefined) ?? null;
+    const staff = mostOf(doc, settingOf(settings, "schedule"));
     return {
       ...{ id, place: where, off: block.off ?? false },
       spec: specOf(settings.kind),
@@ -148,7 +175,8 @@ export function toFloorData(
         waiting: layout?.drawWaiting ?? null,
         finished: layout?.drawFinished ?? null,
       },
-      workers: count(isStaffed(settings.kind) ? "workers" : "size"),
+      workers: staff ?? count(isStaffed(settings.kind) ? "workers" : "size"),
+      stops: (settings.kind === "downtime" && settings.stops) || null,
       ...(settings.kind === "service" && settings.pool && { workers: null }),
     };
   });
@@ -208,12 +236,11 @@ export function numbersOf(doc: Doc, id: string) {
 
 /** Whether a setting applies, given the others. */
 export const isShown = ({ when }: SettingSpec, settings: Settings) => {
-  if (!when) return true;
-  const other = settingOf(settings, when.key);
-  return (
-    when.filled === (other != null) &&
-    (when.values.length === 0 || when.values.includes(other as string))
-  );
+  return when.every(({ key, filled, values }) => {
+    const other = settingOf(settings, key);
+    const fits = values.length === 0 || values.includes(other as string);
+    return filled === (other != null) && fits;
+  });
 };
 
 export const titleOf = (doc: Doc, id: string): string => {

@@ -48,6 +48,14 @@ pub enum What {
     Closes,
     /// It leaves the line, after waiting for these seconds.
     GivesUp,
+    /// Its work is interrupted, with these seconds left to do.
+    Stops,
+    GoesOn,
+    /// A Schedule: the number from now on.
+    Changes,
+    /// A Downtime.
+    Breaks,
+    Repaired,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

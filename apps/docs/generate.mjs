@@ -57,7 +57,9 @@ function expects({ type, ...rest }) {
     case "count":
       return `A whole number from ${rest.min}`;
     case "limit":
-      return `A whole number from ${rest.min}, or empty for no limit`;
+      return `A whole number from ${rest.min}, or empty for: ${rest.empty.toLowerCase()}`;
+    case "times":
+      return "Times of the day, each with a number";
     case "percent":
       return "A percentage";
     case "choice":

@@ -11,6 +11,7 @@ import {
 import type { Frame, Results, Samples } from "@jamlong/engine-host";
 import type {
   Quantity,
+  ScheduleTime,
   SettingSpec,
   Settings,
   ValueSource,
@@ -133,7 +134,7 @@ export const SAMPLES = 241;
 function showValue(value: unknown, spec: SettingSpec, doc: Doc): string {
   const { type } = spec;
   if (value === null || value === undefined) {
-    if (type.type === "limit") return text.details.noLimit.toLowerCase();
+    if (type.type === "limit") return type.empty.toLowerCase();
     const empty = "empty" in type ? type.empty : null;
     return empty?.toLowerCase() ?? text.details.nobody;
   }
@@ -142,6 +143,10 @@ function showValue(value: unknown, spec: SettingSpec, doc: Doc): string {
   }
   if (["reference", "entityType", "attribute"].includes(type.type)) {
     return titleOf(doc, `${value}`);
+  }
+  if (type.type === "times") {
+    const times = value as ScheduleTime[];
+    return times.map((it) => `${it.from}: ${it.level}`).join(", ");
   }
   if (type.type === "percent") return `${value}%`;
   if (type.type === "quantity" || type.type === "attributeValue") {

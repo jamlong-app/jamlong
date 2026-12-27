@@ -1,0 +1,47 @@
+---
+title: Plan shifts, breakdowns and urgent work
+description: Working hours, machines that stop, setup between types, and jobs that interrupt others.
+---
+import Live from "../../../components/Live.astro";
+
+## Give people working hours
+
+1. Add a **Schedule**, and write the times and the number of people from each time on.
+2. Select the Service or the Resource pool, and choose it under **Schedule**.
+
+At the end of a shift, workers finish the order that they have. At a Service, **At the end** can also stop the work, to go on or begin again in the next shift.
+
+**Workers busy** compares the work with the hours on the schedule. Overtime counts on both sides.
+
+## Let more orders come at busy hours
+
+At a Source, choose a Schedule too. Its numbers are orders in an hour, and orders come at random, more often in the busy hours.
+
+<Live
+  example="call-centre"
+  description="Calls follow one schedule, and the people who answer them follow another."
+/>
+
+## Let a machine break down
+
+Add a **Downtime**, choose what it **Stops**, how long the machine **Runs for**, and how long the stop **Takes**. **Count** can be only the time that the machine works, for something that wears out.
+
+Results shows how often each one stopped, and its share of the time.
+
+## Set up only between types
+
+At a Service, fill in **Setup**, and set **Setup for** to **Another type**. A painter then only cleans the gun between two colours. Give your orders [types](../kinds-of-orders/) first.
+
+## Let urgent jobs interrupt
+
+At a Service, set **Goes first** to who is urgent, such as **Rush first**. Then choose under **Interrupt work** what happens with the job on the table: it can go on later, or begin again.
+
+<Live
+  example="repair-shop"
+  description="Urgent jobs interrupt normal ones. The normal job goes on afterwards."
+  controls={[
+    { block: "repair", setting: "time", label: "Time each", min: 10, max: 50, step: 5, unit: "min" },
+  ]}
+/>
+
+Workers from a Resource pool always finish what they have begun.

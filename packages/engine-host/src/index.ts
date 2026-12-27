@@ -49,12 +49,18 @@ export interface LiveBlock {
   timed: number | null;
   /** Those that waited too long. */
   gaveUp: number;
+  /** How many can work now. Null without a limit. */
+  capacity: number | null;
+  /** The number of a Schedule now, or 1 while a Downtime goes on. */
+  level: number;
 }
 
 export interface LivePool {
   used: number;
   /** Share of the time so far. */
   share: number;
+  /** How many there are now. */
+  size: number;
 }
 
 /** How full everything was, in even steps over the run. */
@@ -78,6 +84,8 @@ export interface Motion {
   types: string[];
   run: number;
   inUse: Record<string, number>;
+  staff: Record<string, number>;
+  down: string[];
   values: Float32Array;
 }
 
@@ -101,6 +109,11 @@ export const logKinds = [
   "opens",
   "closes",
   "givesUp",
+  "stops",
+  "goesOn",
+  "changes",
+  "breaks",
+  "repaired",
 ] as const;
 export type LogKind = (typeof logKinds)[number];
 
@@ -161,8 +174,17 @@ export interface Results {
   mostWaiting: Kpi;
   utilisation: Kpi | null;
   blocks: BlockResults[];
+  /** Each Downtime. Absent without any. */
+  outages?: OutageResults[];
   /** Absent without any. */
   types?: TypeResults[];
+}
+
+export interface OutageResults {
+  id: string;
+  count: Kpi;
+  /** Share of the time, from 0 to 1. */
+  down: Kpi;
 }
 
 export interface TypeResults {

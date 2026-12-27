@@ -7,6 +7,8 @@ description: The words of the studio and of simulation.
 
 **Blocked.** A worker is done, but cannot put the order down because there is no space after them.
 
+**Changeover.** Setup that is only needed when the next order is of another type.
+
 **Entity.** In simulation books, anything that moves through a model. The studio says *order*.
 
 **Exponential.** The pattern behind **Often short**: many short times, and now and then a long one. Usual for customers who don't know of each other.
@@ -15,7 +17,11 @@ description: The words of the studio and of simulation.
 
 **Load.** Several orders that move as one, made by a Batch. Also the share of their time that workers are needed. Also called utilisation.
 
+**Downtime.** Time in which a machine or a place cannot work, such as a breakdown or maintenance.
+
 **Object.** A thing on the floor that does something with orders: a Source, a Service and so on.
+
+**Preemption.** Urgent work that interrupts other work. The studio says *interrupt*.
 
 **Replication.** One of many independent runs of the same model, each with other random numbers.
 
@@ -26,6 +32,8 @@ description: The words of the studio and of simulation.
 **Run.** One simulated day, from the start time to the stop time.
 
 **Scenario.** A model with its settings. Two runs of the same model belong to one scenario.
+
+**Schedule.** A number that changes during the day, such as the people on a shift.
 
 **Seed.** The number that decides which random numbers a run gets. The same seed gives the same day.
 

@@ -1,7 +1,9 @@
 //! What the studio, validation and reference docs need to know about each kind
 //! of block (`docs/ARCHITECTURE.md` section 3). Adding a block needs no React.
 
-use crate::model::{Delay, Queue, ResourcePool, Service, Settings, Sink, Source};
+use crate::model::{
+    Delay, Downtime, Queue, ResourcePool, Schedule, Service, Settings, Sink, Source,
+};
 use crate::units::Dimension;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -73,8 +75,8 @@ pub struct SettingSpec {
     pub help: &'static str,
     #[serde(rename = "type")]
     pub kind: SettingKind,
-    /// Show it only while another setting is empty, or only while it is filled in.
-    pub when: Option<Condition>,
+    /// Show it only while other settings are empty, or filled in.
+    pub when: Vec<Condition>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, JsonSchema)]
@@ -102,9 +104,11 @@ pub enum SettingKind {
     Count {
         min: u32,
     },
-    /// A whole number, or empty for no limit.
+    /// A whole number, or empty.
     Limit {
         min: u32,
+        /// What it means when it is empty.
+        empty: &'static str,
     },
     Percent,
     Choice {
@@ -125,6 +129,8 @@ pub enum SettingKind {
     AttributeValue {
         attribute: &'static str,
     },
+    /// Times of day, and a number from each on.
+    Times,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, JsonSchema)]
@@ -145,6 +151,10 @@ pub enum LiveValue {
     Timed,
     /// How many are in its area.
     Inside,
+    /// The number of a Schedule.
+    Level,
+    /// Whether a Downtime goes on.
+    Down,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -155,6 +165,13 @@ pub enum Hook {
     OnStart,
     OnFinish,
     OnLeave,
+}
+
+const fn limit(min: u32) -> SettingKind {
+    SettingKind::Limit {
+        min,
+        empty: "No limit",
+    }
 }
 
 const TIMES: &str = "Use any unit: 90 s, 1.5 min or 1 h.";
@@ -168,6 +185,24 @@ const PLAIN_TIME: SettingKind = SettingKind::Quantity {
     dimension: Dimension::Time,
 };
 
+const AT_STOP: &[ChoiceOption] = &[
+    option("finish", "Finish it first"),
+    option("goOn", "Go on later"),
+    option("again", "Begin again later"),
+];
+const INTERRUPTS: &[ChoiceOption] = &[
+    option("never", "No"),
+    option("goOn", "Yes, go on later"),
+    option("again", "Yes, begin again later"),
+];
+const COUNTS: &[ChoiceOption] = &[
+    option("always", "All the time"),
+    option("working", "Only while it works"),
+];
+const SETUP_WHEN: &[ChoiceOption] = &[
+    option("always", "Each order"),
+    option("typeChanges", "Another type"),
+];
 const ORDERS: &[ChoiceOption] = &[
     option("firstCome", "First come"),
     option("newestFirst", "Newest first"),
@@ -175,6 +210,10 @@ const ORDERS: &[ChoiceOption] = &[
     option("highestFirst", "Highest value"),
     option("lowestFirst", "Lowest value"),
 ];
+const SCHEDULE: SettingKind = SettingKind::Reference {
+    kinds: &["schedule"],
+    empty: Some("Always the same"),
+};
 const ROUTES: &[ChoiceOption] = &[
     option("shortestQueue", "Shortest queue"),
     option("takeTurns", "Take turns"),
@@ -185,7 +224,7 @@ const fn option(value: &'static str, label: &'static str) -> ChoiceOption {
     ChoiceOption { value, label }
 }
 
-const fn setting(
+fn setting(
     section: &'static str,
     key: &'static str,
     label: &'static str,
@@ -198,12 +237,12 @@ const fn setting(
         label,
         help,
         kind,
-        when: None,
+        when: Vec::new(),
     }
 }
 
-const fn when(mut setting: SettingSpec, key: &'static str, filled: bool) -> SettingSpec {
-    setting.when = Some(Condition {
+fn when(mut setting: SettingSpec, key: &'static str, filled: bool) -> SettingSpec {
+    setting.when.push(Condition {
         key,
         filled,
         values: &[],
@@ -211,12 +250,12 @@ const fn when(mut setting: SettingSpec, key: &'static str, filled: bool) -> Sett
     setting
 }
 
-const fn when_one_of(
+fn when_one_of(
     mut setting: SettingSpec,
     key: &'static str,
     values: &'static [&'static str],
 ) -> SettingSpec {
-    setting.when = Some(Condition {
+    setting.when.push(Condition {
         key,
         filled: true,
         values,
@@ -224,62 +263,74 @@ const fn when_one_of(
     setting
 }
 
-const MAX_WAITING: SettingSpec = setting(
-    INCOMING,
-    "maxWaiting",
-    "Max waiting",
-    SettingKind::Limit { min: 0 },
-    "When it is full, orders wait at the object before.",
-);
-const ORDER: SettingSpec = setting(
-    INCOMING,
-    "order",
-    "Goes first",
-    SettingKind::Choice { options: ORDERS },
-    "Who goes next.",
-);
-const ORDER_BY: SettingSpec = when_one_of(
+fn max_waiting() -> SettingSpec {
     setting(
         INCOMING,
-        "orderBy",
-        "Value of",
-        SettingKind::Attribute,
-        "The attribute that decides who goes first.",
-    ),
-    "order",
-    &["highestFirst", "lowestFirst"],
-);
-const PATIENCE: SettingSpec = setting(
-    INCOMING,
-    "patience",
-    "Give up after",
-    SettingKind::Value {
-        dimension: Dimension::Time,
-        empty: Some("Never"),
-    },
-    "Orders that have waited this long stop waiting.",
-);
-const GIVES_UP_TO: SettingSpec = when(
+        "maxWaiting",
+        "Max waiting",
+        limit(0),
+        "When it is full, orders wait at the object before.",
+    )
+}
+fn order() -> SettingSpec {
     setting(
         INCOMING,
-        "givesUpTo",
-        "Then go to",
-        SettingKind::Reference {
-            kinds: &["enter"],
-            empty: Some("Out of the model"),
+        "order",
+        "Goes first",
+        SettingKind::Choice { options: ORDERS },
+        "Who goes next.",
+    )
+}
+fn order_by() -> SettingSpec {
+    when_one_of(
+        setting(
+            INCOMING,
+            "orderBy",
+            "Value of",
+            SettingKind::Attribute,
+            "The attribute that decides who goes first.",
+        ),
+        "order",
+        &["highestFirst", "lowestFirst"],
+    )
+}
+fn patience() -> SettingSpec {
+    setting(
+        INCOMING,
+        "patience",
+        "Give up after",
+        SettingKind::Value {
+            dimension: Dimension::Time,
+            empty: Some("Never"),
         },
-        "The Enter where orders go when they give up.",
-    ),
-    "patience",
-    true,
-);
-const ROUTE: SettingSpec = setting(
-    OUTGOING,
-    "route",
-    "Send to",
-    SettingKind::Choice { options: ROUTES },
-    "Which link an order takes when there are several.",
-);
+        "Orders that have waited this long stop waiting.",
+    )
+}
+fn gives_up_to() -> SettingSpec {
+    when(
+        setting(
+            INCOMING,
+            "givesUpTo",
+            "Then go to",
+            SettingKind::Reference {
+                kinds: &["enter"],
+                empty: Some("Out of the model"),
+            },
+            "The Enter where orders go when they give up.",
+        ),
+        "patience",
+        true,
+    )
+}
+fn route() -> SettingSpec {
+    setting(
+        OUTGOING,
+        "route",
+        "Send to",
+        SettingKind::Choice { options: ROUTES },
+        "Which link an order takes when there are several.",
+    )
+}
 
 /// Every kind of block, in the order of the Objects panel.
 #[must_use]
@@ -306,6 +357,8 @@ pub fn block_specs() -> Vec<BlockSpec> {
         pool(),
         seize(),
         release(),
+        downtime(),
+        schedule(),
         start_timer(),
         stop_timer(),
         zone_start(),
@@ -342,6 +395,8 @@ pub fn spec_of(settings: &Settings) -> BlockSpec {
         Settings::StopTimer(_) => stop_timer(),
         Settings::ZoneStart(_) => zone_start(),
         Settings::ZoneEnd(_) => zone_end(),
+        Settings::Schedule(_) => schedule(),
+        Settings::Downtime(_) => downtime(),
     }
 }
 
@@ -375,10 +430,21 @@ fn source() -> BlockSpec {
         settings: vec![
             setting(
                 "Arrivals",
-                "every",
-                "One every",
-                TIME,
-                "Time between arrivals. Use any unit: 90 s, 1.5 min or 1 h.",
+                "schedule",
+                "Schedule",
+                SCHEDULE,
+                "A Schedule that says how many orders come in an hour.",
+            ),
+            when(
+                setting(
+                    "Arrivals",
+                    "every",
+                    "One every",
+                    TIME,
+                    "Time between arrivals. Use any unit: 90 s, 1.5 min or 1 h.",
+                ),
+                "schedule",
+                false,
             ),
             setting(
                 "Arrivals",
@@ -414,10 +480,10 @@ fn source() -> BlockSpec {
                 "Arrivals",
                 "stopAfter",
                 "Stop after",
-                SettingKind::Limit { min: 1 },
+                limit(1),
                 "Total orders to create.",
             ),
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::Source(Source::default())),
         live: &[LiveValue::Finished, LiveValue::Passed],
@@ -461,25 +527,25 @@ fn queue() -> BlockSpec {
         settings: vec![
             SettingSpec {
                 section: "Waiting",
-                ..MAX_WAITING
+                ..max_waiting()
             },
             SettingSpec {
                 section: "Waiting",
-                ..ORDER
+                ..order()
             },
             SettingSpec {
                 section: "Waiting",
-                ..ORDER_BY
+                ..order_by()
             },
             SettingSpec {
                 section: "Waiting",
-                ..PATIENCE
+                ..patience()
             },
             SettingSpec {
                 section: "Waiting",
-                ..GIVES_UP_TO
+                ..gives_up_to()
             },
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::Queue(Queue::default())),
         live: &[LiveValue::Waiting, LiveValue::Passed],
@@ -502,18 +568,40 @@ fn service() -> BlockSpec {
         has_in: true,
         has_out: true,
         settings: vec![
-            MAX_WAITING,
-            ORDER,
-            ORDER_BY,
-            PATIENCE,
-            GIVES_UP_TO,
+            max_waiting(),
+            order(),
+            order_by(),
+            patience(),
+            gives_up_to(),
+            when_one_of(
+                setting(
+                    INCOMING,
+                    "interrupts",
+                    "Interrupt work",
+                    SettingKind::Choice {
+                        options: INTERRUPTS,
+                    },
+                    "Whether an order that goes first stops work on one that does not.",
+                ),
+                "order",
+                &["rushFirst", "highestFirst", "lowestFirst"],
+            ),
             setting(WORK, "time", "Time each", TIME, TIMES),
             setting(
                 WORK,
                 "setup",
                 "Setup",
                 PLAIN_TIME,
-                "Extra time before each order.",
+                "Extra time before an order.",
+            ),
+            setting(
+                WORK,
+                "setupWhen",
+                "Setup for",
+                SettingKind::Choice {
+                    options: SETUP_WHEN,
+                },
+                "With Another type, a worker needs no setup for the same type as before.",
             ),
             setting(
                 WORK,
@@ -547,14 +635,40 @@ fn service() -> BlockSpec {
                 "pool",
                 true,
             ),
+            when(
+                setting(
+                    WORK,
+                    "schedule",
+                    "Schedule",
+                    SCHEDULE,
+                    "A Schedule that says how many workers are there, instead of Workers.",
+                ),
+                "pool",
+                false,
+            ),
+            when(
+                when(
+                    setting(
+                        WORK,
+                        "atEnd",
+                        "At the end",
+                        SettingKind::Choice { options: AT_STOP },
+                        "What workers do with their order when their shift ends.",
+                    ),
+                    "schedule",
+                    true,
+                ),
+                "pool",
+                false,
+            ),
             setting(
                 OUTGOING,
                 "maxFinished",
                 "Max waiting",
-                SettingKind::Limit { min: 0 },
+                limit(0),
                 "When it is full, workers are blocked and the light turns red.",
             ),
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::Service(Service {
             max_finished: Some(3),
@@ -585,20 +699,20 @@ fn delay() -> BlockSpec {
         has_in: true,
         has_out: true,
         settings: vec![
-            MAX_WAITING,
-            ORDER,
-            ORDER_BY,
-            PATIENCE,
-            GIVES_UP_TO,
+            max_waiting(),
+            order(),
+            order_by(),
+            patience(),
+            gives_up_to(),
             setting(DELAY, "time", "Time each", TIME, TIMES),
             setting(
                 DELAY,
                 "atOnce",
                 "At once",
-                SettingKind::Limit { min: 1 },
+                limit(1),
                 "How many orders it can keep at the same time.",
             ),
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::Delay(Delay::default())),
         live: &[LiveValue::Waiting, LiveValue::Working, LiveValue::Passed],
@@ -619,15 +733,147 @@ fn pool() -> BlockSpec {
         footprint: footprint(0.0, 5.0, 0.0),
         has_in: false,
         has_out: false,
-        settings: vec![setting(
-            "Team",
-            "size",
-            "How many",
-            SettingKind::Count { min: 1 },
-            "Workers or machines in this pool.",
-        )],
+        settings: vec![
+            setting(
+                "Team",
+                "schedule",
+                "Schedule",
+                SCHEDULE,
+                "A Schedule that says how many are there. Whoever leaves finishes first.",
+            ),
+            when(
+                setting(
+                    "Team",
+                    "size",
+                    "How many",
+                    SettingKind::Count { min: 1 },
+                    "Workers or machines in this pool.",
+                ),
+                "schedule",
+                false,
+            ),
+        ],
         defaults: defaults(&Settings::ResourcePool(ResourcePool::default())),
         live: &[LiveValue::InUse],
+        second_in: None,
+        numbered_out: false,
+        hooks: &[],
+    }
+}
+
+fn schedule() -> BlockSpec {
+    BlockSpec {
+        kind: "schedule",
+        name: "Schedule",
+        description: "A number that changes during the day, for others to follow.",
+        search: &["shift", "hours", "break", "calendar", "peak", "roster"],
+        group: Group::Timing,
+        symbol: "schedule",
+        footprint: footprint(0.0, 5.0, 0.0),
+        has_in: false,
+        has_out: false,
+        settings: vec![setting(
+            "Every day",
+            "times",
+            "Times",
+            SettingKind::Times,
+            "From each time on, this number holds: workers, or orders in an hour. A Gate is open above 0.",
+        )],
+        defaults: defaults(&Settings::Schedule(Schedule::default())),
+        live: &[LiveValue::Level],
+        second_in: None,
+        numbered_out: false,
+        hooks: &[],
+    }
+}
+
+fn downtime() -> BlockSpec {
+    const STOP: &str = "Stop";
+    const REPAIR: &str = "Repair";
+    BlockSpec {
+        kind: "downtime",
+        name: "Downtime",
+        description: "Stops another object now and then: a breakdown or maintenance.",
+        search: &[
+            "breakdown",
+            "failure",
+            "repair",
+            "maintenance",
+            "broken",
+            "stop",
+        ],
+        group: Group::Resources,
+        symbol: "downtime",
+        footprint: footprint(0.0, 5.0, 0.0),
+        has_in: false,
+        has_out: false,
+        settings: vec![
+            setting(
+                STOP,
+                "stops",
+                "Stops",
+                SettingKind::Reference {
+                    kinds: &["service", "delay", "assemble", "resourcePool"],
+                    empty: None,
+                },
+                "The object that stops.",
+            ),
+            setting(
+                STOP,
+                "units",
+                "How many",
+                SettingKind::Limit {
+                    min: 1,
+                    empty: "All",
+                },
+                "How many of its workers or machines stop.",
+            ),
+            setting(
+                STOP,
+                "every",
+                "Runs for",
+                TIME,
+                "Time from the end of one stop to the start of the next.",
+            ),
+            setting(
+                STOP,
+                "counts",
+                "Count",
+                SettingKind::Choice { options: COUNTS },
+                "A machine that wears out only counts the time it works.",
+            ),
+            setting(
+                STOP,
+                "work",
+                "Its work",
+                SettingKind::Choice { options: AT_STOP },
+                "What happens to orders that are being worked on. Workers of a Resource pool always finish first.",
+            ),
+            setting(REPAIR, "lasts", "Takes", TIME, "How long each stop takes."),
+            setting(
+                REPAIR,
+                "pool",
+                "Repaired by",
+                SettingKind::Reference {
+                    kinds: &["resourcePool"],
+                    empty: Some("Nobody"),
+                },
+                "The pool that the repair needs workers from. It waits until they are free.",
+            ),
+            when(
+                setting(
+                    REPAIR,
+                    "crew",
+                    "Workers",
+                    SettingKind::Count { min: 1 },
+                    "Workers from the pool needed for each repair.",
+                ),
+                "pool",
+                true,
+            ),
+        ],
+        defaults: defaults(&Settings::Downtime(Downtime::default())),
+        live: &[LiveValue::Down],
         second_in: None,
         numbered_out: false,
         hooks: &[],

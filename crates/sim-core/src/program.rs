@@ -17,6 +17,17 @@ pub struct Program {
     pub types: Vec<EntityType>,
 }
 
+impl Program {
+    /// The largest number of a Schedule.
+    #[must_use]
+    pub fn most(&self, schedule: u32) -> u32 {
+        let Kind::Schedule(steps) = &self.blocks[schedule as usize].kind else {
+            return 0;
+        };
+        steps.iter().fold(0.0_f64, |most, it| most.max(it.1)) as u32
+    }
+}
+
 /// Entities of a type differ from others in the values of their attributes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EntityType {
@@ -53,6 +64,7 @@ pub enum Kind {
         /// Entities from its second entrance that become part of each one from
         /// the first. 0 for a Service that has only one entrance.
         parts: u32,
+        rules: Rules,
     },
     /// Takes no time by itself, but may have to wait for something.
     Step {
@@ -60,6 +72,11 @@ pub enum Kind {
         step: Step,
     },
     Sink,
+    /// A number that changes at these times since the start of the run. The
+    /// first is 0. Others follow it: how many workers there are, how many
+    /// entities arrive in an hour, or whether a gate is open.
+    Schedule(Vec<(SimTime, f64)>),
+    Downtime(Downtime),
     /// A block that is turned off. Entities pass straight through.
     PassThrough,
 }
@@ -73,9 +90,71 @@ impl Kind {
             | Self::Delay { waiting, .. }
             | Self::Service { waiting, .. }
             | Self::Step { waiting, .. } => *waiting,
-            Self::Source(_) | Self::Sink | Self::PassThrough => Waiting::default(),
+            _ => Waiting::default(),
         }
     }
+
+    /// The Schedule that it follows.
+    #[must_use]
+    pub fn schedule(&self) -> Option<u32> {
+        match self {
+            Self::Source(source) => source.schedule,
+            Self::Service { rules, .. } => rules.schedule,
+            Self::Step {
+                step: Step::OpenWhile { schedule },
+                ..
+            } => Some(*schedule),
+            _ => None,
+        }
+    }
+}
+
+/// What makes a Service more than a line with workers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Rules {
+    /// Setup is only for an entity of another type than the one before.
+    pub changeover: bool,
+    /// Whoever goes first in the line also goes before work that has begun,
+    /// and this happens to that work.
+    pub interrupts: Option<AtStop>,
+    /// Says how many of its own workers there are.
+    pub schedule: Option<u32>,
+    pub at_end: AtStop,
+}
+
+/// What happens to work when its worker has to stop.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AtStop {
+    /// It is done first.
+    #[default]
+    Finish,
+    /// It goes on later, with the time that was left.
+    Resume,
+    /// It begins again later.
+    Restart,
+}
+
+/// Takes workers away for a while, again and again.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Downtime {
+    pub stops: Stops,
+    /// How many workers it takes away. Absent for all of them.
+    pub units: Option<u32>,
+    /// From the end of one to the start of the next.
+    pub every: Sampler,
+    pub lasts: Sampler,
+    /// `every` counts only the time in which its block works.
+    pub while_working: bool,
+    pub at_stop: AtStop,
+    /// Pool and number of workers that the repair needs.
+    pub crew: Option<(u32, u32)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stops {
+    Block(u32),
+    /// Its workers finish what they do.
+    Pool(u32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -90,6 +169,10 @@ pub enum Step {
     Gate {
         every: SimTime,
         open: SimTime,
+    },
+    /// Open while the number of a Schedule is above 0.
+    OpenWhile {
+        schedule: u32,
     },
     /// Packs this many entities into a load.
     Batch {
@@ -154,6 +237,9 @@ pub struct Source {
     pub stop_after: Option<u32>,
     /// Position in the types of the program.
     pub of: Option<u32>,
+    /// Says how many arrive in an hour. `every` then has a mean of 1, and says
+    /// only how much the times vary.
+    pub schedule: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -239,4 +325,6 @@ pub struct Pool {
     pub size: u32,
     /// False for places in an area, which nobody works in.
     pub workers: bool,
+    /// Says how many there are, instead of `size`.
+    pub schedule: Option<u32>,
 }

@@ -1,9 +1,9 @@
 //! Blocks that take no time by themselves, and Assemble.
 
 use super::{
-    BlockSpec, ChoiceOption, GIVES_UP_TO, Group, Hook, INCOMING, LiveValue, ORDER, ORDER_BY,
-    OUTGOING, PATIENCE, PLAIN_TIME, ROUTE, SettingKind, SettingSpec, TIME, TIMES, defaults,
-    footprint, option, setting, when_one_of,
+    BlockSpec, ChoiceOption, Group, Hook, INCOMING, LiveValue, OUTGOING, PLAIN_TIME, SettingKind,
+    SettingSpec, TIME, TIMES, defaults, footprint, gives_up_to, limit, option, order, order_by,
+    patience, route, setting, when, when_one_of,
 };
 use crate::model::{
     Assemble, Batch, Combine, DropOff, Enter, Exit, Gate, Hold, Match, PickUp, Release, Seize,
@@ -11,13 +11,15 @@ use crate::model::{
 };
 
 /// They are passed at once, so there must be space for one.
-const WAITING: SettingSpec = setting(
-    INCOMING,
-    "maxWaiting",
-    "Max waiting",
-    SettingKind::Limit { min: 1 },
-    "When it is full, orders wait at the object before.",
-);
+fn waiting() -> SettingSpec {
+    setting(
+        INCOMING,
+        "maxWaiting",
+        "Max waiting",
+        limit(1),
+        "When it is full, orders wait at the object before.",
+    )
+}
 
 const RULES: &[ChoiceOption] = &[
     option("rush", "Rush or not"),
@@ -41,7 +43,7 @@ pub(super) fn select() -> BlockSpec {
         has_in: true,
         has_out: true,
         settings: vec![
-            WAITING,
+            waiting(),
             setting(
                 "Decision",
                 "rule",
@@ -123,7 +125,7 @@ pub(super) fn hold() -> BlockSpec {
                 SettingKind::Count { min: 1 },
                 "Orders wait until this many are here, then all of them go.",
             ),
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::Hold(Hold::default())),
         live: &[LiveValue::Waiting, LiveValue::Passed],
@@ -137,7 +139,7 @@ pub(super) fn gate() -> BlockSpec {
     BlockSpec {
         kind: "gate",
         name: "Gate",
-        description: "Opens and closes on a cycle.",
+        description: "Opens and closes on a cycle, or by a Schedule.",
         search: &["open", "close", "barrier", "time"],
         group: Group::Routing,
         symbol: "gate",
@@ -145,22 +147,40 @@ pub(super) fn gate() -> BlockSpec {
         has_in: true,
         has_out: true,
         settings: vec![
-            WAITING,
+            waiting(),
             setting(
                 "Cycle",
-                "every",
-                "Opens every",
-                PLAIN_TIME,
-                "Time from one opening to the next. It is open when the day starts.",
+                "schedule",
+                "Schedule",
+                SettingKind::Reference {
+                    kinds: &["schedule"],
+                    empty: Some("None"),
+                },
+                "It is open while the number of this Schedule is above 0.",
             ),
-            setting(
-                "Cycle",
-                "open",
-                "Stays open",
-                PLAIN_TIME,
-                "How long it stays open each time.",
+            when(
+                setting(
+                    "Cycle",
+                    "every",
+                    "Opens every",
+                    PLAIN_TIME,
+                    "Time from one opening to the next. It is open when the day starts.",
+                ),
+                "schedule",
+                false,
             ),
-            ROUTE,
+            when(
+                setting(
+                    "Cycle",
+                    "open",
+                    "Stays open",
+                    PLAIN_TIME,
+                    "How long it stays open each time.",
+                ),
+                "schedule",
+                false,
+            ),
+            route(),
         ],
         defaults: defaults(&Settings::Gate(Gate::default())),
         live: &[LiveValue::Waiting, LiveValue::Passed],
@@ -210,7 +230,7 @@ pub(super) fn enter() -> BlockSpec {
         footprint: footprint(0.0, 3.0, 0.0),
         has_in: false,
         has_out: true,
-        settings: vec![ROUTE],
+        settings: vec![route()],
         defaults: defaults(&Settings::Enter(Enter::default())),
         live: &[LiveValue::Passed],
         second_in: None,
@@ -238,7 +258,7 @@ pub(super) fn batch() -> BlockSpec {
                 SettingKind::Count { min: 1 },
                 "Waits for this many orders, then packs them into one load.",
             ),
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::Batch(Batch::default())),
         live: &[LiveValue::Waiting, LiveValue::Passed],
@@ -259,7 +279,7 @@ pub(super) fn unbatch() -> BlockSpec {
         footprint: footprint(1.5, 3.0, 0.0),
         has_in: true,
         has_out: true,
-        settings: vec![WAITING, ROUTE],
+        settings: vec![waiting(), route()],
         defaults: defaults(&Settings::Unbatch(Unbatch::default())),
         live: &[LiveValue::Waiting, LiveValue::Passed],
         second_in: None,
@@ -280,7 +300,7 @@ pub(super) fn split() -> BlockSpec {
         has_in: true,
         has_out: true,
         settings: vec![
-            WAITING,
+            waiting(),
             setting(
                 "Copies",
                 "copies",
@@ -308,7 +328,7 @@ pub(super) fn combine() -> BlockSpec {
         footprint: footprint(1.5, 3.0, 0.0),
         has_in: true,
         has_out: true,
-        settings: vec![ROUTE],
+        settings: vec![route()],
         defaults: defaults(&Settings::Combine(Combine::default())),
         live: &[LiveValue::Waiting, LiveValue::Passed],
         second_in: Some("Parts"),
@@ -368,10 +388,10 @@ pub(super) fn assemble() -> BlockSpec {
                 OUTGOING,
                 "maxFinished",
                 "Max waiting",
-                SettingKind::Limit { min: 0 },
+                limit(0),
                 "When it is full, workers are blocked and the light turns red.",
             ),
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::Assemble(Assemble {
             max_finished: Some(3),
@@ -408,7 +428,7 @@ pub(super) fn pick_up() -> BlockSpec {
                 SettingKind::Count { min: 1 },
                 "Each order from link 1 takes up to this many waiting from link 2. It does not wait for more.",
             ),
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::PickUp(PickUp::default())),
         live: &[LiveValue::Waiting, LiveValue::Passed],
@@ -429,7 +449,7 @@ pub(super) fn drop_off() -> BlockSpec {
         footprint: footprint(1.5, 3.0, 0.0),
         has_in: true,
         has_out: true,
-        settings: vec![WAITING],
+        settings: vec![waiting()],
         defaults: defaults(&Settings::DropOff(DropOff::default())),
         live: &[LiveValue::Waiting, LiveValue::Passed],
         second_in: None,
@@ -450,11 +470,11 @@ pub(super) fn seize() -> BlockSpec {
         has_in: true,
         has_out: true,
         settings: vec![
-            WAITING,
-            ORDER,
-            ORDER_BY,
-            PATIENCE,
-            GIVES_UP_TO,
+            waiting(),
+            order(),
+            order_by(),
+            patience(),
+            gives_up_to(),
             setting(
                 "Seize",
                 "pool",
@@ -472,7 +492,7 @@ pub(super) fn seize() -> BlockSpec {
                 SettingKind::Count { min: 1 },
                 "Each order waits until this many are free.",
             ),
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::Seize(Seize::default())),
         live: &[LiveValue::Waiting, LiveValue::Passed],
@@ -504,7 +524,7 @@ pub(super) fn release() -> BlockSpec {
                 },
                 "The pool to give back to.",
             ),
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::Release(Release::default())),
         live: &[LiveValue::Passed],
@@ -525,7 +545,7 @@ pub(super) fn start_timer() -> BlockSpec {
         footprint: footprint(1.5, 3.0, 0.0),
         has_in: true,
         has_out: true,
-        settings: vec![ROUTE],
+        settings: vec![route()],
         defaults: defaults(&Settings::StartTimer(StartTimer::default())),
         live: &[LiveValue::Passed],
         second_in: None,
@@ -556,7 +576,7 @@ pub(super) fn stop_timer() -> BlockSpec {
                 },
                 "The Start timer to measure from.",
             ),
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::StopTimer(StopTimer::default())),
         live: &[LiveValue::Timed, LiveValue::Passed],
@@ -578,7 +598,7 @@ pub(super) fn zone_start() -> BlockSpec {
         has_in: true,
         has_out: true,
         settings: vec![
-            WAITING,
+            waiting(),
             setting(
                 "Limit",
                 "most",
@@ -586,7 +606,7 @@ pub(super) fn zone_start() -> BlockSpec {
                 SettingKind::Count { min: 1 },
                 "Orders wait here while this many are inside.",
             ),
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::ZoneStart(ZoneStart::default())),
         live: &[LiveValue::Waiting, LiveValue::Inside],
@@ -618,7 +638,7 @@ pub(super) fn zone_end() -> BlockSpec {
                 },
                 "The Zone start that this belongs to.",
             ),
-            ROUTE,
+            route(),
         ],
         defaults: defaults(&Settings::ZoneEnd(ZoneEnd::default())),
         live: &[LiveValue::Passed],

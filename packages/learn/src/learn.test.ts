@@ -42,7 +42,11 @@ function act(now: ReturnType<typeof situation>, action: Action) {
     const block = model.blocks[idOf(action.kind)];
     Object.assign(block?.settings ?? {}, { [action.key]: action.value });
   }
-  if (action.do === "add" || action.do === "link" || action.do === "set") {
+  if (action.do === "name") {
+    const block = model.blocks[idOf(action.kind)];
+    Object.assign(block?.settings ?? {}, { [action.key]: idOf(action.of) });
+  }
+  if (["add", "link", "set", "name"].includes(action.do)) {
     now.finished = false;
   }
   if (action.do === "run") now.started = true;
@@ -87,6 +91,31 @@ test("lesson 2 passes through the examples that its numbers come from", () => {
   expect(time("single-server-busy")).toBe(23);
   expect(time("single-server-even")).toBe(4);
   expect(time("single-server-two")).toBe(5);
+});
+
+test("lesson 3 passes through the examples that its numbers come from", () => {
+  const lesson = lessons.find(({ id }) => id === "staff-and-shifts");
+  const now = situation(structuredClone(example("single-server-two")));
+  const settings = (doc: Doc) =>
+    Object.values(doc.model.blocks).map((block) => block.settings);
+  const seen = lesson?.steps.map((step) => {
+    for (const action of step.solve) act(now, action);
+    return structuredClone(settings(now.doc));
+  });
+  expect(seen?.[2]).toEqual(settings(example("shifts")));
+  expect(seen?.[4]).toEqual(settings(example("shifts-lunch")));
+  expect(seen?.[5]).toEqual(settings(example("shifts-breakdown")));
+  const time = (name: string) => {
+    const file = new URL(`${name}/results.json`, examples);
+    const { timeInSystem } = JSON.parse(readFileSync(file, "utf8"));
+    return Math.round(timeInSystem.mean / 60);
+  };
+  // The numbers that the lesson says.
+  expect(
+    ["single-server-two", "shifts", "shifts-lunch", "shifts-breakdown"].map(
+      time,
+    ),
+  ).toEqual([5, 6, 12, 15]);
 });
 
 test("reads settings as one number", () => {

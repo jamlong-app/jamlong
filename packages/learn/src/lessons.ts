@@ -268,4 +268,172 @@ export const lessons: Lesson[] = [
       "Workers who are free some of the time are not a waste: they keep the line short.",
     ],
   },
+  {
+    id: "staff-and-shifts",
+    title: "Staff and shifts",
+    minutes: 10,
+    goal: "Give two packers their working hours and a lunch break, and see what a machine that breaks down does to the wait.",
+    start: "single-server-two",
+    steps: [
+      {
+        title: "Two packers, all day",
+        say: [
+          "Here, two packers work from 08:00 to 16:00 without a break. Orders come about every 4.2 minutes.",
+          "Press Fast-forward, and remember the average time.",
+        ],
+        point: "fast-forward",
+        checks: [{ check: "finished" }],
+        hint: "Fast-forward is at the bottom. Results opens above it.",
+        solve: [{ do: "fastForward" }],
+        why: [
+          "Over 30 days, an order takes about 5 minutes here. Most of that is packing.",
+        ],
+      },
+      {
+        title: "Write down the shift",
+        say: [
+          "People take breaks. Working hours have an object of their own: add a Schedule. It stands on the floor without links.",
+          "A Schedule is a list of times, and a number from each time on. This one begins with 2 at 08:00, 1 at 12:00 and 2 at 13:00: the packers have lunch one after the other.",
+        ],
+        point: "schedule",
+        checks: [{ check: "object", kind: "schedule" }],
+        hint: "Schedule is in the Objects panel, under Timing and limits.",
+        solve: [{ do: "add", kind: "schedule" }],
+        why: [
+          "A Schedule does nothing until another object follows it. Several objects can follow the same one.",
+        ],
+      },
+      {
+        title: "Let Packing follow it",
+        say: [
+          "Select Packing. In its Details, under Work, choose your Schedule at the setting Schedule. Then press Fast-forward.",
+        ],
+        point: "schedule",
+        checks: [
+          { check: "names", kind: "service", key: "schedule", of: "schedule" },
+          { check: "level", at: "12:30", min: 1, max: 1 },
+          { check: "finished" },
+        ],
+        hint: "Click Packing on the floor, and look for Schedule in Details. The list names every Schedule on the floor.",
+        solve: [
+          { do: "name", kind: "service", key: "schedule", of: "schedule" },
+          { do: "fastForward" },
+        ],
+        why: [
+          "In the chart, a small line may build up after 12:00. Over 30 days, an order now takes about 6 minutes instead of 5.",
+        ],
+      },
+      {
+        title: "Make a guess",
+        say: [
+          "The packers would like to have lunch together. From 12:00 to 13:00 nobody packs, but orders keep coming.",
+        ],
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "What happens to the average time of all orders of the day?",
+          options: [
+            {
+              text: "Hardly anything, it is only one hour of eight",
+              why: "About 14 orders come in that hour, and each waits until 13:00 or longer. Those who come after them wait behind that line.",
+            },
+            {
+              text: "It doubles",
+              right: true,
+              why: "Right. The orders of that hour wait long, and so do those who come after them, until the line is gone.",
+            },
+            {
+              text: "It becomes ten times as long",
+              why: "It is not that bad: two packers have enough free time in the afternoon to work the line away.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Lunch together",
+        say: [
+          "Select the Schedule, and change the number at 12:00 to 0. Then press Fast-forward.",
+        ],
+        point: "times",
+        checks: [
+          { check: "level", at: "12:30", max: 0 },
+          { check: "names", kind: "service", key: "schedule", of: "schedule" },
+          { check: "finished" },
+        ],
+        hint: "The list is in the Details of the Schedule. The second line is 12:00.",
+        solve: [
+          {
+            do: "set",
+            kind: "schedule",
+            key: "times",
+            value: [
+              { from: "08:00", level: 2 },
+              { from: "12:00", level: 0 },
+              { from: "13:00", level: 2 },
+            ],
+          },
+          { do: "fastForward" },
+        ],
+        why: [
+          "The chart shows the line of the lunch hour, and how long it takes to go away. Over 30 days, an order takes about 12 minutes: twice as long, with nearly the same hours of work.",
+          "Whoever is packing at 12:00 finishes that order first. The setting At the end, at Packing, can change that.",
+        ],
+      },
+      {
+        title: "The label printer breaks",
+        say: [
+          "Put the number at 12:00 back to 1. Now the printer: about every 2 hours it breaks down, and then nobody can pack for about 20 minutes.",
+          "Add a Downtime. For Stops choose Packing, for Runs for 120 min, and for Takes 20 min, both with Variation at Often short. Then press Fast-forward.",
+        ],
+        point: "downtime",
+        checks: [
+          { check: "level", at: "12:30", min: 1, max: 1 },
+          { check: "names", kind: "downtime", key: "stops", of: "service" },
+          {
+            check: "setting",
+            kind: "downtime",
+            key: "every",
+            min: 7200,
+            max: 7200,
+          },
+          {
+            check: "setting",
+            kind: "downtime",
+            key: "lasts",
+            min: 1200,
+            max: 1200,
+          },
+          { check: "finished" },
+        ],
+        hint: "Downtime is in the Objects panel, under Resources. Like the Schedule, it has no links.",
+        solve: [
+          {
+            do: "set",
+            kind: "schedule",
+            key: "times",
+            value: [
+              { from: "08:00", level: 2 },
+              { from: "12:00", level: 1 },
+              { from: "13:00", level: 2 },
+            ],
+          },
+          { do: "add", kind: "downtime" },
+          { do: "name", kind: "downtime", key: "stops", of: "service" },
+          { do: "set", kind: "downtime", key: "every", value: varies(120) },
+          { do: "set", kind: "downtime", key: "lasts", value: varies(20) },
+          { do: "set", kind: "downtime", key: "work", value: "goOn" },
+          { do: "fastForward" },
+        ],
+        why: [
+          "Results now counts the stops, and their share of the time. Over 30 days, an order takes about 15 minutes, although the printer works most of the time.",
+          "Days differ a lot: on a lucky day nothing breaks. One run says little here.",
+        ],
+      },
+    ],
+    learned: [
+      "A Schedule holds the working hours, and other objects follow it.",
+      "One hour without workers costs far more than its share of the day, because the line has to be worked away afterwards.",
+      "Rare, long stops hurt more than their share of the time suggests.",
+    ],
+  },
 ];

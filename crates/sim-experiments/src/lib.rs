@@ -35,9 +35,23 @@ pub struct Summary {
     pub utilisation: Option<Kpi>,
     pub blocks: Vec<BlockSummary>,
     pub pools: Vec<PoolSummary>,
+    /// Each Downtime. Absent without any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub outages: Vec<OutageSummary>,
     /// Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub types: Vec<TypeSummary>,
+}
+
+/// Results of one Downtime.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutageSummary {
+    pub id: String,
+    /// How often it began.
+    pub count: Kpi,
+    /// Its share of the time, from 0 to 1.
+    pub down: Kpi,
 }
 
 /// Results of the entities of one type.
@@ -161,6 +175,7 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
         utilisation: (reports.iter().any(|r| busy_workers(r).is_some()))
             .then(|| all(&busy_workers)),
         blocks: (blocks.iter().enumerate())
+            .filter(|(_, block)| !block.is_aside)
             .map(|(i, block)| {
                 let of = |value: &dyn Fn(&BlockReport) -> Option<f64>| {
                     all(&|r: &Report| value(&r.blocks[i]))
@@ -193,6 +208,14 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                     in_use: of(&|p| p.in_use),
                     utilisation: of(&|p| p.utilisation),
                 }
+            })
+            .collect(),
+        outages: (blocks.iter().enumerate())
+            .filter(|(_, block)| block.outage.is_some())
+            .map(|(i, block)| OutageSummary {
+                id: block.id.clone(),
+                count: all(&|r| r.blocks[i].outage.map(|o| o.0 as f64)),
+                down: all(&|r| r.blocks[i].outage.map(|o| o.1)),
             })
             .collect(),
         types: (types.iter().enumerate())
@@ -229,7 +252,7 @@ fn busy_workers(report: &Report) -> Option<f64> {
     let (busy, all) = own
         .chain(pools)
         .fold((0.0, 0.0), |(busy, all), (b, count)| {
-            (busy + b, all + f64::from(count))
+            (busy + b, all + count)
         });
     (all > 0.0).then_some(busy / all)
 }

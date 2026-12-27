@@ -3,6 +3,7 @@
 use serde_json::json;
 use sim_compiler::compile_text;
 use sim_core::engine::{RunError, RunKey};
+use sim_core::program::Kind;
 use sim_core::time::SimTime;
 use sim_experiments::{Watched, prepare, summarise, to_json};
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -74,9 +75,11 @@ impl StudioRun {
 
     /// For each block: waiting, working, blocked, finished, passed, the shares
     /// of time that its workers were busy and blocked, the average wait in
-    /// seconds, the average that a Stop timer measured, and how many gave up.
-    /// NaN where there is none. Then the number on each link, the workers in
-    /// use of each pool, and the shares of their time.
+    /// seconds, the average that a Stop timer measured, how many gave
+    /// up, how many can work now, and the number of a Schedule (or 1 while a
+    /// Downtime goes on). NaN where there is none. Then the number on each link, the workers in
+    /// use of each pool, and the shares of their time, and
+    /// how many there are.
     #[must_use]
     pub fn live(&self) -> Vec<f64> {
         let run = self.run.simulation();
@@ -95,17 +98,30 @@ impl StudioRun {
                 or_nan(b.waiting_time),
                 or_nan(b.timed),
                 b.gave_up as f64,
+                or_nan(b.capacity.map(f64::from)),
+                b.level,
             ]
         });
         let rest = run.live_links().chain(run.live_pools()).map(f64::from);
-        blocks.chain(rest).chain(run.pool_shares()).collect()
+        let sizes = run.pool_sizes().map(f64::from);
+        let all = blocks.chain(rest).chain(run.pool_shares());
+        all.chain(sizes).collect()
     }
 
-    /// Units in use of each pool.
-    #[wasm_bindgen(js_name = inUse)]
+    /// For the drawing: for each block, how many can work now (NaN without a
+    /// limit) and 1 while a Downtime goes on. For each pool, how many are in
+    /// use, and how many there are.
     #[must_use]
-    pub fn in_use(&self) -> Vec<u32> {
-        self.run.simulation().live_pools().collect()
+    pub fn staff(&self) -> Vec<f32> {
+        let run = self.run.simulation();
+        let is_down = |b: usize| matches!(run.program().blocks[b].kind, Kind::Downtime(_));
+        let blocks = run.live_blocks().enumerate().flat_map(|(i, b)| {
+            let staff = b.capacity.map_or(f32::NAN, |count| count as f32);
+            [staff, if is_down(i) { b.level as f32 } else { 0.0 }]
+        });
+        let pools = run.live_pools().zip(run.pool_sizes());
+        let pools = pools.flat_map(|(used, size)| [used as f32, size as f32]);
+        blocks.chain(pools).collect()
     }
 
     /// Samples from number `from` on, as in `sim_experiments::Watched`.

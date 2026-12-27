@@ -1,0 +1,127 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 114.56666666666665,
+    "halfWidth": 3.5650133190500384
+  },
+  "left": {
+    "mean": 110.69999999999999,
+    "halfWidth": 3.853383140199119
+  },
+  "timeInSystem": {
+    "mean": 871.525035471607,
+    "halfWidth": 304.14554758747425
+  },
+  "mostWaiting": {
+    "mean": 13.099999999999996,
+    "halfWidth": 3.0086593163102853
+  },
+  "utilisation": {
+    "mean": 0.47765032580266686,
+    "halfWidth": 0.020800359688864328
+  },
+  "blocks": [
+    {
+      "id": "orders",
+      "entered": {
+        "mean": 114.56666666666665,
+        "halfWidth": 3.5650133190500384
+      },
+      "left": {
+        "mean": 114.56666666666665,
+        "halfWidth": 3.5650133190500384
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "packing",
+      "entered": {
+        "mean": 114.49999999999999,
+        "halfWidth": 3.566451603791655
+      },
+      "left": {
+        "mean": 110.69999999999999,
+        "halfWidth": 3.853383140199119
+      },
+      "averageWaiting": {
+        "mean": 2.543341578325647,
+        "halfWidth": 1.206194200447156
+      },
+      "mostWaiting": {
+        "mean": 13.099999999999996,
+        "halfWidth": 3.0086593163102853
+      },
+      "waitingTime": {
+        "mean": 597.3652084192491,
+        "halfWidth": 288.76389157846336
+      },
+      "utilisation": {
+        "mean": 0.47765032580266686,
+        "halfWidth": 0.020800359688864328
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "shipped",
+      "entered": {
+        "mean": 110.69999999999999,
+        "halfWidth": 3.853383140199119
+      },
+      "left": {
+        "mean": 110.69999999999999,
+        "halfWidth": 3.853383140199119
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": [],
+  "outages": [
+    {
+      "id": "downtime",
+      "count": {
+        "mean": 3.2666666666666666,
+        "halfWidth": 0.5453945712353873
+      },
+      "down": {
+        "mean": 0.12401574109977659,
+        "halfWidth": 0.033653955745533384
+      }
+    }
+  ]
+}

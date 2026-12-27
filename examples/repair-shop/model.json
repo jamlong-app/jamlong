@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "name": "A repair shop with urgent jobs",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "jobs": {
+      "name": "Normal jobs",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 60,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "urgent": {
+      "name": "Urgent jobs",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 120,
+            "unit": "min"
+          }
+        },
+        "rushShare": 100
+      }
+    },
+    "repair": {
+      "name": "Repair",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 35,
+            "unit": "min"
+          }
+        },
+        "order": "rushFirst",
+        "interrupts": "goOn",
+        "workers": 1
+      }
+    },
+    "done": {
+      "name": "Repaired",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "jobs",
+      "to": "repair"
+    },
+    "l2": {
+      "from": "urgent",
+      "to": "repair"
+    },
+    "l3": {
+      "from": "repair",
+      "to": "done"
+    }
+  }
+}

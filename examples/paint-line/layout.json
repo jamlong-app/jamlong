@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "red": {
+      "x": 0,
+      "y": 0
+    },
+    "blue": {
+      "x": 0,
+      "y": 8
+    },
+    "press": {
+      "x": 12,
+      "y": 4
+    },
+    "paint": {
+      "x": 27,
+      "y": 4
+    },
+    "done": {
+      "x": 42,
+      "y": 4
+    },
+    "mechanic": {
+      "x": 19,
+      "y": -5
+    },
+    "jam": {
+      "x": 12,
+      "y": -5
+    },
+    "cleaning": {
+      "x": 27,
+      "y": -5
+    }
+  },
+  "connections": {}
+}

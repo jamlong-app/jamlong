@@ -7,6 +7,7 @@ import {
   linkLength,
   linksAt,
   numbersOf,
+  parseClock,
   parseCount,
   parseMetres,
   parsePercent,
@@ -15,11 +16,13 @@ import {
   round,
   STANDARD_SPEED,
   settingOf,
+  showClock,
   showDuration,
   showQuantity,
   specOf,
   standardUnits,
   titleOf,
+  usualOf,
 } from "@jamlong/document";
 import { groupColors, standardWidth } from "@jamlong/renderer";
 import type {
@@ -27,6 +30,7 @@ import type {
   Dimension,
   EntityType,
   Quantity,
+  ScheduleTime,
   SettingSpec,
   Settings,
   ValueSource,
@@ -143,9 +147,7 @@ function LiveFacts({ id }: { id: string }) {
   const percent = (share: number) => `${Math.round(share * 100)}%`;
   const list: [string, string][] = [];
   if (pool && !live) {
-    const settings = doc.model.blocks[id]?.settings;
-    const size = settings && settingOf(settings, "size");
-    list.push([f.inUse, `${pool.used}/${size}`]);
+    list.push([f.inUse, `${pool.used}/${pool.size}`]);
     list.push([f.average, percent(pool.share)]);
   } else if (live) {
     const kind = doc.model.blocks[id]?.settings.kind;
@@ -154,7 +156,10 @@ function LiveFacts({ id }: { id: string }) {
     if (timed !== null) list.push([f.timed, showDuration(timed)]);
     if (busyShare !== null) list.push([f.busy, percent(busyShare)]);
     if (blockedShare !== null) list.push([f.blocked, percent(blockedShare)]);
-    if (kind === "source") list.push([f.created, `${live.passed}`]);
+    if (kind === "schedule") list.push([f.now, `${live.level}`]);
+    else if (kind === "downtime")
+      list.push([f.now, live.level ? f.down : f.up]);
+    else if (kind === "source") list.push([f.created, `${live.passed}`]);
     else if (kind === "sink") list.push([f.finished, `${live.passed}`]);
     else {
       list.push([f.waitIn, showDuration(waitingTime)]);
@@ -447,13 +452,14 @@ function BlockSetting({
 }) {
   const { key, label, help, type } = spec;
   const value = settingOf(settings, key);
-  const usual = specOf(settings.kind).defaults[key];
+  const usual = usualOf(settings.kind, key);
+  const blank = type.type === "limit" ? type.empty : "";
   const change = (next: unknown) => changeSetting(id, key, next);
   const isChanged =
     JSON.stringify(value ?? null) !== JSON.stringify(usual ?? null);
   const common = { label, help, field: key };
   const standard = (show: (value: never) => string) =>
-    isChanged ? (usual == null ? t.noLimit : show(usual as never)) : undefined;
+    isChanged ? (usual == null ? blank : show(usual as never)) : undefined;
 
   switch (type.type) {
     case "value":
@@ -487,7 +493,7 @@ function BlockSetting({
               ? ""
               : `${value}`
           }
-          blank={type.type === "limit" ? t.noLimit : ""}
+          blank={blank}
           standard={standard(String)}
           change={(typed) => {
             const empty = type.type === "limit" && !typed.trim();
@@ -496,6 +502,14 @@ function BlockSetting({
             change(next);
             return null;
           }}
+        />
+      );
+    case "times":
+      return (
+        <TimesSetting
+          {...{ label, help, change }}
+          field={key}
+          value={value as ScheduleTime[]}
         />
       );
     case "percent":
@@ -589,6 +603,120 @@ function BlockSetting({
       );
     }
   }
+}
+
+/** Times of the day, and the number that holds from each on. */
+function TimesSetting(props: {
+  label: string;
+  help: string;
+  field: string;
+  value: ScheduleTime[];
+  change: (value: ScheduleTime[]) => void;
+}) {
+  const { label, help, field, value, change } = props;
+  const [wrong, setWrong] = useState<string | null>(null);
+  const put = (i: number, part: Partial<ScheduleTime>) =>
+    change(value.map((it, at) => (at === i ? { ...it, ...part } : it)));
+  const add = () => {
+    // An hour after the last one, unless the day is over.
+    const last = value.at(-1);
+    const next = ((last && parseClock(last.from)) ?? 7 * 3600) + 3600;
+    const from = showClock(next % 86400, false);
+    change([...value, { from, level: last?.level ?? 1 }]);
+    endStep();
+  };
+  return (
+    <>
+      <SettingRow {...{ label, help, wrong, field }}>
+        {(id, tip) => (
+          <div className="times">
+            {value.map((time, i) => (
+              <div key={i}>
+                <DraftInput
+                  id={i === 0 ? id : undefined}
+                  label={t.timeFrom(i + 1)}
+                  value={time.from}
+                  {...{ setWrong, tip }}
+                  change={(typed) => {
+                    const clock = parseClock(typed);
+                    if (clock === null || clock >= 86400) return t.wrongClock;
+                    put(i, { from: typed.trim() });
+                    return null;
+                  }}
+                />
+                <DraftInput
+                  label={t.timeLevel(i + 1)}
+                  value={`${time.level}`}
+                  {...{ setWrong, tip }}
+                  change={(typed) => {
+                    const level = Number(typed);
+                    if (!typed.trim() || !(level >= 0 && level < 1e9)) {
+                      return t.wrongLevel;
+                    }
+                    put(i, { level });
+                    return null;
+                  }}
+                />
+                <button
+                  type="button"
+                  className="button"
+                  aria-label={t.removeTime(i + 1)}
+                  title={t.removeTime(i + 1)}
+                  onClick={() => {
+                    change(value.filter((_, at) => at !== i));
+                    endStep();
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </SettingRow>
+      <button type="button" className="button soft" onClick={add}>
+        {t.addTime}
+      </button>
+    </>
+  );
+}
+
+/** A field without its own row. What is typed stays until it loses the focus. */
+function DraftInput(props: {
+  id?: string | undefined;
+  label: string;
+  value: string;
+  change: (value: string) => string | null;
+  setWrong: (wrong: string | null) => void;
+  tip: { onFocus: () => void; onBlur: () => void };
+}) {
+  const { id, label, value, change, setWrong, tip } = props;
+  const [draft, setDraft] = useState<string | null>(null);
+  const [isWrong, setIsWrong] = useState(false);
+  const say = (wrong: string | null) => {
+    setWrong(wrong);
+    setIsWrong(wrong !== null);
+  };
+  return (
+    <input
+      id={id}
+      className="field"
+      autoComplete="off"
+      aria-label={label}
+      aria-invalid={isWrong}
+      value={draft ?? value}
+      onFocus={tip.onFocus}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        say(change(event.target.value));
+      }}
+      onBlur={() => {
+        setDraft(null);
+        say(null);
+        tip.onBlur();
+      }}
+    />
+  );
 }
 
 type Spread = ValueSource["from"];

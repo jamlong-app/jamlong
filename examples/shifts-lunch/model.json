@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "name": "Lunch at the same time",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 4.2,
+            "unit": "min"
+          }
+        },
+        "atATime": 1,
+        "startAfter": {
+          "unit": "min",
+          "value": 0
+        },
+        "rushShare": 0,
+        "route": "shortestQueue"
+      }
+    },
+    "packing": {
+      "name": "Packing",
+      "settings": {
+        "kind": "service",
+        "order": "firstCome",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "setup": {
+          "value": 0,
+          "unit": "min"
+        },
+        "workers": 2,
+        "perOrder": 1,
+        "maxFinished": 3,
+        "route": "shortestQueue",
+        "schedule": "schedule"
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "schedule": {
+      "name": "Shift",
+      "settings": {
+        "kind": "schedule",
+        "times": [
+          {
+            "from": "08:00",
+            "level": 2
+          },
+          {
+            "from": "12:00",
+            "level": 0
+          },
+          {
+            "from": "13:00",
+            "level": 2
+          }
+        ]
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "packing"
+    },
+    "l2": {
+      "from": "packing",
+      "to": "shipped"
+    }
+  }
+}

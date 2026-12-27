@@ -53,6 +53,46 @@ test("exits have numbers, and Details changes them", async ({ page }) => {
   await expect(details.getByLabel("Exit 1 share")).toHaveCount(0);
 });
 
+test("workers follow a schedule, and a machine breaks down", async ({
+  page,
+}) => {
+  await open(page, "single-server-two");
+  await expect(status(page)).toHaveText("Ready");
+  const objects = page.getByRole("complementary", { name: "Objects" });
+  const details = page.getByRole("complementary", { name: "Details" });
+  await objects.getByRole("button", { name: "Schedule" }).click();
+  await details.getByLabel("Number from time 1", { exact: true }).fill("0");
+  await details.getByLabel("Time 2", { exact: true }).fill("25:00");
+  await expect(details.getByRole("alert")).toContainText("time of the day");
+  await details.getByLabel("Time 2", { exact: true }).fill("10:00");
+  await details.getByRole("button", { name: "Remove time 3" }).click();
+  await details.getByRole("button", { name: "Add a time" }).click();
+  await expect(details.getByLabel("Time 3", { exact: true })).toHaveValue(
+    "11:00",
+  );
+  await details.getByRole("button", { name: "Remove time 3" }).click();
+
+  const packing = page.locator(".plate").filter({ hasText: "Packing" });
+  await packing.click();
+  await details
+    .getByLabel("Schedule", { exact: true })
+    .selectOption({ label: "Schedule" });
+  await expect(details.getByLabel("At the end")).toBeVisible();
+
+  // Nobody works before 10:00.
+  await page.getByLabel(/Type a time to jump/).fill("9:30");
+  await page.keyboard.press("Enter");
+  await expect(packing).toContainText("Work 0/0");
+
+  await objects.getByRole("button", { name: "Downtime" }).click();
+  await expect(details.getByLabel("Stops", { exact: true })).toHaveValue(
+    "packing",
+  );
+  await page.getByRole("button", { name: "Fast-forward" }).click();
+  await expect(status(page)).toHaveText(/^Finished/);
+  await expect(page.locator(".totals")).toContainText(/\d+ times, \d+%/);
+});
+
 test("types and attributes decide how long work takes", async ({ page }) => {
   await open(page, "single-server");
   await expect(status(page)).toHaveText("Ready");

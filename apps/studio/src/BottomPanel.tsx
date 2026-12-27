@@ -119,6 +119,10 @@ function ResultsTab() {
         ...(results.lost
           ? [[r.lost, number(results.lost.mean)] as [string, string]]
           : []),
+        ...(results.outages ?? []).map((it): [string, string] => [
+          titleOf(run?.doc ?? doc, it.id),
+          r.outage(number(it.count.mean), number((it.down.mean ?? 0) * 100)),
+        ]),
         ...(results.types ?? []).map((it): [string, string] => [
           titleOf(run?.doc ?? doc, it.id),
           r.typed(number(it.left.mean), showDuration(it.timeInSystem.mean)),
@@ -177,11 +181,12 @@ function Chart(props: {
   const r = text.results;
   const { blocks, links, pools, rows, count } = history;
   const size = blocks.length * 3 + links.length + pools.length;
-  // Nothing ever stays in a sink, so show the whole model there.
-  const isSink =
-    selected !== null && doc.model.blocks[selected]?.settings.kind === "sink";
+  // Nothing ever stays in these, so show the whole model there.
+  const isEmpty = ["sink", "schedule", "downtime"].includes(
+    doc.model.blocks[selected ?? ""]?.settings.kind ?? "",
+  );
   const [block, link, pool] = [blocks, links, pools].map((ids) =>
-    selected === null || isSink ? -1 : ids.indexOf(selected),
+    selected === null || isEmpty ? -1 : ids.indexOf(selected),
   ) as [number, number, number];
   const name = selected ? titleOf(doc, selected) : "";
   const single =

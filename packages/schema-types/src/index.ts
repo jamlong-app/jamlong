@@ -18,7 +18,15 @@ export type LiveValue =
   /**
    * How many are in its area.
    */
-  | "inside";
+  | "inside"
+  /**
+   * The number of a Schedule.
+   */
+  | "level"
+  /**
+   * Whether a Downtime goes on.
+   */
+  | "down";
 export type SettingKind =
   /**
    * A `ValueSource`.
@@ -46,9 +54,13 @@ export type SettingKind =
       type: "count";
     }
   /**
-   * A whole number, or empty for no limit.
+   * A whole number, or empty.
    */
   | {
+      /**
+       * What it means when it is empty.
+       */
+      empty: string;
       min: number;
       type: "limit";
     }
@@ -86,6 +98,12 @@ export type SettingKind =
   | {
       attribute: string;
       type: "attributeValue";
+    }
+  /**
+   * Times of day, and a number from each on.
+   */
+  | {
+      type: "times";
     };
 export type Dimension =
   | "time"
@@ -134,6 +152,10 @@ export type Settings =
        * Percentage of entities that are in a hurry.
        */
       rushShare?: number;
+      /**
+       * The Schedule that says how many arrive in an hour, instead of `every`. Absent means the same all day.
+       */
+      schedule?: string | null;
       /**
        * Time before the first arrival.
        */
@@ -195,9 +217,17 @@ export type Settings =
     }
   | {
       /**
+       * What workers do with their work when the schedule sends them away.
+       */
+      atEnd?: AtStop;
+      /**
        * The Enter where they go then. Absent means that they leave the model.
        */
       givesUpTo?: string | null;
+      /**
+       * What happens to work that has begun when someone more urgent comes.
+       */
+      interrupts?: Interrupts;
       kind: "service";
       /**
        * Finished entities that can wait to leave. With 0 they stay with their
@@ -227,9 +257,14 @@ export type Settings =
       pool?: string | null;
       route?: Route;
       /**
+       * The Schedule that says how many of its own workers there are. Absent means always `workers`.
+       */
+      schedule?: string | null;
+      /**
        * Extra time before each entity.
        */
       setup?: Quantity;
+      setupWhen?: SetupWhen;
       /**
        * Time to work on one entity.
        */
@@ -241,6 +276,10 @@ export type Settings =
     }
   | {
       kind: "resourcePool";
+      /**
+       * The Schedule that says how many there are, instead of `size`. Absent means always `size`.
+       */
+      schedule?: string | null;
       /**
        * Workers or machines in the pool.
        */
@@ -293,6 +332,10 @@ export type Settings =
        */
       open?: Quantity;
       route?: Route;
+      /**
+       * The Schedule that says when it is open: while its number is above 0. Absent means that it follows its cycle.
+       */
+      schedule?: string | null;
     }
   /**
    * Entities go on at an Enter, without a link and without taking time.
@@ -488,6 +531,50 @@ export type Settings =
        * The Zone start that this belongs to.
        */
       start?: string | null;
+    }
+  /**
+   * A number that changes during the day. Other blocks follow it.
+   */
+  | {
+      kind: "schedule";
+      /**
+       * In any order. Before the first time, the number of the last one holds,
+       * because every day is the same.
+       */
+      times?: ScheduleTime[];
+    }
+  /**
+   * Takes the workers of a block away for a while, again and again.
+   */
+  | {
+      counts?: Counts;
+      /**
+       * How many workers from the pool.
+       */
+      crew?: number;
+      /**
+       * From the end of one stop to the start of the next.
+       */
+      every?: ValueSource;
+      kind: "downtime";
+      lasts?: ValueSource;
+      /**
+       * Take workers from this pool for the repair. Absent means that it needs
+       * nobody.
+       */
+      pool?: string | null;
+      /**
+       * The block that stops: a Service, Delay, Assemble or Resource pool.
+       */
+      stops?: string | null;
+      /**
+       * How many of its workers stop. Absent means all of them.
+       */
+      units?: number | null;
+      /**
+       * Workers of a pool always finish first.
+       */
+      work?: AtStop;
     };
 /**
  * Where a setting gets its value.
@@ -557,6 +644,48 @@ export type QueueOrder =
    */
   | "highestFirst";
 /**
+ * What happens to work when its worker has to stop.
+ */
+export type AtStop =
+  /**
+   * It is done first.
+   */
+  | "finish"
+  /**
+   * It goes on later, where it stopped.
+   */
+  | "goOn"
+  /**
+   * It begins again later.
+   */
+  | "again";
+/**
+ * Whether an entity that goes first in the line also goes before work that has
+ * begun, and what happens to that work.
+ */
+export type Interrupts =
+  | "never"
+  /**
+   * The other one goes on later, where it stopped.
+   */
+  | "goOn"
+  /**
+   * The other one begins again later.
+   */
+  | "again";
+/**
+ * When a Service takes its setup time.
+ */
+export type SetupWhen =
+  /**
+   * Before each entity.
+   */
+  | "always"
+  /**
+   * Only before an entity of another type than the worker had last.
+   */
+  | "typeChanges";
+/**
  * How a Select picks an exit.
  */
 export type SelectRule =
@@ -580,6 +709,15 @@ export type SelectRule =
    * exit 2.
    */
   | "attribute";
+/**
+ * When the time to the next stop runs.
+ */
+export type Counts =
+  | "always"
+  /**
+   * Only while the block works.
+   */
+  | "working";
 export type Distance =
   /**
    * The length of the line in `layout.json`.
@@ -667,9 +805,9 @@ export interface SettingSpec {
   section: string;
   type: SettingKind;
   /**
-   * Show it only while another setting is empty, or only while it is filled in.
+   * Show it only while other settings are empty, or filled in.
    */
-  when?: Condition | null;
+  when: Condition[];
 }
 export interface ChoiceOption {
   label: string;
@@ -828,6 +966,16 @@ export interface Block {
 export interface Quantity {
   unit: Unit;
   value: number;
+}
+export interface ScheduleTime {
+  /**
+   * Time of day.
+   */
+  from: string;
+  /**
+   * The number from then on.
+   */
+  level: number;
 }
 /**
  * A link from the OUT node of one block to the IN node of another.

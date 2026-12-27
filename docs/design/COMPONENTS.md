@@ -12,7 +12,7 @@ FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, Re
                    AddButton, QuickAdd, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote
 LessonPanel
 BottomPanel        ResultsTab, OutputTab, RunsTab
-DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip,
+DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, TimesField,
                    NodeFields, TurningPointList, VisualizationSection, LogicSection
 TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
 StatusBar
@@ -321,6 +321,16 @@ One group of settings that can be folded away. Code: `apps/studio`.
 - **States:** Open, closed (the summary shows the main values).
 - **Behaviour:** A link whose object tells its links apart has an Exit or Entrance section with its number. Property comes first, then what the object does, then Nodes, Visualization and Advanced logic. Open or closed is remembered.
 - **Data:** One group of a BlockSpec.
+
+### TimesField
+
+The times of a Schedule. Code: `apps/studio`.
+
+- **On screen:** Details of a Schedule, Every day.
+- **Contains:** For each time a line with the time of day, the number from then on, and a button that removes it; below them, Add a time.
+- **States:** Normal, invalid (a sentence below says what to enter).
+- **Behaviour:** Lines keep the order in which they were typed; a time earlier in the day may stand below. A new line is an hour after the last one, with the same number.
+- **Data:** A list of times and numbers.
 
 ### SettingRow
 

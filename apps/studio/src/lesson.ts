@@ -133,6 +133,15 @@ export function perform(actions: Action[]) {
         if (id) set({ selected: id });
         break;
       }
+      case "name": {
+        const [id, other] = [idOf(action.kind), idOf(action.of)];
+        edit(({ model }) => {
+          const block = id ? model.blocks[id] : undefined;
+          if (block) Object.assign(block.settings, { [action.key]: other });
+        });
+        if (id) set({ selected: id });
+        break;
+      }
       case "run":
       case "fastForward":
         engine.send({ do: action.do });

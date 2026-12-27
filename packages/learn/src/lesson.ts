@@ -46,6 +46,10 @@ export type Check =
       key: string;
       from: ValueSource["from"];
     }
+  /** A setting that names an object of this kind. */
+  | { check: "names"; kind: string; key: string; of: string }
+  /** The number of a Schedule at a time of day. */
+  | { check: "level"; at: string; min?: number; max?: number }
   /** The run has begun, or is over. */
   | { check: "started" }
   /** The model as it is now has run to its stop time. */
@@ -56,6 +60,8 @@ export type Action =
   | { do: "add"; kind: string; after?: string }
   | { do: "link"; from: string; to: string }
   | { do: "set"; kind: string; key: string; value: unknown }
+  /** Names the object of a kind in a setting. */
+  | { do: "name"; kind: string; key: string; of: string }
   | { do: "run" }
   | { do: "fastForward" }
   | { do: "answer" };

@@ -1,4 +1,4 @@
-import { type Doc, settingOf } from "@jamlong/document";
+import { type Doc, levelAt, settingOf } from "@jamlong/document";
 import type { Quantity, Unit, ValueSource } from "@jamlong/schema-types";
 import type { Check, Step } from "./lesson";
 
@@ -69,6 +69,19 @@ function holds(check: Check, situation: Situation): boolean {
         check.key,
         (value) => (value as ValueSource | null)?.from === check.from,
       );
+    case "names":
+      return some(
+        check.kind,
+        check.key,
+        (value) => kindOf(value as string) === check.of,
+      );
+    case "level":
+      return blocks.some(({ settings }) => {
+        if (settings.kind !== "schedule") return false;
+        const level = levelAt(settings.times ?? [], check.at);
+        const { min = -Infinity, max = Infinity } = check;
+        return level >= min && level <= max;
+      });
     case "started":
       return started;
     case "finished":

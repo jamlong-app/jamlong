@@ -25,6 +25,20 @@
     "numberedOut": false,
     "settings": [
       {
+        "key": "schedule",
+        "section": "Arrivals",
+        "label": "Schedule",
+        "help": "A Schedule that says how many orders come in an hour.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "schedule"
+          ],
+          "empty": "Always the same"
+        },
+        "when": []
+      },
+      {
         "key": "every",
         "section": "Arrivals",
         "label": "One every",
@@ -34,7 +48,13 @@
           "dimension": "time",
           "empty": null
         },
-        "when": null
+        "when": [
+          {
+            "key": "schedule",
+            "filled": false,
+            "values": []
+          }
+        ]
       },
       {
         "key": "atATime",
@@ -45,7 +65,7 @@
           "type": "count",
           "min": 1
         },
-        "when": null
+        "when": []
       },
       {
         "key": "rushShare",
@@ -55,7 +75,7 @@
         "type": {
           "type": "percent"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "entityType",
@@ -66,7 +86,7 @@
           "type": "entityType",
           "empty": "None"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "startAfter",
@@ -77,7 +97,7 @@
           "type": "quantity",
           "dimension": "time"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "stopAfter",
@@ -86,9 +106,10 @@
         "help": "Total orders to create.",
         "type": {
           "type": "limit",
-          "min": 1
+          "min": 1,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -112,7 +133,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -206,9 +227,10 @@
         "help": "When it is full, orders wait at the object before.",
         "type": {
           "type": "limit",
-          "min": 0
+          "min": 0,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "order",
@@ -240,7 +262,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       },
       {
         "key": "orderBy",
@@ -250,14 +272,16 @@
         "type": {
           "type": "attribute"
         },
-        "when": {
-          "key": "order",
-          "filled": true,
-          "values": [
-            "highestFirst",
-            "lowestFirst"
-          ]
-        }
+        "when": [
+          {
+            "key": "order",
+            "filled": true,
+            "values": [
+              "highestFirst",
+              "lowestFirst"
+            ]
+          }
+        ]
       },
       {
         "key": "patience",
@@ -269,7 +293,7 @@
           "dimension": "time",
           "empty": "Never"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "givesUpTo",
@@ -283,11 +307,13 @@
           ],
           "empty": "Out of the model"
         },
-        "when": {
-          "key": "patience",
-          "filled": true,
-          "values": []
-        }
+        "when": [
+          {
+            "key": "patience",
+            "filled": true,
+            "values": []
+          }
+        ]
       },
       {
         "key": "route",
@@ -311,7 +337,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -360,9 +386,10 @@
         "help": "When it is full, orders wait at the object before.",
         "type": {
           "type": "limit",
-          "min": 0
+          "min": 0,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "order",
@@ -394,7 +421,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       },
       {
         "key": "orderBy",
@@ -404,14 +431,16 @@
         "type": {
           "type": "attribute"
         },
-        "when": {
-          "key": "order",
-          "filled": true,
-          "values": [
-            "highestFirst",
-            "lowestFirst"
-          ]
-        }
+        "when": [
+          {
+            "key": "order",
+            "filled": true,
+            "values": [
+              "highestFirst",
+              "lowestFirst"
+            ]
+          }
+        ]
       },
       {
         "key": "patience",
@@ -423,7 +452,7 @@
           "dimension": "time",
           "empty": "Never"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "givesUpTo",
@@ -437,11 +466,47 @@
           ],
           "empty": "Out of the model"
         },
-        "when": {
-          "key": "patience",
-          "filled": true,
-          "values": []
-        }
+        "when": [
+          {
+            "key": "patience",
+            "filled": true,
+            "values": []
+          }
+        ]
+      },
+      {
+        "key": "interrupts",
+        "section": "Incoming",
+        "label": "Interrupt work",
+        "help": "Whether an order that goes first stops work on one that does not.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "never",
+              "label": "No"
+            },
+            {
+              "value": "goOn",
+              "label": "Yes, go on later"
+            },
+            {
+              "value": "again",
+              "label": "Yes, begin again later"
+            }
+          ]
+        },
+        "when": [
+          {
+            "key": "order",
+            "filled": true,
+            "values": [
+              "rushFirst",
+              "highestFirst",
+              "lowestFirst"
+            ]
+          }
+        ]
       },
       {
         "key": "time",
@@ -453,18 +518,38 @@
           "dimension": "time",
           "empty": null
         },
-        "when": null
+        "when": []
       },
       {
         "key": "setup",
         "section": "Work",
         "label": "Setup",
-        "help": "Extra time before each order.",
+        "help": "Extra time before an order.",
         "type": {
           "type": "quantity",
           "dimension": "time"
         },
-        "when": null
+        "when": []
+      },
+      {
+        "key": "setupWhen",
+        "section": "Work",
+        "label": "Setup for",
+        "help": "With Another type, a worker needs no setup for the same type as before.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "always",
+              "label": "Each order"
+            },
+            {
+              "value": "typeChanges",
+              "label": "Another type"
+            }
+          ]
+        },
+        "when": []
       },
       {
         "key": "pool",
@@ -478,7 +563,7 @@
           ],
           "empty": "Its own"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "workers",
@@ -489,11 +574,13 @@
           "type": "count",
           "min": 1
         },
-        "when": {
-          "key": "pool",
-          "filled": false,
-          "values": []
-        }
+        "when": [
+          {
+            "key": "pool",
+            "filled": false,
+            "values": []
+          }
+        ]
       },
       {
         "key": "perOrder",
@@ -504,11 +591,68 @@
           "type": "count",
           "min": 1
         },
-        "when": {
-          "key": "pool",
-          "filled": true,
-          "values": []
-        }
+        "when": [
+          {
+            "key": "pool",
+            "filled": true,
+            "values": []
+          }
+        ]
+      },
+      {
+        "key": "schedule",
+        "section": "Work",
+        "label": "Schedule",
+        "help": "A Schedule that says how many workers are there, instead of Workers.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "schedule"
+          ],
+          "empty": "Always the same"
+        },
+        "when": [
+          {
+            "key": "pool",
+            "filled": false,
+            "values": []
+          }
+        ]
+      },
+      {
+        "key": "atEnd",
+        "section": "Work",
+        "label": "At the end",
+        "help": "What workers do with their order when their shift ends.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "finish",
+              "label": "Finish it first"
+            },
+            {
+              "value": "goOn",
+              "label": "Go on later"
+            },
+            {
+              "value": "again",
+              "label": "Begin again later"
+            }
+          ]
+        },
+        "when": [
+          {
+            "key": "schedule",
+            "filled": true,
+            "values": []
+          },
+          {
+            "key": "pool",
+            "filled": false,
+            "values": []
+          }
+        ]
       },
       {
         "key": "maxFinished",
@@ -517,9 +661,10 @@
         "help": "When it is full, workers are blocked and the light turns red.",
         "type": {
           "type": "limit",
-          "min": 0
+          "min": 0,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -543,7 +688,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -609,9 +754,10 @@
         "help": "When it is full, orders wait at the object before.",
         "type": {
           "type": "limit",
-          "min": 0
+          "min": 0,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "order",
@@ -643,7 +789,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       },
       {
         "key": "orderBy",
@@ -653,14 +799,16 @@
         "type": {
           "type": "attribute"
         },
-        "when": {
-          "key": "order",
-          "filled": true,
-          "values": [
-            "highestFirst",
-            "lowestFirst"
-          ]
-        }
+        "when": [
+          {
+            "key": "order",
+            "filled": true,
+            "values": [
+              "highestFirst",
+              "lowestFirst"
+            ]
+          }
+        ]
       },
       {
         "key": "patience",
@@ -672,7 +820,7 @@
           "dimension": "time",
           "empty": "Never"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "givesUpTo",
@@ -686,11 +834,13 @@
           ],
           "empty": "Out of the model"
         },
-        "when": {
-          "key": "patience",
-          "filled": true,
-          "values": []
-        }
+        "when": [
+          {
+            "key": "patience",
+            "filled": true,
+            "values": []
+          }
+        ]
       },
       {
         "key": "time",
@@ -702,7 +852,7 @@
           "dimension": "time",
           "empty": null
         },
-        "when": null
+        "when": []
       },
       {
         "key": "atOnce",
@@ -711,9 +861,10 @@
         "help": "How many orders it can keep at the same time.",
         "type": {
           "type": "limit",
-          "min": 1
+          "min": 1,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -737,7 +888,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -795,9 +946,10 @@
         "help": "When it is full, orders wait at the object before.",
         "type": {
           "type": "limit",
-          "min": 1
+          "min": 1,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "rule",
@@ -837,7 +989,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       },
       {
         "key": "share",
@@ -847,13 +999,15 @@
         "type": {
           "type": "percent"
         },
-        "when": {
-          "key": "rule",
-          "filled": true,
-          "values": [
-            "chance"
-          ]
-        }
+        "when": [
+          {
+            "key": "rule",
+            "filled": true,
+            "values": [
+              "chance"
+            ]
+          }
+        ]
       },
       {
         "key": "entityType",
@@ -864,13 +1018,15 @@
           "type": "entityType",
           "empty": null
         },
-        "when": {
-          "key": "rule",
-          "filled": true,
-          "values": [
-            "type"
-          ]
-        }
+        "when": [
+          {
+            "key": "rule",
+            "filled": true,
+            "values": [
+              "type"
+            ]
+          }
+        ]
       },
       {
         "key": "attribute",
@@ -880,13 +1036,15 @@
         "type": {
           "type": "attribute"
         },
-        "when": {
-          "key": "rule",
-          "filled": true,
-          "values": [
-            "attribute"
-          ]
-        }
+        "when": [
+          {
+            "key": "rule",
+            "filled": true,
+            "values": [
+              "attribute"
+            ]
+          }
+        ]
       },
       {
         "key": "atLeast",
@@ -897,13 +1055,15 @@
           "type": "attributeValue",
           "attribute": "attribute"
         },
-        "when": {
-          "key": "rule",
-          "filled": true,
-          "values": [
-            "attribute"
-          ]
-        }
+        "when": [
+          {
+            "key": "rule",
+            "filled": true,
+            "values": [
+              "attribute"
+            ]
+          }
+        ]
       }
     ],
     "defaults": {
@@ -956,7 +1116,7 @@
           "type": "count",
           "min": 1
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -980,7 +1140,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -1000,7 +1160,7 @@
   {
     "kind": "gate",
     "name": "Gate",
-    "description": "Opens and closes on a cycle.",
+    "description": "Opens and closes on a cycle, or by a Schedule.",
     "search": [
       "open",
       "close",
@@ -1027,9 +1187,24 @@
         "help": "When it is full, orders wait at the object before.",
         "type": {
           "type": "limit",
-          "min": 1
+          "min": 1,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
+      },
+      {
+        "key": "schedule",
+        "section": "Cycle",
+        "label": "Schedule",
+        "help": "It is open while the number of this Schedule is above 0.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "schedule"
+          ],
+          "empty": "None"
+        },
+        "when": []
       },
       {
         "key": "every",
@@ -1040,7 +1215,13 @@
           "type": "quantity",
           "dimension": "time"
         },
-        "when": null
+        "when": [
+          {
+            "key": "schedule",
+            "filled": false,
+            "values": []
+          }
+        ]
       },
       {
         "key": "open",
@@ -1051,7 +1232,13 @@
           "type": "quantity",
           "dimension": "time"
         },
-        "when": null
+        "when": [
+          {
+            "key": "schedule",
+            "filled": false,
+            "values": []
+          }
+        ]
       },
       {
         "key": "route",
@@ -1075,7 +1262,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -1133,7 +1320,7 @@
           ],
           "empty": null
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -1190,7 +1377,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -1236,7 +1423,7 @@
           "type": "count",
           "min": 1
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -1260,7 +1447,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -1306,9 +1493,10 @@
         "help": "When it is full, orders wait at the object before.",
         "type": {
           "type": "limit",
-          "min": 1
+          "min": 1,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -1332,7 +1520,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -1377,9 +1565,10 @@
         "help": "When it is full, orders wait at the object before.",
         "type": {
           "type": "limit",
-          "min": 1
+          "min": 1,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "copies",
@@ -1390,7 +1579,7 @@
           "type": "count",
           "min": 1
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -1449,7 +1638,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -1531,7 +1720,7 @@
           "type": "count",
           "min": 1
         },
-        "when": null
+        "when": []
       },
       {
         "key": "time",
@@ -1543,7 +1732,7 @@
           "dimension": "time",
           "empty": null
         },
-        "when": null
+        "when": []
       },
       {
         "key": "workers",
@@ -1554,7 +1743,7 @@
           "type": "count",
           "min": 1
         },
-        "when": null
+        "when": []
       },
       {
         "key": "maxFinished",
@@ -1563,9 +1752,10 @@
         "help": "When it is full, workers are blocked and the light turns red.",
         "type": {
           "type": "limit",
-          "min": 0
+          "min": 0,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -1589,7 +1779,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -1650,7 +1840,7 @@
           "type": "count",
           "min": 1
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -1674,7 +1864,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -1719,9 +1909,10 @@
         "help": "When it is full, orders wait at the object before.",
         "type": {
           "type": "limit",
-          "min": 1
+          "min": 1,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -1762,6 +1953,20 @@
     "numberedOut": false,
     "settings": [
       {
+        "key": "schedule",
+        "section": "Team",
+        "label": "Schedule",
+        "help": "A Schedule that says how many are there. Whoever leaves finishes first.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "schedule"
+          ],
+          "empty": "Always the same"
+        },
+        "when": []
+      },
+      {
         "key": "size",
         "section": "Team",
         "label": "How many",
@@ -1770,7 +1975,13 @@
           "type": "count",
           "min": 1
         },
-        "when": null
+        "when": [
+          {
+            "key": "schedule",
+            "filled": false,
+            "values": []
+          }
+        ]
       }
     ],
     "defaults": {
@@ -1812,9 +2023,10 @@
         "help": "When it is full, orders wait at the object before.",
         "type": {
           "type": "limit",
-          "min": 1
+          "min": 1,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "order",
@@ -1846,7 +2058,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       },
       {
         "key": "orderBy",
@@ -1856,14 +2068,16 @@
         "type": {
           "type": "attribute"
         },
-        "when": {
-          "key": "order",
-          "filled": true,
-          "values": [
-            "highestFirst",
-            "lowestFirst"
-          ]
-        }
+        "when": [
+          {
+            "key": "order",
+            "filled": true,
+            "values": [
+              "highestFirst",
+              "lowestFirst"
+            ]
+          }
+        ]
       },
       {
         "key": "patience",
@@ -1875,7 +2089,7 @@
           "dimension": "time",
           "empty": "Never"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "givesUpTo",
@@ -1889,11 +2103,13 @@
           ],
           "empty": "Out of the model"
         },
-        "when": {
-          "key": "patience",
-          "filled": true,
-          "values": []
-        }
+        "when": [
+          {
+            "key": "patience",
+            "filled": true,
+            "values": []
+          }
+        ]
       },
       {
         "key": "pool",
@@ -1907,7 +2123,7 @@
           ],
           "empty": null
         },
-        "when": null
+        "when": []
       },
       {
         "key": "perOrder",
@@ -1918,7 +2134,7 @@
           "type": "count",
           "min": 1
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -1942,7 +2158,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -1995,7 +2211,7 @@
           ],
           "empty": null
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -2019,7 +2235,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -2033,6 +2249,243 @@
       "on_arrive",
       "on_leave"
     ]
+  },
+  {
+    "kind": "downtime",
+    "name": "Downtime",
+    "description": "Stops another object now and then: a breakdown or maintenance.",
+    "search": [
+      "breakdown",
+      "failure",
+      "repair",
+      "maintenance",
+      "broken",
+      "stop"
+    ],
+    "group": "resources",
+    "symbol": "downtime",
+    "footprint": {
+      "incoming": 0,
+      "model": 5,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": false,
+    "hasOut": false,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "stops",
+        "section": "Stop",
+        "label": "Stops",
+        "help": "The object that stops.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "service",
+            "delay",
+            "assemble",
+            "resourcePool"
+          ],
+          "empty": null
+        },
+        "when": []
+      },
+      {
+        "key": "units",
+        "section": "Stop",
+        "label": "How many",
+        "help": "How many of its workers or machines stop.",
+        "type": {
+          "type": "limit",
+          "min": 1,
+          "empty": "All"
+        },
+        "when": []
+      },
+      {
+        "key": "every",
+        "section": "Stop",
+        "label": "Runs for",
+        "help": "Time from the end of one stop to the start of the next.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": null
+        },
+        "when": []
+      },
+      {
+        "key": "counts",
+        "section": "Stop",
+        "label": "Count",
+        "help": "A machine that wears out only counts the time it works.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "always",
+              "label": "All the time"
+            },
+            {
+              "value": "working",
+              "label": "Only while it works"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "work",
+        "section": "Stop",
+        "label": "Its work",
+        "help": "What happens to orders that are being worked on. Workers of a Resource pool always finish first.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "finish",
+              "label": "Finish it first"
+            },
+            {
+              "value": "goOn",
+              "label": "Go on later"
+            },
+            {
+              "value": "again",
+              "label": "Begin again later"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "lasts",
+        "section": "Repair",
+        "label": "Takes",
+        "help": "How long each stop takes.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": null
+        },
+        "when": []
+      },
+      {
+        "key": "pool",
+        "section": "Repair",
+        "label": "Repaired by",
+        "help": "The pool that the repair needs workers from. It waits until they are free.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "resourcePool"
+          ],
+          "empty": "Nobody"
+        },
+        "when": []
+      },
+      {
+        "key": "crew",
+        "section": "Repair",
+        "label": "Workers",
+        "help": "Workers from the pool needed for each repair.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": [
+          {
+            "key": "pool",
+            "filled": true,
+            "values": []
+          }
+        ]
+      }
+    ],
+    "defaults": {
+      "counts": "always",
+      "crew": 1,
+      "every": {
+        "from": "exponential",
+        "mean": {
+          "unit": "h",
+          "value": 4
+        }
+      },
+      "kind": "downtime",
+      "lasts": {
+        "from": "exponential",
+        "mean": {
+          "unit": "min",
+          "value": 15
+        }
+      },
+      "work": "goOn"
+    },
+    "live": [
+      "down"
+    ],
+    "hooks": []
+  },
+  {
+    "kind": "schedule",
+    "name": "Schedule",
+    "description": "A number that changes during the day, for others to follow.",
+    "search": [
+      "shift",
+      "hours",
+      "break",
+      "calendar",
+      "peak",
+      "roster"
+    ],
+    "group": "timing",
+    "symbol": "schedule",
+    "footprint": {
+      "incoming": 0,
+      "model": 5,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": false,
+    "hasOut": false,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "times",
+        "section": "Every day",
+        "label": "Times",
+        "help": "From each time on, this number holds: workers, or orders in an hour. A Gate is open above 0.",
+        "type": {
+          "type": "times"
+        },
+        "when": []
+      }
+    ],
+    "defaults": {
+      "kind": "schedule",
+      "times": [
+        {
+          "from": "08:00",
+          "level": 2
+        },
+        {
+          "from": "12:00",
+          "level": 1
+        },
+        {
+          "from": "13:00",
+          "level": 2
+        }
+      ]
+    },
+    "live": [
+      "level"
+    ],
+    "hooks": []
   },
   {
     "kind": "startTimer",
@@ -2078,7 +2531,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -2127,7 +2580,7 @@
           ],
           "empty": null
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -2151,7 +2604,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -2198,9 +2651,10 @@
         "help": "When it is full, orders wait at the object before.",
         "type": {
           "type": "limit",
-          "min": 1
+          "min": 1,
+          "empty": "No limit"
         },
-        "when": null
+        "when": []
       },
       {
         "key": "most",
@@ -2211,7 +2665,7 @@
           "type": "count",
           "min": 1
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -2235,7 +2689,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {
@@ -2288,7 +2742,7 @@
           ],
           "empty": null
         },
-        "when": null
+        "when": []
       },
       {
         "key": "route",
@@ -2312,7 +2766,7 @@
             }
           ]
         },
-        "when": null
+        "when": []
       }
     ],
     "defaults": {

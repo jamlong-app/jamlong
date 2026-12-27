@@ -254,12 +254,17 @@ function send() {
         waitingTime: share(),
         timed: share(),
         gaveUp: next(),
+        capacity: share(),
+        level: next(),
       };
     }
     for (const id of ids.links) frame.links[id] = next();
     const used = ids.pools.map(next);
+    const shares = ids.pools.map(() => share() ?? 0);
+    const sizes = ids.pools.map(next);
     ids.pools.forEach((id, i) => {
-      frame.pools[id] = { used: used[i] ?? 0, share: share() ?? 0 };
+      const [size = 0, part = 0] = [sizes[i], shares[i]];
+      frame.pools[id] = { used: used[i] ?? 0, share: part, size };
     });
     if (status === "finished" || status === "stopped") {
       frame.results = JSON.parse(run.report());
@@ -280,14 +285,25 @@ function sendMotion() {
   moved = performance.now();
   if (!run) return reply({ type: "motion", motion: null });
   const values = run.motion(MOST_IN_LINE) as Float32Array<ArrayBuffer>;
+  const { next, share } = reader(run.staff());
+  const staff: Record<string, number> = {};
+  const inUse: Record<string, number> = {};
+  const down: string[] = [];
+  for (const id of ids.blocks) {
+    const count = share();
+    if (count !== null) staff[id] = count;
+    if (next() === 1) down.push(id);
+  }
+  for (const id of ids.pools) {
+    inUse[id] = next();
+    staff[id] = next();
+  }
   const motion = {
     rate: status === "running" ? speed : 0,
     elements: [...ids.blocks, ...ids.links],
     types: ids.types,
     run: runs,
-    inUse: Object.fromEntries(
-      Array.from(run.inUse(), (used, i) => [ids.pools[i] ?? "", used]),
-    ),
+    ...{ inUse, staff, down },
     values,
   };
   reply({ type: "motion", motion }, [values.buffer]);

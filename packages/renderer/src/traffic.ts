@@ -35,6 +35,10 @@ export interface Motion {
   run: number;
   /** Workers in use of each pool. */
   inUse: Record<string, number>;
+  /** How many can work now, for each object and pool with a limit. */
+  staff: Record<string, number>;
+  /** Each Downtime that goes on. */
+  down: string[];
   /**
    * 7 numbers for each entity: slot, generation, index of the element, place
    * (plus 4 for rush, and 8 for each position in the types, from 1), index there, start and end of its work or trip in
@@ -191,6 +195,8 @@ interface Station {
 
 export class Traffic {
   readonly group = new Group();
+  /** Places of workers who have an order now. */
+  readonly #atWork = new Set<Point>();
   readonly #parcels = new Swarm((batch) =>
     batch.prism(box(0, 0, 0.66, 0.66), 0, 0.58, "#ffffff"),
   );
@@ -287,6 +293,7 @@ export class Traffic {
     const colors = types.map((id) => this.#colors[id]);
     const ahead = (Math.min(AHEAD, now - this.#arrived) / 1000) * rate;
     const busy = new Map<Station, "working" | "blocked">();
+    this.#atWork.clear();
 
     for (let i = 0; i < values.length; i += FIELDS) {
       const place = this.#places[values[i + 2] as number];
@@ -327,6 +334,7 @@ export class Traffic {
         if (block.workers === null) {
           this.#people.add(worker.x, worker.y, 0, "#ffffff");
         }
+        this.#atWork.add(worker);
         this.#ring(worker, isBlocked ? 1 : share, isBlocked);
         [x, y, z] = [worker.x, worker.y - 0.52, 0.75];
       } else {
@@ -348,24 +356,33 @@ export class Traffic {
 
   /** Workers who are always there, free workers of pools, and the lights. */
   #drawStaff(busy: Map<Station, "working" | "blocked">) {
-    const inUse = this.#motion?.inUse ?? {};
+    const { inUse = {}, staff = {}, down = [] } = this.#motion ?? {};
+    const stopped = new Set(
+      this.#stations
+        .filter(({ block }) => down.includes(block.id))
+        .map(({ block }) => block.stops),
+    );
     for (const station of this.#stations) {
       const { block, spots } = station;
       if (block.off) continue;
       if (block.spec.kind === "resourcePool") {
-        const free = (block.workers ?? 0) - (inUse[block.id] ?? 0);
+        const all = staff[block.id] ?? block.workers ?? 0;
+        const free = all - (inUse[block.id] ?? 0);
         for (const p of poolSpots(block).slice(0, Math.max(0, free))) {
           this.#people.add(p.x, p.y, 0, "#ffffff");
         }
       }
       if (block.workers !== null) {
-        for (const p of spots.workers) {
+        // Who works overtime stays until the order is done.
+        for (const [i, p] of spots.workers.entries()) {
+          const isThere = i < (staff[block.id] ?? block.workers);
+          if (!isThere && !this.#atWork.has(p)) continue;
           this.#people.add(p.x, p.y, 0, "#ffffff");
         }
       }
       if (spots.light) {
         const { x, y } = spots.light;
-        const state = busy.get(station);
+        const state = stopped.has(block.id) ? "blocked" : busy.get(station);
         const lit = { working: GREEN, blocked: RED };
         this.#posts.add(x, y, 0, "#ffffff");
         this.#lights.add(x, y, 0, state ? lit[state] : UNLIT);

@@ -524,6 +524,15 @@ textarea.field {
   padding: 4px 0 6px;
   border-bottom: 1px solid var(--line);
 }
+.times {
+  display: grid;
+  gap: 4px;
+}
+.times > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 4px;
+}
 .value-title {
   padding-top: 4px;
   font-weight: 600;

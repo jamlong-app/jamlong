@@ -1,0 +1,122 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 270.6666666666667,
+    "halfWidth": 6.604651850108734
+  },
+  "left": {
+    "mean": 245.46666666666667,
+    "halfWidth": 5.672937575172397
+  },
+  "lost": {
+    "mean": 24.36666666666667,
+    "halfWidth": 2.187191038403199
+  },
+  "timeInSystem": {
+    "mean": 295.6315941147642,
+    "halfWidth": 6.742676831559117
+  },
+  "mostWaiting": {
+    "mean": 5.766666666666666,
+    "halfWidth": 0.41236283500008
+  },
+  "utilisation": {
+    "mean": 0.603906908380316,
+    "halfWidth": 0.014410550899649004
+  },
+  "blocks": [
+    {
+      "id": "calls",
+      "entered": {
+        "mean": 270.6666666666667,
+        "halfWidth": 6.604651850108734
+      },
+      "left": {
+        "mean": 270.6666666666667,
+        "halfWidth": 6.604651850108734
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "desk",
+      "entered": {
+        "mean": 270.6333333333333,
+        "halfWidth": 6.584346602856384
+      },
+      "left": {
+        "mean": 245.49999999999997,
+        "halfWidth": 5.700008185445946
+      },
+      "averageWaiting": {
+        "mean": 0.34946587891712344,
+        "halfWidth": 0.027778800852793266
+      },
+      "mostWaiting": {
+        "mean": 5.766666666666666,
+        "halfWidth": 0.41236283500008
+      },
+      "waitingTime": {
+        "mean": 55.53770048568921,
+        "halfWidth": 4.014403733597727
+      },
+      "gaveUp": {
+        "mean": 24.36666666666667,
+        "halfWidth": 2.187191038403199
+      },
+      "utilisation": {
+        "mean": 0.603906908380316,
+        "halfWidth": 0.014410550899649004
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "done",
+      "entered": {
+        "mean": 245.46666666666667,
+        "halfWidth": 5.672937575172397
+      },
+      "left": {
+        "mean": 245.46666666666667,
+        "halfWidth": 5.672937575172397
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": []
+}

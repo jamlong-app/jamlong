@@ -40,7 +40,7 @@ impl Simulation {
                 state.releasing -= 1;
                 self.pass(block, ANY_EXIT);
             }
-            Step::Gate { .. } => {
+            Step::Gate { .. } | Step::OpenWhile { .. } => {
                 if !state.open {
                     return false;
                 }
@@ -276,17 +276,22 @@ impl Simulation {
     }
 
     pub(super) fn turn_gate(&mut self, block: u32, open: bool) {
-        let state = &mut self.blocks[block as usize];
-        let Role::Step(Step::Gate { every, open: lasts }) = state.role else {
+        let Role::Step(Step::Gate { every, open: lasts }) = self.blocks[block as usize].role else {
             unreachable!("only a Gate opens and closes")
         };
-        state.open = open;
         let (next, delay) = if open {
             (GATE_CLOSES, lasts)
         } else {
             (GATE_OPENS, SimTime(every.0 - lasts.0))
         };
         self.schedule(block, next, 0, delay);
+        self.open(block, open);
+    }
+
+    pub(super) fn open(&mut self, block: u32, open: bool) {
+        if std::mem::replace(&mut self.blocks[block as usize].open, open) == open {
+            return;
+        }
         self.todo.push_back(block);
         let now = self.now();
         if let Some(watch) = &mut self.watch {

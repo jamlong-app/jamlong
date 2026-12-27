@@ -366,11 +366,19 @@ function NamePlate(props: {
   const front = plateAt(doc, id);
   if (!block || !front) return null;
   const live = frame.blocks[id];
+  const pool = frame.pools[id];
   const { settings } = block;
+  // A Downtime says so itself, and so does the object that it stops.
+  const isDown = Object.entries(doc.model.blocks).some(
+    ([key, { settings: it }]) =>
+      it.kind === "downtime" &&
+      (key === id || it.stops === id) &&
+      frame.blocks[key]?.level === 1,
+  );
   const spec = specOf(settings.kind);
   const t = text.floor;
-  const of = (count: number, key: string) => {
-    const limit = settingOf(settings, key);
+  const of = (count: number, key: string, now?: number | null) => {
+    const limit = now ?? settingOf(settings, key);
     return limit == null ? `${count}` : `${count}/${limit}`;
   };
   const counts: [string, string, string][] = [];
@@ -386,13 +394,14 @@ function NamePlate(props: {
         counts.push([
           "--ink",
           service ? t.work : t.stays,
-          of(busy, service ? "workers" : "atOnce"),
+          of(busy, service ? "workers" : "atOnce", live.capacity),
         ]);
       }
       if (value === "finished")
         counts.push(["--out", t.out, of(live.finished, "maxFinished")]);
       if (value === "inside")
         counts.push(["--ink", t.stays, of(frame.pools[id]?.used ?? 0, "most")]);
+      if (value === "level") counts.push(["--ink", t.now, `${live.level}`]);
       if (value === "timed")
         counts.push(["--ink", t.timed, showDuration(live.timed)]);
     }
@@ -400,19 +409,21 @@ function NamePlate(props: {
       counts.push(["--ink", t.finished, `${live.passed}`]);
     else if (counts.length === 0 && spec.live.includes("passed"))
       counts.push(["--ink", t.passed, `${live.passed}`]);
-  } else if (id in frame.pools) {
-    counts.push(["--ink", t.used, of(frame.pools[id]?.used ?? 0, "size")]);
+  } else if (pool) {
+    counts.push(["--ink", t.used, of(pool.used, "size", pool.size)]);
   }
   const limit = settingOf(settings, "maxWaiting");
   const isFull =
     live && typeof limit === "number" && limit > 0 && live.waiting >= limit;
   const problem = block.off
     ? t.off
-    : live?.blocked
-      ? t.blocked
-      : isFull
-        ? t.full
-        : "";
+    : isDown
+      ? t.down
+      : live?.blocked
+        ? t.blocked
+        : isFull
+          ? t.full
+          : "";
   const place = toScreen(view, front);
   return (
     <button

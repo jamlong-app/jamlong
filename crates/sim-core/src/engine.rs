@@ -8,15 +8,19 @@
 //! - Whoever is refused is always on the list of the block that refused.
 
 use crate::clock::{Clock, Event};
-use crate::program::{Block, Choice, Kind, Link, Order, Program, Route, Sampler, Step, Workers};
+use crate::program::{
+    Block, Choice, Kind, Link, Order, Program, Route, Rules, Sampler, Step, Workers,
+};
 use crate::random::{Stream, StreamKey};
 use crate::time::SimTime;
 use sim_stats::{Level, Observations};
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt;
 
+mod hours;
 mod steps;
 mod watch;
+use hours::{Hours, Job, Outage, Paused};
 use watch::Watch;
 pub use watch::{Line as LogLine, Seen, What, Where};
 
@@ -27,6 +31,10 @@ const TRAVEL_ENDS: u32 = 2;
 const GATE_OPENS: u32 = 3;
 const GATE_CLOSES: u32 = 4;
 const GIVES_UP: u32 = 5;
+/// The entity of this event is the number of the step.
+const STEP: u32 = 6;
+const BREAKS: u32 = 7;
+const REPAIRED: u32 = 8;
 
 /// The type of an entity that has none.
 const NO_TYPE: u32 = u32::MAX;
@@ -205,17 +213,25 @@ impl Line {
     }
 
     fn push(&mut self, entity: Handle, entities: &Entities) {
-        let key = match self.order {
-            Order::RushFirst if entities.slots[entity as u32 as usize].rush => {
-                return self.rush.push_back(entity);
-            }
-            Order::HighestFirst(attribute) => -entities.value(entity, attribute),
-            Order::LowestFirst(attribute) => entities.value(entity, attribute),
+        let key = self.rank(entity, entities);
+        match self.order {
+            Order::RushFirst if key == 0.0 => return self.rush.push_back(entity),
+            Order::HighestFirst(_) | Order::LowestFirst(_) => {}
             _ => return self.rest.push_back(entity),
-        };
+        }
         let at = self.keys.partition_point(|&k| k <= key);
         self.keys.insert(at, key);
         self.rest.insert(at, entity);
+    }
+
+    /// Lower goes first. The same for all, if only the time of arrival counts.
+    fn rank(&self, entity: Handle, entities: &Entities) -> f64 {
+        match self.order {
+            Order::RushFirst if entities.slots[entity as u32 as usize].rush => 0.0,
+            Order::HighestFirst(attribute) => -entities.value(entity, attribute),
+            Order::LowestFirst(attribute) => entities.value(entity, attribute),
+            _ => 1.0,
+        }
     }
 
     /// Takes out one from anywhere in the line. False if it is not there.
@@ -266,9 +282,7 @@ impl Line {
 enum Role {
     Source,
     Store,
-    /// `servers` absent means any number.
     Work {
-        servers: Option<u32>,
         pool: Option<(u32, u32)>,
         max_finished: Option<u32>,
         parts: u32,
@@ -276,6 +290,8 @@ enum Role {
     Step(Step),
     Sink,
     PassThrough,
+    /// No entity ever comes there.
+    Aside,
 }
 
 impl Role {
@@ -298,6 +314,24 @@ struct State {
     /// Accepted, but still on a link.
     on_the_way: u32,
     working: u32,
+    /// How many can work at once.
+    hours: Hours,
+    /// Own workers without a schedule and downtime.
+    places: u32,
+    /// Whether work may end before its time. Only then are `jobs` kept.
+    can_stop: bool,
+    interrupts: bool,
+    jobs: Vec<Job>,
+    paused: Vec<Paused>,
+    changes_over: bool,
+    /// Types that idle places are set up for, the longest idle first.
+    tools: VecDeque<u32>,
+    /// Downtime that counts the time in which this block works.
+    counters: Vec<u32>,
+    /// Of a Downtime.
+    outage: Outage,
+    /// The number of a Schedule, or 1 while a Downtime goes on.
+    level: f64,
     /// Finished, but kept by their workers because OUT is full.
     held: VecDeque<Handle>,
     finished: VecDeque<Handle>,
@@ -348,6 +382,9 @@ struct LinkState {
 
 struct PoolState {
     used: Level,
+    hours: Hours,
+    /// The most there can be.
+    places: u32,
     /// Blocks that found too few workers, first come first served.
     refused: VecDeque<u32>,
     /// Every block that takes workers here. Whether they accept an entity
@@ -358,8 +395,11 @@ struct PoolState {
 /// What a block holds at one moment.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LiveBlock {
+    /// With those whose work was interrupted.
     pub waiting: u32,
     pub working: u32,
+    /// How many can work now, if that is limited.
+    pub capacity: Option<u32>,
     /// Finished, but still with their workers because OUT is full.
     pub blocked: u32,
     pub finished: u32,
@@ -372,6 +412,8 @@ pub struct LiveBlock {
     pub waiting_time: Option<f64>,
     /// Average seconds that a Stop timer measured.
     pub timed: Option<f64>,
+    /// The number of a Schedule now, or 1 while a Downtime goes on.
+    pub level: f64,
 }
 
 /// Results of one block.
@@ -383,6 +425,10 @@ pub struct BlockReport {
     pub left: u64,
     /// Left the line because it took too long.
     pub gave_up: u64,
+    /// How often a Downtime began, and its share of the time.
+    pub outage: Option<(u64, f64)>,
+    /// A Schedule or a Downtime, where no entity goes.
+    pub is_aside: bool,
     /// Average and largest number.
     pub waiting: (f64, u32),
     pub finished: (f64, u32),
@@ -393,8 +439,8 @@ pub struct BlockReport {
     /// Average number of places in use for work, and kept by finished entities.
     pub working: f64,
     pub blocked: f64,
-    /// Its own workers, if it has a fixed number.
-    pub workers: Option<u32>,
+    /// Its own workers, on average over time. Absent if it has none.
+    pub workers: Option<f64>,
     /// Share of the time of its own workers. Absent without a fixed number.
     pub utilisation: Option<f64>,
 }
@@ -402,7 +448,8 @@ pub struct BlockReport {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PoolReport {
     pub id: String,
-    pub size: u32,
+    /// On average over time.
+    pub size: f64,
     pub workers: bool,
     pub in_use: f64,
     pub utilisation: f64,
@@ -471,7 +518,8 @@ impl Simulation {
         let blocks = program
             .blocks
             .iter()
-            .map(|b| State::new(b, key, &program))
+            .zip(0..)
+            .map(|(b, i)| State::new(i, b, key, &program))
             .collect();
         let mut simulation = Self {
             clock: Clock::default(),
@@ -488,8 +536,10 @@ impl Simulation {
                 .collect(),
             pools: (program.pools.iter())
                 .zip(0..)
-                .map(|(_, pool)| PoolState {
+                .map(|(it, pool)| PoolState {
                     used: Level::default(),
+                    hours: Hours::new(Some(it.size), it.schedule.is_some()),
+                    places: it.schedule.map_or(it.size, |by| program.most(by)),
                     refused: VecDeque::new(),
                     users: users_of(pool, &program),
                 })
@@ -511,6 +561,7 @@ impl Simulation {
             }
             simulation.set_up_gate(block);
         }
+        simulation.set_up_hours();
         simulation
     }
 
@@ -546,14 +597,17 @@ impl Simulation {
         match event.kind {
             ARRIVAL => self.arrive(event.element),
             WORK_ENDS => {
-                let block = event.element as usize;
-                let state = &mut self.blocks[block];
+                self.job_ends(event.element, event.entity);
+                let state = &mut self.blocks[event.element as usize];
                 state.working -= 1;
                 state.held.push_back(event.entity);
                 self.todo.push_back(event.element);
                 self.say(event.element, What::Done, event.entity, 0.0);
             }
             GIVES_UP => self.give_up(event.element, event.entity),
+            STEP => self.take_schedule_step(event.element, event.entity as usize),
+            BREAKS => self.break_down(event.element),
+            REPAIRED => self.repaired(event.element),
             GATE_OPENS | GATE_CLOSES => self.turn_gate(event.element, event.kind == GATE_OPENS),
             _ => {
                 let link = event.element - self.blocks.len() as u32;
@@ -601,9 +655,15 @@ impl Simulation {
             stats.waiting_time = Observations::default();
             stats.timed = Observations::default();
             (state.entered, state.left, state.gave_up) = (0, 0, 0);
+            state.outage.count = 0;
+            state.outage.down.restart(now);
+            state.hours.level.iter_mut().for_each(|l| l.restart(now));
         }
         self.links.iter_mut().for_each(|l| l.moving.restart(now));
-        self.pools.iter_mut().for_each(|p| p.used.restart(now));
+        for pool in &mut self.pools {
+            pool.used.restart(now);
+            pool.hours.level.iter_mut().for_each(|l| l.restart(now));
+        }
         (self.created, self.left) = (0, 0);
         (self.used, self.lost) = (0, 0);
         self.types.fill(TypeState::default());
@@ -621,10 +681,11 @@ impl Simulation {
         let blocks = self.program.blocks.iter().zip(&self.blocks);
         blocks.map(move |(block, state)| {
             let share = |level: &Level| {
-                own_workers(block).map(|count| level.average(now) / f64::from(count))
+                own_workers(block).and_then(|count| state.hours.share(level, count, now))
             };
             LiveBlock {
-                waiting: state.waiting.len() + state.second.len(),
+                waiting: state.all_waiting(),
+                capacity: state.hours.now,
                 working: state.working,
                 blocked: state.held.len() as u32,
                 finished: state.finished.len() as u32,
@@ -634,6 +695,7 @@ impl Simulation {
                 blocked_share: share(&state.stats.held),
                 waiting_time: state.stats.waiting_time.mean(),
                 timed: state.stats.timed.mean(),
+                level: state.level,
             }
         })
     }
@@ -658,7 +720,10 @@ impl Simulation {
         };
         let none = SimTime(0);
         for (element, state) in (0..).zip(&self.blocks) {
-            let waiting = state.waiting.iter().chain(state.second.iter());
+            let paused = state.paused.iter().map(|it| it.entity);
+            let waiting = paused
+                .chain(state.waiting.iter())
+                .chain(state.second.iter());
             for (i, entity) in (0..).zip(waiting).take(most) {
                 show(seen(element, Where::Waiting, i, entity, none, none));
             }
@@ -700,11 +765,21 @@ impl Simulation {
         self.pools.iter().map(|pool| pool.used.value())
     }
 
+    /// How many there are in each pool now.
+    pub fn pool_sizes(&self) -> impl Iterator<Item = u32> {
+        self.pools.iter().map(|pool| pool.hours.now.unwrap_or(0))
+    }
+
     /// Share of the time that the workers of each pool were in use so far.
     pub fn pool_shares(&self) -> impl Iterator<Item = f64> {
         let now = self.now().0;
         let pools = self.program.pools.iter().zip(&self.pools);
-        pools.map(move |(pool, state)| state.used.average(now) / f64::from(pool.size))
+        pools.map(move |(pool, state)| {
+            state
+                .hours
+                .share(&state.used, pool.size, now)
+                .unwrap_or(0.0)
+        })
     }
 
     #[must_use]
@@ -730,14 +805,18 @@ impl Simulation {
                         entered: state.entered,
                         left: state.left,
                         gave_up: state.gave_up,
+                        outage: matches!(block.kind, Kind::Downtime(_))
+                            .then(|| (state.outage.count, state.outage.down.average(now))),
+                        is_aside: state.role == Role::Aside,
                         waiting: summary(&stats.waiting),
                         finished: summary(&stats.finished),
                         waiting_time: stats.waiting_time,
                         timed: stats.timed,
                         working,
                         blocked: stats.held.average(now),
-                        workers: own,
-                        utilisation: own.map(|count| working / f64::from(count)),
+                        workers: own.map(|count| state.hours.there(count, now)),
+                        utilisation: own
+                            .and_then(|count| state.hours.share(&stats.working, count, now)),
                     }
                 })
                 .collect(),
@@ -746,10 +825,11 @@ impl Simulation {
                     let in_use = state.used.average(now);
                     PoolReport {
                         id: pool.id.clone(),
-                        size: pool.size,
+                        size: state.hours.there(pool.size, now),
                         workers: pool.workers,
                         in_use,
-                        utilisation: in_use / f64::from(pool.size),
+                        utilisation: (state.hours.share(&state.used, pool.size, now))
+                            .unwrap_or(0.0),
                     }
                 })
                 .collect(),
@@ -801,7 +881,18 @@ impl Simulation {
             return;
         }
         let stream = state.arrivals.as_mut().expect("a Source has a stream");
-        let seconds = after + stream.draw(source.every);
+        let drawn = stream.draw(source.every);
+        let (at_a_time, schedule) = (source.at_a_time, source.schedule);
+        let seconds = match schedule {
+            None => after + drawn,
+            Some(schedule) => {
+                let Some(seconds) = self.time_for(schedule, drawn * f64::from(at_a_time), after)
+                else {
+                    return;
+                };
+                seconds
+            }
+        };
         let delay = duration(seconds);
         let now = self.clock.now();
         if let Some(watch) = &mut self.watch {
@@ -867,7 +958,7 @@ impl Simulation {
                 state.waiting.push(entity, &self.entities);
                 self.lose_patience(block, entity);
             }
-            Role::Source => unreachable!("no link ends at a Source"),
+            Role::Source | Role::Aside => unreachable!("no link ends there"),
         }
         self.say(block, What::Enters, entity, 0.0);
         self.todo.push_back(block);
@@ -959,7 +1050,7 @@ impl Simulation {
                 }
                 let released = self.release_workers(block);
                 let started = self.start_work(block);
-                let stepped = self.take_step(block);
+                let stepped = self.take_step(block) || self.call_crew(block);
                 let sent = self.send_one(block);
                 if !(released || started || stepped || sent) {
                     break;
@@ -986,6 +1077,9 @@ impl Simulation {
                 break;
             };
             state.finished.push_back(entity);
+            if state.changes_over {
+                state.tools.push_back(self.entities.get(entity).of);
+            }
             if let Some(watch) = &mut self.watch {
                 watch.end(block, entity);
             }
@@ -1003,6 +1097,7 @@ impl Simulation {
         let now = self.clock.now().0;
         let state = &mut self.pools[pool as usize];
         state.used.set(now, state.used.value() - units);
+        state.hours.note(now, state.used.value());
         // Whoever was refused asks again first, in the same order.
         self.todo.extend(state.refused.iter().copied());
         self.todo.extend(state.users.iter().copied());
@@ -1015,12 +1110,31 @@ impl Simulation {
             let Role::Work { pool, parts, .. } = state.role else {
                 return started;
             };
+            if !state.has_free_server() {
+                // Out of order, or enough of its own at work.
+                self.stop_asking(block, pool);
+            }
+            let state = &self.blocks[block as usize];
+            let has_parts = state.second.len() >= parts;
+            if let Some(at) = self.next_paused(block)
+                && !(has_parts && self.goes_before(block, state.paused[at].entity))
+            {
+                if !state.has_free_server() || !self.take_workers(block, pool) {
+                    return started;
+                }
+                self.go_on(block, at);
+                started = true;
+                continue;
+            }
             if state.waiting.len() == 0 {
                 self.stop_asking(block, pool);
                 return started;
             }
-            let has_parts = state.second.len() >= parts;
-            if !has_parts || !state.has_free_server() || !self.take_workers(block, pool) {
+            if !has_parts {
+                return started;
+            }
+            let has_worker = state.has_free_server() && self.take_workers(block, pool);
+            if !has_worker && !self.interrupt(block) {
                 return started;
             }
             for _ in 0..parts {
@@ -1054,12 +1168,13 @@ impl Simulation {
             return true;
         };
         let now = self.clock.now().0;
-        let size = self.program.pools[pool as usize].size;
         let state = &mut self.pools[pool as usize];
+        let size = state.hours.now.unwrap_or(0);
         let first = state.refused.front().is_none_or(|&b| b == block);
         if first && state.used.value() + each <= size {
             state.refused.pop_front();
             state.used.set(now, state.used.value() + each);
+            state.hours.note(now, state.used.value());
             // The next in line may fit too. This block goes to the back.
             if let Some(&next) = state.refused.front() {
                 self.todo.push_back(next);
@@ -1081,6 +1196,8 @@ impl Simulation {
         let waited = seconds_between(self.entities.get(entity).since, now);
         state.stats.waiting_time.add(waited);
         state.working += 1;
+        let needs_setup = self.take_tool(block, entity);
+        let state = &mut self.blocks[block as usize];
         let stream = state
             .work
             .as_mut()
@@ -1088,11 +1205,12 @@ impl Simulation {
         let seconds = match &self.program.blocks[block as usize].kind {
             Kind::Delay { time, .. } => stream.draw(self.entities.resolve(*time, entity)),
             Kind::Service { time, setup, .. } => {
+                let setup = if needs_setup { *setup } else { 0.0 };
                 setup + stream.draw(self.entities.resolve(*time, entity))
             }
             _ => unreachable!("only these work"),
         };
-        self.schedule(block, WORK_ENDS, entity, duration(seconds));
+        self.note_job(block, entity, duration(seconds), duration(seconds));
         if let Some(watch) = &mut self.watch {
             let end = SimTime(now.0.saturating_add(duration(seconds).0));
             watch.begin(block, entity, now, end);
@@ -1132,6 +1250,7 @@ impl Simulation {
                     if let Some(watch) = &mut self.watch {
                         watch.end(block, entity);
                     }
+                    self.put_tool_back(block, entity);
                     if let Role::Work {
                         pool: Some((pool, each)),
                         ..
@@ -1218,22 +1337,22 @@ impl Simulation {
     fn accepts(&self, state: &State) -> bool {
         match state.role {
             Role::Sink => true,
-            Role::Source => false,
+            Role::Source | Role::Aside => false,
             // Nothing waits in a block that is off, except what was on its way.
             Role::PassThrough => state.finished.is_empty(),
             Role::Store | Role::Step(_) => state.limit.is_none_or(|most| state.expected() < most),
-            Role::Work { servers, pool, .. } => {
+            Role::Work { pool, .. } => {
                 let Some(limit) = state.limit else {
                     return true;
                 };
                 // An entity that can start at once needs no space to wait. Workers
                 // of a pool may be gone when an entity arrives over a link; then
                 // it waits all the same.
-                let own = servers.map_or(u32::MAX, |s| s - state.busy());
+                let own = (state.hours.now).map_or(u32::MAX, |s| s.saturating_sub(state.busy()));
                 let free = pool.map_or(own, |(pool, each)| {
-                    let size = self.program.pools[pool as usize].size;
                     let pool = &self.pools[pool as usize];
-                    let left = (size - pool.used.value()) / each;
+                    let size = pool.hours.now.unwrap_or(0);
+                    let left = size.saturating_sub(pool.used.value()) / each;
                     if pool.refused.is_empty() { left } else { 0 }
                 });
                 state.expected() < limit.saturating_add(free)
@@ -1270,18 +1389,22 @@ impl Simulation {
     fn record(&mut self, block: u32) {
         let now = self.clock.now().0;
         let state = &mut self.blocks[block as usize];
+        let waiting = state.all_waiting();
         let stats = &mut state.stats;
-        stats
-            .waiting
-            .set(now, state.waiting.len() + state.second.len());
+        stats.waiting.set(now, waiting);
         stats.working.set(now, state.working);
         stats.held.set(now, state.held.len() as u32);
         stats.finished.set(now, state.finished.len() as u32);
+        let busy = state.working + state.held.len() as u32;
+        state.hours.note(now, busy);
+        if !state.counters.is_empty() {
+            self.count_work(block);
+        }
     }
 }
 
 impl State {
-    fn new(block: &Block, key: RunKey, program: &Program) -> Self {
+    fn new(index: u32, block: &Block, key: RunKey, program: &Program) -> Self {
         let stream = |purpose: &str| {
             Some(Stream::new(StreamKey {
                 seed: key.seed,
@@ -1291,12 +1414,13 @@ impl State {
             }))
         };
         let waiting = block.kind.waiting();
+        let (mut servers, mut rules) = (None, Rules::default());
         let role = match &block.kind {
             Kind::Source(_) => Role::Source,
             Kind::Queue(_) => Role::Store,
             Kind::Delay { at_once, .. } => {
+                servers = *at_once;
                 Role::Work {
-                    servers: *at_once,
                     pool: None,
                     // Finished entities keep their place until they can leave.
                     max_finished: Some(0),
@@ -1307,14 +1431,18 @@ impl State {
                 workers,
                 max_finished,
                 parts,
+                rules: its_rules,
                 ..
             } => {
-                let (servers, pool) = match *workers {
-                    Workers::Own(count) => (Some(count), None),
-                    Workers::FromPool { pool, per_entity } => (None, Some((pool, per_entity))),
+                rules = *its_rules;
+                let pool = match *workers {
+                    Workers::Own(count) => {
+                        servers = Some(count);
+                        None
+                    }
+                    Workers::FromPool { pool, per_entity } => Some((pool, per_entity)),
                 };
                 Role::Work {
-                    servers,
                     pool,
                     max_finished: *max_finished,
                     parts: *parts,
@@ -1323,7 +1451,10 @@ impl State {
             Kind::Step { step, .. } => Role::Step(*step),
             Kind::Sink => Role::Sink,
             Kind::PassThrough => Role::PassThrough,
+            Kind::Schedule(_) | Kind::Downtime(_) => Role::Aside,
         };
+        let can_stop = hours::can_stop(index, block, program);
+        let is_downtime = matches!(block.kind, Kind::Downtime(_));
         let (is_source, works) = (role == Role::Source, matches!(role, Role::Work { .. }));
         let has_type = matches!(&block.kind, Kind::Source(source) if source.of.is_some());
         let attributes = has_type.then_some(&program.attributes);
@@ -1338,6 +1469,20 @@ impl State {
             second: Line::default(),
             on_the_way: 0,
             working: 0,
+            hours: Hours::new(servers, rules.schedule.is_some()),
+            places: rules
+                .schedule
+                .map_or(servers, |by| Some(program.most(by)))
+                .unwrap_or(u32::MAX),
+            can_stop,
+            interrupts: rules.interrupts.is_some(),
+            jobs: Vec::new(),
+            paused: Vec::new(),
+            changes_over: rules.changeover,
+            tools: VecDeque::new(),
+            counters: hours::counters(index, program),
+            outage: Outage::default(),
+            level: 0.0,
             held: VecDeque::new(),
             finished: VecDeque::new(),
             refused: VecDeque::new(),
@@ -1345,9 +1490,13 @@ impl State {
             open: true,
             releasing: 0,
             choice: chooses.then(|| stream("choice")).flatten(),
-            arrivals: is_source.then(|| stream("arrivals")).flatten(),
+            arrivals: if is_downtime {
+                stream("between")
+            } else {
+                is_source.then(|| stream("arrivals")).flatten()
+            },
             rush: is_source.then(|| stream("rush")).flatten(),
-            work: works.then(|| stream("work")).flatten(),
+            work: (works || is_downtime).then(|| stream("work")).flatten(),
             patience: waiting.patience.and_then(|_| stream("patience")),
             values: (attributes.into_iter().flatten())
                 .filter_map(|id| stream(&format!("attribute {id}")))
@@ -1371,10 +1520,16 @@ impl State {
     }
 
     fn has_free_server(&self) -> bool {
-        match self.role {
-            Role::Work { servers, .. } => servers.is_none_or(|s| self.busy() < s),
-            _ => true,
-        }
+        self.hours.now.is_none_or(|most| self.busy() < most)
+    }
+
+    /// More work than there is anyone for, and some of it can stop.
+    fn is_over(&self) -> bool {
+        !self.jobs.is_empty() && self.hours.now.is_some_and(|most| self.busy() > most)
+    }
+
+    fn all_waiting(&self) -> u32 {
+        self.waiting.len() + self.second.len() + self.paused.len() as u32
     }
 }
 

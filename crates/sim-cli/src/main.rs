@@ -194,6 +194,14 @@ fn table(summary: &Summary) -> String {
         let before = if i == 0 { "\n" } else { "" };
         let _ = writeln!(text, "{before}Gave up at {id}: {}", value(count));
     }
+    for (i, outage) in summary.outages.iter().enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let (id, count, down) = (&outage.id, value(outage.count), percent(outage.down));
+        let _ = writeln!(
+            text,
+            "{before}Downtime {id}: {count} times, {down} % of the time"
+        );
+    }
     let _ = write!(
         text,
         "\nLeft the model: {}\nTime in the model (s): {}\n",

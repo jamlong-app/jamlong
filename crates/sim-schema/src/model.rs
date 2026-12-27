@@ -182,6 +182,8 @@ pub enum Settings {
     StopTimer(StopTimer),
     ZoneStart(ZoneStart),
     ZoneEnd(ZoneEnd),
+    Schedule(Schedule),
+    Downtime(Downtime),
 }
 
 /// Which link an entity takes when there are several.
@@ -224,6 +226,9 @@ pub struct Source {
     /// The type of the entities. Absent means none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub entity_type: Option<Id>,
+    /// The Schedule that says how many arrive in an hour, instead of `every`. Absent means the same all day.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<Id>,
     pub route: Route,
 }
 
@@ -236,6 +241,7 @@ impl Default for Source {
             start_after: Quantity::new(0.0, Unit::Minute),
             stop_after: None,
             entity_type: None,
+            schedule: None,
             route: Route::default(),
         }
     }
@@ -319,6 +325,11 @@ pub struct Service {
     pub time: ValueSource,
     /// Extra time before each entity.
     pub setup: Quantity,
+    #[serde(skip_serializing_if = "is_standard")]
+    pub setup_when: SetupWhen,
+    /// What happens to work that has begun when someone more urgent comes.
+    #[serde(skip_serializing_if = "is_standard")]
+    pub interrupts: Interrupts,
     /// Take workers from this pool. Absent means that it has its own.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pool: Option<Id>,
@@ -326,6 +337,12 @@ pub struct Service {
     pub workers: u32,
     /// Workers from the pool needed for each entity.
     pub per_order: u32,
+    /// The Schedule that says how many of its own workers there are. Absent means always `workers`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<Id>,
+    /// What workers do with their work when the schedule sends them away.
+    #[serde(skip_serializing_if = "is_standard")]
+    pub at_end: AtStop,
     /// Finished entities that can wait to leave. With 0 they stay with their
     /// worker. Absent means no limit.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -345,11 +362,138 @@ impl Default for Service {
             gives_up_to: None,
             time: ValueSource::exponential(4.0, Unit::Minute),
             setup: Quantity::new(0.0, Unit::Minute),
+            setup_when: SetupWhen::default(),
+            interrupts: Interrupts::default(),
             pool: None,
             workers: 1,
             per_order: 1,
+            schedule: None,
+            at_end: AtStop::default(),
             max_finished: None,
             route: Route::default(),
+        }
+    }
+}
+
+/// Newer settings are only in a document that uses them.
+fn is_standard<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}
+
+/// When a Service takes its setup time.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum SetupWhen {
+    /// Before each entity.
+    #[default]
+    Always,
+    /// Only before an entity of another type than the worker had last.
+    TypeChanges,
+}
+
+/// Whether an entity that goes first in the line also goes before work that has
+/// begun, and what happens to that work.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Interrupts {
+    #[default]
+    Never,
+    /// The other one goes on later, where it stopped.
+    GoOn,
+    /// The other one begins again later.
+    Again,
+}
+
+/// What happens to work when its worker has to stop.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum AtStop {
+    /// It is done first.
+    #[default]
+    Finish,
+    /// It goes on later, where it stopped.
+    GoOn,
+    /// It begins again later.
+    Again,
+}
+
+/// A number that changes during the day. Other blocks follow it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Schedule {
+    /// In any order. Before the first time, the number of the last one holds,
+    /// because every day is the same.
+    pub times: Vec<ScheduleTime>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScheduleTime {
+    /// Time of day.
+    pub from: String,
+    /// The number from then on.
+    pub level: f64,
+}
+
+impl Default for Schedule {
+    fn default() -> Self {
+        let times = [("08:00", 2.0), ("12:00", 1.0), ("13:00", 2.0)];
+        Self {
+            times: (times.into_iter())
+                .map(|(from, level)| ScheduleTime {
+                    from: from.to_owned(),
+                    level,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// When the time to the next stop runs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Counts {
+    #[default]
+    Always,
+    /// Only while the block works.
+    Working,
+}
+
+/// Takes the workers of a block away for a while, again and again.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Downtime {
+    /// The block that stops: a Service, Delay, Assemble or Resource pool.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stops: Option<Id>,
+    /// How many of its workers stop. Absent means all of them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub units: Option<u32>,
+    /// From the end of one stop to the start of the next.
+    pub every: ValueSource,
+    pub counts: Counts,
+    pub lasts: ValueSource,
+    /// Workers of a pool always finish first.
+    pub work: AtStop,
+    /// Take workers from this pool for the repair. Absent means that it needs
+    /// nobody.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pool: Option<Id>,
+    /// How many workers from the pool.
+    pub crew: u32,
+}
+
+impl Default for Downtime {
+    fn default() -> Self {
+        Self {
+            stops: None,
+            units: None,
+            every: ValueSource::exponential(4.0, Unit::Hour),
+            counts: Counts::default(),
+            lasts: ValueSource::exponential(15.0, Unit::Minute),
+            work: AtStop::GoOn,
+            pool: None,
+            crew: 1,
         }
     }
 }
@@ -359,11 +503,17 @@ impl Default for Service {
 pub struct ResourcePool {
     /// Workers or machines in the pool.
     pub size: u32,
+    /// The Schedule that says how many there are, instead of `size`. Absent means always `size`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<Id>,
 }
 
 impl Default for ResourcePool {
     fn default() -> Self {
-        Self { size: 2 }
+        Self {
+            size: 2,
+            schedule: None,
+        }
     }
 }
 
@@ -448,6 +598,9 @@ pub struct Gate {
     pub every: Quantity,
     /// How long it stays open each time.
     pub open: Quantity,
+    /// The Schedule that says when it is open: while its number is above 0. Absent means that it follows its cycle.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<Id>,
     pub route: Route,
 }
 
@@ -457,6 +610,7 @@ impl Default for Gate {
             max_waiting: None,
             every: Quantity::new(60.0, Unit::Minute),
             open: Quantity::new(10.0, Unit::Minute),
+            schedule: None,
             route: Route::default(),
         }
     }

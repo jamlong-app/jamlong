@@ -1,0 +1,24 @@
+## When to use it
+
+Use a Schedule when a number changes during the day: people on a shift, opening hours, or how many orders come in an hour. Write the times in its Details. Each number holds until the next time, and every day is the same.
+
+A Schedule has no links. Other objects choose it in their own Details:
+
+| Object | What the number means |
+| :-- | :-- |
+| [Source](../source/) | Orders in an hour |
+| [Service](../service/) | Its workers |
+| [Resource pool](../resourcepool/) | How many there are |
+| [Gate](../gate/) | Open above 0 |
+
+Several objects can follow the same Schedule.
+
+<Live
+  example="call-centre"
+  description="Calls follow one schedule, and the people who answer them follow another."
+  controls={[
+    { block: "desk", setting: "patience", label: "Average patience", min: 1, max: 20, step: 1, unit: "min" },
+  ]}
+/>
+
+When fewer workers are left, those who work on an order finish it first. **At the end**, at the Service, can also stop the work.

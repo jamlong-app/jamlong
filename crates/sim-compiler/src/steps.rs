@@ -1,7 +1,7 @@
 //! Objects that take no time by themselves, and Assemble.
 
 use crate::{At, Compiler, first_come};
-use sim_core::program::{self, Choice, Kind, Program, Step, Waiting, Workers};
+use sim_core::program::{self, Choice, Kind, Program, Rules, Step, Waiting, Workers};
 use sim_core::time::SimTime;
 use sim_schema::diagnostics::Diagnostic;
 use sim_schema::model::{Block, Route, SelectRule, Settings};
@@ -66,11 +66,11 @@ impl<'a> Compiler<'a> {
             Settings::Gate(s) => {
                 let every = self.span(id, "every", s.every);
                 let open = self.span(id, "open", s.open);
-                (
-                    first_come(s.max_waiting),
-                    Step::Gate { every, open },
-                    s.route,
-                )
+                let step = match self.follows(id, s.schedule.as_deref(), false, blocks) {
+                    Some(schedule) => Step::OpenWhile { schedule },
+                    None => Step::Gate { every, open },
+                };
+                (first_come(s.max_waiting), step, s.route)
             }
             Settings::Exit(_) => return (Kind::PassThrough, Route::default()),
             Settings::Enter(s) => return (Kind::PassThrough, s.route),
@@ -100,6 +100,7 @@ impl<'a> Compiler<'a> {
                     workers: Workers::Own(s.workers),
                     max_finished: s.max_finished,
                     parts: s.parts,
+                    rules: Rules::default(),
                 };
                 return (kind, s.route);
             }
@@ -152,6 +153,8 @@ impl<'a> Compiler<'a> {
             | Settings::Service(_)
             | Settings::Delay(_)
             | Settings::ResourcePool(_)
+            | Settings::Schedule(_)
+            | Settings::Downtime(_)
             | Settings::Sink(_) => unreachable!("compiled by the caller"),
         };
         if let Some(limit) = max_waiting.limit {
@@ -201,6 +204,7 @@ impl<'a> Compiler<'a> {
             "resourcePool" => "Resource pool",
             "startTimer" => "Start timer",
             "zoneStart" => "Zone start",
+            "schedule" => "Schedule",
             _ => "Enter",
         };
         let found = self.other(At { element, setting }, named, kind, name);

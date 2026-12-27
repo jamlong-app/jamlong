@@ -3,6 +3,7 @@
 mod clock_time;
 mod entities;
 pub mod geometry;
+mod hours;
 mod steps;
 
 use clock_time::parse_clock_time;
@@ -52,6 +53,7 @@ pub fn compile(model: &ModelDocument, layout: &LayoutDocument) -> Compiled {
             .collect(),
         diagnostics: Vec::new(),
         uses_attributes: false,
+        run: (SimTime(0), SimTime(0)),
     };
     let program = compiler.program();
     let failed = compiler
@@ -71,6 +73,8 @@ struct Compiler<'a> {
     diagnostics: Vec<Diagnostic>,
     /// Whether a block asks for an attribute of an entity.
     uses_attributes: bool,
+    /// When the run starts, and how long it lasts.
+    run: (SimTime, SimTime),
 }
 
 /// The setting that a value belongs to, for messages.
@@ -89,6 +93,7 @@ impl<'a> Compiler<'a> {
     fn program(&mut self) -> Program {
         let model = self.model;
         let (start, length) = self.period();
+        self.run = (start, length);
 
         // Pools serve blocks; every other block is a stop on the way of an entity.
         let (pools, blocks): (Vec<_>, Vec<_>) = model
@@ -100,6 +105,7 @@ impl<'a> Compiler<'a> {
             ids.zip(0..).collect()
         };
         let (pool_at, block_at) = (positions(&pools), positions(&blocks));
+        let schedules = &block_at;
 
         let mut pools: Vec<_> = pools
             .iter()
@@ -112,6 +118,7 @@ impl<'a> Compiler<'a> {
                     id: (*id).clone(),
                     size: pool.size,
                     workers: true,
+                    schedule: self.follows(id, pool.schedule.as_deref(), true, schedules),
                 }
             })
             .collect();
@@ -125,6 +132,7 @@ impl<'a> Compiler<'a> {
                     id: (*id).clone(),
                     size: zone.most,
                     workers: false,
+                    schedule: None,
                 });
             }
         }
@@ -163,6 +171,7 @@ impl<'a> Compiler<'a> {
             types: self.types(),
         };
         self.check_flow(&program);
+        self.check_schedules(&program);
         self.check_types();
         program
     }
@@ -207,7 +216,12 @@ impl<'a> Compiler<'a> {
                     };
                     self.error(at, "A share is a percentage from 0 to 100");
                 }
-                let every = self.alone(id, "every", &s.every, Dimension::Time);
+                let schedule = self.follows(id, s.schedule.as_deref(), false, blocks);
+                let mut every = self.alone(id, "every", &s.every, Dimension::Time);
+                if schedule.is_some() {
+                    // The schedule says how many, and chance says when.
+                    every = Sampler::Exponential { mean: 1.0 };
+                }
                 if every == Sampler::Constant(0.0) {
                     let at = At {
                         element: id,
@@ -225,6 +239,7 @@ impl<'a> Compiler<'a> {
                         .entity_type
                         .as_deref()
                         .and_then(|it| self.entity_type(id, it)),
+                    schedule,
                 };
                 (Kind::Source(source), s.route)
             }
@@ -271,10 +286,13 @@ impl<'a> Compiler<'a> {
                     workers,
                     max_finished: s.max_finished,
                     parts: 0,
+                    rules: self.rules(id, s, blocks),
                 };
                 (kind, s.route)
             }
             Settings::Sink(_) => (Kind::Sink, Route::default()),
+            Settings::Schedule(s) => (Kind::Schedule(self.times(id, s)), Route::default()),
+            Settings::Downtime(d) => (self.downtime(id, d, pools, blocks), Route::default()),
             Settings::ResourcePool(_) => unreachable!("pools are compiled on their own"),
             _ => self.step(id, &block.settings, pools, blocks),
         };
@@ -305,21 +323,20 @@ impl<'a> Compiler<'a> {
             element: id,
             setting: "pool",
         };
+        let is_repair = self.specs[id].kind == "downtime";
         let block = self.other(at, Some(pool), "resourcePool", "Resource pool")?;
         if block.off {
             self.error(at, format!("{} is turned off", block.name));
         }
         if let Settings::ResourcePool(found) = &block.settings
-            && need > found.size
+            && need > self.most(found)
         {
-            let at = At {
-                setting: "perOrder",
-                ..at
-            };
-            let (size, name) = (found.size, &block.name);
+            let setting = if is_repair { "crew" } else { "perOrder" };
+            let at = At { setting, ..at };
+            let (size, name) = (self.most(found), &block.name);
             self.error(
                 at,
-                format!("It needs {need} workers per order, but {name} has only {size}"),
+                format!("It needs {need} workers at once, but {name} never has more than {size}"),
             );
         }
         pools.get(pool).copied()
@@ -535,8 +552,11 @@ impl<'a> Compiler<'a> {
             self.check_pairs(i, program);
             let document = &self.model.blocks[&block.id];
             let name = &document.name;
+            let spec = &self.specs[block.id.as_str()];
             if !reached.contains(&i) {
-                if !document.off {
+                // Others follow it, or it stops them. No entity goes there.
+                let is_aside = !spec.has_in && !spec.has_out;
+                if !document.off && !is_aside {
                     let message = if matches!(document.settings, Settings::Enter(_)) {
                         format!("No orders come out at {name}. Choose it in an Exit")
                     } else {
@@ -545,7 +565,7 @@ impl<'a> Compiler<'a> {
                     self.diagnostics
                         .push(Diagnostic::warning(&block.id, message));
                 }
-            } else if block.exits.is_empty() && self.specs[block.id.as_str()].has_out {
+            } else if block.exits.is_empty() && spec.has_out {
                 let message = format!("Orders cannot leave {name}. Link it to the next object");
                 self.diagnostics
                     .push(Diagnostic::error(Some(&block.id), None, message));

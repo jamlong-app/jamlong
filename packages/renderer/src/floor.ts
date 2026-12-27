@@ -24,8 +24,13 @@ export interface FloorBlock {
   limits: { incoming: number | null; outgoing: number | null };
   /** How many waiting and finished entities to draw, if not all that fit. */
   draw: { waiting: number | null; finished: number | null };
-  /** Its own workers, or the size of a pool. Null if they come from a pool. */
+  /**
+   * Its own workers, or the size of a pool: the most there ever are. Null if
+   * they come from a pool.
+   */
   workers: number | null;
+  /** The object that a Downtime stops. */
+  stops: string | null;
 }
 
 export interface FloorLink {

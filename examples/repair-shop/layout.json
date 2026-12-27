@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "jobs": {
+      "x": 0,
+      "y": 0
+    },
+    "urgent": {
+      "x": 0,
+      "y": 8
+    },
+    "repair": {
+      "x": 12,
+      "y": 4
+    },
+    "done": {
+      "x": 28,
+      "y": 4
+    }
+  },
+  "connections": {}
+}

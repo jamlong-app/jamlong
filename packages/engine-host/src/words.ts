@@ -3,30 +3,38 @@ import { showDuration } from "@jamlong/document";
 import type { LogKind, LogLine } from "./index";
 
 /** `it` is "order 5" or "load 5". */
-const lines: Record<LogKind, (it: string, time: string, n: number) => string> =
-  {
-    arrives: (it) => `${it} arrives`,
-    nextArrival: (_, time) => `The next order in ${time}`,
-    enters: (it) => `${it} comes in`,
-    starts: (it, time) => `Starts on ${it} after ${time} of waiting`,
-    workTime: (it, time) => `${it} takes ${time}`,
-    done: (it) => `${it} is done`,
-    blocked: (it) => `${it} is done, but cannot leave yet`,
-    leaves: (it, time) => `${it} leaves the model after ${time}`,
-    copied: (it) => `${it} is made as a copy`,
-    packed: (it, _, n) => `${it} is packed with ${n} orders`,
-    unpacked: (it) => `${it} is unpacked`,
-    usedUp: (it) => `${it} becomes part of another`,
-    pickedUp: (it) => `${it} is picked up`,
-    putDown: (it) => `${it} is dropped off`,
-    timed: (it, time) => `${it} took ${time}`,
-    opens: () => "Opens",
-    closes: () => "Closes",
-    givesUp: (it, time) => `${it} gives up after ${time} of waiting`,
-  };
+const lines: Record<
+  LogKind,
+  (it: string, time: string, n: number, order: number) => string
+> = {
+  arrives: (it) => `${it} arrives`,
+  nextArrival: (_, time) => `The next order in ${time}`,
+  enters: (it) => `${it} comes in`,
+  starts: (it, time) => `Starts on ${it} after ${time} of waiting`,
+  workTime: (it, time, _, order) =>
+    order > 0 ? `${it} takes ${time}` : `The repair takes ${time}`,
+  done: (it) => `${it} is done`,
+  blocked: (it) => `${it} is done, but cannot leave yet`,
+  leaves: (it, time) => `${it} leaves the model after ${time}`,
+  copied: (it) => `${it} is made as a copy`,
+  packed: (it, _, n) => `${it} is packed with ${n} orders`,
+  unpacked: (it) => `${it} is unpacked`,
+  usedUp: (it) => `${it} becomes part of another`,
+  pickedUp: (it) => `${it} is picked up`,
+  putDown: (it) => `${it} is dropped off`,
+  timed: (it, time) => `${it} took ${time}`,
+  opens: () => "Opens",
+  closes: () => "Closes",
+  givesUp: (it, time) => `${it} gives up after ${time} of waiting`,
+  stops: (it, time) => `Work on ${it} stops, with ${time} to go`,
+  goesOn: (it, time) => `Work on ${it} goes on for ${time}`,
+  changes: (_, __, n) => `The number is now ${n}`,
+  breaks: () => "Breaks down",
+  repaired: () => "Works again",
+};
 
 export function describe({ kind, number, load, seconds }: LogLine): string {
   const it = `${load ? "load" : "order"} ${number}`;
-  const say = lines[kind](it, showDuration(seconds), seconds);
+  const say = lines[kind](it, showDuration(seconds), seconds, number);
   return say.charAt(0).toUpperCase() + say.slice(1);
 }
