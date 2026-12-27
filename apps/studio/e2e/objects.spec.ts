@@ -52,3 +52,38 @@ test("exits have numbers, and Details changes them", async ({ page }) => {
   await details.getByLabel("Choose by").selectOption("Take turns");
   await expect(details.getByLabel("Exit 1 share")).toHaveCount(0);
 });
+
+test("types and attributes decide how long work takes", async ({ page }) => {
+  await open(page, "single-server");
+  await expect(status(page)).toHaveText("Ready");
+  const details = page.getByRole("complementary", { name: "Details" });
+  await details.getByRole("button", { name: "Add an attribute" }).click();
+  const attribute = details.getByRole("group", { name: "Attribute" });
+  await attribute.getByLabel("Name").fill("Lines");
+  await details.getByRole("button", { name: "Add a type" }).click();
+  const type = details.getByRole("group", { name: "Type" });
+  await type.getByLabel("Lines").fill("4");
+  await type.getByRole("button", { name: "Orange" }).click();
+
+  await page.locator(".plate").filter({ hasText: "Orders arrive" }).click();
+  await details.getByLabel("Type", { exact: true }).selectOption("Type");
+  await page.locator(".plate").filter({ hasText: "Packing" }).click();
+  const work = details.getByRole("region", { name: "Work" });
+  await work.getByLabel("Variation").selectOption("From the order");
+  await work.getByLabel("Time for each").fill("30 s");
+  await details.getByLabel("Give up after").fill("soon");
+  await expect(details.getByRole("alert")).toContainText("Enter a value");
+  await details.getByLabel("Give up after").fill("1 min");
+  await page.getByRole("button", { name: "Fast-forward" }).click();
+  await expect(status(page)).toHaveText(/^Finished/);
+  const totals = page.locator(".totals");
+  await expect(totals).toContainText("Gave up");
+  await expect(totals).toContainText(/Type\d+ in 2\.\d min/);
+
+  // Four lines at 30 s each, for every order.
+  await page.getByRole("button", { name: "Output", exact: true }).click();
+  await page.getByLabel("Search the output").fill("takes");
+  await expect(page.locator(".line").first()).toContainText("takes 2.0 min");
+  await page.getByLabel("Search the output").fill("gives up");
+  await expect(page.locator(".line").first()).toContainText("after 1.0 min");
+});

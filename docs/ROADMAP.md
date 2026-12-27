@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 1.6.** 0.4, 0.5 and 1.5 are finished but stay open for measurements on real machines. Update this line when a milestone closes.
+**Current milestone: 2.1.** 0.4, 0.5 and 1.5 are finished but stay open for measurements on real machines, and 1.6 for three people who try lesson 1. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -142,8 +142,17 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 
 ## Phase 2: A trustworthy process simulator
 
-**2.1** Remaining objects of the default library (`UX.md`, "Default models") except Storage, entity types and attributes, queue policies, reneging.
-**2.2** Schedules, shifts, failures, maintenance, setups, preemption.
+**2.1** Remaining objects of the default library (`UX.md`, "Default models"), entity types and attributes, queue policies, reneging. Objects that need another part of the engine come with it: Schedule and Downtime in 2.2, Send, Attach, Detach, Prepare and Wrap up in 3.3, Storage, Store and Retrieve in 3.5.
+
+- Tasks:
+  - [x] 19 objects for routing, grouping, workers, timers and zones, each with a page and an example
+  - [x] Numbered links, for objects that tell their links apart
+  - [x] Types with a colour and attributes; attributes decide times, order, exits and patience
+  - [x] Order by the highest or lowest value, and orders that give up waiting
+  - [x] Results for each type
+- Done when: every object above has a hand-worked or theoretical check, random models that mix them lose no entity, and each runs in an example with fixed-seed results.
+
+**2.2** The Schedule and Downtime objects: schedules, shifts, failures, maintenance, setups, preemption.
 **2.3** Subsystems with parameters and ports; "Group into subsystem"; reusable blocks saved to a project library.
 **2.4** Advanced logic (`UX.md`, "Building logic"): presets, the logic pop-up with instant steps, the script view with completion, inline errors and conversion both ways, Validate, then timed steps. Build in that order.
 - Done when: "send rush orders to the shortest queue, otherwise the nearest" is drawn as a flowchart, saved, reopened and edited without typing code, and the script generated from it gives the same trace hash and converts back to the same diagram. A process flow that seizes a worker, waits and releases passes the same tests as the Service block.

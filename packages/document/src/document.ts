@@ -163,7 +163,9 @@ export function toFloorData(
         }
       : [];
   });
-  return { blocks, links, selected, pulling, dark };
+  const types = Object.entries(doc.model.entityTypes ?? {});
+  const colors = Object.fromEntries(types.map(([id, it]) => [id, it.color]));
+  return { blocks, links, colors, selected, pulling, dark };
 }
 
 export const linkLength = (doc: Doc, id: string) => {
@@ -210,7 +212,7 @@ export const isShown = ({ when }: SettingSpec, settings: Settings) => {
   const other = settingOf(settings, when.key);
   return (
     when.filled === (other != null) &&
-    (when.value == null || when.value === other)
+    (when.values.length === 0 || when.values.includes(other as string))
   );
 };
 
@@ -218,7 +220,8 @@ export const titleOf = (doc: Doc, id: string): string => {
   const block = doc.model.blocks[id];
   if (block) return block.name;
   const link = doc.model.connections[id];
-  if (!link) return "";
+  const { attributes, entityTypes } = doc.model;
+  if (!link) return (entityTypes?.[id] ?? attributes?.[id])?.name ?? "";
   const end = (at: string) => doc.model.blocks[at]?.name ?? "?";
   return link.name || `${end(link.from)} → ${end(link.to)}`;
 };

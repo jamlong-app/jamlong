@@ -12,6 +12,9 @@ All numbers are about one run, from its start time to its stop time or the momen
 | **Workers busy** | The share of the time that workers had an order in their hands, over all workers. Time in which they are blocked is not work |
 | **Orders finished** | How many left through a Sink |
 | **Became a part** | How many went into another order at a Combine or an Assemble. Only shown if there are any |
+| **Gave up** | How many left the model because they waited too long. Only shown if there are any. Those that went on at an Enter are not in it |
+
+If orders have types, each type has a line of its own: how many finished, and their average time.
 
 ## The chart
 
@@ -27,5 +30,6 @@ While a run goes on, Details shows the selected object up to this moment.
 | **Blocked** | Share of the time that its workers were done but could not let go, because there was no space |
 | **Wait in** | Average time from coming in to the start of the work |
 | **Passed** | How many orders have left it |
+| **Gave up** | How many stopped waiting here |
 | **Average time** | Only at a Stop timer: the average time since the Start timer |
 | **Average** | Only at a Resource pool or a Zone start: how full it was, on average |

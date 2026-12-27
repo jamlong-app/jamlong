@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 use sim_compiler::{Compiled, compile_text};
-use sim_core::program::{Kind, Program, Sampler, Step, Workers};
+use sim_core::program::{Choice, Kind, Order, Program, Sampler, Step, Workers};
 use sim_core::time::SimTime;
 use sim_schema::diagnostics::Severity;
 
@@ -333,4 +333,184 @@ fn objects_that_need_another_one_say_so() {
         });
         assert!(blamed, "{kind}: {:#?}", compiled.diagnostics);
     }
+}
+
+/// Two types with a number of lines, and a time that depends on it.
+fn with_types(changes: &[(&str, Option<Value>)]) -> Compiled {
+    let mut all = vec![
+        (
+            "/attributes",
+            Some(json!({
+                "due": { "name": "Due", "measures": "time" },
+                "lines": { "name": "Lines", "measures": "number" },
+            })),
+        ),
+        (
+            "/entityTypes",
+            Some(json!({
+                "big": { "name": "Big", "color": "#2b6cab", "values": {
+                    "lines": { "from": "constant", "value": { "value": 12, "unit": "" } },
+                    "due": { "from": "constant", "value": { "value": 2, "unit": "h" } },
+                } },
+                "small": { "name": "Small", "color": "#38804a" },
+            })),
+        ),
+        ("/blocks/orders/settings/entityType", Some(json!("small"))),
+        (
+            "/blocks/packing/settings/time",
+            Some(
+                json!({ "from": "attribute", "id": "lines", "each": { "value": 0.5, "unit": "min" } }),
+            ),
+        ),
+        ("/blocks/packing/settings/order", Some(json!("lowestFirst"))),
+        ("/blocks/packing/settings/orderBy", Some(json!("due"))),
+        (
+            "/blocks/packing/settings/patience",
+            Some(json!({ "from": "attribute", "id": "due" })),
+        ),
+    ];
+    all.extend_from_slice(changes);
+    compile_with(&all, &[])
+}
+
+#[test]
+fn types_and_attributes_compile() {
+    let compiled = with_types(&[]);
+    assert_eq!(compiled.diagnostics, []);
+    let program = program(compiled);
+    assert_eq!(program.attributes, ["due", "lines"]);
+    let fixed = Sampler::Constant;
+    assert_eq!(program.types[0].values, [fixed(7200.0), fixed(12.0)]);
+    // What a type says nothing about is 0.
+    assert_eq!(program.types[1].values, [fixed(0.0), fixed(0.0)]);
+    let find = |id: &str| &program.blocks.iter().find(|b| b.id == id).unwrap().kind;
+    let Kind::Source(source) = find("orders") else {
+        panic!("orders is a Source")
+    };
+    assert_eq!(source.of, Some(1));
+    let Kind::Service { time, waiting, .. } = find("packing") else {
+        panic!("packing is a Service")
+    };
+    let attribute = |attribute, times| Sampler::Attribute { attribute, times };
+    assert_eq!(*time, attribute(1, 30.0));
+    assert_eq!(waiting.order, Order::LowestFirst(0));
+    let patience = waiting.patience.unwrap();
+    assert_eq!((patience.time, patience.to), (attribute(0, 1.0), None));
+
+    let select = json!({
+        "kind": "select", "rule": "attribute", "attribute": "due",
+        "atLeast": { "value": 1, "unit": "h" },
+    });
+    let compiled = with_types(&[("/blocks/drying/settings", Some(select))]);
+    let program = self::program(compiled);
+    let drying = program.blocks.iter().find(|b| b.id == "drying").unwrap();
+    let Kind::Step { step, .. } = drying.kind else {
+        panic!("a Select is a step")
+    };
+    let choice = Choice::AtLeast {
+        attribute: 0,
+        value: 3600.0,
+    };
+    assert_eq!(step, Step::Select(choice));
+}
+
+#[test]
+fn wrong_types_and_attributes_name_their_element() {
+    let number =
+        |value: f64| json!({ "from": "constant", "value": { "value": value, "unit": "" } });
+    let lines = json!({ "from": "attribute", "id": "lines" });
+    let variants = [
+        (
+            "/entityTypes/big/values/lines",
+            json!(lines),
+            "big",
+            "lines",
+        ),
+        ("/entityTypes/big/values/due", number(3.0), "big", "due"),
+        ("/entityTypes/big/values/gone", number(3.0), "big", "gone"),
+        (
+            "/attributes/lines/measures",
+            json!("length"),
+            "lines",
+            "measures",
+        ),
+        (
+            "/blocks/orders/settings/entityType",
+            json!("gone"),
+            "orders",
+            "entityType",
+        ),
+        (
+            "/blocks/orders/settings/every",
+            json!(lines),
+            "orders",
+            "every",
+        ),
+        (
+            "/blocks/packing/settings/time/id",
+            json!("gone"),
+            "packing",
+            "time",
+        ),
+        // A time cannot be multiplied, and a number has to be.
+        (
+            "/blocks/packing/settings/time/id",
+            json!("due"),
+            "packing",
+            "time",
+        ),
+        (
+            "/blocks/packing/settings/time",
+            json!(lines),
+            "packing",
+            "time",
+        ),
+        (
+            "/blocks/packing/settings/orderBy",
+            json!("gone"),
+            "packing",
+            "orderBy",
+        ),
+        (
+            "/blocks/packing/settings/orderBy",
+            json!(null),
+            "packing",
+            "orderBy",
+        ),
+        (
+            "/blocks/packing/settings/givesUpTo",
+            json!("dock"),
+            "packing",
+            "givesUpTo",
+        ),
+        (
+            "/blocks/drying/settings",
+            json!({ "kind": "select", "rule": "type" }),
+            "drying",
+            "entityType",
+        ),
+        (
+            "/blocks/drying/settings",
+            json!({ "kind": "select", "rule": "attribute", "attribute": "due" }),
+            "drying",
+            "atLeast",
+        ),
+    ];
+    for (path, value, element, setting) in variants {
+        let name = format!("{path}: {value}");
+        let compiled = with_types(&[(path, Some(value))]);
+        assert_eq!(compiled.program, None, "{name}");
+        let blamed = compiled.diagnostics.iter().any(|d| {
+            d.severity == Severity::Error
+                && d.element.as_deref() == Some(element)
+                && d.setting.as_deref() == Some(setting)
+        });
+        assert!(blamed, "{name}: {:#?}", compiled.diagnostics);
+    }
+    let compiled = with_types(&[("/blocks/orders/settings/entityType", None)]);
+    let warned = compiled
+        .diagnostics
+        .iter()
+        .any(|d| d.message.contains("no type"));
+    assert!(warned && compiled.program.is_some());
 }

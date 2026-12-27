@@ -5,6 +5,8 @@ import { distanceToLine, type Place } from "./geometry";
 export interface Floor {
   blocks: FloorBlock[];
   links: FloorLink[];
+  /** Colours of the types of entities, by their ID. */
+  colors: Record<string, string>;
   selected: string | null;
   /** A link that is being pulled out. */
   pulling: [Point, Point] | null;

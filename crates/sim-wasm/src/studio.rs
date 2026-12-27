@@ -44,6 +44,7 @@ impl StudioRun {
             "blocks": program.blocks.iter().map(|b| &b.id).collect::<Vec<_>>(),
             "links": program.links.iter().map(|l| &l.id).collect::<Vec<_>>(),
             "pools": program.pools.iter().map(|p| &p.id).collect::<Vec<_>>(),
+            "types": program.types.iter().map(|t| &t.id).collect::<Vec<_>>(),
         })
         .to_string()
     }
@@ -73,9 +74,9 @@ impl StudioRun {
 
     /// For each block: waiting, working, blocked, finished, passed, the shares
     /// of time that its workers were busy and blocked, the average wait in
-    /// seconds, and the average that a Stop timer measured. NaN where there is
-    /// none. Then the number on each link, the
-    /// workers in use of each pool, and the shares of their time.
+    /// seconds, the average that a Stop timer measured, and how many gave up.
+    /// NaN where there is none. Then the number on each link, the workers in
+    /// use of each pool, and the shares of their time.
     #[must_use]
     pub fn live(&self) -> Vec<f64> {
         let run = self.run.simulation();
@@ -93,6 +94,7 @@ impl StudioRun {
                 or_nan(b.blocked_share),
                 or_nan(b.waiting_time),
                 or_nan(b.timed),
+                b.gave_up as f64,
             ]
         });
         let rest = run.live_links().chain(run.live_pools()).map(f64::from);
@@ -113,7 +115,8 @@ impl StudioRun {
     }
 
     /// Entities to draw, 7 numbers each: slot, generation, element, place (plus
-    /// 4 if it is a rush order), index, and the start and end of its work or
+    /// 4 if it is a rush order, and 8 for each position in the types, from 1),
+    /// index, and the start and end of its work or
     /// trip in seconds from now.
     #[must_use]
     pub fn motion(&self, most: usize) -> Vec<f32> {
@@ -126,7 +129,10 @@ impl StudioRun {
                 // f32 is exact up to 2^24.
                 (e.generation & 0xff_ffff) as f32,
                 e.element as f32,
-                f32::from(e.place as u8 + if e.rush { 4 } else { 0 }),
+                {
+                    let kind = e.of.map_or(0, |of| of + 1);
+                    (e.place as u32 + if e.rush { 4 } else { 0 } + 8 * kind) as f32
+                },
                 e.index as f32,
                 (e.start.as_seconds() - now) as f32,
                 (e.end.as_seconds() - now) as f32,

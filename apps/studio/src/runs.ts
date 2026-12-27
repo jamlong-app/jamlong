@@ -9,7 +9,12 @@ import {
   titleOf,
 } from "@jamlong/document";
 import type { Frame, Results, Samples } from "@jamlong/engine-host";
-import type { SettingSpec, Settings, ValueSource } from "@jamlong/schema-types";
+import type {
+  Quantity,
+  SettingSpec,
+  Settings,
+  ValueSource,
+} from "@jamlong/schema-types";
 import { openAsEdit } from "./commands";
 import { engine, get, type Studio, set } from "./store";
 import { text } from "./strings";
@@ -128,22 +133,31 @@ export const SAMPLES = 241;
 function showValue(value: unknown, spec: SettingSpec, doc: Doc): string {
   const { type } = spec;
   if (value === null || value === undefined) {
-    return type.type === "reference"
-      ? (type.empty ?? text.details.nobody)
-      : text.details.noLimit.toLowerCase();
+    if (type.type === "limit") return text.details.noLimit.toLowerCase();
+    const empty = "empty" in type ? type.empty : null;
+    return empty?.toLowerCase() ?? text.details.nobody;
   }
   if (type.type === "choice") {
     return type.options.find((o) => o.value === value)?.label ?? `${value}`;
   }
-  if (type.type === "reference") return titleOf(doc, `${value}`);
+  if (["reference", "entityType", "attribute"].includes(type.type)) {
+    return titleOf(doc, `${value}`);
+  }
   if (type.type === "percent") return `${value}%`;
-  if (type.type === "quantity") return showQuantity(value as never);
+  if (type.type === "quantity" || type.type === "attributeValue") {
+    return showQuantity(value as Quantity);
+  }
   if (type.type !== "value") return `${value}`;
   const source = value as ValueSource;
   const numbers = Object.entries(source).flatMap(([key, part]) =>
-    key !== "from" && typeof part === "object" ? showQuantity(part) : [],
+    key !== "from" && part && typeof part === "object"
+      ? showQuantity(part)
+      : [],
   );
   if (source.from === "constant") return numbers.join("");
+  if (source.from === "attribute") {
+    return [titleOf(doc, source.id), ...numbers].join(" × ");
+  }
   const how = text.details.variations[source.from];
   return `${numbers.join(", ")} (${how.toLowerCase()})`;
 }
@@ -160,6 +174,9 @@ export function changes(was: Doc, is: Doc): string[] {
     if (a !== b) list.push(`${c[key]} ${arrow(a, b)}`);
   }
   if (!same(was.model.parameters, is.model.parameters)) list.push(c.parameters);
+  for (const key of ["entityTypes", "attributes"] as const) {
+    if (!same(was.model[key], is.model[key])) list.push(c[key]);
+  }
 
   for (const [id, block] of Object.entries(is.model.blocks)) {
     const old = was.model.blocks[id];

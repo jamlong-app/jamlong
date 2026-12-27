@@ -7,14 +7,19 @@ import {
 } from "@jamlong/document";
 import { beforeEach, expect, test } from "vitest";
 import {
+  addAttribute,
   addLink,
   addNext,
   addObject,
+  addType,
+  changeMeasure,
   duplicate,
+  fromAttribute,
   linkProblem,
   openDoc,
   paste,
   remove,
+  removeFromAll,
   renumber,
   reverse,
 } from "./commands";
@@ -198,4 +203,49 @@ test("an object that needs another one finds the only one, and forgets it", () =
     route: "shortestQueue",
   });
   set({ clip });
+});
+
+test("removing a type or an attribute removes what asks for it", () => {
+  addType();
+  addType();
+  addAttribute();
+  const { entityTypes = {}, attributes = {} } = get().doc.model;
+  const [type = "", other = ""] = Object.keys(entityTypes);
+  const [lines = ""] = Object.keys(attributes);
+  expect(entityTypes[other]?.name).toBe("Type 2");
+  addObject("source");
+  const source = get().selected as string;
+  addObject("service");
+  const service = get().selected as string;
+  const now = (id: string) => get().doc.model.blocks[id]?.settings;
+  edit(({ model }) => {
+    Object.assign(model.blocks[source]?.settings ?? {}, { entityType: type });
+    Object.assign(model.blocks[service]?.settings ?? {}, {
+      ...{ order: "highestFirst", orderBy: lines },
+      time: fromAttribute(lines, "number"),
+      patience: fromAttribute(lines, "number"),
+    });
+    const values = {
+      [lines]: { from: "constant", value: { value: 3, unit: "" } },
+    };
+    Object.assign(model.entityTypes?.[type] ?? {}, { values });
+  });
+
+  // As a time, it needs no time for each, and the number 3 means nothing.
+  changeMeasure(lines, "time");
+  expect(now(service)).toMatchObject({
+    time: { from: "attribute", id: lines },
+  });
+  expect(now(service)).not.toHaveProperty("time.each");
+  expect(get().doc.model.entityTypes?.[type]?.values).toEqual({});
+
+  removeFromAll(lines);
+  expect(now(service)).toMatchObject({
+    time: { from: "exponential" },
+    patience: null,
+  });
+  expect(now(service)).not.toHaveProperty("orderBy");
+  removeFromAll(type);
+  expect(now(source)).not.toHaveProperty("entityType");
+  expect(Object.keys(get().doc.model.entityTypes ?? {})).toEqual([other]);
 });

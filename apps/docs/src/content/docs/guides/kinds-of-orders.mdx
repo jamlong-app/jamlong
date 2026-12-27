@@ -1,0 +1,40 @@
+---
+title: Tell kinds of orders apart
+description: Give orders a type and attributes, and let them decide what happens.
+---
+import Live from "../../../components/Live.astro";
+
+A large order takes longer than a small one, and an important customer goes first. Give your orders a **type** to tell them apart, and **attributes** for what you know about each of them.
+
+1. Click the empty floor. Details now shows the whole model.
+2. Under **Attributes**, choose **Add an attribute** and name it, for example *Lines*. An attribute is a number or a time.
+3. Under **Types of orders**, choose **Add a type**. Give it a name and a colour, and fill in what its orders have. With a variation, each order gets its own value.
+4. Select each Source and choose its **Type**.
+
+Orders now have the colour of their type on the floor, and the Results tab shows each type on its own.
+
+## What an attribute can decide
+
+- **How long work takes.** At a Service or a Delay, set **Variation** to **From the order**. A number needs a time for each: 5 lines at 30 s each take 2.5 min.
+- **Who goes first.** Set **Goes first** to **Highest value** or **Lowest value**. A due time with the lowest first is a line by due date.
+- **Which way to go.** A [Select](../../reference/objects/select/) can choose by type or by attribute.
+- **How long someone waits.** **Give up after** takes an attribute too.
+
+A Batch adds up the attributes of its orders, so a pallet knows how many lines are on it. A copy from a Split has the same type and values as the first.
+
+## Orders that give up
+
+People hang up, and customers walk out. Fill in **Give up after** at any object where orders wait. They then leave the model, or go to the Enter that you choose under **Then go to**.
+
+In this help desk, callers from shops go first and ask more questions. Whoever waits too long sends an e-mail instead.
+
+<Live
+  example="help-desk"
+  description="Shops and people call a help desk. Those who wait too long hang up and send an e-mail."
+  controls={[
+    { block: "desk", setting: "workers", label: "People at the desk", min: 1, max: 4 },
+    { block: "desk", setting: "patience", label: "Average patience", min: 1, max: 20, step: 1, unit: "min" },
+  ]}
+/>
+
+Watch two numbers together. With less patience the line gets shorter, but only because more callers give up.

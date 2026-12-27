@@ -1,10 +1,10 @@
 //! Objects that take no time by themselves, and Assemble.
 
-use crate::{At, Compiler, waiting};
+use crate::{At, Compiler, first_come};
 use sim_core::program::{self, Choice, Kind, Program, Step, Waiting, Workers};
 use sim_core::time::SimTime;
 use sim_schema::diagnostics::Diagnostic;
-use sim_schema::model::{Block, QueueOrder, Route, SelectRule, Settings};
+use sim_schema::model::{Block, Route, SelectRule, Settings};
 use sim_schema::units::{Dimension, Quantity};
 use std::collections::BTreeMap;
 
@@ -17,7 +17,6 @@ impl<'a> Compiler<'a> {
         pools: &BTreeMap<&str, u32>,
         blocks: &BTreeMap<&str, u32>,
     ) -> (Kind, Route) {
-        let first_come = |limit| waiting(limit, QueueOrder::FirstCome);
         let any = Waiting::default();
         // Nothing can pass where no order may wait, not even for a moment.
         let (max_waiting, step, route) = match settings {
@@ -30,6 +29,28 @@ impl<'a> Compiler<'a> {
                         }
                         let share = s.share / 100.0;
                         (Choice::Chance { share }, Route::default())
+                    }
+                    SelectRule::Type => {
+                        let of = match &s.entity_type {
+                            Some(it) => self.entity_type(id, it),
+                            None => {
+                                self.wrong(id, "entityType", "Choose a type of orders");
+                                None
+                            }
+                        };
+                        let of = of.unwrap_or(0);
+                        (Choice::Type { of }, Route::default())
+                    }
+                    SelectRule::Attribute => {
+                        let at = At {
+                            element: id,
+                            setting: "attribute",
+                        };
+                        let found = self.attribute(at, s.attribute.as_deref());
+                        let (attribute, measures) =
+                            found.unwrap_or((0, s.at_least.unit.dimension()));
+                        let value = self.quantity(id, "atLeast", s.at_least, measures);
+                        (Choice::AtLeast { attribute, value }, Route::default())
                     }
                     SelectRule::ShortestQueue => (Choice::Route, Route::ShortestQueue),
                     SelectRule::TakeTurns => (Choice::Route, Route::TakeTurns),
@@ -100,7 +121,10 @@ impl<'a> Compiler<'a> {
                     pool: pool.unwrap_or(0),
                     each: s.per_order,
                 };
-                (waiting(s.max_waiting, s.order), step, s.route)
+                let order = (s.order, s.order_by.as_deref());
+                let patience = (s.patience.as_ref(), s.gives_up_to.as_deref());
+                let waiting = self.line(id, s.max_waiting, order, patience, blocks);
+                (waiting, step, s.route)
             }
             Settings::Release(s) => {
                 let pool = self.named(id, "pool", s.pool.as_deref(), "resourcePool", pools);
@@ -165,7 +189,7 @@ impl<'a> Compiler<'a> {
     }
 
     /// The position of the object that a setting names. 0 after an error.
-    fn named(
+    pub(crate) fn named(
         &mut self,
         element: &str,
         setting: &str,

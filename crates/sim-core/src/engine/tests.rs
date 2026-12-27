@@ -1,5 +1,5 @@
 use super::*;
-use crate::program::{Link, Pool, Sampler, Source};
+use crate::program::{EntityType, Link, Patience, Pool, Sampler, Source, Waiting};
 use proptest::prelude::*;
 use sim_stats::{Interval, confidence_interval};
 
@@ -15,6 +15,7 @@ fn source(every: Sampler) -> Kind {
         rush_share: 0.0,
         start_after: 0.0,
         stop_after: None,
+        of: None,
     })
 }
 
@@ -22,6 +23,7 @@ fn queue(limit: Option<u32>) -> Kind {
     Kind::Queue(Waiting {
         limit,
         order: Order::FirstCome,
+        patience: None,
     })
 }
 
@@ -30,6 +32,7 @@ fn service(limit: Option<u32>, workers: Workers, time: Sampler, out: Option<u32>
         waiting: Waiting {
             limit,
             order: Order::FirstCome,
+            patience: None,
         },
         time,
         setup: 0.0,
@@ -76,6 +79,8 @@ fn program(seconds: f64, kinds: Vec<Kind>, links: &[(u32, u32, f64)]) -> Program
             })
             .collect(),
         pools: vec![],
+        attributes: vec![],
+        types: vec![],
     }
 }
 
@@ -307,13 +312,17 @@ fn space_is_given_first_come_first_served() {
 #[test]
 fn queue_orders_and_routes() {
     let kinds = |order| {
-        let waiting = Waiting { limit: None, order };
+        let waiting = Waiting {
+            order,
+            ..Waiting::default()
+        };
         let mut source = Source {
             every: fixed(1.0),
             at_a_time: 4,
             rush_share: 0.5,
             start_after: 0.0,
             stop_after: Some(4),
+            of: None,
         };
         source.start_after = 1.0;
         vec![Kind::Source(source), Kind::Queue(waiting)]
@@ -583,6 +592,7 @@ fn select_uses_the_exit_it_says() {
             rush_share,
             start_after: 0.0,
             stop_after: None,
+            of: None,
         };
         first.at_a_time = 5;
         let kinds = vec![
@@ -670,6 +680,184 @@ fn steps_match_theory() {
     assert!(found.contains(6.0 * 6.0 / 2.0 / 10.0), "{found:?}");
 }
 
+fn impatient(time: Sampler, to: Option<u32>) -> Waiting {
+    Waiting {
+        patience: Some(Patience { time, to }),
+        ..Waiting::default()
+    }
+}
+
+/// One order every 10 s, 25 s of work, and nobody waits longer than 12 s.
+/// Work starts at 10, 35, 60 and 85. Those of 20, 40, 60 and 70 s give up.
+#[test]
+fn giving_up_by_hand() {
+    let trace = |to| {
+        let mut work = service(None, Workers::Own(1), fixed(25.0), None);
+        if let Kind::Service { waiting, .. } = &mut work {
+            *waiting = impatient(fixed(12.0), to);
+        }
+        let kinds = vec![source(fixed(10.0)), work, Kind::Sink, Kind::PassThrough];
+        run(program(
+            95.0,
+            kinds,
+            &[(0, 1, 0.0), (1, 2, 0.0), (3, 2, 0.0)],
+        ))
+        .report()
+    };
+    let report = trace(None);
+    assert_eq!((report.created, report.left), (9, 3));
+    assert_eq!((report.lost, report.inside), (4, 2));
+    let work = &report.blocks[1];
+    assert_eq!((work.left, work.gave_up), (3, 4));
+    // After 0, 12, 5, 12, 10, 12, 12 and 5 s.
+    assert_eq!(work.waiting_time.mean(), Some(68.0 / 8.0));
+    // The same ones go on in another block, and leave there.
+    let report = trace(Some(3));
+    assert_eq!((report.left, report.lost, report.inside), (7, 0, 2));
+    assert_eq!((report.blocks[1].gave_up, report.blocks[3].left), (4, 4));
+}
+
+/// When patience and work have the same mean, everybody inside leaves at the
+/// same rate, whether served or not. Their number then has a Poisson
+/// distribution, and with one arrival per work time, 1/e of them give up.
+#[test]
+fn giving_up_matches_theory() {
+    let mean = Sampler::Exponential { mean: 60.0 };
+    let shares: Observations = (0..20)
+        .map(|replication| {
+            let mut work = service(None, Workers::Own(1), mean, None);
+            if let Kind::Service { waiting, .. } = &mut work {
+                *waiting = impatient(mean, None);
+            }
+            let kinds = vec![source(mean), work, Kind::Sink];
+            let program = program(1e6, kinds, &[(0, 1, 0.0), (1, 2, 0.0)]);
+            let key = RunKey {
+                seed: 7,
+                replication,
+            };
+            let mut simulation = Simulation::new(program, key);
+            simulation.run_to_end().unwrap();
+            let report = simulation.report();
+            report.lost as f64 / report.created as f64
+        })
+        .collect();
+    let found = confidence_interval(&shares, 0.99).unwrap();
+    assert!(found.contains(crate::math::exp(-1.0)), "{found:?}");
+}
+
+/// Two types of orders: 3 lines each, and 1 to 9 lines.
+fn with_types(mut program: Program) -> Program {
+    program.attributes = vec!["lines".into()];
+    for (id, lines) in [
+        ("a", fixed(3.0)),
+        ("b", Sampler::Uniform { min: 1.0, max: 9.0 }),
+    ] {
+        program.types.push(EntityType {
+            id: id.to_owned(),
+            values: vec![lines],
+        });
+    }
+    program
+}
+
+fn four_of(of: u32) -> Kind {
+    Kind::Source(Source {
+        every: fixed(1.0),
+        at_a_time: 4,
+        rush_share: 0.0,
+        start_after: 0.0,
+        stop_after: Some(4),
+        of: Some(of),
+    })
+}
+
+#[test]
+fn attributes_decide_time_order_and_exit() {
+    let lines = Sampler::Attribute {
+        attribute: 0,
+        times: 2.0,
+    };
+    // Four orders of 3 lines, 2 s for each line: 6, 12, 18 and 24 s.
+    let kinds = vec![
+        four_of(0),
+        service(None, Workers::Own(1), lines, None),
+        Kind::Sink,
+    ];
+    let report = run(with_types(program(
+        100.0,
+        kinds,
+        &[(0, 1, 0.0), (1, 2, 0.0)],
+    )))
+    .report();
+    assert_eq!(report.time_in_system.mean(), Some(15.0));
+    let types = &report.types;
+    assert_eq!((types[0].created, types[0].left), (4, 4));
+    assert_eq!(types[0].time_in_system, report.time_in_system);
+    assert_eq!((types[1].created, types[1].left), (0, 0));
+
+    for (order, sign) in [(Order::HighestFirst(0), -1.0), (Order::LowestFirst(0), 1.0)] {
+        let waiting = Waiting {
+            order,
+            ..Waiting::default()
+        };
+        let kinds = vec![four_of(1), Kind::Queue(waiting)];
+        let simulation = run(with_types(program(10.0, kinds, &[(0, 1, 0.0)])));
+        let line = simulation.blocks[1].waiting.iter();
+        let values: Vec<f64> = line
+            .map(|e| sign * simulation.entities.value(e, 0))
+            .collect();
+        assert_eq!(values.len(), 4);
+        assert!(values.is_sorted(), "{order:?}: {values:?}");
+    }
+
+    let waiting = Waiting::default();
+    let sent = |choice| {
+        let step = Step::Select(choice);
+        let kinds = vec![
+            four_of(0),
+            four_of(1),
+            Kind::Step { waiting, step },
+            queue(None),
+            queue(None),
+        ];
+        let links = [(0, 2, 0.0), (1, 2, 0.0), (2, 3, 0.0), (2, 4, 0.0)];
+        let simulation = run(with_types(program(10.0, kinds, &links)));
+        [3, 4].map(|i| {
+            let line = simulation.blocks[i].waiting.iter();
+            line.map(|e| {
+                let of = simulation.entities.slots[e as u32 as usize].of;
+                (of, simulation.entities.value(e, 0))
+            })
+            .collect::<Vec<_>>()
+        })
+    };
+    let [first, second] = sent(Choice::Type { of: 1 });
+    assert!(first.iter().all(|e| e.0 == 1) && second.iter().all(|e| e.0 == 0));
+    assert_eq!((first.len(), second.len()), (4, 4));
+    let [first, second] = sent(Choice::AtLeast {
+        attribute: 0,
+        value: 3.0,
+    });
+    assert!(first.iter().all(|e| e.1 >= 3.0) && second.iter().all(|e| e.1 < 3.0));
+    assert_eq!(first.len() + second.len(), 8);
+}
+
+/// A load has the total of its orders, and a copy is like the first.
+#[test]
+fn loads_and_copies_have_attributes() {
+    let made = |step| {
+        let waiting = Waiting::default();
+        let kinds = vec![four_of(0), Kind::Step { waiting, step }, queue(None)];
+        let program = with_types(program(10.0, kinds, &[(0, 1, 0.0), (1, 2, 0.0)]));
+        let simulation = run(program);
+        let line = simulation.blocks[2].waiting.iter();
+        line.map(|e| simulation.entities.value(e, 0))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(made(Step::Batch { size: 4 }), [12.0]);
+    assert_eq!(made(Step::Split { copies: 1 }), [3.0; 8]);
+}
+
 fn any_sampler() -> impl Strategy<Value = Sampler> {
     prop_oneof![
         (1..20_u32).prop_map(|s| fixed(s.into())),
@@ -678,6 +866,10 @@ fn any_sampler() -> impl Strategy<Value = Sampler> {
             min: a.into(),
             max: (a + b).into()
         }),
+        (0..2_u32).prop_map(|attribute| Sampler::Attribute {
+            attribute,
+            times: 2.0
+        }),
     ]
 }
 
@@ -685,9 +877,16 @@ fn any_waiting() -> impl Strategy<Value = Waiting> {
     let order = prop_oneof![
         Just(Order::FirstCome),
         Just(Order::NewestFirst),
-        Just(Order::RushFirst)
+        Just(Order::RushFirst),
+        (0..2_u32).prop_map(Order::HighestFirst),
+        (0..2_u32).prop_map(Order::LowestFirst),
     ];
-    (prop::option::of(0..4_u32), order).prop_map(|(limit, order)| Waiting { limit, order })
+    let patience = prop::option::weighted(0.3, (any_sampler(), prop::option::of(Just(0))));
+    (prop::option::of(0..4_u32), order, patience).prop_map(|(limit, order, patience)| Waiting {
+        limit,
+        order,
+        patience: patience.map(|(time, to)| Patience { time, to }),
+    })
 }
 
 fn any_kind() -> impl Strategy<Value = Kind> {
@@ -738,6 +937,11 @@ fn any_step() -> impl Strategy<Value = Step> {
     prop_oneof![
         Just(Step::Select(Choice::RushFirst)),
         Just(Step::Select(Choice::Chance { share: 0.4 })),
+        Just(Step::Select(Choice::Type { of: 1 })),
+        Just(Step::Select(Choice::AtLeast {
+            attribute: 0,
+            value: 3.0
+        })),
         (1..5_u32).prop_map(|release_at| Step::Hold { release_at }),
         (1..9_u32, 1..9_u32).prop_map(|(open, closed)| Step::Gate {
             every: duration((open + closed).into()),
@@ -788,12 +992,15 @@ fn any_program() -> impl Strategy<Value = Program> {
                                 min: 1.0,
                                 max: max + 1.0,
                             },
+                            // Nobody is there yet to know it.
+                            Sampler::Attribute { .. } => fixed(5.0),
                             other => other,
                         },
                         at_a_time,
                         rush_share: 0.3,
                         start_after: 0.0,
                         stop_after: None,
+                        of: None,
                     })
                 })
                 .collect();
@@ -837,6 +1044,28 @@ fn any_program() -> impl Strategy<Value = Program> {
                     Route::FirstWithSpace,
                 ][route];
             }
+            program.attributes = vec!["size".into(), "due".into()];
+            let whole = Sampler::Uniform { min: 1.0, max: 5.0 };
+            for (id, values) in [("t0", [fixed(4.0), whole]), ("t1", [whole, fixed(2.0)])] {
+                program.types.push(EntityType {
+                    id: id.to_owned(),
+                    values: values.to_vec(),
+                });
+            }
+            // Those that give up go on where nothing holds them, or leave.
+            // Always forwards, because without patience a loop would be free.
+            let straight = |b: &Block| matches!(b.kind, Kind::PassThrough);
+            let to = program.blocks.iter().rposition(straight);
+            for (i, block) in program.blocks.iter_mut().enumerate() {
+                if let Kind::Queue(waiting)
+                | Kind::Delay { waiting, .. }
+                | Kind::Service { waiting, .. }
+                | Kind::Step { waiting, .. } = &mut block.kind
+                    && let Some(patience) = &mut waiting.patience
+                {
+                    patience.to = patience.to.and(to).filter(|&to| to > i).map(|to| to as u32);
+                }
+            }
             for (id, size) in [("p0", 2), ("p1", 3)] {
                 program.pools.push(Pool {
                     id: id.to_owned(),
@@ -867,7 +1096,10 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
         s.entities.len() + s.entities.loads,
         in_blocks + on_links as usize + inside_others
     );
-    prop_assert_eq!(s.created, s.left + s.used + s.entities.len() as u64);
+    prop_assert_eq!(
+        s.created,
+        s.left + s.used + s.lost + s.entities.len() as u64
+    );
     let mut taken = vec![0; s.pools.len()];
     for (pool, units) in extras.iter().flat_map(|e| &e.taken) {
         taken[*pool as usize] += units;
@@ -947,6 +1179,7 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
                 | Role::Step(Step::Seize { each, .. }) => each,
                 _ => panic!("only blocks with a pool ask"),
             };
+            prop_assert!(s.blocks[first as usize].waiting.len() > 0);
             prop_assert!(state.used.value() + each > s.program.pools[pool].size);
         }
     }

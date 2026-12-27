@@ -47,6 +47,8 @@ export interface LiveBlock {
   waitingTime: number | null;
   /** Average seconds that a Stop timer measured. */
   timed: number | null;
+  /** Those that waited too long. */
+  gaveUp: number;
 }
 
 export interface LivePool {
@@ -73,6 +75,7 @@ export interface Samples {
 export interface Motion {
   rate: number;
   elements: string[];
+  types: string[];
   run: number;
   inUse: Record<string, number>;
   values: Float32Array;
@@ -97,6 +100,7 @@ export const logKinds = [
   "timed",
   "opens",
   "closes",
+  "givesUp",
 ] as const;
 export type LogKind = (typeof logKinds)[number];
 
@@ -151,10 +155,21 @@ export interface Results {
   left: Kpi;
   /** Those that became a part of another one, if any. */
   used?: Kpi;
+  /** Those that gave up and left, if any. */
+  lost?: Kpi;
   timeInSystem: Kpi;
   mostWaiting: Kpi;
   utilisation: Kpi | null;
   blocks: BlockResults[];
+  /** Absent without any. */
+  types?: TypeResults[];
+}
+
+export interface TypeResults {
+  id: string;
+  created: Kpi;
+  left: Kpi;
+  timeInSystem: Kpi;
 }
 
 export interface BlockResults {
@@ -162,6 +177,7 @@ export interface BlockResults {
   entered: Kpi;
   averageWaiting: Kpi;
   waitingTime: Kpi;
+  gaveUp?: Kpi;
   timed?: Kpi;
   utilisation: Kpi | null;
 }

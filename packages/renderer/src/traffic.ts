@@ -29,13 +29,15 @@ export interface Motion {
   rate: number;
   /** IDs of blocks and links. */
   elements: string[];
+  /** IDs of the types of entities. */
+  types: string[];
   /** Goes up with each new run, so nobody glides over from the last one. */
   run: number;
   /** Workers in use of each pool. */
   inUse: Record<string, number>;
   /**
    * 7 numbers for each entity: slot, generation, index of the element, place
-   * (plus 4 for rush), index there, start and end of its work or trip in
+   * (plus 4 for rush, and 8 for each position in the types, from 1), index there, start and end of its work or trip in
    * seconds from now.
    */
   values: Float32Array;
@@ -192,6 +194,10 @@ export class Traffic {
   readonly #parcels = new Swarm((batch) =>
     batch.prism(box(0, 0, 0.66, 0.66), 0, 0.58, "#ffffff"),
   );
+  /** On top of a rush order that has the colour of its type. */
+  readonly #labels = new Swarm((batch) =>
+    batch.prism(box(0, 0, 0.68, 0.24), 0.02, 0.58, "#ffffff"),
+  );
   readonly #trays = new Swarm((batch) =>
     batch.prism(box(0, 0, 0.8, 0.8), 0, 0.1, "#ffffff"),
   );
@@ -216,13 +222,14 @@ export class Traffic {
     batch.prism(box(0, 0, 0.36, 0.36), 1.9, 0.36, "#ffffff"),
   );
   readonly #all = [
-    ...[this.#parcels, this.#trays, this.#people],
+    ...[this.#parcels, this.#labels, this.#trays, this.#people],
     ...[this.#rings, this.#posts, this.#lights],
   ];
 
   #stations: Station[] = [];
   #byId = new Map<string, Station | Path>();
   #ink = "";
+  #colors: Record<string, string> = {};
   #motion: Motion | null = null;
   /** Of the elements of the motion, in their order. */
   #places: (Station | Path | undefined)[] = [];
@@ -237,6 +244,7 @@ export class Traffic {
 
   setFloor(floor: Floor) {
     this.#ink = floor.dark ? "#ecede6" : "#1d1f1b";
+    this.#colors = floor.colors;
     this.#stations = floor.blocks.map((block) => ({
       block,
       spots: spotsOf(block),
@@ -271,7 +279,12 @@ export class Traffic {
     const now = performance.now();
     const glide = 1 - Math.exp(-Math.min(100, now - this.#drawn) / GLIDE);
     this.#drawn = now;
-    const { values = new Float32Array(0), rate = 0 } = this.#motion ?? {};
+    const {
+      values = new Float32Array(0),
+      rate = 0,
+      types = [],
+    } = this.#motion ?? {};
+    const colors = types.map((id) => this.#colors[id]);
     const ahead = (Math.min(AHEAD, now - this.#arrived) / 1000) * rate;
     const busy = new Map<Station, "working" | "blocked">();
 
@@ -284,7 +297,10 @@ export class Traffic {
       const index = values[i + 4] as number;
       const start = values[i + 5] as number;
       const end = values[i + 6] as number;
-      const color = code >= 4 ? RUSH : PARCEL;
+      const isRush = code % 8 >= 4;
+      const own = code >= 8 ? colors[Math.floor(code / 8) - 1] : undefined;
+      const color = own ?? (isRush ? RUSH : PARCEL);
+      const isMarked = isRush && own !== undefined;
       const where = code % 4;
       const share = end > start ? (ahead - start) / (end - start) : 1;
       if (place instanceof Path) {
@@ -293,6 +309,7 @@ export class Traffic {
         const { x, y, dx, dy } = place;
         this.#trays.add(x, y, 0.08, TRAY, dx, dy);
         this.#parcels.add(x, y, 0.18, color, dx, dy);
+        if (isMarked) this.#labels.add(x, y, 0.18, RUSH, dx, dy);
         this.#keep(slot, generation, x, y, 0.18);
         continue;
       }
@@ -323,7 +340,7 @@ export class Traffic {
         const spot = pile.spots[index % pile.spots.length] as Point;
         [x, y, z] = [spot.x, spot.y, heightIn(pile, index)];
       }
-      this.#glide(slot, generation, x, y, z, glide, color);
+      this.#glide(slot, generation, x, y, z, glide, color, isMarked);
     }
     this.#drawStaff(busy);
     for (const swarm of this.#all) swarm.finish();
@@ -383,6 +400,7 @@ export class Traffic {
     z: number,
     part: number,
     color: string,
+    isMarked: boolean,
   ) {
     const last = this.#last;
     const at = slot * 4;
@@ -394,6 +412,7 @@ export class Traffic {
       [x, y, z] = [from(1, x), from(2, y), from(3, z)];
     }
     this.#parcels.add(x, y, z, color);
+    if (isMarked) this.#labels.add(x, y, z, RUSH);
     this.#keep(slot, generation, x, y, z);
   }
 

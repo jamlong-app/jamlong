@@ -90,6 +90,7 @@ fn block_engine(c: &mut Criterion) {
                 rush_share: 0.1,
                 start_after: 0.0,
                 stop_after: None,
+                of: None,
             }),
             Kind::Queue(waiting),
             Kind::Service {

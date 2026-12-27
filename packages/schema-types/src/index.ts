@@ -25,6 +25,10 @@ export type SettingKind =
    */
   | {
       dimension: Dimension;
+      /**
+       * What it means when it is empty. Absent if it has to be filled in.
+       */
+      empty?: string | null;
       type: "value";
     }
   /**
@@ -65,8 +69,32 @@ export type SettingKind =
       empty?: string | null;
       kinds: string[];
       type: "reference";
+    }
+  /**
+   * A type of entities.
+   */
+  | {
+      empty?: string | null;
+      type: "entityType";
+    }
+  | {
+      type: "attribute";
+    }
+  /**
+   * A `Quantity` of what the attribute in another setting measures.
+   */
+  | {
+      attribute: string;
+      type: "attributeValue";
     };
-export type Dimension = "time" | "length" | "speed";
+export type Dimension =
+  | "time"
+  | "length"
+  | "speed"
+  /**
+   * Without a unit.
+   */
+  | "number";
 export type Severity =
   | "warning"
   /**
@@ -93,6 +121,10 @@ export type Settings =
        */
       atATime?: number;
       /**
+       * The type of the entities. Absent means none.
+       */
+      entityType?: string | null;
+      /**
        * Time between arrivals.
        */
       every?: ValueSource;
@@ -112,12 +144,24 @@ export type Settings =
       stopAfter?: number | null;
     }
   | {
+      /**
+       * The Enter where they go then. Absent means that they leave the model.
+       */
+      givesUpTo?: string | null;
       kind: "queue";
       /**
        * Absent means no limit. When full, entities wait at the block before.
        */
       maxWaiting?: number | null;
       order?: QueueOrder;
+      /**
+       * The attribute that decides, for `highestFirst` and `lowestFirst`.
+       */
+      orderBy?: string | null;
+      /**
+       * Entities that have waited this long give up. Absent means never.
+       */
+      patience?: ValueSource | null;
       route?: Route;
     }
   | {
@@ -125,12 +169,24 @@ export type Settings =
        * How many can stay at the same time. Absent means no limit.
        */
       atOnce?: number | null;
+      /**
+       * The Enter where they go then. Absent means that they leave the model.
+       */
+      givesUpTo?: string | null;
       kind: "delay";
       /**
        * Absent means no limit.
        */
       maxWaiting?: number | null;
       order?: QueueOrder;
+      /**
+       * The attribute that decides, for `highestFirst` and `lowestFirst`.
+       */
+      orderBy?: string | null;
+      /**
+       * Entities that have waited this long give up. Absent means never.
+       */
+      patience?: ValueSource | null;
       route?: Route;
       /**
        * How long each entity stays.
@@ -138,6 +194,10 @@ export type Settings =
       time?: ValueSource;
     }
   | {
+      /**
+       * The Enter where they go then. Absent means that they leave the model.
+       */
+      givesUpTo?: string | null;
       kind: "service";
       /**
        * Finished entities that can wait to leave. With 0 they stay with their
@@ -149,6 +209,14 @@ export type Settings =
        */
       maxWaiting?: number | null;
       order?: QueueOrder;
+      /**
+       * The attribute that decides, for `highestFirst` and `lowestFirst`.
+       */
+      orderBy?: string | null;
+      /**
+       * Entities that have waited this long give up. Absent means never.
+       */
+      patience?: ValueSource | null;
       /**
        * Workers from the pool needed for each entity.
        */
@@ -185,6 +253,9 @@ export type Settings =
    * Sends each entity to one of its exits.
    */
   | {
+      atLeast?: Quantity;
+      attribute?: string | null;
+      entityType?: string | null;
       kind: "select";
       /**
        * Absent means no limit.
@@ -335,12 +406,24 @@ export type Settings =
    * Entities take workers from a pool, and keep them until a Release.
    */
   | {
+      /**
+       * The Enter where they go then. Absent means that they leave the model.
+       */
+      givesUpTo?: string | null;
       kind: "seize";
       /**
        * Absent means no limit.
        */
       maxWaiting?: number | null;
       order?: QueueOrder;
+      /**
+       * The attribute that decides, for `highestFirst` and `lowestFirst`.
+       */
+      orderBy?: string | null;
+      /**
+       * Entities that have waited this long give up. Absent means never.
+       */
+      patience?: ValueSource | null;
       /**
        * Workers for each entity.
        */
@@ -447,8 +530,16 @@ export type ValueSource =
   | {
       from: "parameter";
       id: string;
+    }
+  /**
+   * What the entity has. A number is multiplied by the value of `each`.
+   */
+  | {
+      each?: Quantity | null;
+      from: "attribute";
+      id: string;
     };
-export type Unit = "ms" | "s" | "min" | "h" | "d" | "cm" | "m" | "km" | "ft" | "m/s" | "km/h";
+export type Unit = "ms" | "s" | "min" | "h" | "d" | "cm" | "m" | "km" | "ft" | "m/s" | "km/h" | "";
 /**
  * Which link an entity takes when there are several.
  */
@@ -456,7 +547,15 @@ export type Route = "shortestQueue" | "takeTurns" | "firstWithSpace";
 /**
  * Which waiting entity goes next.
  */
-export type QueueOrder = "firstCome" | "newestFirst" | "rushFirst";
+export type QueueOrder =
+  | "firstCome"
+  | "newestFirst"
+  | "rushFirst"
+  | "lowestFirst"
+  /**
+   * The most of the attribute in `orderBy`.
+   */
+  | "highestFirst";
 /**
  * How a Select picks an exit.
  */
@@ -471,7 +570,16 @@ export type SelectRule =
   /**
    * `share` percent take exit 1. The others are divided over the rest.
    */
-  | "chance";
+  | "chance"
+  /**
+   * Entities of `entityType` take exit 1, all others exit 2.
+   */
+  | "type"
+  /**
+   * Those with at least `atLeast` of `attribute` take exit 1, all others
+   * exit 2.
+   */
+  | "attribute";
 export type Distance =
   /**
    * The length of the line in `layout.json`.
@@ -571,9 +679,9 @@ export interface Condition {
   filled: boolean;
   key: string;
   /**
-   * Then the other setting must have this value.
+   * If there are any, the other setting must have one of these.
    */
-  value?: string | null;
+  values: string[];
 }
 export interface Diagnostic {
   /**
@@ -661,11 +769,20 @@ export interface ConnectionLayout {
  * Elements are stored by ID in sorted order, so a small change is a small diff.
  */
 export interface ModelDocument {
+  /**
+   * What is known about every entity, such as its number of lines.
+   */
+  attributes?: {
+    [k: string]: Attribute;
+  };
   blocks?: {
     [k: string]: Block;
   };
   connections?: {
     [k: string]: Connection;
+  };
+  entityTypes?: {
+    [k: string]: EntityType;
   };
   /**
    * Name shown to the user.
@@ -679,6 +796,16 @@ export interface ModelDocument {
    * Version of the document format. Older versions are migrated on load.
    */
   schemaVersion: number;
+}
+/**
+ * A value that each entity has.
+ */
+export interface Attribute {
+  /**
+   * What it measures: a number or a time.
+   */
+  measures: Dimension;
+  name: string;
 }
 /**
  * Something that entities pass through, or that serves those which do.
@@ -725,6 +852,22 @@ export interface Connection {
   notes?: string;
   speed?: Quantity;
   to: string;
+}
+/**
+ * Entities of one type look the same, and get their attributes in the same way.
+ */
+export interface EntityType {
+  /**
+   * `#rrggbb`.
+   */
+  color: string;
+  name: string;
+  /**
+   * By the ID of the attribute. One that is not here is 0.
+   */
+  values?: {
+    [k: string]: ValueSource;
+  };
 }
 /**
  * A named value that several settings can use.

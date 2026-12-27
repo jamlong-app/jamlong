@@ -6,6 +6,7 @@ import {
   linksAt,
   placeOf,
   specOf,
+  standardUnits,
   titleOf,
   toDoc,
   toFloorData,
@@ -19,7 +20,14 @@ import {
   turnIndex,
   zoomAt,
 } from "@jamlong/renderer";
-import type { Connection, Point, Settings } from "@jamlong/schema-types";
+import type {
+  Connection,
+  Dimension,
+  Point,
+  Quantity,
+  Settings,
+  ValueSource,
+} from "@jamlong/schema-types";
 import { edit, get, prefer, set } from "./store";
 import { text } from "./strings";
 
@@ -74,15 +82,27 @@ const references = (settings: Settings) =>
 /** Takes away what an object says about others, where `gone` says so. */
 function forget(settings: Settings, gone: (id: string) => boolean) {
   const values = settings as unknown as Record<string, unknown>;
-  for (const { key } of references(settings)) {
-    if (typeof values[key] === "string" && gone(values[key])) {
-      delete values[key];
+  const { settings: list, defaults } = specOf(settings.kind);
+  for (const { key, type } of list) {
+    const value = values[key];
+    if (type.type === "value") {
+      const source = value as ValueSource | null | undefined;
+      if (source && "id" in source && gone(source.id)) {
+        values[key] = defaults[key] ?? null;
+      }
+    } else if (naming.has(type.type) && typeof value === "string") {
+      if (gone(value)) delete values[key];
     }
   }
 }
+const naming = new Set(["reference", "entityType", "attribute"]);
 
-function freeName(doc: Doc, wanted: string) {
-  const names = new Set(Object.values(doc.model.blocks).map((b) => b.name));
+function freeName(
+  doc: Doc,
+  wanted: string,
+  among: Record<string, { name: string }> = doc.model.blocks,
+) {
+  const names = new Set(Object.values(among).map((it) => it.name));
   let name = wanted;
   for (let i = 2; names.has(name); i++) name = `${wanted} ${i}`;
   return name;
@@ -270,7 +290,9 @@ export function paste(at?: Point) {
     layout.blocks[id] = { ...clip.layout, ...place, locked: false };
     // In another model, the objects that it names may not exist.
     const settings = { ...clip.block.settings };
-    forget(settings, (it) => !model.blocks[it]);
+    const { parameters, attributes, entityTypes } = model;
+    const all = { ...parameters, ...attributes, ...entityTypes };
+    forget(settings, (it) => !model.blocks[it] && !all[it]);
     model.blocks[id].settings = settings;
   });
   set({ selected: id, popup: null });
@@ -304,6 +326,81 @@ export const rename = (id: string, name: string) => {
     });
   }
 };
+
+const typeColors = ["#2b6cab", "#38804a", "#c8582b", "#1f7a76", "#e0ad1a"];
+
+/** Adds a type of orders, or something to know about each order. */
+export function addType() {
+  edit(({ model }) => {
+    model.entityTypes ??= {};
+    const all = model.entityTypes;
+    const color = typeColors[Object.keys(all).length % typeColors.length];
+    const name = freeName(get().doc, text.details.newType, all);
+    all[newId()] = { name, color: color as string };
+  });
+}
+
+export function addAttribute() {
+  edit(({ model }) => {
+    model.attributes ??= {};
+    const all = model.attributes;
+    const name = freeName(get().doc, text.details.newAttribute, all);
+    all[newId()] = { name, measures: "number" };
+  });
+}
+
+/** Removes a type or an attribute, and everything that asks for it. */
+export function removeFromAll(id: string) {
+  edit(({ model }) => {
+    delete model.entityTypes?.[id];
+    delete model.attributes?.[id];
+    for (const type of Object.values(model.entityTypes ?? {})) {
+      delete type.values?.[id];
+    }
+    for (const { settings } of Object.values(model.blocks)) {
+      forget(settings, (it) => it === id);
+    }
+  });
+}
+
+/** One of whatever it measures. */
+export const oneOf = (dimension: Dimension): Quantity => ({
+  value: 1,
+  unit: standardUnits[dimension],
+});
+
+/** Makes an attribute a number or a time. Values in the other unit start anew. */
+export function changeMeasure(id: string, measures: Dimension) {
+  edit(({ model }) => {
+    const attribute = model.attributes?.[id];
+    if (!attribute || attribute.measures === measures) return;
+    attribute.measures = measures;
+    for (const type of Object.values(model.entityTypes ?? {})) {
+      delete type.values?.[id];
+    }
+    for (const { settings } of Object.values(model.blocks)) {
+      const values = settings as unknown as Record<string, unknown>;
+      for (const { key, type } of specOf(settings.kind).settings) {
+        const source = values[key] as ValueSource | null | undefined;
+        if (type.type === "value" && source?.from === "attribute") {
+          if (source.id === id) values[key] = fromAttribute(id, measures);
+        } else if (type.type === "attributeValue") {
+          if (values[type.attribute] === id) values[key] = oneOf(measures);
+        }
+      }
+    }
+  });
+}
+
+/** A time that follows from an attribute. A number needs a time for each. */
+export const fromAttribute = (
+  id: string,
+  measures: Dimension | undefined,
+  each = oneOf("time"),
+): ValueSource => ({
+  ...{ from: "attribute", id },
+  ...(measures === "number" && { each }),
+});
 
 /** Changes how an object lies on the floor. */
 export function changeLayout(
@@ -427,9 +524,13 @@ export function openProperty(id: string, setting = "name") {
     panels: { ...panels, details: true },
     folded: folded.filter((name) => !name.startsWith("section.")),
   });
-  set({ selected: id, popup: null });
+  // Types and attributes are in Details while nothing is selected.
+  const { blocks, connections } = get().doc.model;
+  const isOnFloor = id in blocks || id in connections;
+  const name = isOnFloor ? setting : `${id}-${setting}`;
+  set({ selected: isOnFloor ? id : null, popup: null });
   requestAnimationFrame(() => {
-    const field = document.getElementById(`setting-${setting}`);
+    const field = document.getElementById(`setting-${name}`);
     field?.focus();
     if (field instanceof HTMLInputElement) field.select();
   });

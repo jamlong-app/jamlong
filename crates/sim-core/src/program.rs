@@ -12,6 +12,17 @@ pub struct Program {
     pub blocks: Vec<Block>,
     pub links: Vec<Link>,
     pub pools: Vec<Pool>,
+    /// IDs of the numbers that every entity has.
+    pub attributes: Vec<String>,
+    pub types: Vec<EntityType>,
+}
+
+/// Entities of a type differ from others in the values of their attributes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EntityType {
+    pub id: String,
+    /// In the order of the attributes of the program.
+    pub values: Vec<Sampler>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -51,6 +62,20 @@ pub enum Kind {
     Sink,
     /// A block that is turned off. Entities pass straight through.
     PassThrough,
+}
+
+impl Kind {
+    /// How entities wait there. Without limits where they do not.
+    #[must_use]
+    pub fn waiting(&self) -> Waiting {
+        match self {
+            Self::Queue(waiting)
+            | Self::Delay { waiting, .. }
+            | Self::Service { waiting, .. }
+            | Self::Step { waiting, .. } => *waiting,
+            Self::Source(_) | Self::Sink | Self::PassThrough => Waiting::default(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -112,6 +137,11 @@ pub enum Choice {
     /// This share, from 0 to 1, takes the first exit. The others are divided
     /// evenly over the rest.
     Chance { share: f64 },
+    /// Entities of this type take the first exit, all others the second.
+    Type { of: u32 },
+    /// Those with at least this much of an attribute take the first exit, all
+    /// others the second.
+    AtLeast { attribute: u32, value: f64 },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -122,12 +152,23 @@ pub struct Source {
     pub rush_share: f64,
     pub start_after: f64,
     pub stop_after: Option<u32>,
+    /// Position in the types of the program.
+    pub of: Option<u32>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Waiting {
     pub limit: Option<u32>,
     pub order: Order,
+    pub patience: Option<Patience>,
+}
+
+/// Entities leave the line when they have waited this long.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Patience {
+    pub time: Sampler,
+    /// The block where they go on. Without one they leave the model.
+    pub to: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,6 +183,9 @@ pub enum Order {
     FirstCome,
     NewestFirst,
     RushFirst,
+    /// By the value of an attribute. First come, if it is the same.
+    HighestFirst(u32),
+    LowestFirst(u32),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -156,9 +200,23 @@ pub enum Route {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sampler {
     Constant(f64),
-    Exponential { mean: f64 },
-    Uniform { min: f64, max: f64 },
-    Triangular { min: f64, mode: f64, max: f64 },
+    Exponential {
+        mean: f64,
+    },
+    Uniform {
+        min: f64,
+        max: f64,
+    },
+    Triangular {
+        min: f64,
+        mode: f64,
+        max: f64,
+    },
+    /// The value that the entity has, this many times. Never random.
+    Attribute {
+        attribute: u32,
+        times: f64,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -46,6 +46,8 @@ pub enum What {
     /// A Gate. No entity belongs to these.
     Opens,
     Closes,
+    /// It leaves the line, after waiting for these seconds.
+    GivesUp,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,6 +85,8 @@ pub struct Seen {
     /// Its place in the line, or the number of its worker.
     pub index: u32,
     pub rush: bool,
+    /// Its type, if it has one.
+    pub of: Option<u32>,
     /// Of the work or the trip.
     pub start: SimTime,
     pub end: SimTime,

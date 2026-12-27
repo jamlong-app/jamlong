@@ -116,6 +116,13 @@ function ResultsTab() {
         ...(results.used
           ? [[r.used, number(results.used.mean)] as [string, string]]
           : []),
+        ...(results.lost
+          ? [[r.lost, number(results.lost.mean)] as [string, string]]
+          : []),
+        ...(results.types ?? []).map((it): [string, string] => [
+          titleOf(run?.doc ?? doc, it.id),
+          r.typed(number(it.left.mean), showDuration(it.timeInSystem.mean)),
+        ]),
       ]
     : [];
   const { start } = periodOf(doc.model.run);

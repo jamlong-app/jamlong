@@ -31,7 +31,8 @@
         "help": "Time between arrivals. Use any unit: 90 s, 1.5 min or 1 h.",
         "type": {
           "type": "value",
-          "dimension": "time"
+          "dimension": "time",
+          "empty": null
         },
         "when": null
       },
@@ -50,9 +51,20 @@
         "key": "rushShare",
         "section": "Arrivals",
         "label": "Rush share",
-        "help": "Rush orders are red. Objects can serve them first.",
+        "help": "Rush orders are purple. Objects can serve them first.",
         "type": {
           "type": "percent"
+        },
+        "when": null
+      },
+      {
+        "key": "entityType",
+        "section": "Arrivals",
+        "label": "Type",
+        "help": "What kind of orders these are. Make types in Details, with nothing selected.",
+        "type": {
+          "type": "entityType",
+          "empty": "None"
         },
         "when": null
       },
@@ -217,10 +229,65 @@
             {
               "value": "rushFirst",
               "label": "Rush first"
+            },
+            {
+              "value": "highestFirst",
+              "label": "Highest value"
+            },
+            {
+              "value": "lowestFirst",
+              "label": "Lowest value"
             }
           ]
         },
         "when": null
+      },
+      {
+        "key": "orderBy",
+        "section": "Waiting",
+        "label": "Value of",
+        "help": "The attribute that decides who goes first.",
+        "type": {
+          "type": "attribute"
+        },
+        "when": {
+          "key": "order",
+          "filled": true,
+          "values": [
+            "highestFirst",
+            "lowestFirst"
+          ]
+        }
+      },
+      {
+        "key": "patience",
+        "section": "Waiting",
+        "label": "Give up after",
+        "help": "Orders that have waited this long stop waiting.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": "Never"
+        },
+        "when": null
+      },
+      {
+        "key": "givesUpTo",
+        "section": "Waiting",
+        "label": "Then go to",
+        "help": "The Enter where orders go when they give up.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "enter"
+          ],
+          "empty": "Out of the model"
+        },
+        "when": {
+          "key": "patience",
+          "filled": true,
+          "values": []
+        }
       },
       {
         "key": "route",
@@ -316,10 +383,65 @@
             {
               "value": "rushFirst",
               "label": "Rush first"
+            },
+            {
+              "value": "highestFirst",
+              "label": "Highest value"
+            },
+            {
+              "value": "lowestFirst",
+              "label": "Lowest value"
             }
           ]
         },
         "when": null
+      },
+      {
+        "key": "orderBy",
+        "section": "Incoming",
+        "label": "Value of",
+        "help": "The attribute that decides who goes first.",
+        "type": {
+          "type": "attribute"
+        },
+        "when": {
+          "key": "order",
+          "filled": true,
+          "values": [
+            "highestFirst",
+            "lowestFirst"
+          ]
+        }
+      },
+      {
+        "key": "patience",
+        "section": "Incoming",
+        "label": "Give up after",
+        "help": "Orders that have waited this long stop waiting.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": "Never"
+        },
+        "when": null
+      },
+      {
+        "key": "givesUpTo",
+        "section": "Incoming",
+        "label": "Then go to",
+        "help": "The Enter where orders go when they give up.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "enter"
+          ],
+          "empty": "Out of the model"
+        },
+        "when": {
+          "key": "patience",
+          "filled": true,
+          "values": []
+        }
       },
       {
         "key": "time",
@@ -328,7 +450,8 @@
         "help": "Use any unit: 90 s, 1.5 min or 1 h.",
         "type": {
           "type": "value",
-          "dimension": "time"
+          "dimension": "time",
+          "empty": null
         },
         "when": null
       },
@@ -369,7 +492,7 @@
         "when": {
           "key": "pool",
           "filled": false,
-          "value": null
+          "values": []
         }
       },
       {
@@ -384,7 +507,7 @@
         "when": {
           "key": "pool",
           "filled": true,
-          "value": null
+          "values": []
         }
       },
       {
@@ -509,10 +632,65 @@
             {
               "value": "rushFirst",
               "label": "Rush first"
+            },
+            {
+              "value": "highestFirst",
+              "label": "Highest value"
+            },
+            {
+              "value": "lowestFirst",
+              "label": "Lowest value"
             }
           ]
         },
         "when": null
+      },
+      {
+        "key": "orderBy",
+        "section": "Incoming",
+        "label": "Value of",
+        "help": "The attribute that decides who goes first.",
+        "type": {
+          "type": "attribute"
+        },
+        "when": {
+          "key": "order",
+          "filled": true,
+          "values": [
+            "highestFirst",
+            "lowestFirst"
+          ]
+        }
+      },
+      {
+        "key": "patience",
+        "section": "Incoming",
+        "label": "Give up after",
+        "help": "Orders that have waited this long stop waiting.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": "Never"
+        },
+        "when": null
+      },
+      {
+        "key": "givesUpTo",
+        "section": "Incoming",
+        "label": "Then go to",
+        "help": "The Enter where orders go when they give up.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "enter"
+          ],
+          "empty": "Out of the model"
+        },
+        "when": {
+          "key": "patience",
+          "filled": true,
+          "values": []
+        }
       },
       {
         "key": "time",
@@ -521,7 +699,8 @@
         "help": "Use any unit: 90 s, 1.5 min or 1 h.",
         "type": {
           "type": "value",
-          "dimension": "time"
+          "dimension": "time",
+          "empty": null
         },
         "when": null
       },
@@ -633,6 +812,14 @@
               "label": "Rush or not"
             },
             {
+              "value": "type",
+              "label": "Type of order"
+            },
+            {
+              "value": "attribute",
+              "label": "Attribute"
+            },
+            {
               "value": "chance",
               "label": "Chance"
             },
@@ -663,11 +850,67 @@
         "when": {
           "key": "rule",
           "filled": true,
-          "value": "chance"
+          "values": [
+            "chance"
+          ]
+        }
+      },
+      {
+        "key": "entityType",
+        "section": "Decision",
+        "label": "Exit 1 type",
+        "help": "Orders of this type take exit 1, all others exit 2.",
+        "type": {
+          "type": "entityType",
+          "empty": null
+        },
+        "when": {
+          "key": "rule",
+          "filled": true,
+          "values": [
+            "type"
+          ]
+        }
+      },
+      {
+        "key": "attribute",
+        "section": "Decision",
+        "label": "Value of",
+        "help": "The attribute that decides which exit an order takes.",
+        "type": {
+          "type": "attribute"
+        },
+        "when": {
+          "key": "rule",
+          "filled": true,
+          "values": [
+            "attribute"
+          ]
+        }
+      },
+      {
+        "key": "atLeast",
+        "section": "Decision",
+        "label": "Exit 1 from",
+        "help": "Orders with this value or more take exit 1, all others exit 2.",
+        "type": {
+          "type": "attributeValue",
+          "attribute": "attribute"
+        },
+        "when": {
+          "key": "rule",
+          "filled": true,
+          "values": [
+            "attribute"
+          ]
         }
       }
     ],
     "defaults": {
+      "atLeast": {
+        "unit": "",
+        "value": 1
+      },
       "kind": "select",
       "rule": "rush",
       "share": 50
@@ -1297,7 +1540,8 @@
         "help": "Use any unit: 90 s, 1.5 min or 1 h.",
         "type": {
           "type": "value",
-          "dimension": "time"
+          "dimension": "time",
+          "empty": null
         },
         "when": null
       },
@@ -1591,10 +1835,65 @@
             {
               "value": "rushFirst",
               "label": "Rush first"
+            },
+            {
+              "value": "highestFirst",
+              "label": "Highest value"
+            },
+            {
+              "value": "lowestFirst",
+              "label": "Lowest value"
             }
           ]
         },
         "when": null
+      },
+      {
+        "key": "orderBy",
+        "section": "Incoming",
+        "label": "Value of",
+        "help": "The attribute that decides who goes first.",
+        "type": {
+          "type": "attribute"
+        },
+        "when": {
+          "key": "order",
+          "filled": true,
+          "values": [
+            "highestFirst",
+            "lowestFirst"
+          ]
+        }
+      },
+      {
+        "key": "patience",
+        "section": "Incoming",
+        "label": "Give up after",
+        "help": "Orders that have waited this long stop waiting.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": "Never"
+        },
+        "when": null
+      },
+      {
+        "key": "givesUpTo",
+        "section": "Incoming",
+        "label": "Then go to",
+        "help": "The Enter where orders go when they give up.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "enter"
+          ],
+          "empty": "Out of the model"
+        },
+        "when": {
+          "key": "patience",
+          "filled": true,
+          "values": []
+        }
       },
       {
         "key": "pool",

@@ -16,19 +16,27 @@ const units: Record<Dimension, Partial<Record<string, Unit>>> = {
   },
   length: { cm: "cm", m: "m", km: "km", ft: "ft" },
   speed: { "m/s": "m/s", "km/h": "km/h" },
+  number: { "": "" },
 };
 
 export const examples: Record<Dimension, string> = {
   time: "90 s, 5 min or 1.5 h",
   length: "2.5 m",
   speed: "1.2 m/s",
+  number: "3 or 2.5",
 };
 
 export const standardUnits: Record<Dimension, Unit> = {
   time: "min",
   length: "m",
   speed: "m/s",
+  number: "",
 };
+
+export const dimensionOf = (unit: Unit) =>
+  (Object.keys(units) as Dimension[]).find((it) =>
+    Object.values(units[it]).includes(unit),
+  ) as Dimension;
 
 const NUMBER = /^(\d+(?:[.,]\d+)?|[.,]\d+)\s*(.*)$/;
 
@@ -38,10 +46,13 @@ export function parseQuantity(
 ): Quantity | null {
   const [, number = "", name = ""] = NUMBER.exec(text.trim()) ?? [];
   const unit = units[dimension][name.trim().toLowerCase()];
-  return unit ? { value: Number(number.replace(",", ".")), unit } : null;
+  return number && unit !== undefined
+    ? { value: Number(number.replace(",", ".")), unit }
+    : null;
 }
 
-export const showQuantity = (q: Quantity) => `${round(q.value)} ${q.unit}`;
+export const showQuantity = (q: Quantity) =>
+  `${round(q.value)} ${q.unit}`.trim();
 
 /** A place or size on the floor. Without a unit it is in metres. */
 export function parseMetres(text: string): number | null {

@@ -1,6 +1,6 @@
 //! `model.json`: what the simulation does.
 
-use crate::units::{Quantity, Unit};
+use crate::units::{Dimension, Quantity, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -25,6 +25,15 @@ pub struct ModelDocument {
     pub run: RunPeriod,
     #[serde(default)]
     pub parameters: BTreeMap<Id, Parameter>,
+    /// What is known about every entity, such as its number of lines.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub attributes: BTreeMap<Id, Attribute>,
+    #[serde(
+        default,
+        rename = "entityTypes",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub entity_types: BTreeMap<Id, EntityType>,
     #[serde(default)]
     pub blocks: BTreeMap<Id, Block>,
     #[serde(default)]
@@ -58,6 +67,28 @@ pub struct Parameter {
     pub value: Quantity,
 }
 
+/// A value that each entity has.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Attribute {
+    pub name: String,
+    /// What it measures: a number or a time.
+    pub measures: Dimension,
+}
+
+/// Entities of one type look the same, and get their attributes in the same way.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EntityType {
+    pub name: String,
+    /// `#rrggbb`.
+    #[schemars(regex(pattern = r"^#[0-9a-fA-F]{6}$"))]
+    pub color: String,
+    /// By the ID of the attribute. One that is not here is 0.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub values: BTreeMap<Id, ValueSource>,
+}
+
 /// Where a setting gets its value.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "from", rename_all = "camelCase", deny_unknown_fields)]
@@ -76,6 +107,12 @@ pub enum ValueSource {
     },
     /// The value of a model parameter.
     Parameter { id: Id },
+    /// What the entity has. A number is multiplied by the value of `each`.
+    Attribute {
+        id: Id,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        each: Option<Quantity>,
+    },
 }
 
 impl ValueSource {
@@ -165,6 +202,9 @@ pub enum QueueOrder {
     FirstCome,
     NewestFirst,
     RushFirst,
+    /// The most of the attribute in `orderBy`.
+    HighestFirst,
+    LowestFirst,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -181,6 +221,9 @@ pub struct Source {
     /// Total to create. Absent means no limit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stop_after: Option<u32>,
+    /// The type of the entities. Absent means none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entity_type: Option<Id>,
     pub route: Route,
 }
 
@@ -192,6 +235,7 @@ impl Default for Source {
             rush_share: 0.0,
             start_after: Quantity::new(0.0, Unit::Minute),
             stop_after: None,
+            entity_type: None,
             route: Route::default(),
         }
     }
@@ -204,6 +248,15 @@ pub struct Queue {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_waiting: Option<u32>,
     pub order: QueueOrder,
+    /// The attribute that decides, for `highestFirst` and `lowestFirst`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<Id>,
+    /// Entities that have waited this long give up. Absent means never.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patience: Option<ValueSource>,
+    /// The Enter where they go then. Absent means that they leave the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives_up_to: Option<Id>,
     pub route: Route,
 }
 
@@ -214,6 +267,15 @@ pub struct Delay {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_waiting: Option<u32>,
     pub order: QueueOrder,
+    /// The attribute that decides, for `highestFirst` and `lowestFirst`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<Id>,
+    /// Entities that have waited this long give up. Absent means never.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patience: Option<ValueSource>,
+    /// The Enter where they go then. Absent means that they leave the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives_up_to: Option<Id>,
     /// How long each entity stays.
     pub time: ValueSource,
     /// How many can stay at the same time. Absent means no limit.
@@ -227,6 +289,9 @@ impl Default for Delay {
         Self {
             max_waiting: None,
             order: QueueOrder::default(),
+            order_by: None,
+            patience: None,
+            gives_up_to: None,
             time: ValueSource::constant(10.0, Unit::Minute),
             at_once: None,
             route: Route::default(),
@@ -241,6 +306,15 @@ pub struct Service {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_waiting: Option<u32>,
     pub order: QueueOrder,
+    /// The attribute that decides, for `highestFirst` and `lowestFirst`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<Id>,
+    /// Entities that have waited this long give up. Absent means never.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patience: Option<ValueSource>,
+    /// The Enter where they go then. Absent means that they leave the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives_up_to: Option<Id>,
     /// Time to work on one entity.
     pub time: ValueSource,
     /// Extra time before each entity.
@@ -266,6 +340,9 @@ impl Default for Service {
         Self {
             max_waiting: None,
             order: QueueOrder::default(),
+            order_by: None,
+            patience: None,
+            gives_up_to: None,
             time: ValueSource::exponential(4.0, Unit::Minute),
             setup: Quantity::new(0.0, Unit::Minute),
             pool: None,
@@ -306,6 +383,11 @@ pub enum SelectRule {
     ShortestQueue,
     TakeTurns,
     FirstWithSpace,
+    /// Entities of `entityType` take exit 1, all others exit 2.
+    Type,
+    /// Those with at least `atLeast` of `attribute` take exit 1, all others
+    /// exit 2.
+    Attribute,
 }
 
 /// Sends each entity to one of its exits.
@@ -318,6 +400,11 @@ pub struct Select {
     pub rule: SelectRule,
     /// Percentage that takes exit 1. Only used by the rule `chance`.
     pub share: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entity_type: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attribute: Option<Id>,
+    pub at_least: Quantity,
 }
 
 impl Default for Select {
@@ -326,6 +413,9 @@ impl Default for Select {
             max_waiting: None,
             rule: SelectRule::default(),
             share: 50.0,
+            entity_type: None,
+            attribute: None,
+            at_least: Quantity::new(1.0, Unit::One),
         }
     }
 }
@@ -511,6 +601,15 @@ pub struct Seize {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_waiting: Option<u32>,
     pub order: QueueOrder,
+    /// The attribute that decides, for `highestFirst` and `lowestFirst`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<Id>,
+    /// Entities that have waited this long give up. Absent means never.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patience: Option<ValueSource>,
+    /// The Enter where they go then. Absent means that they leave the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives_up_to: Option<Id>,
     /// The Resource pool to take from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pool: Option<Id>,
@@ -524,6 +623,9 @@ impl Default for Seize {
         Self {
             max_waiting: None,
             order: QueueOrder::default(),
+            order_by: None,
+            patience: None,
+            gives_up_to: None,
             pool: None,
             per_order: 1,
             route: Route::default(),

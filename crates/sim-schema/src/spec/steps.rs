@@ -1,8 +1,9 @@
 //! Blocks that take no time by themselves, and Assemble.
 
 use super::{
-    BlockSpec, ChoiceOption, Condition, Group, Hook, INCOMING, LiveValue, ORDER, OUTGOING,
-    PLAIN_TIME, ROUTE, SettingKind, SettingSpec, TIME, TIMES, defaults, footprint, option, setting,
+    BlockSpec, ChoiceOption, GIVES_UP_TO, Group, Hook, INCOMING, LiveValue, ORDER, ORDER_BY,
+    OUTGOING, PATIENCE, PLAIN_TIME, ROUTE, SettingKind, SettingSpec, TIME, TIMES, defaults,
+    footprint, option, setting, when_one_of,
 };
 use crate::model::{
     Assemble, Batch, Combine, DropOff, Enter, Exit, Gate, Hold, Match, PickUp, Release, Seize,
@@ -20,6 +21,8 @@ const WAITING: SettingSpec = setting(
 
 const RULES: &[ChoiceOption] = &[
     option("rush", "Rush or not"),
+    option("type", "Type of order"),
+    option("attribute", "Attribute"),
     option("chance", "Chance"),
     option("shortestQueue", "Shortest queue"),
     option("takeTurns", "Take turns"),
@@ -46,20 +49,52 @@ pub(super) fn select() -> BlockSpec {
                 SettingKind::Choice { options: RULES },
                 "How each order picks its exit. The numbers on the links show which exit is which.",
             ),
-            SettingSpec {
-                when: Some(Condition {
-                    key: "rule",
-                    filled: true,
-                    value: Some("chance"),
-                }),
-                ..setting(
+            when_one_of(
+                setting(
                     "Decision",
                     "share",
                     "Exit 1 share",
                     SettingKind::Percent,
                     "How many orders take exit 1. The rest share the other exits.",
-                )
-            },
+                ),
+                "rule",
+                &["chance"],
+            ),
+            when_one_of(
+                setting(
+                    "Decision",
+                    "entityType",
+                    "Exit 1 type",
+                    SettingKind::EntityType { empty: None },
+                    "Orders of this type take exit 1, all others exit 2.",
+                ),
+                "rule",
+                &["type"],
+            ),
+            when_one_of(
+                setting(
+                    "Decision",
+                    "attribute",
+                    "Value of",
+                    SettingKind::Attribute,
+                    "The attribute that decides which exit an order takes.",
+                ),
+                "rule",
+                &["attribute"],
+            ),
+            when_one_of(
+                setting(
+                    "Decision",
+                    "atLeast",
+                    "Exit 1 from",
+                    SettingKind::AttributeValue {
+                        attribute: "attribute",
+                    },
+                    "Orders with this value or more take exit 1, all others exit 2.",
+                ),
+                "rule",
+                &["attribute"],
+            ),
         ],
         defaults: defaults(&Settings::Select(Select::default())),
         live: &[LiveValue::Waiting, LiveValue::Passed],
@@ -417,6 +452,9 @@ pub(super) fn seize() -> BlockSpec {
         settings: vec![
             WAITING,
             ORDER,
+            ORDER_BY,
+            PATIENCE,
+            GIVES_UP_TO,
             setting(
                 "Seize",
                 "pool",

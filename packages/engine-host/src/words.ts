@@ -22,6 +22,7 @@ const lines: Record<LogKind, (it: string, time: string, n: number) => string> =
     timed: (it, time) => `${it} took ${time}`,
     opens: () => "Opens",
     closes: () => "Closes",
+    givesUp: (it, time) => `${it} gives up after ${time} of waiting`,
   };
 
 export function describe({ kind, number, load, seconds }: LogLine): string {

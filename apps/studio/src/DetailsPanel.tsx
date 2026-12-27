@@ -1,6 +1,7 @@
 import {
   DEFAULT_HEIGHT,
   type Doc,
+  dimensionOf,
   examples,
   isShown,
   linkLength,
@@ -24,6 +25,7 @@ import { groupColors, standardWidth } from "@jamlong/renderer";
 import type {
   Connection,
   Dimension,
+  EntityType,
   Quantity,
   SettingSpec,
   Settings,
@@ -31,11 +33,17 @@ import type {
 } from "@jamlong/schema-types";
 import { type ReactNode, useId, useState } from "react";
 import {
+  addAttribute,
   addTurn,
+  addType,
   changeLayout,
   changeLinkLayout,
+  changeMeasure,
   duplicate,
+  fromAttribute,
+  oneOf,
   remove,
+  removeFromAll,
   removeTurn,
   renumber,
   setTyped,
@@ -114,6 +122,7 @@ export function DetailsPanel() {
           <p className="mute">{t.nothing}</p>
         </div>
       )}
+      {!selected && <OrderDetails doc={doc} />}
       {selected && <LiveFacts id={selected} />}
       {selected && block && (
         <ObjectDetails key={selected} id={selected} doc={doc} />
@@ -150,6 +159,7 @@ function LiveFacts({ id }: { id: string }) {
     else {
       list.push([f.waitIn, showDuration(waitingTime)]);
       list.push([f.passed, `${live.passed}`]);
+      if (live.gaveUp > 0) list.push([f.gaveUp, `${live.gaveUp}`]);
     }
   } else if (id in frame.links) list.push([f.now, `${frame.links[id]}`]);
   if (list.length === 0) return null;
@@ -451,8 +461,11 @@ function BlockSetting({
         <ValueSetting
           {...{ ...common, change, doc }}
           dimension={type.dimension}
-          value={value as ValueSource}
-          usual={usual as ValueSource}
+          empty={type.empty ?? undefined}
+          // Before it is made, an order has no attributes yet.
+          asksOrder={settings.kind !== "source"}
+          value={value as ValueSource | null}
+          usual={usual as ValueSource | null}
         />
       );
     case "quantity":
@@ -510,6 +523,55 @@ function BlockSetting({
           )}
         />
       );
+    case "attributeValue": {
+      const by = settingOf(settings, type.attribute) as string | null;
+      const measures = doc.model.attributes?.[by ?? ""]?.measures;
+      return measures ? (
+        <QuantityField
+          {...{ ...common, change }}
+          dimension={measures}
+          value={value as Quantity}
+        />
+      ) : null;
+    }
+    case "attribute": {
+      const all = Object.entries(doc.model.attributes ?? {});
+      return (
+        <ChoiceField
+          {...common}
+          value={(value as string | null) ?? ""}
+          options={[
+            ["", all.length > 0 ? t.choose : t.noAttribute],
+            ...all.map(([key, it]): [string, string] => [key, it.name]),
+          ]}
+          change={(next) => {
+            change(next || null);
+            const measures = doc.model.attributes?.[next]?.measures;
+            for (const other of specOf(settings.kind).settings) {
+              if (other.type.type !== "attributeValue" || !measures) continue;
+              const old = settingOf(settings, other.key) as Quantity;
+              if (dimensionOf(old.unit) !== measures) {
+                changeSetting(id, other.key, oneOf(measures));
+              }
+            }
+          }}
+        />
+      );
+    }
+    case "entityType":
+      return (
+        <ChoiceField
+          {...common}
+          value={(value as string | null) ?? ""}
+          options={[
+            ["", type.empty ?? t.choose],
+            ...Object.entries(doc.model.entityTypes ?? {}).map(
+              ([key, it]): [string, string] => [key, it.name],
+            ),
+          ]}
+          change={(next) => change(next || null)}
+        />
+      );
     case "reference": {
       const fits = Object.entries(doc.model.blocks).filter(([, b]) =>
         type.kinds.includes(b.settings.kind),
@@ -551,6 +613,8 @@ function typical(value: ValueSource, doc: Doc): Quantity {
       return (
         doc.model.parameters?.[value.id]?.value ?? { value: 1, unit: "min" }
       );
+    case "attribute":
+      return value.each ?? oneOf("time");
   }
 }
 
@@ -571,6 +635,10 @@ function toSpread(value: ValueSource, from: Spread, doc: Doc): ValueSource {
       return { from, min: times(0.5), mode: middle, max: times(1.5) };
     case "parameter":
       return { from, id: Object.keys(doc.model.parameters ?? {})[0] ?? "" };
+    case "attribute": {
+      const [id = "", it] = Object.entries(doc.model.attributes ?? {})[0] ?? [];
+      return fromAttribute(id, it?.measures, middle);
+    }
   }
 }
 
@@ -580,36 +648,75 @@ function ValueSetting(props: {
   help: string;
   field: string;
   dimension: Dimension;
-  value: ValueSource;
-  usual: ValueSource;
+  /** What it means without a value, if it can be empty. */
+  empty?: string | undefined;
+  /** Whether it can follow from an attribute of the order. */
+  asksOrder: boolean;
+  /** Whether its name still shows when it has several fields. */
+  titled?: boolean;
+  value: ValueSource | null;
+  usual: ValueSource | null;
   doc: Doc;
-  change: (value: ValueSource) => void;
+  change: (value: ValueSource | null) => void;
 }) {
-  const { label, help, field, dimension, value, usual, doc, change } = props;
-  const fields: [string, string][] =
-    value.from === "constant"
+  const { label, help, field, dimension, empty, usual, doc, change } = props;
+  const value = props.value ?? {
+    from: "constant",
+    value: { value: 0, unit: standardUnits[dimension] },
+  };
+  // A field that can be cleared, for a value that need not be there.
+  const clears = empty !== undefined && value.from === "constant";
+  const isTime = dimension === "time";
+  const [low, high] = isTime ? [t.shortest, t.longest] : [t.lowest, t.highest];
+  const fields: [string, string][] = clears
+    ? []
+    : value.from === "constant"
       ? [["value", label]]
       : value.from === "exponential"
         ? [["mean", label]]
         : value.from === "uniform"
           ? [
-              ["min", t.shortest],
-              ["max", t.longest],
+              ["min", low],
+              ["max", high],
             ]
           : value.from === "triangular"
             ? [
-                ["min", t.shortest],
+                ["min", low],
                 ["mode", t.usual],
-                ["max", t.longest],
+                ["max", high],
               ]
             : [];
   const parameters = Object.entries(doc.model.parameters ?? {});
+  const { attributes = {} } = doc.model;
+  const possible: Record<string, boolean> = {
+    parameter: parameters.length > 0,
+    attribute: props.asksOrder && Object.keys(attributes).length > 0,
+  };
   const spreads = Object.entries(t.variations).filter(
-    ([from]) => from !== "parameter" || parameters.length > 0,
+    ([from]) => possible[from] ?? true,
   );
-  const same = value.from === usual.from;
+  const same = value.from === usual?.from;
   return (
     <>
+      {clears && (
+        <TextField
+          {...{ label, help, field }}
+          value={props.value ? showQuantity(value.value) : ""}
+          blank={empty}
+          standard={props.value ? empty : undefined}
+          change={(typed) => {
+            const next = parseQuantity(typed, dimension);
+            if (typed.trim() && !next) {
+              return t.wrongQuantity(examples[dimension]);
+            }
+            change(next && { from: "constant", value: next });
+            return null;
+          }}
+        />
+      )}
+      {props.titled && fields.length > 1 && (
+        <strong className="value-title">{label}</strong>
+      )}
       {fields.map(([key, name], i) => {
         const now = (value as unknown as Record<string, Quantity>)[key] ?? {
           value: 0,
@@ -645,15 +752,42 @@ function ValueSetting(props: {
           change={(id) => change({ from: "parameter", id })}
         />
       )}
-      <ChoiceField
-        label={t.variation}
-        field={`${field}-variation`}
-        help={text.tips.variation}
-        value={value.from}
-        options={spreads}
-        standard={same ? undefined : t.variations[usual.from]}
-        change={(from) => change(toSpread(value, from as Spread, doc))}
-      />
+      {value.from === "attribute" && (
+        <ChoiceField
+          {...{ label, help, field }}
+          value={value.id}
+          options={Object.entries(attributes).map(([id, it]) => [id, it.name])}
+          change={(id) =>
+            change(
+              fromAttribute(
+                id,
+                attributes[id]?.measures,
+                value.each ?? undefined,
+              ),
+            )
+          }
+        />
+      )}
+      {value.from === "attribute" && value.each && (
+        <QuantityField
+          label={t.each}
+          help={text.tips.each}
+          {...{ dimension }}
+          value={value.each}
+          change={(each) => change({ ...value, each })}
+        />
+      )}
+      {props.value && (
+        <ChoiceField
+          label={t.variation}
+          field={`${field}-variation`}
+          help={text.tips.variation}
+          value={value.from}
+          options={spreads}
+          standard={same || !usual ? undefined : t.variations[usual.from]}
+          change={(from) => change(toSpread(value, from as Spread, doc))}
+        />
+      )}
     </>
   );
 }
@@ -694,7 +828,8 @@ const swatches: [string, string][] = [
 
 function ColorField(props: {
   value: string | null;
-  standard: string;
+  /** Absent if a colour has to be chosen. */
+  standard?: string;
   change: (color: string | null) => void;
 }) {
   const swatch = (name: string, color: string | null) => (
@@ -713,13 +848,13 @@ function ColorField(props: {
       <span className="label">{t.colour}</span>
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser. */}
       <div className="grow swatches" role="group" aria-label={t.colour}>
-        {swatch(t.standard, null)}
+        {props.standard && swatch(t.standard, null)}
         {swatches.map(([name, color]) => swatch(name, color))}
         <input
           type="color"
           aria-label={t.ownColour}
           title={t.ownColour}
-          value={props.value ?? props.standard}
+          value={props.value ?? props.standard ?? "#000000"}
           onChange={(event) => props.change(event.target.value)}
           onBlur={endStep}
         />
@@ -727,6 +862,141 @@ function ColorField(props: {
     </div>
   );
 }
+
+/** Kinds of orders, and what is known about each of them. */
+function OrderDetails({ doc }: { doc: Doc }) {
+  const { entityTypes = {}, attributes = {} } = doc.model;
+  const change = (id: string, key: string, recipe: (it: EntityType) => void) =>
+    edit(({ model }) => {
+      const it = model.entityTypes?.[id];
+      if (it) recipe(it);
+    }, `${id}.${key}`);
+  return (
+    <>
+      <Section name={t.types} color="var(--in)">
+        {Object.keys(entityTypes).length === 0 && (
+          <p className="mute">{t.noTypes}</p>
+        )}
+        {Object.entries(entityTypes).map(([id, type]) => (
+          // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser.
+          <div
+            key={id}
+            className="rows part"
+            role="group"
+            aria-label={type.name}
+          >
+            <TextField
+              label={t.name}
+              field={`${id}-name`}
+              value={type.name}
+              change={(value) => {
+                const name = value.trim();
+                if (name) {
+                  change(id, "name", (it) => {
+                    it.name = name;
+                  });
+                }
+                return null;
+              }}
+            />
+            <ColorField
+              value={type.color}
+              change={(color) =>
+                change(id, "color", (it) => {
+                  if (color) it.color = color;
+                })
+              }
+            />
+            {Object.entries(attributes).map(([key, attribute]) => (
+              <ValueSetting
+                key={key}
+                label={attribute.name}
+                help={text.tips.typeValue}
+                field={`${id}-${key}`}
+                dimension={attribute.measures}
+                asksOrder={false}
+                titled
+                value={type.values?.[key] ?? nothing(attribute.measures)}
+                usual={nothing(attribute.measures)}
+                doc={doc}
+                change={(value) =>
+                  change(id, key, (it) => {
+                    it.values ??= {};
+                    if (value) it.values[key] = value;
+                  })
+                }
+              />
+            ))}
+            <button
+              type="button"
+              className="button"
+              onClick={() => removeFromAll(id)}
+            >
+              {t.removeType(type.name)}
+            </button>
+          </div>
+        ))}
+        <button type="button" className="button soft" onClick={addType}>
+          {t.addType}
+        </button>
+      </Section>
+      <Section name={t.attributes} color="var(--in)">
+        {Object.keys(attributes).length === 0 && (
+          <p className="mute">{t.noAttributes}</p>
+        )}
+        {Object.entries(attributes).map(([id, attribute]) => (
+          // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser.
+          <div
+            key={id}
+            className="rows part"
+            role="group"
+            aria-label={attribute.name}
+          >
+            <TextField
+              label={t.name}
+              field={`${id}-name`}
+              value={attribute.name}
+              change={(value) => {
+                const name = value.trim();
+                if (name) {
+                  edit(({ model }) => {
+                    const it = model.attributes?.[id];
+                    if (it) it.name = name;
+                  }, `${id}.name`);
+                }
+                return null;
+              }}
+            />
+            <ChoiceField
+              label={t.measures}
+              help={text.tips.measures}
+              field={`${id}-measures`}
+              value={attribute.measures}
+              options={Object.entries(t.measure)}
+              change={(to) => changeMeasure(id, to as Dimension)}
+            />
+            <button
+              type="button"
+              className="button"
+              onClick={() => removeFromAll(id)}
+            >
+              {t.removeType(attribute.name)}
+            </button>
+          </div>
+        ))}
+        <button type="button" className="button soft" onClick={addAttribute}>
+          {t.addAttribute}
+        </button>
+      </Section>
+    </>
+  );
+}
+
+/** What a type has while nobody said anything else. */
+const nothing = (dimension: Dimension): ValueSource => ({
+  from: "constant",
+  value: { value: 0, unit: standardUnits[dimension] },
+});
 
 function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
   const block = doc.model.blocks[id];
@@ -1013,7 +1283,7 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
       </Section>
       <Section name={t.travel} color="var(--work)">
         <ChoiceField
-          label={t.measure}
+          label={t.distanceFrom}
           field="distance"
           help={text.tips.measure}
           value={typed ? "typed" : "drawn"}

@@ -232,7 +232,11 @@ test("keys, right-click menu, quick add and search", async ({ page }) => {
   await expect(plate(page, "Resource pool")).toBeVisible();
 
   await page.locator("#find-object").fill("wait");
-  await expect(page.locator(".objects .tile")).toHaveText(["Queue"]);
+  await expect(page.locator(".objects .tile")).toHaveText([
+    "Queue",
+    "Hold",
+    "Match",
+  ]);
   await menu(page, "view", "Outline");
   await page
     .getByRole("complementary", { name: "Outline" })

@@ -37,7 +37,7 @@ interface Goal {
 let run: StudioRun | null = null;
 let source = { model: "", layout: "", run: "" };
 let names: Record<string, string> = {};
-let ids = { blocks: [""], links: [""], pools: [""] };
+let ids = { blocks: [""], links: [""], pools: [""], types: [""] };
 let status: RunStatus = "ready";
 let speed = 1;
 let problems: Diagnostic[] = [];
@@ -253,6 +253,7 @@ function send() {
         blockedShare: share(),
         waitingTime: share(),
         timed: share(),
+        gaveUp: next(),
       };
     }
     for (const id of ids.links) frame.links[id] = next();
@@ -265,8 +266,8 @@ function send() {
     }
     const values = run.history(samples);
     if (values.length > 0) {
-      frame.samples = { from: samples, ...ids, values };
       const { blocks, links, pools } = ids;
+      frame.samples = { from: samples, blocks, links, pools, values };
       const size = blocks.length * 3 + links.length + pools.length;
       samples += values.length / size;
     }
@@ -282,6 +283,7 @@ function sendMotion() {
   const motion = {
     rate: status === "running" ? speed : 0,
     elements: [...ids.blocks, ...ids.links],
+    types: ids.types,
     run: runs,
     inUse: Object.fromEntries(
       Array.from(run.inUse(), (used, i) => [ids.pools[i] ?? "", used]),

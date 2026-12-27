@@ -45,7 +45,9 @@ Every feature the project owner has asked for in the studio, from the design ses
 | Done | Feature | Part | Milestone |
 | :-: | :-- | :-- | :-: |
 | [x] | Compact, with help in tooltips instead of text in the panel | `SettingRow`, `FieldTip` | 1.4 |
-| [ ] | Many settings per object | `SettingsSection` | 1.4, 2.1 |
+| [x] | Many settings per object | `SettingsSection` | 1.4, 2.1 |
+| [x] | Types of orders with a colour and attributes, which decide times, order and exits | `OrderTypes`, `OrderAttributes` | 2.1 |
+| [x] | Orders that wait too long give up, and leave or go elsewhere | `SettingsSection` | 2.1 |
 | [x] | Property section: name, notes, width, length, height | `SettingsSection` | 1.4 |
 | [x] | Visualization section: colour and notes | `VisualizationSection` | 1.4 |
 | [x] | Visualization section: how many waiting orders to draw in each queue | `VisualizationSection` | 1.5 |

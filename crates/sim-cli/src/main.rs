@@ -186,6 +186,14 @@ fn table(summary: &Summary) -> String {
         let before = if i == 0 { "\n" } else { "" };
         let _ = writeln!(text, "{before}Measured at {id} (s): {}", value(time));
     }
+    let gave_up = summary
+        .blocks
+        .iter()
+        .filter_map(|b| Some((&b.id, b.gave_up?)));
+    for (i, (id, count)) in gave_up.enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let _ = writeln!(text, "{before}Gave up at {id}: {}", value(count));
+    }
     let _ = write!(
         text,
         "\nLeft the model: {}\nTime in the model (s): {}\n",
@@ -194,6 +202,20 @@ fn table(summary: &Summary) -> String {
     );
     if let Some(used) = summary.used {
         let _ = writeln!(text, "Became part of another: {}", value(used));
+    }
+    if let Some(lost) = summary.lost {
+        let _ = writeln!(text, "Left because they gave up: {}", value(lost));
+    }
+    for (i, of) in summary.types.iter().enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let _ = writeln!(
+            text,
+            "{before}Type {}: {} of {} left the model, after {} s",
+            of.id,
+            value(of.left),
+            value(of.created),
+            value(of.time_in_system)
+        );
     }
     text
 }

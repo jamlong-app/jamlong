@@ -30,6 +30,24 @@
     "blockSpecs"
   ],
   "$defs": {
+    "Attribute": {
+      "description": "A value that each entity has.",
+      "type": "object",
+      "properties": {
+        "measures": {
+          "description": "What it measures: a number or a time.",
+          "$ref": "#/$defs/Dimension"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "measures"
+      ]
+    },
     "Block": {
       "description": "Something that entities pass through, or that serves those which do.",
       "type": "object",
@@ -261,17 +279,18 @@
         "key": {
           "type": "string"
         },
-        "value": {
-          "description": "Then the other setting must have this value.",
-          "type": [
-            "string",
-            "null"
-          ]
+        "values": {
+          "description": "If there are any, the other setting must have one of these.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
         "key",
-        "filled"
+        "filled",
+        "values"
       ]
     },
     "Connection": {
@@ -396,11 +415,20 @@
       ]
     },
     "Dimension": {
-      "type": "string",
-      "enum": [
-        "time",
-        "length",
-        "speed"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "time",
+            "length",
+            "speed"
+          ]
+        },
+        {
+          "description": "Without a unit.",
+          "type": "string",
+          "const": "number"
+        }
       ]
     },
     "Distance": {
@@ -436,6 +464,32 @@
             "length"
           ]
         }
+      ]
+    },
+    "EntityType": {
+      "description": "Entities of one type look the same, and get their attributes in the same way.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "description": "`#rrggbb`.",
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "values": {
+          "description": "By the ID of the attribute. One that is not here is 0.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ValueSource"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "color"
       ]
     },
     "Footprint": {
@@ -564,6 +618,13 @@
       "description": "The contents of `model.json`.\n\nElements are stored by ID in sorted order, so a small change is a small diff.",
       "type": "object",
       "properties": {
+        "attributes": {
+          "description": "What is known about every entity, such as its number of lines.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Attribute"
+          }
+        },
         "blocks": {
           "type": "object",
           "additionalProperties": {
@@ -577,6 +638,12 @@
             "$ref": "#/$defs/Connection"
           },
           "default": {}
+        },
+        "entityTypes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/EntityType"
+          }
         },
         "name": {
           "description": "Name shown to the user.",
@@ -664,11 +731,21 @@
     },
     "QueueOrder": {
       "description": "Which waiting entity goes next.",
-      "type": "string",
-      "enum": [
-        "firstCome",
-        "newestFirst",
-        "rushFirst"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "firstCome",
+            "newestFirst",
+            "rushFirst",
+            "lowestFirst"
+          ]
+        },
+        {
+          "description": "The most of the attribute in `orderBy`.",
+          "type": "string",
+          "const": "highestFirst"
+        }
       ]
     },
     "Route": {
@@ -719,6 +796,16 @@
           "description": "`share` percent take exit 1. The others are divided over the rest.",
           "type": "string",
           "const": "chance"
+        },
+        {
+          "description": "Entities of `entityType` take exit 1, all others exit 2.",
+          "type": "string",
+          "const": "type"
+        },
+        {
+          "description": "Those with at least `atLeast` of `attribute` take exit 1, all others\nexit 2.",
+          "type": "string",
+          "const": "attribute"
         }
       ]
     },
@@ -730,6 +817,13 @@
           "properties": {
             "dimension": {
               "$ref": "#/$defs/Dimension"
+            },
+            "empty": {
+              "description": "What it means when it is empty. Absent if it has to be filled in.",
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "type": {
               "type": "string",
@@ -853,6 +947,54 @@
             "type",
             "kinds"
           ]
+        },
+        {
+          "description": "A type of entities.",
+          "type": "object",
+          "properties": {
+            "empty": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "entityType"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "attribute"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "A `Quantity` of what the attribute in another setting measures.",
+          "type": "object",
+          "properties": {
+            "attribute": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "attributeValue"
+            }
+          },
+          "required": [
+            "type",
+            "attribute"
+          ]
         }
       ]
     },
@@ -908,6 +1050,13 @@
               "default": 1,
               "minimum": 0
             },
+            "entityType": {
+              "description": "The type of the entities. Absent means none.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "every": {
               "description": "Time between arrivals.",
               "$ref": "#/$defs/ValueSource",
@@ -959,6 +1108,13 @@
         {
           "type": "object",
           "properties": {
+            "givesUpTo": {
+              "description": "The Enter where they go then. Absent means that they leave the model.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "kind": {
               "type": "string",
               "const": "queue"
@@ -975,6 +1131,24 @@
             "order": {
               "$ref": "#/$defs/QueueOrder",
               "default": "firstCome"
+            },
+            "orderBy": {
+              "description": "The attribute that decides, for `highestFirst` and `lowestFirst`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "patience": {
+              "description": "Entities that have waited this long give up. Absent means never.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ValueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "route": {
               "$ref": "#/$defs/Route",
@@ -998,6 +1172,13 @@
               "format": "uint32",
               "minimum": 0
             },
+            "givesUpTo": {
+              "description": "The Enter where they go then. Absent means that they leave the model.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "kind": {
               "type": "string",
               "const": "delay"
@@ -1014,6 +1195,24 @@
             "order": {
               "$ref": "#/$defs/QueueOrder",
               "default": "firstCome"
+            },
+            "orderBy": {
+              "description": "The attribute that decides, for `highestFirst` and `lowestFirst`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "patience": {
+              "description": "Entities that have waited this long give up. Absent means never.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ValueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "route": {
               "$ref": "#/$defs/Route",
@@ -1039,6 +1238,13 @@
         {
           "type": "object",
           "properties": {
+            "givesUpTo": {
+              "description": "The Enter where they go then. Absent means that they leave the model.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "kind": {
               "type": "string",
               "const": "service"
@@ -1064,6 +1270,24 @@
             "order": {
               "$ref": "#/$defs/QueueOrder",
               "default": "firstCome"
+            },
+            "orderBy": {
+              "description": "The attribute that decides, for `highestFirst` and `lowestFirst`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "patience": {
+              "description": "Entities that have waited this long give up. Absent means never.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ValueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "perOrder": {
               "description": "Workers from the pool needed for each entity.",
@@ -1152,6 +1376,25 @@
           "description": "Sends each entity to one of its exits.",
           "type": "object",
           "properties": {
+            "atLeast": {
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "",
+                "value": 1
+              }
+            },
+            "attribute": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "entityType": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "kind": {
               "type": "string",
               "const": "select"
@@ -1504,6 +1747,13 @@
           "description": "Entities take workers from a pool, and keep them until a Release.",
           "type": "object",
           "properties": {
+            "givesUpTo": {
+              "description": "The Enter where they go then. Absent means that they leave the model.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "kind": {
               "type": "string",
               "const": "seize"
@@ -1520,6 +1770,24 @@
             "order": {
               "$ref": "#/$defs/QueueOrder",
               "default": "firstCome"
+            },
+            "orderBy": {
+              "description": "The attribute that decides, for `highestFirst` and `lowestFirst`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "patience": {
+              "description": "Entities that have waited this long give up. Absent means never.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ValueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "perOrder": {
               "description": "Workers for each entity.",
@@ -1702,7 +1970,8 @@
         "km",
         "ft",
         "m/s",
-        "km/h"
+        "km/h",
+        ""
       ]
     },
     "ValueSource": {
@@ -1799,6 +2068,34 @@
             "from": {
               "type": "string",
               "const": "parameter"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "id"
+          ]
+        },
+        {
+          "description": "What the entity has. A number is multiplied by the value of `each`.",
+          "type": "object",
+          "properties": {
+            "each": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Quantity"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "from": {
+              "type": "string",
+              "const": "attribute"
             },
             "id": {
               "type": "string"

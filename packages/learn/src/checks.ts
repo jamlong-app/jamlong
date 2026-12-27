@@ -15,7 +15,7 @@ export interface Situation {
 const sizes: Record<Unit, number> = {
   ...{ ms: 0.001, s: 1, min: 60, h: 3600, d: 86400 },
   ...{ cm: 0.01, m: 1, km: 1000, ft: 0.3048 },
-  ...{ "m/s": 1, "km/h": 1 / 3.6 },
+  ...{ "m/s": 1, "km/h": 1 / 3.6, "": 1 },
 };
 const inBase = ({ value, unit }: Quantity) => value * sizes[unit];
 

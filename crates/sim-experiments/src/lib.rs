@@ -7,7 +7,7 @@ pub use watched::{SAMPLES, Watched};
 
 use serde::Serialize;
 use sim_compiler::compile_text;
-use sim_core::engine::{BlockReport, PoolReport, Report, RunKey, Simulation};
+use sim_core::engine::{BlockReport, PoolReport, Report, RunKey, Simulation, TypeReport};
 use sim_core::program::Program;
 use sim_schema::diagnostics::{Diagnostic, Severity};
 use sim_stats::{Observations, confidence_interval};
@@ -24,6 +24,9 @@ pub struct Summary {
     /// Those that became a part of another one. Absent if none did.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub used: Option<Kpi>,
+    /// Those that waited too long and left without a Sink. Absent if none did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lost: Option<Kpi>,
     /// In seconds.
     pub time_in_system: Kpi,
     /// The longest line at any one block.
@@ -32,6 +35,20 @@ pub struct Summary {
     pub utilisation: Option<Kpi>,
     pub blocks: Vec<BlockSummary>,
     pub pools: Vec<PoolSummary>,
+    /// Absent without any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub types: Vec<TypeSummary>,
+}
+
+/// Results of the entities of one type.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TypeSummary {
+    pub id: String,
+    pub created: Kpi,
+    pub left: Kpi,
+    /// In seconds.
+    pub time_in_system: Kpi,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -44,6 +61,9 @@ pub struct BlockSummary {
     pub most_waiting: Kpi,
     /// In seconds.
     pub waiting_time: Kpi,
+    /// Those that waited too long. Absent if none did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gave_up: Option<Kpi>,
     /// Seconds since the Start timer. Only for a Stop timer that measured.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub timed: Option<Kpi>,
@@ -121,15 +141,16 @@ pub fn replicate(program: &Program, seed: u64, replication: u64) -> Result<Repor
 #[must_use]
 pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
     let all = |value: &dyn Fn(&Report) -> Option<f64>| Kpi::new(reports.iter().map(value));
-    let (blocks, pools) = reports
-        .first()
-        .map_or((&[][..], &[][..]), |r| (&r.blocks, &r.pools));
+    let (blocks, pools, types) = reports.first().map_or((&[][..], &[][..], &[][..]), |r| {
+        (&r.blocks, &r.pools, &r.types)
+    });
     Summary {
         seed,
         replications: reports.len() as u64,
         created: all(&|r| Some(r.created as f64)),
         left: all(&|r| Some(r.left as f64)),
         used: (reports.iter().any(|r| r.used > 0)).then(|| all(&|r| Some(r.used as f64))),
+        lost: (reports.iter().any(|r| r.lost > 0)).then(|| all(&|r| Some(r.lost as f64))),
         time_in_system: all(&|r| r.time_in_system.mean()),
         most_waiting: all(&|r| {
             r.blocks
@@ -151,6 +172,9 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                     average_waiting: of(&|b| Some(b.waiting.0)),
                     most_waiting: of(&|b| Some(b.waiting.1.into())),
                     waiting_time: of(&|b| b.waiting_time.mean()),
+                    gave_up: (reports.iter())
+                        .any(|r| r.blocks[i].gave_up > 0)
+                        .then(|| of(&|b| Some(b.gave_up as f64))),
                     timed: (reports.iter())
                         .any(|r| r.blocks[i].timed.mean().is_some())
                         .then(|| of(&|b| b.timed.mean())),
@@ -168,6 +192,19 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                     id: pool.id.clone(),
                     in_use: of(&|p| p.in_use),
                     utilisation: of(&|p| p.utilisation),
+                }
+            })
+            .collect(),
+        types: (types.iter().enumerate())
+            .map(|(i, entity_type)| {
+                let of = |value: &dyn Fn(&TypeReport) -> Option<f64>| {
+                    all(&|r: &Report| value(&r.types[i]))
+                };
+                TypeSummary {
+                    id: entity_type.id.clone(),
+                    created: of(&|t| Some(t.created as f64)),
+                    left: of(&|t| Some(t.left as f64)),
+                    time_in_system: of(&|t| t.time_in_system.mean()),
                 }
             })
             .collect(),

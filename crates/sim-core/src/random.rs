@@ -74,6 +74,7 @@ impl Stream {
             Sampler::Exponential { mean } => self.exponential(mean),
             Sampler::Uniform { min, max } => self.uniform_between(min, max),
             Sampler::Triangular { min, mode, max } => self.triangular(min, mode, max),
+            Sampler::Attribute { .. } => unreachable!("its entity knows the value"),
         }
     }
 }

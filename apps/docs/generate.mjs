@@ -36,14 +36,22 @@ const variations = {
 function shown(value) {
   if (value === undefined || value === null) return "None";
   if (typeof value !== "object") return `${value}`;
-  if ("unit" in value) return `${value.value} ${value.unit}`;
+  if ("unit" in value) return `${value.value} ${value.unit}`.trim();
   const { from, ...parts } = value;
   return `${Object.values(parts).map(shown).join(", ")}, ${variations[from]}`;
 }
 function expects({ type, ...rest }) {
   switch (type) {
     case "value":
-      return `A ${rest.dimension}, which may vary`;
+      return rest.empty
+        ? `A ${rest.dimension}, which may vary, or empty`
+        : `A ${rest.dimension}, which may vary`;
+    case "entityType":
+      return rest.empty ? "A type of orders, or empty" : "A type of orders";
+    case "attribute":
+      return "An attribute of the orders";
+    case "attributeValue":
+      return "A number or a time, like the attribute";
     case "quantity":
       return `A ${rest.dimension}`;
     case "count":

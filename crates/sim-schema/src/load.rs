@@ -7,7 +7,13 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 /// Elements stored by ID, which are checked one by one.
-const COLLECTIONS: [&str; 3] = ["parameters", "blocks", "connections"];
+const COLLECTIONS: [&str; 5] = [
+    "parameters",
+    "attributes",
+    "entityTypes",
+    "blocks",
+    "connections",
+];
 
 /// `migrations()[n]` turns version `n` into `n + 1`.
 const MIGRATIONS: [fn(&mut Map<String, Value>); SCHEMA_VERSION as usize] = [

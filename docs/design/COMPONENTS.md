@@ -278,9 +278,29 @@ Shows and changes everything about the selected object or link. Code: `apps/stud
 
 - **On screen:** Details, or the name of the selection.
 - **Contains:** Header (name, type, duplicate, delete, collapse), LiveFacts, SettingsSections, LogicSection.
-- **States:** Object, link, nothing selected, collapsed strip.
+- **States:** Object, link, nothing selected (the model: its name, OrderTypes and OrderAttributes), collapsed strip.
 - **Behaviour:** An edit takes effect at once and is one undo step. During a run, the same day is replayed with the new setting.
 - **Data:** BlockSpec, settings of the selection, live values.
+
+### OrderTypes
+
+The kinds of orders in the model. Code: `apps/studio`.
+
+- **On screen:** Types of orders, in Details while nothing is selected.
+- **Contains:** For each type a name, a colour, a field for each attribute and a button that removes it; below them, Add a type.
+- **States:** Empty (a sentence says what a type is for), with types.
+- **Behaviour:** A value can vary like any other. Removing a type also takes it away from the objects that use it, in one undo step.
+- **Data:** Name, colour, a value for each attribute.
+
+### OrderAttributes
+
+What is known about each order. Code: `apps/studio`.
+
+- **On screen:** Attributes, below OrderTypes.
+- **Contains:** For each attribute a name, whether it is a number or a time, and a button that removes it; below them, Add an attribute.
+- **States:** Empty (a sentence says what an attribute is), with attributes.
+- **Behaviour:** Changing between number and time starts its values anew. Settings that follow from it change with it.
+- **Data:** Name, number or time.
 
 ### LiveFacts
 
@@ -299,7 +319,7 @@ One group of settings that can be folded away. Code: `apps/studio`.
 - **On screen:** Property, Incoming, Work, Outgoing, Nodes…
 - **Contains:** Header with colour, name, summary and arrow; SettingRows.
 - **States:** Open, closed (the summary shows the main values).
-- **Behaviour:** Property comes first, then what the object does, then Nodes, Visualization and Advanced logic. Open or closed is remembered.
+- **Behaviour:** A link whose object tells its links apart has an Exit or Entrance section with its number. Property comes first, then what the object does, then Nodes, Visualization and Advanced logic. Open or closed is remembered.
 - **Data:** One group of a BlockSpec.
 
 ### SettingRow

@@ -81,8 +81,8 @@ pub struct SettingSpec {
 pub struct Condition {
     pub key: &'static str,
     pub filled: bool,
-    /// Then the other setting must have this value.
-    pub value: Option<&'static str>,
+    /// If there are any, the other setting must have one of these.
+    pub values: &'static [&'static str],
 }
 
 #[derive(Clone, Copy, Debug, Serialize, JsonSchema)]
@@ -91,6 +91,8 @@ pub enum SettingKind {
     /// A `ValueSource`.
     Value {
         dimension: Dimension,
+        /// What it means when it is empty. Absent if it has to be filled in.
+        empty: Option<&'static str>,
     },
     /// A plain `Quantity`.
     Quantity {
@@ -113,6 +115,15 @@ pub enum SettingKind {
         kinds: &'static [&'static str],
         /// What it means when it is empty. Absent if it has to be filled in.
         empty: Option<&'static str>,
+    },
+    /// A type of entities.
+    EntityType {
+        empty: Option<&'static str>,
+    },
+    Attribute,
+    /// A `Quantity` of what the attribute in another setting measures.
+    AttributeValue {
+        attribute: &'static str,
     },
 }
 
@@ -151,6 +162,7 @@ const INCOMING: &str = "Incoming";
 const OUTGOING: &str = "Outgoing";
 const TIME: SettingKind = SettingKind::Value {
     dimension: Dimension::Time,
+    empty: None,
 };
 const PLAIN_TIME: SettingKind = SettingKind::Quantity {
     dimension: Dimension::Time,
@@ -160,6 +172,8 @@ const ORDERS: &[ChoiceOption] = &[
     option("firstCome", "First come"),
     option("newestFirst", "Newest first"),
     option("rushFirst", "Rush first"),
+    option("highestFirst", "Highest value"),
+    option("lowestFirst", "Lowest value"),
 ];
 const ROUTES: &[ChoiceOption] = &[
     option("shortestQueue", "Shortest queue"),
@@ -192,7 +206,20 @@ const fn when(mut setting: SettingSpec, key: &'static str, filled: bool) -> Sett
     setting.when = Some(Condition {
         key,
         filled,
-        value: None,
+        values: &[],
+    });
+    setting
+}
+
+const fn when_one_of(
+    mut setting: SettingSpec,
+    key: &'static str,
+    values: &'static [&'static str],
+) -> SettingSpec {
+    setting.when = Some(Condition {
+        key,
+        filled: true,
+        values,
     });
     setting
 }
@@ -210,6 +237,41 @@ const ORDER: SettingSpec = setting(
     "Goes first",
     SettingKind::Choice { options: ORDERS },
     "Who goes next.",
+);
+const ORDER_BY: SettingSpec = when_one_of(
+    setting(
+        INCOMING,
+        "orderBy",
+        "Value of",
+        SettingKind::Attribute,
+        "The attribute that decides who goes first.",
+    ),
+    "order",
+    &["highestFirst", "lowestFirst"],
+);
+const PATIENCE: SettingSpec = setting(
+    INCOMING,
+    "patience",
+    "Give up after",
+    SettingKind::Value {
+        dimension: Dimension::Time,
+        empty: Some("Never"),
+    },
+    "Orders that have waited this long stop waiting.",
+);
+const GIVES_UP_TO: SettingSpec = when(
+    setting(
+        INCOMING,
+        "givesUpTo",
+        "Then go to",
+        SettingKind::Reference {
+            kinds: &["enter"],
+            empty: Some("Out of the model"),
+        },
+        "The Enter where orders go when they give up.",
+    ),
+    "patience",
+    true,
 );
 const ROUTE: SettingSpec = setting(
     OUTGOING,
@@ -330,7 +392,16 @@ fn source() -> BlockSpec {
                 "rushShare",
                 "Rush share",
                 SettingKind::Percent,
-                "Rush orders are red. Objects can serve them first.",
+                "Rush orders are purple. Objects can serve them first.",
+            ),
+            setting(
+                "Arrivals",
+                "entityType",
+                "Type",
+                SettingKind::EntityType {
+                    empty: Some("None"),
+                },
+                "What kind of orders these are. Make types in Details, with nothing selected.",
             ),
             setting(
                 "Arrivals",
@@ -396,6 +467,18 @@ fn queue() -> BlockSpec {
                 section: "Waiting",
                 ..ORDER
             },
+            SettingSpec {
+                section: "Waiting",
+                ..ORDER_BY
+            },
+            SettingSpec {
+                section: "Waiting",
+                ..PATIENCE
+            },
+            SettingSpec {
+                section: "Waiting",
+                ..GIVES_UP_TO
+            },
             ROUTE,
         ],
         defaults: defaults(&Settings::Queue(Queue::default())),
@@ -421,6 +504,9 @@ fn service() -> BlockSpec {
         settings: vec![
             MAX_WAITING,
             ORDER,
+            ORDER_BY,
+            PATIENCE,
+            GIVES_UP_TO,
             setting(WORK, "time", "Time each", TIME, TIMES),
             setting(
                 WORK,
@@ -501,6 +587,9 @@ fn delay() -> BlockSpec {
         settings: vec![
             MAX_WAITING,
             ORDER,
+            ORDER_BY,
+            PATIENCE,
+            GIVES_UP_TO,
             setting(DELAY, "time", "Time each", TIME, TIMES),
             setting(
                 DELAY,

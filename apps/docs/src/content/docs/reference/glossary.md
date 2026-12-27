@@ -3,6 +3,8 @@ title: Glossary
 description: The words of the studio and of simulation.
 ---
 
+**Attribute.** Something known about each order, such as its number of lines.
+
 **Blocked.** A worker is done, but cannot put the order down because there is no space after them.
 
 **Entity.** In simulation books, anything that moves through a model. The studio says *order*.
@@ -17,6 +19,8 @@ description: The words of the studio and of simulation.
 
 **Replication.** One of many independent runs of the same model, each with other random numbers.
 
+**Reneging.** Leaving a line because the wait is too long. The studio says *give up*.
+
 **Resource.** Someone or something that is needed for work and can be busy elsewhere, such as a forklift.
 
 **Run.** One simulated day, from the start time to the stop time.
@@ -24,5 +28,7 @@ description: The words of the studio and of simulation.
 **Scenario.** A model with its settings. Two runs of the same model belong to one scenario.
 
 **Seed.** The number that decides which random numbers a run gets. The same seed gives the same day.
+
+**Type.** A kind of order, with its own colour and attributes. In simulation books, *entity type*.
 
 **Zone.** The marked space at an object where orders wait or stand when they are done.

@@ -1,0 +1,265 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 197.5666666666667,
+    "halfWidth": 4.683062397689374
+  },
+  "left": {
+    "mean": 195.33333333333334,
+    "halfWidth": 4.631080578461791
+  },
+  "timeInSystem": {
+    "mean": 335.6499002667885,
+    "halfWidth": 11.585954673647509
+  },
+  "mostWaiting": {
+    "mean": 5.266666666666667,
+    "halfWidth": 0.366036979982437
+  },
+  "utilisation": {
+    "mean": 0.5407373342370123,
+    "halfWidth": 0.014554944739592256
+  },
+  "blocks": [
+    {
+      "id": "answer",
+      "entered": {
+        "mean": 36.466666666666676,
+        "halfWidth": 3.287222355307924
+      },
+      "left": {
+        "mean": 36.3,
+        "halfWidth": 3.245146098109285
+      },
+      "averageWaiting": {
+        "mean": 0.1343566641548264,
+        "halfWidth": 0.045126920169315535
+      },
+      "mostWaiting": {
+        "mean": 3.1000000000000005,
+        "halfWidth": 0.5747259683429172
+      },
+      "waitingTime": {
+        "mean": 96.44212496529386,
+        "halfWidth": 26.988602443646883
+      },
+      "utilisation": {
+        "mean": 0.21648549686054513,
+        "halfWidth": 0.025833229115109563
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "answered",
+      "entered": {
+        "mean": 36.3,
+        "halfWidth": 3.245146098109285
+      },
+      "left": {
+        "mean": 36.3,
+        "halfWidth": 3.245146098109285
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "desk",
+      "entered": {
+        "mean": 197.53333333333336,
+        "halfWidth": 4.666658125831235
+      },
+      "left": {
+        "mean": 159.06666666666663,
+        "halfWidth": 2.8164813273119407
+      },
+      "averageWaiting": {
+        "mean": 0.4586067119104213,
+        "halfWidth": 0.04209952268771934
+      },
+      "mostWaiting": {
+        "mean": 5.166666666666669,
+        "halfWidth": 0.35469629591207263
+      },
+      "waitingTime": {
+        "mean": 66.40074454327849,
+        "halfWidth": 5.017714587071073
+      },
+      "gaveUp": {
+        "mean": 36.49999999999999,
+        "halfWidth": 3.3091133597937876
+      },
+      "utilisation": {
+        "mean": 0.702863252925246,
+        "halfWidth": 0.01262159907789684
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "helped",
+      "entered": {
+        "mean": 159.03333333333336,
+        "halfWidth": 2.834433977202299
+      },
+      "left": {
+        "mean": 159.03333333333336,
+        "halfWidth": 2.834433977202299
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "mail",
+      "entered": {
+        "mean": 36.49999999999999,
+        "halfWidth": 3.3091133597937876
+      },
+      "left": {
+        "mean": 36.49999999999999,
+        "halfWidth": 3.3091133597937876
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "people",
+      "entered": {
+        "mean": 119.56666666666666,
+        "halfWidth": 3.1344085577717795
+      },
+      "left": {
+        "mean": 119.56666666666666,
+        "halfWidth": 3.1344085577717795
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "shops",
+      "entered": {
+        "mean": 78.0,
+        "halfWidth": 3.2949165591607428
+      },
+      "left": {
+        "mean": 78.0,
+        "halfWidth": 3.2949165591607428
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": [],
+  "types": [
+    {
+      "id": "person",
+      "created": {
+        "mean": 119.56666666666666,
+        "halfWidth": 3.1344085577717795
+      },
+      "left": {
+        "mean": 118.56666666666665,
+        "halfWidth": 3.1097686166778544
+      },
+      "timeInSystem": {
+        "mean": 290.2519381717032,
+        "halfWidth": 13.687827928793997
+      }
+    },
+    {
+      "id": "shop",
+      "created": {
+        "mean": 78.0,
+        "halfWidth": 3.2949165591607428
+      },
+      "left": {
+        "mean": 76.76666666666667,
+        "halfWidth": 3.2429723583382652
+      },
+      "timeInSystem": {
+        "mean": 406.36499223225303,
+        "halfWidth": 9.90809773970173
+      }
+    }
+  ]
+}

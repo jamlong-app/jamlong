@@ -255,6 +255,9 @@ textarea.field {
   font-size: var(--text-title);
   font-weight: 600;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .swatch {
   width: 9px;
@@ -515,6 +518,15 @@ textarea.field {
   padding: 0 12px 8px;
   display: grid;
   gap: 2px;
+}
+/* One of several in a section. */
+.rows.part {
+  padding: 4px 0 6px;
+  border-bottom: 1px solid var(--line);
+}
+.value-title {
+  padding-top: 4px;
+  font-weight: 600;
 }
 .row {
   display: flex;

@@ -2,7 +2,9 @@
 //! wait for something. Each step moves one entity, or one group, from waiting to
 //! finished, and only once everything before it has gone.
 
-use super::{ANY_EXIT, GATE_CLOSES, GATE_OPENS, Handle, Role, Simulation, What, seconds_between};
+use super::{
+    ANY_EXIT, Entity, GATE_CLOSES, GATE_OPENS, Handle, Role, Simulation, What, seconds_between,
+};
 use crate::program::{Choice, Step};
 use crate::time::SimTime;
 
@@ -53,9 +55,8 @@ impl Simulation {
             Step::Unbatch => self.unpack(block),
             Step::Split { copies } => {
                 let entity = self.pass(block, 0);
-                let rush = self.entities.get(entity).rush;
                 for _ in 0..copies {
-                    self.copy(block, rush);
+                    self.copy(block, entity);
                 }
             }
             Step::Combine => {
@@ -152,6 +153,14 @@ impl Simulation {
                 let first = state.waiting.first().expect("checked by the caller");
                 u32::from(!self.entities.get(first).rush)
             }
+            Choice::Type { of } => {
+                let first = state.waiting.first().expect("checked by the caller");
+                u32::from(self.entities.get(first).of != of)
+            }
+            Choice::AtLeast { attribute, value } => {
+                let first = state.waiting.first().expect("checked by the caller");
+                u32::from(self.entities.value(first, attribute) < value)
+            }
             Choice::Chance { share } => {
                 let stream = state.choice.as_mut().expect("it has a stream");
                 let others = self.program.blocks[block as usize].exits.len().max(2) - 1;
@@ -176,6 +185,11 @@ impl Simulation {
             self.note_wait(block, entity);
             let rush = self.entities.get(entity).rush;
             self.entities.get(load).rush |= rush;
+            // A load has the total of what is in it.
+            for attribute in 0..self.entities.attributes {
+                let value = self.entities.value(entity, attribute as u32);
+                self.entities.values(load)[attribute] += value;
+            }
             self.entities.extra(load).contents.push(entity);
         }
         if let Some(watch) = &mut self.watch {
@@ -198,10 +212,20 @@ impl Simulation {
         self.entities.remove(entity);
     }
 
-    fn copy(&mut self, block: u32, rush: bool) {
+    /// The copy is like the first, but its time in the model starts now.
+    fn copy(&mut self, block: u32, entity: Handle) {
         let now = self.now();
+        let Entity { rush, of, .. } = *self.entities.get(entity);
         let copy = self.entities.add(now, rush);
+        self.entities.get(copy).of = of;
+        for attribute in 0..self.entities.attributes {
+            let value = self.entities.value(entity, attribute as u32);
+            self.entities.values(copy)[attribute] = value;
+        }
         self.created += 1;
+        if let Some(state) = self.types.get_mut(of as usize) {
+            state.created += 1;
+        }
         if let Some(watch) = &mut self.watch {
             watch.created(now, block, copy, What::Copied, 0.0);
         }

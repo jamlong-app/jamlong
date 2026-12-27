@@ -71,6 +71,8 @@ my-model/
 - `schemaVersion` is an integer. Each bump ships a migration and an old fixture that must still load.
 - Quantities are stored as value and unit: `{ "value": 90, "unit": "s" }`. The compiler converts and checks dimensions.
 - A connection stores its distance as `drawn` or as a typed length, plus speed and an optional limit on how many travel at once. **The compiler measures drawn links** from the positions in `layout.json`, never the renderer, so moving an object changes the result the same way on every platform. A link runs from the OUT node of one block, through its turning points in order, to the IN node of the next. Between those points it is `straight` (default), `grid` (right angles) or `curve`. Lengths use only addition, multiplication and `sqrt`, which IEEE 754 rounds exactly, so they match on every platform. A curve is measured and drawn as the same fixed number of straight pieces.
+- Links have a number at each end (`exitOrder`, `entranceOrder`; absent means 0). They matter only at blocks that tell their links apart, and links with the same number are in the order of their IDs.
+- `attributes` says what is known about each entity, a number or a time. `entityTypes` gives each type a name, a colour and a `ValueSource` for each attribute. A Source names the type of its entities.
 - Node places (offsets from the back left corner of the block; absent means the middle of the edge) and turning points (floor positions) are in `layout.json`, beside the positions they belong to.
 - `model.json` holds the start and stop time of the run. Event times count from the start; the clock on screen adds the start time.
 - `layout.json` also holds each object's size and look: model, colour, picture or `.glb` reference, how many waiting entities to draw, notes shown or not. Size reaches the engine only through link lengths; the look, including the drawn width of a link, never does. Imported files go in `assets/`.
@@ -128,9 +130,9 @@ A connection with travel time is part of this protocol: an entity enters the lin
 
 No block buffers silently. State time (idle, busy, blocked, starved, failed, setup) falls out of this protocol and feeds every utilisation chart. Write this contract as tests before writing the second block.
 
-**Resources.** Requests may name several pools and are granted all at once, so partial holds cannot deadlock. Support priority, preemption (resume, restart or discard), shifts and failures. Queues support FIFO, LIFO, priority and expression order, with reneging and capacity.
+**Resources.** Requests may name several pools and are granted all at once, so partial holds cannot deadlock. Support priority, preemption (resume, restart or discard), shifts and failures. Queues support FIFO, LIFO, rush first and the order of an attribute, with reneging and capacity. A line that is ordered by an attribute reads it when the entity enters. An entity that gives up leaves the line at its own event, and takes the place of nobody.
 
-**Entities.** `slotmap` with struct-of-arrays attributes, one table per entity type, attributes resolved to column indexes at compile time. No allocation per event in steady state.
+**Entities.** Reused slots with a generation. All entities have the same attributes, in one flat list by slot; types differ only in how the values are drawn, so an entity needs no table of its own when it is packed, copied or joined with others. Attributes are resolved to positions at compile time. No allocation per event in steady state.
 
 **Randomness.** `ChaCha8` streams keyed by `(experiment seed, replication, element ID, purpose)`. Streams belong to blocks and agent types, not to individual entities. Changing one block must leave every other block's draws unchanged; test this.
 
