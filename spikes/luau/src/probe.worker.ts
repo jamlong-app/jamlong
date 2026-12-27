@@ -4,8 +4,8 @@ import {
 } from "../../../apps/studio/src/browser-support";
 import init, {
   determinismHashes,
+  ScriptChecks,
   ScriptProbe,
-  scriptChecks,
 } from "../../../apps/studio/src/generated/wasm/sim_wasm.js";
 import golden from "../../../crates/sim-core/goldens/determinism.txt?raw";
 
@@ -13,6 +13,9 @@ export interface Report {
   passed: boolean;
   lines: string[];
 }
+
+// Browsers record 10 to 100 stack frames by default.
+(Error as { stackTraceLimit?: number }).stackTraceLimit = 10_000;
 
 const MILLION = 1_000_000;
 const report: Report = { passed: true, lines: [] };
@@ -28,6 +31,41 @@ function speed(name: string, calls: number, run: () => void) {
   const seconds = (performance.now() - started) / 1000;
   const rate = Math.round(calls / seconds).toLocaleString("en");
   report.lines.push(`     ${name}: ${rate} calls/s`);
+}
+
+/** How deep plain JavaScript can recurse: a measure of the worker's stack. */
+function stackDepth(): number {
+  let depth = 0;
+  const recurse = () => {
+    depth++;
+    recurse();
+  };
+  try {
+    recurse();
+  } catch {
+    // The stack is full.
+  }
+  return depth;
+}
+
+/** Runs every check. If one stops the engine, says which one and why. */
+function runScriptChecks(): string {
+  const checks = new ScriptChecks();
+  for (let i = 0; i < checks.count; i++) {
+    const name = checks.name(i);
+    try {
+      checks.run(i);
+    } catch (error) {
+      const frames = (error instanceof Error && error.stack?.split("\n")) || [];
+      report.lines.push(
+        `     engine stopped at check ${i}: ${name}`,
+        `     ${error}, ${frames.length} stack frames, innermost first:`,
+        ...frames.slice(0, 40).map((frame) => `       ${frame.trim()}`),
+      );
+      throw error;
+    }
+  }
+  return checks.failures;
 }
 
 async function main() {
@@ -47,7 +85,8 @@ async function main() {
     `${hashes.trim().split("\n").at(-1)}, ${seconds.toFixed(1)} s`,
   );
 
-  const failures = scriptChecks();
+  report.lines.push(`     JavaScript stack depth: ${stackDepth()} calls`);
+  const failures = runScriptChecks();
   check("errors and limits, engine keeps running", failures === "", failures);
 
   const formula = new ScriptProbe(

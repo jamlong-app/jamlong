@@ -1,10 +1,14 @@
 //! Native half of the script checks. The browser half is `spikes/luau`.
 
-use sim_wasm::script_probe::{ScriptProbe, script_checks};
+use sim_wasm::script_probe::{ScriptChecks, ScriptProbe};
 
 #[test]
 fn checks_pass_natively() {
-    assert_eq!(script_checks(), "");
+    let mut checks = ScriptChecks::new().unwrap();
+    for index in 0..checks.count() {
+        checks.run(index);
+    }
+    assert_eq!(checks.failures(), "");
 }
 
 #[test]
