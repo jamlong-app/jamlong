@@ -11,10 +11,12 @@ publish = false
 
 [workspace.dependencies]
 sim-core = { path = "crates/sim-core" }
-sim-schema = { path = "crates/sim-schema" }
+sim-script = { path = "crates/sim-script" }
 criterion = { version = "0.8.2", default-features = false }
 # Default features are off because `arch` picks CPU-specific code paths.
 libm = { version = "=0.2.16", default-features = false }
+# `luau` always builds the bundled source, so no system Lua is needed.
+mlua = { version = "=0.12.3", features = ["luau"] }
 schemars = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

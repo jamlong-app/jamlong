@@ -2,3 +2,4 @@
 *.png binary
 *.glb binary
 *.wasm binary
+*.ico binary

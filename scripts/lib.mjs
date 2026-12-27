@@ -4,11 +4,15 @@ import { fileURLToPath } from "node:url";
 export const root = fileURLToPath(new URL("..", import.meta.url));
 
 /** Runs a command and resolves to its exit code and output. */
-export function run(command, args, { echo = true } = {}) {
+export function run(command, args, { echo = true, env = {} } = {}) {
   return new Promise((resolve) => {
     // pnpm is a .cmd file on Windows, which only starts through a shell.
     const shell = process.platform === "win32" && command === "pnpm";
-    const child = spawn(command, args, { cwd: root, shell });
+    const child = spawn(command, args, {
+      cwd: root,
+      shell,
+      env: { ...process.env, ...env },
+    });
     const out = [];
     const all = [];
     child.stdout.on("data", (chunk) => {

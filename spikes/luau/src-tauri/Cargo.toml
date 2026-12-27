@@ -1,0 +1,15 @@
+[package]
+name = "spike-luau"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Its own workspace, so Tauri's dependencies stay out of the main one.
+[workspace]
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = { version = "2.13", features = ["custom-protocol"] }

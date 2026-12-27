@@ -148,17 +148,23 @@ Browser speed is unmeasured until milestone 0.2. JIT stays off everywhere, so al
 
 **Sandbox.** Models come from strangers. Use Luau's sandbox mode, a memory limit, and an interrupt that stops a script after a fixed count of interrupt checks rather than wall time, so a stop is repeatable. Remove `os`, `debug`, `require`, `loadstring` and coroutines from what scripts can see. Load source text only, never bytecode.
 
+Three limits that Luau does not apply by itself (ADR 0002):
+
+- Globals are read-only, so one script cannot leave data behind for the next.
+- Garbage is collected after a call that ends near the memory limit. Otherwise one greedy script makes every later one fail.
+- Nesting in source text stops at 150 levels. Luau's default of 1,000 overflows the stack of a browser worker, which stops the engine.
+
 **Determinism.** Replace `math.sin`, `exp`, `log`, `pow` and similar with `sim_core::math`, and `math.random` with the block's named stream. The `^` operator also reaches the C maths library: route it through our function or reject it with a suggestion to use `math.pow`. Test that table iteration order is the same on every platform, including tables keyed by objects; if it is not, provide an ordered iterator and reject `pairs` on such tables.
 
 **Building for the browser.** Rust and C++ are linked into one WASM module (guide: https://github.com/mlua-rs/mlua/blob/main/docs/wasm32.md).
 
 | Need | Approach |
 | :-- | :-- |
-| C++ compiler for WASM | WASI SDK, pinned version, fetched by one script. Provide a dev container; on Windows use WSL or that container |
-| System calls the C runtime imports | A small JavaScript shim with only the imports the build lists. Clock and random imports return fixed values |
+| C++ compiler for WASM | WASI SDK, pinned version, fetched by `pnpm build:wasm` or `pnpm bootstrap`. Works natively on Linux, Windows and macOS, so no container is needed |
+| System calls the C runtime imports | Defined in Rust (`sim-script/src/browser.rs`), so none reaches JavaScript. The clock stands still; there are no files. The build fails if one is missing |
 | Luau's C++ exceptions | WASM exceptions enabled in compiler and browser. Detect support at start-up and show a clear message if missing |
 | Memory | One shared allocator for Rust and C, as in `mlua`'s test crate |
-| Calls to and from JavaScript | `wasm-bindgen`, which the guide does not cover. Biggest unknown |
+| Calls to and from JavaScript | `wasm-bindgen`. The module's start function must call `sim_script::init_runtime()`, or the linker makes every export rerun the C++ start-up code |
 
 Native desktop and CLI builds need only a normal C++ compiler.
 

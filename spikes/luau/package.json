@@ -1,0 +1,17 @@
+{
+  "name": "@jamlong/spike-luau",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "browser": "node browser.mjs",
+    "tauri": "cargo run --release --locked --manifest-path src-tauri/Cargo.toml"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

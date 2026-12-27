@@ -10,7 +10,6 @@
   },
   "scripts": {
     "bootstrap": "node scripts/bootstrap.mjs",
-    "fetch:wasi-sdk": "node scripts/fetch-wasi-sdk.mjs",
     "build:wasm": "node scripts/build-wasm.mjs",
     "build": "pnpm build:wasm && pnpm --filter @jamlong/studio build",
     "dev": "pnpm build:wasm && pnpm --filter @jamlong/studio dev",

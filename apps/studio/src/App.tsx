@@ -10,9 +10,7 @@ export function App() {
     });
     worker.onmessage = ({ data }: MessageEvent<EngineReply>) =>
       setStatus(
-        data.ok
-          ? `Engine ready (self-check ${data.hash})`
-          : `The engine failed to load: ${data.error}`,
+        data.ok ? `Engine ready (self-check ${data.hash})` : data.error,
       );
     worker.onerror = (event) =>
       setStatus(`The engine failed to load: ${event.message}`);
