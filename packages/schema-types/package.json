@@ -1,0 +1,17 @@
+{
+  "name": "@jamlong/schema-types",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./model.schema.json": "./src/model.schema.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}

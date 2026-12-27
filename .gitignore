@@ -1,0 +1,10 @@
+/target/
+/.tools/
+node_modules/
+dist/
+apps/studio/src/generated/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.DS_Store
+.claude/settings.local.json

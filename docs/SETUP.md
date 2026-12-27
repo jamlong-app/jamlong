@@ -57,7 +57,15 @@ Plugins do not load in WSL sessions of the desktop app. From milestone 1.4, use 
 7. **Desktop app.** Open the Code tab and start a session. In **Runs on > Other machines**, pick Ubuntu. Choose `/home/<you>/code/jamlong` and trust it.
 8. **Check the tools from inside that session.** Ask Claude to run `cargo --version`, `node --version`, `pnpm --version` and `gh auth status`. If one is missing there but works in the Ubuntu terminal, its PATH line is only set for interactive shells: add it to `~/.profile` and start a new session.
 
-Milestone 0.1 adds scripts for the remaining tools, including the WASI SDK. Open the running app in your normal Windows browser at the `localhost` address that `pnpm dev` prints. The Windows desktop build comes from CI, or from a native Windows checkout.
+9. **Project tools**, in the project folder:
+   ```bash
+   pnpm install
+   pnpm bootstrap
+   pnpm --filter @jamlong/studio exec playwright install --with-deps chromium
+   ```
+   The last command installs the browser for `pnpm test:e2e` and asks for your Ubuntu password. From milestone 0.2, also run `pnpm fetch:wasi-sdk`.
+
+Open the running app in your normal Windows browser at the `localhost` address that `pnpm dev` prints. The Windows desktop build comes from CI, or from a native Windows checkout.
 
 ## Each milestone
 
