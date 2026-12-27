@@ -2,4 +2,6 @@
 export * from "./camera";
 export * from "./floor";
 export * from "./geometry";
+export * from "./spots";
 export * from "./symbols";
+export type { Motion } from "./traffic";

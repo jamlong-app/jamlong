@@ -338,6 +338,11 @@ export interface LayoutDocument {
 }
 export interface BlockLayout {
   color?: string | null;
+  drawFinished?: number | null;
+  /**
+   * How many waiting and finished entities to draw. Absent means all that fit.
+   */
+  drawWaiting?: number | null;
   height?: number | null;
   /**
    * Where entities enter, from the back left corner. Absent means the middle

@@ -106,16 +106,21 @@ export class Batch {
   /** Shows what was added since the last call. */
   finish() {
     this.mesh.geometry.dispose();
+    this.mesh.visible = this.#positions.length > 0;
+    this.mesh.geometry = this.build();
+  }
+
+  /** What was added since the last call, as a shape of its own. */
+  build(): BufferGeometry {
     const geometry = new BufferGeometry();
     geometry.setAttribute(
       "position",
       new Float32BufferAttribute(this.#positions, 3),
     );
     geometry.setAttribute("color", new Float32BufferAttribute(this.#colors, 3));
-    this.mesh.geometry = geometry;
-    this.mesh.visible = this.#positions.length > 0;
     this.#positions = [];
     this.#colors = [];
+    return geometry;
   }
 
   dispose() {

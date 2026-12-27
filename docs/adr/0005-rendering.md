@@ -59,10 +59,13 @@ An earlier run of the same loads gave 1.1 to 1.4 ms for the main thread while tu
 | Firefox, Linux | Yes, on software: WebGPU and WebGL 2 | Not measured |
 | Chrome, Windows | Yes, on software: WebGPU and WebGL 2 | Edge only |
 | Firefox, Windows | Not yet: the runner offered no WebGL | Not measured |
-| Chrome and Safari, macOS | Not run yet | Not measured |
+| Chrome, macOS | Yes: WebGPU and WebGL 2, on the virtual GPU of the runner | Not measured. The runner shows 7 to 30 frames per second with every renderer, at 1 to 10 ms on the main thread |
+| Safari 27.2, macOS | See below | Not measured |
 | Tauri, Linux (WebKitGTK) and Windows (WebView2) | Yes, on software: WebGL 2. The runners offered no WebGPU there | Not measured |
-| Tauri, macOS | Not run yet | Not measured |
+| Tauri, macOS | Yes: WebGL 2, on the virtual GPU of the runner, which offered no WebGPU | Not measured. The runner shows 18 to 60 frames per second, at 1 to 5 ms on the main thread |
 | The reference laptop with an integrated GPU | Not run yet | Not measured |
+
+**Safari on the runner.** In the first two runs, Safari lost its WebGL context during the first frame, after about 16 seconds. Tauri uses the same WebKit and drew everything a minute later. The test, like the studio, now starts again after such a loss.
 
 ## Decision
 

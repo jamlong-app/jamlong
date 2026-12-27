@@ -29,6 +29,8 @@ import {
   prefer,
   redo,
   set,
+  showTab,
+  type Tab,
   togglePanel,
   undo,
 } from "./store";
@@ -54,6 +56,11 @@ export const canRun = () => {
     Object.keys(doc.model.blocks).length > 0 &&
     !problems.some((p) => p.severity === "error")
   );
+};
+
+const showOutput = (id: string) => {
+  set({ selected: id, output: { ...get().output, only: true } });
+  showTab("output");
 };
 
 const setOff = (id: string) =>
@@ -105,7 +112,7 @@ export function objectActions(id: string): Action[] {
         }),
     },
     { label: c.zoomTo, keys: "F", run: () => zoomToFit(id) },
-    { label: c.showOutput, keys: "O", disabled: true, run: () => {} },
+    { label: c.showOutput, keys: "O", run: () => showOutput(id) },
     { label: c.cut, keys: "Ctrl+X", gap: true, run: cut },
     { label: c.copy, keys: "Ctrl+C", run: copy },
     { label: c.duplicate, keys: "Ctrl+D", run: duplicate },
@@ -212,6 +219,18 @@ export const floorActions = (at: Point): Action[] => [
   labels(),
 ];
 
+const tabs = (): Action[] => {
+  const { tab, panels } = get().preferences;
+  const all: Tab[] = ["results", "output", "runs"];
+  return all.map((name, i) => {
+    const ticked = panels.results && tab === name;
+    return {
+      ...{ label: text.panels[name], ticked, gap: i === 0 },
+      run: () => (ticked ? togglePanel("results") : showTab(name)),
+    };
+  });
+};
+
 const labels = (): Action => {
   const on = get().preferences.labels;
   return { label: c.labels, ticked: on, run: () => prefer({ labels: !on }) };
@@ -304,9 +323,8 @@ export function menus(): Record<MenuName, Action[]> {
       { label: c.fit, keys: "Shift+F", run: () => zoomToFit() },
       { ...of(c.zoomTo, "F") },
       { ...panel("objects", true) },
-      ...(["details", "results", "outline"] as const).map((name) =>
-        panel(name),
-      ),
+      ...(["details", "outline"] as const).map((name) => panel(name)),
+      ...tabs(),
       { ...labels(), gap: true },
       {
         ...{ label: c.dark, ticked: preferences.dark },

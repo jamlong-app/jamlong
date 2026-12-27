@@ -203,16 +203,15 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 
 ## 7. Running in the browser
 
-**Loop.** Without shared memory, a worker cannot receive "pause" while it is busy. The engine exposes `step(budget_ms)`; the worker runs about 8 ms, posts output, yields through a `MessageChannel`, and repeats.
+**Loop.** Without shared memory, a worker cannot receive "pause" while it is busy. The worker computes in slices of at most about 30 ms, in pieces of simulated time that adapt to the model, and looks at new messages between two slices.
 
 **Pacing.** Output follows wall-clock time, never simulated time; otherwise a 1000x run floods the UI.
 
-- Paced run: simulate just ahead of the display and send new segments.
-- Max speed: send one full position keyframe per displayed frame and drop the rest.
-- Fast-forward: send no motion until the stop time, then one full position keyframe.
-- Jump to a time: compute from the start with the same seed, without motion, and stop at exactly that time. Whether later versions keep checkpoints depends on the open decision in `ROADMAP.md`.
+- While a run is paced, send about 30 times a second where everybody is, with the start and end of their trip or work. The renderer works out the places in between for each frame, so it needs no news to keep things moving.
+- Fast-forward, a jump, and an edit during a run all have a goal: a time to compute to without pausing. Send no motion on the way, then once at the goal.
+- There is no way back in time. An earlier moment, and every edit, is computed again from the start with the same seed. The screen shows that it is catching up, and any other command can interrupt it.
 
-**Buffers.** WASM memory cannot be transferred. Copy once from WASM memory into an `ArrayBuffer` from a small pool, transfer it, and have the receiver send it back. Each buffer starts with a header: magic, protocol version, sequence number, base time (`f64`), counts. Record times are `f32` offsets from the base time. Entity references carry a generation so a reused slot is never mistaken for the old entity.
+**Buffers.** WASM memory cannot be transferred. Copy once from WASM memory into an `ArrayBuffer` and transfer it. The rate and the names of the elements travel beside it in the same message. Times are `f32` offsets from now. Entity references carry a generation so a reused slot is never mistaken for the old entity.
 
 **Experiments.** A pool of `hardwareConcurrency - 1` workers, one engine each. Compile the WASM module once and post the `WebAssembly.Module` to each worker. Aggregate by replication index, not by arrival order.
 

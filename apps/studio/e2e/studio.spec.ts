@@ -78,11 +78,9 @@ test("builds M/M/1 from an empty floor, runs it, and undoes and redoes it all", 
   await page.getByLabel("Stop at").press("Enter");
   await page.getByRole("button", { name: "Fast-forward" }).click();
   await expect(status(page)).toHaveText(/^Finished/);
-  const results = page.getByRole("region", { name: "Results" });
-  const row = results.getByRole("row", { name: /Packing/ });
-  const busy = Number.parseFloat(
-    (await row.getByRole("cell").last().textContent()) ?? "",
-  );
+  const results = page.getByRole("region", { name: /^Results/ });
+  const row = results.locator("dl div").filter({ hasText: "Workers busy" });
+  const busy = Number.parseFloat((await row.locator("dd").textContent()) ?? "");
   expect(busy).toBeGreaterThan(55);
   expect(busy).toBeLessThan(100);
 
@@ -138,7 +136,7 @@ test("run controls, step, jump and an edit during the run", async ({
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(status(page)).toHaveText("Stopped");
   await expect(
-    page.getByText("One simulated run, not a forecast."),
+    page.getByText("Up to 09:15, where it was stopped."),
   ).toBeVisible();
 });
 

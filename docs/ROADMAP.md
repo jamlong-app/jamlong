@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 1.5.** 0.4 and 0.5 are merged but stay open for measurements on real machines. Update this line when a milestone closes.
+**Current milestone: 1.6.** 0.4, 0.5 and 1.5 are finished but stay open for measurements on real machines. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -119,6 +119,10 @@ The UI is designed in Claude Design before it is built (`design/README.md`, "Cha
 
 **1.5 Live view.** Moving orders, workers, zones and status lights; the 3D camera with default tiles; live charts; the Output tab; timeline; clock to the millisecond with jump to a typed time; the Runs tab with scenario names and replay; speed control; offline PWA. Licence texts of every library in the build, generated and shown from the About window, with a link to the source code.
 - Done when: the single-server template runs with the network off in Plan and 3D, the UI budget holds, and every row for 1.5 in `STUDIO_FEATURES.md` is ticked.
+  - [x] Orders, workers, rings and lights move; places in a zone are marked when it has a limit
+  - [x] Results with a chart, Output with filters and search, Runs with scenarios, comparison and replay
+  - [x] Works with the network off, and lists the licences of everything it contains
+  - [ ] The UI budget on a laptop with an integrated GPU; the numbers so far are in ADR 0005
 
 **1.6 Interactive documentation.** `packages/learn` with `<LiveModel>`, `<Predict>` and the lesson runner; the website; generated block reference; lessons 1 and 2; deployment to GitHub Pages.
 - Done when: an automated run completes both lessons, `pnpm docs:check` passes, and three people who have never used the app finish lesson 1 without help.
@@ -188,6 +192,6 @@ Community packs, Python bindings, reinforcement-learning environment, databases 
 | Lawyer's review of the licence choice and of `CLA.md` (ADR 0006) | First outside contribution or paid service | No outside code is merged |
 | MPL-2.0 packages inside Tauri, not on the allowed list (`CLAUDE.md`, invariant 10) | 5.1 | Accept them for the desktop app; MPL covers changes to its own files only |
 | UI languages beyond English | 0.5 beta | English only, strings ready for translation |
-| Changing a setting during a run, and dragging the timeline back: replay the day from the start with the same seed, or apply changes from this moment | 1.5 | Replay, as in the prototype. If a replay takes over a second, the change waits for the next run and the app says so |
+| Changing a setting during a run, and dragging the timeline back: replay the day from the start with the same seed, or apply changes from this moment | 1.5 | Replay, as in the prototype. A replay that takes long shows that it is catching up, and can be interrupted |
 | Interface font: Barlow uses the SIL Open Font License, which is not on the allowed list (`CLAUDE.md`, invariant 10) | 1.4 | The system font |
 | First real model to rebuild as the reference case | Phase 3 | A generic pick-and-pack warehouse |

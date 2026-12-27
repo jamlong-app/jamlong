@@ -60,6 +60,11 @@ pub struct BlockLayout {
     pub out_node: Option<Point>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// How many waiting and finished entities to draw. Absent means all that fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draw_waiting: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draw_finished: Option<u32>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub show_notes: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

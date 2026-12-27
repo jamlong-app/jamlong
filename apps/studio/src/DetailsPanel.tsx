@@ -36,6 +36,7 @@ import {
   parsePercent,
   parseQuantity,
   round,
+  showDuration,
   showQuantity,
   standardUnits,
 } from "./quantity";
@@ -111,6 +112,7 @@ export function DetailsPanel() {
           <p className="mute">{t.nothing}</p>
         </div>
       )}
+      {selected && <LiveFacts id={selected} />}
       {selected && block && (
         <ObjectDetails key={selected} id={selected} doc={doc} />
       )}
@@ -118,6 +120,44 @@ export function DetailsPanel() {
         <LinkDetails key={selected} id={selected} doc={doc} />
       )}
     </aside>
+  );
+}
+
+/** The numbers of the selection at this moment. */
+function LiveFacts({ id }: { id: string }) {
+  const { doc, frame } = useStudio();
+  const f = text.facts;
+  const live = frame.blocks[id];
+  const pool = frame.pools[id];
+  const percent = (share: number) => `${Math.round(share * 100)}%`;
+  const list: [string, string][] = [];
+  if (pool) {
+    const settings = doc.model.blocks[id]?.settings;
+    const size = settings && settingOf(settings, "size");
+    list.push([f.inUse, `${pool.used}/${size}`]);
+    list.push([f.average, percent(pool.share)]);
+  } else if (live) {
+    const kind = doc.model.blocks[id]?.settings.kind;
+    const { busyShare, blockedShare, waitingTime } = live;
+    if (busyShare !== null) list.push([f.busy, percent(busyShare)]);
+    if (blockedShare !== null) list.push([f.blocked, percent(blockedShare)]);
+    if (kind === "source") list.push([f.created, `${live.passed}`]);
+    else if (kind === "sink") list.push([f.finished, `${live.passed}`]);
+    else {
+      list.push([f.waitIn, showDuration(waitingTime)]);
+      list.push([f.passed, `${live.passed}`]);
+    }
+  } else if (id in frame.links) list.push([f.now, `${frame.links[id]}`]);
+  if (list.length === 0) return null;
+  return (
+    <dl className="facts" aria-label={f.label}>
+      {list.map(([name, value]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -746,6 +786,25 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
       />
     );
   };
+  /** How many orders to draw in a line. The label counts all of them. */
+  const drawn = (key: "drawWaiting" | "drawFinished", label: string) => (
+    <TextField
+      label={label}
+      help={text.tips.draw}
+      value={layout[key] == null ? "" : `${layout[key]}`}
+      blank={t.allThatFit}
+      standard={layout[key] == null ? undefined : t.allThatFit}
+      change={(typed) => {
+        const next = typed.trim() ? parseCount(typed, 0) : null;
+        if (typed.trim() && next === null) return t.wrongCount(0);
+        lay(key, (it) => {
+          if (next === null) delete it[key];
+          else it[key] = next;
+        });
+        return null;
+      }}
+    />
+  );
   const isShown = ({ when }: SettingSpec) =>
     !when || when.filled === (settingOf(settings, when.key) != null);
   const sections = [...new Set(spec.settings.map((s) => s.section))];
@@ -815,6 +874,10 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
             })
           }
         />
+        {(settingOf(settings, "maxWaiting") !== undefined ||
+          spec.kind === "queue") &&
+          drawn("drawWaiting", t.drawWaiting)}
+        {footprint.outgoing > 0 && drawn("drawFinished", t.drawFinished)}
         <CheckField
           label={t.showNotes}
           help={text.tips.showNotes}

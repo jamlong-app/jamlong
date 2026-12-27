@@ -591,43 +591,206 @@ textarea.field {
 }
 
 /* Results, timeline and status */
-.results-body {
-  height: 146px;
-  padding: 0 12px 8px;
-  overflow: auto;
-  display: flex;
-  gap: 32px;
+.bottom-head {
+  gap: 2px;
+  padding-left: 6px;
 }
-.results-body dl {
-  width: 270px;
+.bottom-head .error {
+  color: var(--err);
+}
+.tools {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-left: 12px;
+}
+.tools .field {
+  width: 150px;
+}
+.chips {
+  display: flex;
+  gap: 2px;
+  margin-right: auto;
+}
+.chip .swatch {
+  margin-right: 5px;
+}
+.chip[aria-pressed="false"] {
+  color: var(--mute);
+  text-decoration: line-through;
+}
+.code {
+  font-family: var(--mono);
+}
+.results-body,
+.output {
+  height: 164px;
+  border-top: 1px solid var(--line);
+}
+.results-body {
+  padding: 6px 12px 8px;
+  display: flex;
+  gap: 28px;
+  overflow: hidden;
+}
+.totals {
+  width: 250px;
   flex: none;
 }
-.results-body dl div {
+.run-name {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.totals dl div {
   display: flex;
   justify-content: space-between;
   padding: 1px 0 2px;
   border-bottom: 1px solid var(--line);
 }
-.results-body dd {
+.totals dd {
   font-weight: 600;
 }
-.results-body table {
-  border-collapse: collapse;
-  height: max-content;
+.chart {
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
-.results-body th {
+.chart figcaption {
+  display: flex;
+  gap: 14px;
+}
+.legend .swatch {
+  display: inline-block;
+  margin-right: 5px;
+}
+.plot {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.plot svg {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  background: var(--field);
+  border-bottom: 1px solid var(--mute);
+}
+.plot .now {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.plot .highest {
+  position: absolute;
+  left: 4px;
+  top: 0;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+}
+.output {
+  overflow: auto;
+  background: var(--field);
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 4px 0;
+}
+.output > p {
+  margin: auto;
+  font-family: var(--font);
+}
+.output:has(.runs) {
+  display: block;
+  padding: 0;
+}
+.line {
+  flex: none;
+  display: grid;
+  grid-template-columns: 104px 96px 140px 1fr;
+  gap: 8px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 18px;
+  text-align: left;
+}
+.line:hover {
+  background: var(--pick);
+}
+.runs {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.runs th {
+  position: sticky;
+  top: 0;
+  background: var(--field);
   font-weight: 400;
   color: var(--mute);
-}
-.results-body th,
-.results-body td {
-  padding: 1px 14px 2px 0;
-  text-align: right;
-  border-bottom: 1px solid var(--line);
-}
-.results-body th:first-child,
-.results-body td:first-child {
   text-align: left;
+}
+.runs th,
+.runs td {
+  padding: 3px 6px 3px 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.runs th:nth-child(1) {
+  width: 140px;
+}
+.runs th:nth-child(2) {
+  width: 76px;
+}
+.runs th:nth-child(3) {
+  width: 160px;
+}
+.runs th:nth-child(n + 5) {
+  width: 116px;
+}
+.runs th:last-child {
+  width: 140px;
+}
+.runs .number {
+  text-align: right;
+}
+.runs tr[aria-selected="true"] {
+  background: var(--pick);
+}
+.runs .pick {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 16px;
+  margin: 0;
+  padding: 6px 12px 8px;
+  border-top: 1px solid var(--line);
+}
+.facts div {
+  display: flex;
+  justify-content: space-between;
+}
+.facts dd {
+  margin: 0;
+  font-weight: 600;
 }
 .timeline {
   height: 44px;
@@ -725,6 +888,11 @@ textarea.field {
   gap: 6px;
   padding: 0 12px;
   border-top: 1px solid var(--line);
+}
+.status .button {
+  min-height: 20px;
+  display: flex;
+  gap: 6px;
 }
 .status [role="status"] {
   margin-left: auto;

@@ -15,7 +15,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | Objects can be moved and placed freely | `FloorView` | 1.4 |
 | [x] | Objects are compact | `ObjectModel`, `NamePlate` | 1.4 |
 | [x] | Objects can be resized, by dragging a corner or typing the size in Details | `ResizeHandles`, `SettingsSection` | 1.4 |
-| [ ] | Every object shows its incoming, working and outgoing queue in its own style | `ObjectModel` | 1.5 |
+| [x] | Every object shows its incoming, working and outgoing queue in its own style | `ObjectModel` | 1.5 |
 | [ ] | Every object type has a default 2D and 3D model: a simple shape with a symbol that says what it does | `ObjectModel` | 1.4, 2.1, 3.5 |
 | [x] | Default models lie flat on the floor in 3D | `ObjectModel` | 1.5 |
 | [ ] | An object can be replaced by the user's own 2D picture or 3D model | `VisualizationSection` | 3.2 |
@@ -48,7 +48,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [ ] | Many settings per object | `SettingsSection` | 1.4, 2.1 |
 | [x] | Property section: name, notes, width, length, height | `SettingsSection` | 1.4 |
 | [x] | Visualization section: colour and notes | `VisualizationSection` | 1.4 |
-| [ ] | Visualization section: how many waiting orders to draw in each queue | `VisualizationSection` | 1.5 |
+| [x] | Visualization section: how many waiting orders to draw in each queue | `VisualizationSection` | 1.5 |
 | [ ] | Visualization section: import a 2D picture or 3D model | `VisualizationSection` | 3.2 |
 | [ ] | Advanced logic section, with a button that opens the logic pop-up | `LogicSection` | 2.4 |
 
@@ -70,7 +70,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | Delete (Del), Rename (F2), Property (/) | `ContextMenu`, `RenameField` | 1.4 |
 | [x] | Other common commands: cut, copy, paste, duplicate, link from here, zoom to it, lock position, turn off, reset nodes | `ContextMenu` | 1.4 |
 | [ ] | Edit logic (L) | `ContextMenu` | 2.4 |
-| [ ] | Show its output (O) | `ContextMenu` | 1.5 |
+| [x] | Show its output (O) | `ContextMenu` | 1.5 |
 
 ## Running and time
 
@@ -86,12 +86,13 @@ Every feature the project owner has asked for in the studio, from the design ses
 
 | Done | Feature | Part | Milestone |
 | :-: | :-- | :-- | :-: |
-| [ ] | Output tab above the timeline: logic, calculations, output and errors, for finding problems | `OutputTab` | 1.5 |
-| [ ] | Results show the most recent run only | `ResultsTab` | 1.5 |
-| [ ] | Runs tab beside Output: every run with its real start time, a random ID like a git commit hash, and its scenario name | `RunsTab` | 1.5 |
-| [ ] | Scenarios can be renamed | `RunsTab` | 1.5 |
-| [ ] | An earlier run can be selected and replayed with the same model and settings | `RunsTab` | 1.5 |
-| [ ] | Status bar, left: the open model, and the scenario name and ID being run | `StatusBar` | 1.5 |
+| [x] | Output tab above the timeline: events, calculations, warnings and errors, for finding problems | `OutputTab` | 1.5 |
+| [ ] | Logic and written lines in the Output tab | `OutputTab` | 2.4 |
+| [x] | Results show the most recent run only | `ResultsTab` | 1.5 |
+| [x] | Runs tab beside Output: every run with its real start time, a random ID like a git commit hash, and its scenario name | `RunsTab` | 1.5 |
+| [x] | Scenarios can be renamed | `RunsTab` | 1.5 |
+| [x] | An earlier run can be selected and replayed with the same model and settings | `RunsTab` | 1.5 |
+| [x] | Status bar, left: the open model, and the scenario name and ID being run | `StatusBar` | 1.5 |
 | [x] | Status bar, right: ready, or the number of errors and warnings | `StatusBar` | 1.4 |
 
 ## Brand
@@ -115,7 +116,7 @@ Not asked for by name. They came with the design and were in the versions the ow
 | [x] | Search in the object library, also by everyday words | `ObjectsPanel` | 1.4 |
 | [x] | Undo and redo | `MenuBar` | 1.4 |
 | [x] | Light and dark theme | all | 1.4 |
-| [ ] | Live numbers of the selected object | `LiveFacts` | 1.5 |
+| [x] | Live numbers of the selected object | `LiveFacts` | 1.5 |
 | [x] | Step to the next event | `RunControls` | 1.4 |
-| [ ] | What changed since the run before | `RunsTab` | 1.5 |
+| [x] | What changed since the run before | `RunsTab` | 1.5 |
 | [x] | About window | `AboutWindow` | 1.4 |

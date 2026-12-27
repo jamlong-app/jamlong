@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { itemActions, keysOf, menus, runActions } from "./actions";
+import { BottomPanel } from "./BottomPanel";
 import { move, openDoc, paste, readClipboard } from "./commands";
 import { DetailsPanel } from "./DetailsPanel";
 import { FloorView } from "./FloorView";
@@ -10,7 +11,7 @@ import { ObjectsPanel, OutlinePanel } from "./ObjectsPanel";
 import { connect } from "./run";
 import { get, set, useStudio } from "./store";
 import { text } from "./strings";
-import { BottomPanel, StatusBar, TimelineBar } from "./TimelineBar";
+import { StatusBar, TimelineBar } from "./TimelineBar";
 
 const arrowKeys: Record<string, [number, number]> = {
   ArrowLeft: [-0.5, 0],
@@ -131,7 +132,10 @@ function AboutWindow() {
         <p className="mute">{t.engine(engineHash)}</p>
         <p>
           <a href="https://jamlong.app">jamlong.app</a>,{" "}
-          <a href="https://github.com/jamlong-app/jamlong">{t.source}</a>
+          <a href="https://github.com/jamlong-app/jamlong">{t.source}</a>,{" "}
+          <a href="./licences.txt" target="_blank" rel="noreferrer">
+            {t.libraries}
+          </a>
         </p>
         <button type="button" className="button main" onClick={close}>
           {t.close}

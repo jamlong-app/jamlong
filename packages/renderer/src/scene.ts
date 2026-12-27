@@ -10,6 +10,7 @@ import { Batch } from "./batch";
 import { angles, toFloor, type View } from "./camera";
 import type { Floor, FloorBlock } from "./floor";
 import { along, distance, lengthOf, standardWidth } from "./geometry";
+import { grid } from "./spots";
 import {
   drawSymbol,
   groupColors,
@@ -17,6 +18,7 @@ import {
   strokeWidth,
   tileOf,
 } from "./symbols";
+import { type Motion, Traffic } from "./traffic";
 
 const palettes = {
   light: {
@@ -50,6 +52,7 @@ export class FloorScene {
   readonly #ground = new Batch(0);
   readonly #blocks = new Batch(1);
   readonly #overlay = new Batch(2, true);
+  readonly #traffic = new Traffic();
   readonly #renderer: WebGPURenderer;
   readonly #ready: Promise<unknown>;
   #floor: Floor | null = null;
@@ -58,16 +61,26 @@ export class FloorScene {
   #frame = 0;
   #closed = false;
 
-  constructor() {
+  /** `onLost` is called when the graphics stop, such as after a driver crash. */
+  constructor(onLost: () => void) {
     const { canvas } = this;
     this.#renderer = new WebGPURenderer({ canvas, antialias: true });
+    this.#renderer.onDeviceLost = () => {
+      if (!this.#closed) onLost();
+    };
     this.#ready = this.#renderer.init();
-    this.#scene.add(this.#ground.mesh, this.#blocks.mesh, this.#overlay.mesh);
+    this.#scene.add(
+      ...[this.#ground.mesh, this.#blocks.mesh, this.#overlay.mesh],
+      this.#traffic.group,
+    );
     this.#camera.matrixAutoUpdate = false;
   }
 
   show(floor: Floor, view: View, size: { width: number; height: number }) {
-    if (floor !== this.#floor) this.#drawBlocks(floor);
+    if (floor !== this.#floor) {
+      this.#drawBlocks(floor);
+      this.#traffic.setFloor(floor);
+    }
     if (floor !== this.#floor || view !== this.#view || size !== this.#size) {
       this.#drawGround(floor, view, size);
       this.#drawOverlay(floor, view);
@@ -80,19 +93,32 @@ export class FloorScene {
     this.#view = view;
     this.#size = size;
     this.#aim(view, size);
-    if (this.#frame === 0) {
-      this.#frame = requestAnimationFrame(async () => {
-        await this.#ready;
-        this.#frame = 0;
-        if (!this.#closed) this.#renderer.render(this.#scene, this.#camera);
-      });
-    }
+    this.#draw();
+  }
+
+  /** New places for everything that moves, or null when there is no run. */
+  move(motion: Motion | null) {
+    this.#traffic.setMotion(motion);
+    if (this.#floor) this.#draw();
+  }
+
+  #draw() {
+    if (this.#frame !== 0) return;
+    this.#frame = requestAnimationFrame(async () => {
+      await this.#ready;
+      this.#frame = 0;
+      if (this.#closed) return;
+      this.#traffic.draw();
+      this.#renderer.render(this.#scene, this.#camera);
+      if (this.#traffic.isMoving) this.#draw();
+    });
   }
 
   close() {
     this.#closed = true;
     cancelAnimationFrame(this.#frame);
     for (const b of [this.#ground, this.#blocks, this.#overlay]) b.dispose();
+    this.#traffic.dispose();
     this.#ready.then(() => this.#renderer.dispose());
     this.canvas.remove();
   }
@@ -151,12 +177,30 @@ export class FloorScene {
       }));
 
     // Taped zones: solid with a limit, dashed without.
-    const zone = (x: number, width: number, tape: string, limit: boolean) => {
+    const zone = (
+      x: number,
+      width: number,
+      tape: string,
+      limit: number | null,
+    ) => {
       if (width === 0) return;
       const outline = box(x + 0.1, 0.4, width - 0.2, footprint.length - 0.8);
       const closed = [...outline, ...outline.slice(0, 1)];
-      if (limit) batch.ribbon(closed, 0.09, 0.01, tape);
-      else batch.dashes(closed, 0.09, 0.01, tape, 0.28);
+      if (limit === null) return batch.dashes(closed, 0.09, 0.01, tape, 0.28);
+      batch.ribbon(closed, 0.09, 0.01, tape);
+      // A marked space for each place.
+      const [left, wide] = [place.x + x * sx, width * sx];
+      for (const p of grid(left, place.y, wide, place.length).slice(0, limit)) {
+        const [l, r, t, b] = [p.x - 0.38, p.x + 0.38, p.y - 0.38, p.y + 0.38];
+        const square = [
+          { x: l, y: t },
+          { x: r, y: t },
+          { x: r, y: b },
+          { x: l, y: b },
+          { x: l, y: t },
+        ];
+        batch.ribbon(square, 0.04, 0.01, tape);
+      }
     };
     const start = footprint.incoming;
     zone(0, start, colors.in, limits.incoming);

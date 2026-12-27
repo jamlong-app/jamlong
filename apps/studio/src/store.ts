@@ -1,4 +1,10 @@
-import type { Command, Frame } from "@jamlong/engine-host";
+import type {
+  Command,
+  Frame,
+  LogLine,
+  LogQuery,
+  Motion,
+} from "@jamlong/engine-host";
 import type { View } from "@jamlong/renderer";
 import type {
   Block,
@@ -9,6 +15,7 @@ import type {
 import { type Draft, produce } from "immer";
 import { create } from "zustand";
 import { type Doc, emptyDoc } from "./model";
+import type { History, Run } from "./runs";
 
 export interface Clip {
   block: Block;
@@ -34,7 +41,11 @@ export interface Preferences {
   folded: string[];
   recent: string[];
   speed: number;
+  /** Of the panel at the bottom. */
+  tab: Tab;
 }
+export type Tab = "results" | "output" | "runs";
+export type LineKind = "event" | "calculation" | "warning" | "error";
 export type Panel = "objects" | "details" | "results" | "outline";
 
 export interface Studio {
@@ -57,6 +68,20 @@ export interface Studio {
   problems: Diagnostic[];
   frame: Frame;
   preferences: Preferences;
+  /** The run that is going on, or that was the last to begin. */
+  current: { id: string; at: number; doc: Doc } | null;
+  runs: Run[];
+  /** Names by `keyOf` the model. */
+  scenarios: Record<string, string>;
+  /** The chosen row in the list of runs. */
+  picked: string | null;
+  /** The run whose scenario is being renamed. */
+  naming: string | null;
+  history: History | null;
+  /** The history of the last run that ended. */
+  ended: History | null;
+  /** What the output tab shows. */
+  output: { hidden: LineKind[]; only: boolean; find: string };
   /** From the self-check of the engine. */
   engineHash: string;
 }
@@ -74,6 +99,7 @@ const standard: Preferences = {
   folded: [],
   recent: ["source", "service", "sink"],
   speed: 60,
+  tab: "results",
 };
 
 function loadPreferences(): Preferences {
@@ -96,6 +122,10 @@ export const useStudio = create<Studio>(() => ({
   ...{ selected: null, popup: null, linking: null, notice: "", clip: null },
   view: { plan: true, turn: 14, zoom: 24, x: 60, y: 120 },
   size: { width: 0, height: 0 },
+  ...{ current: null, runs: [], scenarios: {}, picked: null },
+  naming: null,
+  ...{ history: null, ended: null },
+  output: { hidden: [], only: false, find: "" },
   ...{ problems: [], frame: noFrame, preferences: loadPreferences() },
 }));
 
@@ -173,4 +203,20 @@ export const toggleFold = (name: string) => {
 };
 
 /** Set by the engine connection (`run.ts`). */
-export const engine: { send: (command: Command) => void } = { send: () => {} };
+export const engine: {
+  send: (command: Command) => void;
+  /** Forgets the run, but not the list of runs. */
+  clear: () => void;
+  log: (query: LogQuery) => Promise<LogLine[]>;
+  onMotion: (listener: (motion: Motion | null) => void) => () => void;
+} = {
+  send: () => {},
+  clear: () => {},
+  log: async () => [],
+  onMotion: () => () => {},
+};
+
+export function showTab(tab: Tab) {
+  const { panels } = get().preferences;
+  prefer({ tab, panels: { ...panels, results: true } });
+}

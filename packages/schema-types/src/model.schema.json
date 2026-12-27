@@ -64,6 +64,23 @@
             "null"
           ]
         },
+        "drawFinished": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "drawWaiting": {
+          "description": "How many waiting and finished entities to draw. Absent means all that fit.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "height": {
           "type": [
             "number",

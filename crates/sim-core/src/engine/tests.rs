@@ -127,6 +127,47 @@ fn running_in_pieces_gives_the_same_trace() {
 
 /// With OUT full and the next block full, the worker keeps its order and stops.
 #[test]
+fn the_log_tells_what_happened_by_hand() {
+    // One order each 10 s, 12 s of work, 5 s to the exit.
+    let kinds = vec![
+        source(fixed(10.0)),
+        service(None, Workers::Own(1), fixed(12.0), None),
+        Kind::Sink,
+    ];
+    let program = program(30.0, kinds, &[(0, 1, 0.0), (1, 2, 5.0)]);
+    let mut s = Simulation::watched(program, KEY);
+    s.run_to_end().unwrap();
+    let mut lines: Vec<_> = (s.log(usize::MAX))
+        .map(|(_, l)| (l.time.as_seconds(), l.element, l.what, l.number, l.seconds))
+        .collect();
+    lines.reverse();
+    let expected = [
+        (0.0, 0, What::NextArrival, 0, 10.0),
+        (10.0, 0, What::Arrives, 1, 0.0),
+        (10.0, 0, What::NextArrival, 0, 10.0),
+        (10.0, 1, What::Enters, 1, 0.0),
+        (10.0, 1, What::Starts, 1, 0.0),
+        (10.0, 1, What::WorkTime, 1, 12.0),
+        (20.0, 0, What::Arrives, 2, 0.0),
+        (20.0, 0, What::NextArrival, 0, 10.0),
+        (20.0, 1, What::Enters, 2, 0.0),
+        (22.0, 1, What::Done, 1, 0.0),
+        (22.0, 1, What::Starts, 2, 2.0),
+        (22.0, 1, What::WorkTime, 2, 12.0),
+        (27.0, 2, What::Leaves, 1, 17.0),
+    ];
+    assert_eq!(lines, expected);
+    let older: Vec<_> = s.log(2).map(|(number, _)| number).collect();
+    assert_eq!(older, [1, 0]);
+
+    let mut seen = Vec::new();
+    s.seen(9, |e| {
+        seen.push((e.element, e.place, e.start.as_seconds(), e.end.as_seconds()))
+    });
+    assert_eq!(seen, [(1, Where::Working, 22.0, 34.0)]);
+}
+
+#[test]
 fn a_full_block_blocks_the_one_before() {
     let kinds = vec![
         source(fixed(1.0)),
@@ -585,14 +626,22 @@ proptest! {
 
     #[test]
     fn random_models_lose_nobody_and_never_stall(program in any_program()) {
-        let mut simulation = Simulation::new(program, KEY);
+        let mut simulation = Simulation::watched(program.clone(), KEY);
         loop {
             let more = simulation.step();
+            // Everybody is on screen, and nobody twice.
+            let mut seen = BTreeSet::new();
+            simulation.seen(usize::MAX, |e| { seen.insert(e.slot); });
+            prop_assert_eq!(seen.len(), simulation.entities.len());
             prop_assert!(more.is_ok(), "{more:?}");
             check(&simulation)?;
             if more == Ok(false) {
                 break;
             }
         }
+        // Watching changes nothing.
+        let alone = run(program);
+        prop_assert_eq!(alone.trace_hash(), simulation.trace_hash());
+        prop_assert_eq!(alone.report(), simulation.report());
     }
 }

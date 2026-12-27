@@ -1,6 +1,10 @@
 //! Runs a model many times and sums up the results. It does not decide where the
 //! runs happen: each host spreads the replications over its own threads or workers.
 
+mod watched;
+
+pub use watched::{SAMPLES, Watched};
+
 use serde::Serialize;
 use sim_compiler::compile_text;
 use sim_core::engine::{BlockReport, PoolReport, Report, RunKey, Simulation};
@@ -19,6 +23,10 @@ pub struct Summary {
     pub left: Kpi,
     /// In seconds.
     pub time_in_system: Kpi,
+    /// The longest line at any one block.
+    pub most_waiting: Kpi,
+    /// Share of the time of all workers, from 0 to 1. Absent without any.
+    pub utilisation: Option<Kpi>,
     pub blocks: Vec<BlockSummary>,
     pub pools: Vec<PoolSummary>,
 }
@@ -116,6 +124,14 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
         created: all(&|r| Some(r.created as f64)),
         left: all(&|r| Some(r.left as f64)),
         time_in_system: all(&|r| r.time_in_system.mean()),
+        most_waiting: all(&|r| {
+            r.blocks
+                .iter()
+                .map(|b| f64::from(b.waiting.1))
+                .reduce(f64::max)
+        }),
+        utilisation: (reports.iter().any(|r| busy_workers(r).is_some()))
+            .then(|| all(&busy_workers)),
         blocks: (blocks.iter().enumerate())
             .map(|(i, block)| {
                 let of = |value: &dyn Fn(&BlockReport) -> Option<f64>| {
@@ -152,4 +168,19 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
 #[must_use]
 pub fn to_json(summary: &Summary) -> String {
     serde_json::to_string_pretty(summary).expect("a summary is always valid JSON")
+}
+
+/// Workers in use as a share of all, over blocks with their own and pools.
+fn busy_workers(report: &Report) -> Option<f64> {
+    let own = report
+        .blocks
+        .iter()
+        .filter_map(|b| Some((b.working, b.workers?)));
+    let pools = report.pools.iter().map(|p| (p.in_use, p.size));
+    let (busy, all) = own
+        .chain(pools)
+        .fold((0.0, 0.0), |(busy, all), (b, count)| {
+            (busy + b, all + f64::from(count))
+        });
+    (all > 0.0).then_some(busy / all)
 }

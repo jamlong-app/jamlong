@@ -1,36 +1,60 @@
-import type {
-  Command,
-  Frame,
-  FromWorker,
-  RunStatus,
-  ToWorker,
+import {
+  type Command,
+  type Frame,
+  type FromWorker,
+  type LogLine,
+  type LogQuery,
+  logKinds,
+  type RunStatus,
+  type ToWorker,
 } from "@jamlong/engine-host";
-import type { Diagnostic } from "@jamlong/schema-types";
+import type { Diagnostic, ModelDocument } from "@jamlong/schema-types";
 import { canRunEngine, oldBrowserMessage } from "./browser-support";
 import init, {
   checkModel,
   StudioRun,
   selfCheckHash,
 } from "./generated/wasm/sim_wasm.js";
+import { describe } from "./log";
 
 const FRAME_MS = 100;
+/** The renderer goes on by itself between two of these. */
+const MOTION_MS = 33;
 /** How long the engine may work before it looks at new commands. */
 const SLICE_MS = 30;
+/** Most entities to draw in each waiting line. */
+const MOST_IN_LINE = 300;
+const SEED = 42;
+
+/** Computes up to a time without pausing, and then takes a status. */
+interface Goal {
+  time: number;
+  after: RunStatus;
+  /** When a fast-forward began. */
+  began?: number;
+}
 
 let run: StudioRun | null = null;
+let source = { model: "", layout: "", run: "" };
+let names: Record<string, string> = {};
 let ids = { blocks: [""], links: [""], pools: [""] };
 let status: RunStatus = "ready";
 let speed = 1;
 let problems: Diagnostic[] = [];
-/** Real time of the last tick, and when a fast-forward began. */
-let last = 0;
-let rushing: number | null = null;
+let goal: Goal | null = null;
 let took: number | undefined;
+/** Real time of the last tick, frame and motion. */
+let last = 0;
 let sent = 0;
+let moved = 0;
+let samples = 0;
+let runs = 0;
+let timer = 0;
 /** Simulated seconds to compute at once. It adapts to the model. */
 let piece = 60;
 
-const reply = (message: FromWorker) => self.postMessage(message);
+const reply = (message: FromWorker, move: Transferable[] = []) =>
+  self.postMessage(message, { transfer: move });
 
 const engine = canRunEngine()
   ? init().then(() => {
@@ -47,10 +71,14 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
       ? [{ severity: "error", message: why }]
       : JSON.parse(checkModel(data.model, data.layout));
     reply({ type: "checked", id: data.id, problems: found });
+  } else if (data.type === "log") {
+    reply({ type: "log", id: data.id, lines: search(data.query) });
   } else if (why === null) {
-    if (data.type === "load") load(data.model, data.layout);
+    if (data.type === "load") load(data);
     else command(data.command);
-    send();
+    // Short ways are done at once, so nothing flickers.
+    if (goal) tick();
+    else send();
   }
 };
 
@@ -64,23 +92,38 @@ function attempt(work: () => void) {
         ? JSON.parse(error)
         : [{ severity: "error", message: String(error) }];
     status = "failed";
-    rushing = null;
+    goal = null;
   }
 }
 
-function load(model: string, layout: string) {
-  const time = run?.now() ?? 0;
-  const before = status;
+/** Replaces the run. One that has begun is replayed up to the same time. */
+function load(next: typeof source) {
+  const time = goal?.time ?? run?.now() ?? 0;
+  const after = goal?.after ?? status;
+  const began = goal?.began;
   clear();
+  source = next;
+  const model: ModelDocument = JSON.parse(next.model);
+  names = Object.fromEntries(
+    Object.entries(model.blocks ?? {}).map(([id, block]) => [id, block.name]),
+  );
   attempt(() => {
-    run = new StudioRun(model, layout, 42);
-    ids = JSON.parse(run.ids());
-    if (before !== "ready" && before !== "failed") {
-      run.runUntil(time);
-      status = before === "finished" && time < run.length() ? "paused" : before;
+    start();
+    if (after !== "ready" && after !== "failed") {
+      status = after === "finished" ? "running" : after;
+      goal = { time, after, ...(began !== undefined && { began }) };
     }
-    if (status === "running") resume();
   });
+}
+
+/** Makes a run at its start time. */
+function start() {
+  run?.free();
+  run = null;
+  run = new StudioRun(source.model, source.layout, SEED);
+  ids = JSON.parse(run.ids());
+  [samples, piece] = [0, 60];
+  runs++;
 }
 
 function clear() {
@@ -88,14 +131,19 @@ function clear() {
   run = null;
   status = "ready";
   problems = [];
-  rushing = null;
+  goal = null;
   took = undefined;
 }
 
 function resume() {
   last = performance.now();
   status = "running";
-  setTimeout(tick);
+  again(0);
+}
+
+function again(ms: number) {
+  clearTimeout(timer);
+  timer = self.setTimeout(tick, ms);
 }
 
 function command(command: Command) {
@@ -105,44 +153,48 @@ function command(command: Command) {
   if (!now || status === "failed") return;
   switch (command.do) {
     case "run":
-      if (status !== "running") resume();
+      if (goal) goal.after = "running";
+      else if (status !== "running") resume();
       break;
     case "pause":
+      if (goal && goal.began === undefined) goal.after = "paused";
+      else goal = null;
       if (status === "running") status = "paused";
-      rushing = null;
       break;
     case "stop":
       status = "stopped";
-      rushing = null;
+      goal = null;
       break;
     case "fastForward":
-      rushing = performance.now();
-      if (status !== "running") resume();
+      status = "running";
+      goal = {
+        ...{ time: now.length(), after: "finished" },
+        began: performance.now(),
+      };
       break;
     case "step":
-      rushing = null;
+      goal = null;
       attempt(() => {
         status = now.step() ? "paused" : "finished";
       });
       break;
-    case "jump":
-      attempt(() => {
-        if (status !== "running") status = "paused";
-        now.runUntil(command.time);
-        if (now.now() >= now.length()) status = "finished";
-      });
+    case "jump": {
+      const runsOn = (goal ? goal.after : status) === "running";
+      status = runsOn ? "running" : "paused";
+      goal = { time: command.time, after: status };
+      // There is no way back in time, so an earlier one is computed again.
+      if (command.time < now.now()) attempt(start);
       break;
+    }
   }
 }
 
 function tick() {
-  if (!run || status !== "running") return;
+  if (!run || (status !== "running" && !goal)) return;
   const now = run;
   const began = performance.now();
-  const target =
-    rushing === null
-      ? Math.min(now.length(), now.now() + ((began - last) / 1000) * speed)
-      : now.length();
+  const paced = now.now() + ((began - last) / 1000) * speed;
+  const target = Math.min(now.length(), goal?.time ?? paced);
   attempt(() => {
     let time = now.now();
     while (time < target && performance.now() - began < SLICE_MS) {
@@ -153,15 +205,30 @@ function tick() {
       if (ms < 4) piece *= 2;
       else if (ms > 12) piece = Math.max(1e-3, piece / 2);
     }
-    if (time >= now.length()) {
-      status = "finished";
-      if (rushing !== null) took = performance.now() - rushing;
-      rushing = null;
+    if (goal && time >= target) {
+      status = goal.after;
+      if (goal.began !== undefined) took = performance.now() - goal.began;
+      goal = null;
     }
+    if (time >= now.length() && !goal) status = "finished";
   });
   last = began;
-  if (status !== "running" || performance.now() - sent > FRAME_MS) send();
-  if (status === "running") setTimeout(tick, rushing === null ? 16 : 0);
+  const goesOn = status === "running" || goal !== null;
+  const time = performance.now();
+  if (!goesOn || time - sent > FRAME_MS) send();
+  else if (!goal && time - moved > MOTION_MS) sendMotion();
+  if (goesOn) again(goal ? 0 : 8);
+}
+
+/** Numbers in groups, from one flat list. */
+function reader(list: ArrayLike<number>) {
+  let at = 0;
+  const next = () => list[at++] ?? 0;
+  const share = () => {
+    const value = next();
+    return Number.isNaN(value) ? null : value;
+  };
+  return { next, share, more: () => at < list.length };
 }
 
 function send() {
@@ -170,20 +237,79 @@ function send() {
     ...{ status, problems, took },
     time: run?.now() ?? 0,
     ...{ blocks: {}, links: {}, pools: {} },
+    ...(goal && { goal: goal.time }),
   };
   if (run) {
-    const values = run.live().values();
-    const next = () => values.next().value ?? 0;
+    frame.run = source.run;
+    const { next, share } = reader(run.live());
     for (const id of ids.blocks) {
-      const [waiting, working, blocked] = [next(), next(), next()];
-      const [finished, passed] = [next(), next()];
-      frame.blocks[id] = { waiting, working, blocked, finished, passed };
+      frame.blocks[id] = {
+        waiting: next(),
+        working: next(),
+        blocked: next(),
+        finished: next(),
+        passed: next(),
+        busyShare: share(),
+        blockedShare: share(),
+        waitingTime: share(),
+      };
     }
     for (const id of ids.links) frame.links[id] = next();
-    for (const id of ids.pools) frame.pools[id] = next();
+    const used = ids.pools.map(next);
+    ids.pools.forEach((id, i) => {
+      frame.pools[id] = { used: used[i] ?? 0, share: share() ?? 0 };
+    });
     if (status === "finished" || status === "stopped") {
       frame.results = JSON.parse(run.report());
     }
+    const values = run.history(samples);
+    if (values.length > 0) {
+      frame.samples = { from: samples, ...ids, values };
+      const { blocks, links, pools } = ids;
+      const size = blocks.length * 3 + links.length + pools.length;
+      samples += values.length / size;
+    }
   }
   reply({ type: "frame", frame });
+  if (!goal) sendMotion();
+}
+
+function sendMotion() {
+  moved = performance.now();
+  if (!run) return reply({ type: "motion", motion: null });
+  const values = run.motion(MOST_IN_LINE) as Float32Array<ArrayBuffer>;
+  const motion = {
+    rate: status === "running" ? speed : 0,
+    elements: [...ids.blocks, ...ids.links],
+    run: runs,
+    values,
+  };
+  reply({ type: "motion", motion }, [values.buffer]);
+}
+
+function search({ kinds, element, find, most }: LogQuery): LogLine[] {
+  const elements = [...ids.blocks, ...ids.links];
+  const only = element === null ? -1 : elements.indexOf(element);
+  if (!run || (element !== null && only < 0)) return [];
+  let bits = 0;
+  for (const kind of kinds) bits |= 1 << logKinds.indexOf(kind);
+  const word = find.trim().toLowerCase();
+  const found: LogLine[] = [];
+  let before = Number.MAX_SAFE_INTEGER;
+  while (found.length < most) {
+    const part = run.log(before, bits, only, word ? 2000 : most);
+    if (part.length === 0) break;
+    const { next, more } = reader(part);
+    while (more() && found.length < most) {
+      const line = {
+        ...{ line: next(), time: next(), element: elements[next()] ?? "" },
+        ...{ kind: logKinds[next()] ?? "enters", number: next() },
+        seconds: next(),
+      };
+      before = line.line;
+      const words = () => `${names[line.element] ?? ""} ${describe(line)}`;
+      if (!word || words().toLowerCase().includes(word)) found.push(line);
+    }
+  }
+  return found;
 }

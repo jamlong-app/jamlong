@@ -5,8 +5,8 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "node ../../scripts/notices.mjs && vite",
+    "build": "node ../../scripts/notices.mjs && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test"

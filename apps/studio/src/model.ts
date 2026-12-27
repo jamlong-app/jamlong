@@ -102,10 +102,17 @@ export function lineOf(doc: Doc, id: string) {
   return from && to ? line(from, to, doc.layout.connections[id] ?? {}) : null;
 }
 
-/** One setting, or its default. */
-export const settingOf = (settings: Settings, key: string): unknown =>
-  (settings as Record<string, unknown>)[key] ??
-  specOf(settings.kind).defaults[key];
+/** One setting, or its default. Null is a limit that is not there. */
+export function settingOf(settings: Settings, key: string): unknown {
+  const value = (settings as Record<string, unknown>)[key];
+  if (value !== undefined) return value;
+  const spec = specOf(settings.kind);
+  // New objects start with some limits, but a file without one has none.
+  const isLimit = spec.settings.some(
+    (it) => it.key === key && it.type.type === "limit",
+  );
+  return isLimit ? null : spec.defaults[key];
+}
 
 export const DEFAULT_HEIGHT = 0.42;
 /** As in the schema. */
@@ -122,15 +129,28 @@ export function toFloorData(
     if (!where) return [];
     const { settings } = block;
     const layout = doc.layout.blocks[id];
+    const count = (key: string) =>
+      (settingOf(settings, key) as number | null | undefined) ?? null;
     return {
       ...{ id, place: where, off: block.off ?? false },
       spec: specOf(settings.kind),
       color: layout?.color ?? null,
       height: layout?.height ?? DEFAULT_HEIGHT,
       limits: {
-        incoming: settingOf(settings, "maxWaiting") != null,
-        outgoing: settingOf(settings, "maxFinished") != null,
+        incoming: count("maxWaiting"),
+        outgoing: count("maxFinished"),
       },
+      draw: {
+        waiting: layout?.drawWaiting ?? null,
+        finished: layout?.drawFinished ?? null,
+      },
+      workers: count(settings.kind === "service" ? "workers" : "size"),
+      takes: null,
+      ...(settings.kind === "service" &&
+        settings.pool && {
+          workers: null,
+          takes: { pool: settings.pool, each: count("perOrder") ?? 1 },
+        }),
     };
   });
   const links = Object.keys(doc.model.connections).flatMap((id) => {

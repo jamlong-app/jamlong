@@ -14,6 +14,7 @@ import {
   linkLength,
   placeOf,
   specOf,
+  titleOf,
   toDoc,
   toFloorData,
 } from "./model";
@@ -368,6 +369,15 @@ export function openProperty(id: string, setting = "name") {
     field?.focus();
     if (field instanceof HTMLInputElement) field.select();
   });
+}
+
+/** Puts another model in place of this one, as a change that can be undone. */
+export function openAsEdit(doc: Doc) {
+  edit((draft) => {
+    Object.assign(draft, doc);
+  });
+  const { selected } = get();
+  if (selected && !titleOf(doc, selected)) set({ selected: null });
 }
 
 export function openDoc(doc: Doc) {

@@ -1,0 +1,593 @@
+import { type LogKind, type LogLine, logKinds } from "@jamlong/engine-host";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { openProperty } from "./commands";
+import { describe } from "./log";
+import { type Doc, titleOf } from "./model";
+import { Arrow, arrows } from "./ObjectsPanel";
+import { periodOf, showClock, showDuration } from "./quantity";
+import {
+  type History,
+  type Run,
+  renameScenario,
+  replay,
+  SAMPLES,
+  scenarioOf,
+} from "./runs";
+import {
+  engine,
+  get,
+  type LineKind,
+  set,
+  showTab,
+  type Tab,
+  togglePanel,
+  useStudio,
+} from "./store";
+import { text } from "./strings";
+
+/** Holds the results, the output and the list of runs. */
+export function BottomPanel() {
+  const { preferences, problems, frame } = useStudio();
+  const { tab } = preferences;
+  const open = preferences.panels.results;
+  const label = (open ? text.panels.collapse : text.panels.expand)(
+    text.panels.bottom,
+  );
+  const errors = [...problems, ...frame.problems].filter(
+    (p) => p.severity === "error",
+  ).length;
+  const tabs: Tab[] = ["results", "output", "runs"];
+  return (
+    <section className="panel" aria-label={text.panels.bottom}>
+      <div className="panel-head bottom-head">
+        {tabs.map((name) => (
+          <button
+            key={name}
+            type="button"
+            className="button"
+            aria-pressed={open && tab === name}
+            onClick={() => showTab(name)}
+          >
+            {text.panels[name]}
+            {name === "output" && errors > 0 && (
+              <strong className="error"> {errors}</strong>
+            )}
+          </button>
+        ))}
+        <div className="tools">
+          {open && tab === "output" && <OutputTools />}
+          {open && tab === "runs" && <RunTools />}
+        </div>
+        <button
+          type="button"
+          className="button"
+          aria-label={label}
+          title={label}
+          onClick={() => togglePanel("results")}
+        >
+          <Arrow d={open ? arrows.down : arrows.up} size={12} />
+        </button>
+      </div>
+      {open && tab === "results" && <ResultsTab />}
+      {open && tab === "output" && <OutputTab />}
+      {open && tab === "runs" && <RunsTab />}
+    </section>
+  );
+}
+
+/* Results */
+
+function ResultsTab() {
+  const state = useStudio();
+  const { frame, runs, current, selected } = state;
+  const r = text.results;
+  // While a run goes on there are no totals yet. After an edit, the last run
+  // that ended stays on show.
+  const isGoing = frame.status === "running" || frame.status === "paused";
+  const last = state.ended;
+  const run = isGoing
+    ? undefined
+    : (runs.find((it) => it.id === current?.id) ??
+      runs.find((it) => it.id === last?.run));
+  const history = isGoing || run === undefined ? state.history : last;
+  const doc = run?.doc ?? state.doc;
+  const results = run?.results;
+  const number = (value: number | null) => `${Math.round(value ?? 0)}`;
+  const totals: [string, ReactNode][] = results
+    ? [
+        [r.time, showDuration(results.timeInSystem.mean)],
+        [r.most, r.orders(number(results.mostWaiting.mean))],
+        [
+          r.busy,
+          results.utilisation?.mean == null
+            ? "–"
+            : `${Math.round(results.utilisation.mean * 100)}%`,
+        ],
+        [r.left, number(results.left.mean)],
+      ]
+    : [];
+  const { start } = periodOf(doc.model.run);
+  return (
+    <div className="results-body">
+      {history && history.count > 1 ? (
+        <Chart {...{ history, doc, selected }} time={isGoing} />
+      ) : (
+        <p className="mute grow">{r.noChart}</p>
+      )}
+      <div className="totals">
+        {run ? (
+          <>
+            <p className="run-name">
+              <strong className="cut">{scenarioOf(state, run.doc)}</strong>
+              <span className="code mute">{run.id}</span>
+            </p>
+            <dl>
+              {totals.map(([name, value]) => (
+                <div key={name}>
+                  <dt>{name}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mute">
+              {run.stopped === undefined
+                ? r.one
+                : r.stopped(showClock(start + run.stopped, false))}
+            </p>
+          </>
+        ) : (
+          <p className="mute">{r.none}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const HEIGHT = 100;
+
+/** Orders waiting, being worked on and leaving, over the run. */
+function Chart(props: {
+  history: History;
+  doc: Doc;
+  selected: string | null;
+  /** Whether to mark the time of the run. */
+  time: boolean;
+}) {
+  const { history, doc, selected } = props;
+  const { frame } = useStudio();
+  const r = text.results;
+  const { blocks, links, pools, rows, count } = history;
+  const size = blocks.length * 3 + links.length + pools.length;
+  // Nothing ever stays in a sink, so show the whole model there.
+  const isSink =
+    selected !== null && doc.model.blocks[selected]?.settings.kind === "sink";
+  const [block, link, pool] = [blocks, links, pools].map((ids) =>
+    selected === null || isSink ? -1 : ids.indexOf(selected),
+  ) as [number, number, number];
+  const name = selected ? titleOf(doc, selected) : "";
+  const single =
+    link >= 0
+      ? blocks.length * 3 + link
+      : pool >= 0
+        ? blocks.length * 3 + links.length + pool
+        : -1;
+  const title =
+    link >= 0
+      ? r.chartLink(name)
+      : pool >= 0
+        ? r.chartPool(name)
+        : block >= 0
+          ? r.chartOf(name)
+          : r.chart;
+
+  // Three lines on top of each other: work, then waiting, then outgoing.
+  const layers: { name: string; color: string; top: number[] }[] = [];
+  const at = (sample: number, column: number) =>
+    rows[sample * size + column] ?? 0;
+  const sum = (sample: number, part: number) => {
+    if (block >= 0) return at(sample, block * 3 + part);
+    let all = 0;
+    for (let i = 0; i < blocks.length; i++) all += at(sample, i * 3 + part);
+    return all;
+  };
+  const samples = Array.from({ length: count }, (_, i) => i);
+  if (single >= 0) {
+    const top = samples.map((i) => at(i, single));
+    layers.push({ name: "", color: "--work", top });
+  } else {
+    const parts = [
+      { name: r.working, color: "--work", part: 1 },
+      { name: r.waiting, color: "--in", part: 0 },
+      { name: r.finished, color: "--out", part: 2 },
+    ];
+    let below = samples.map(() => 0);
+    for (const { part, ...layer } of parts) {
+      below = below.map((value, i) => value + sum(i, part));
+      layers.push({ ...layer, top: below });
+    }
+  }
+  const highest = Math.max(1, ...(layers.at(-1)?.top ?? []));
+  const y = (value: number) =>
+    (HEIGHT - (value / highest) * (HEIGHT - 4)).toFixed(1);
+  const area = (top: number[], bottom: number[]) => {
+    const steps = (list: number[], from: number) =>
+      list.map((v, i) => `L${from + i} ${y(v)}`);
+    const back = bottom.map((v, i) => `L${i} ${y(v)}`).reverse();
+    return `M0 ${y(top[0] ?? 0)}${steps(top, 0).join("")}${back.join("")}Z`;
+  };
+  const { start, length } = periodOf(doc.model.run);
+  const last = SAMPLES - 1;
+  return (
+    <figure className="chart grow">
+      <figcaption>
+        <strong className="cut">{title}</strong>
+        {single < 0 &&
+          layers.map((layer) => (
+            <span key={layer.name} className="legend">
+              <span
+                className="swatch"
+                style={{ background: `var(${layer.color})` }}
+              />
+              {layer.name}
+            </span>
+          ))}
+      </figcaption>
+      <div className="plot">
+        <span className="mute highest">{highest}</span>
+        <svg
+          role="img"
+          aria-label={`${title}. ${r.highest(highest)}`}
+          viewBox={`0 0 ${last} ${HEIGHT}`}
+          preserveAspectRatio="none"
+        >
+          {layers.map((layer, i) => (
+            <path
+              key={layer.color}
+              d={area(layer.top, layers[i - 1]?.top ?? samples.map(() => 0))}
+              fill={`var(${layer.color})`}
+            />
+          ))}
+          {props.time && (
+            <path
+              d={`M${(frame.time / length) * last} 0V${HEIGHT}`}
+              className="now"
+            />
+          )}
+        </svg>
+        <div className="axis mute">
+          {[0, 0.5, 1].map((share) => (
+            <span key={share}>{showClock(start + length * share, false)}</span>
+          ))}
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+/* Output */
+
+const kinds: LineKind[] = ["event", "calculation", "warning", "error"];
+const kindColors: Record<LineKind, string> = {
+  event: "--mute",
+  calculation: "--in",
+  warning: "--warn",
+  error: "--err",
+};
+const calculations: LogKind[] = ["nextArrival", "workTime"];
+const kindOf = (kind: LogKind): LineKind =>
+  calculations.includes(kind) ? "calculation" : "event";
+const MOST_LINES = 150;
+
+const onlyOf = () => {
+  const { output, selected, doc } = get();
+  return output.only && selected && selected in doc.model.blocks
+    ? selected
+    : null;
+};
+
+function OutputTools() {
+  const { output, selected, doc } = useStudio();
+  const o = text.output;
+  const change = (next: Partial<typeof output>) =>
+    set({ output: { ...output, ...next } });
+  const only = onlyOf();
+  return (
+    <>
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser. */}
+      <div className="chips" role="group" aria-label={o.filter}>
+        {kinds.map((kind) => {
+          const isOn = !output.hidden.includes(kind);
+          const others = output.hidden.filter((it) => it !== kind);
+          return (
+            <button
+              key={kind}
+              type="button"
+              className="button chip"
+              aria-pressed={isOn}
+              onClick={() =>
+                change({ hidden: isOn ? [...others, kind] : others })
+              }
+            >
+              <span
+                className="swatch"
+                style={{ background: `var(${kindColors[kind]})` }}
+              />
+              {o.kinds[kind]}
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className="button cut"
+        aria-pressed={only !== null}
+        disabled={!selected || !(selected in doc.model.blocks)}
+        onClick={() => change({ only: !output.only })}
+      >
+        {only ? o.onlyOne(titleOf(doc, only)) : o.only}
+      </button>
+      <input
+        type="search"
+        className="field"
+        aria-label={o.search}
+        placeholder={o.search}
+        autoComplete="off"
+        value={output.find}
+        onChange={(event) => change({ find: event.target.value })}
+      />
+    </>
+  );
+}
+
+/** What the engine did up to now, the newest at the bottom. */
+function OutputTab() {
+  const { output, frame, doc, problems } = useStudio();
+  const [lines, setLines] = useState<LogLine[]>([]);
+  const o = text.output;
+  const only = onlyOf();
+  const shows = (kind: LineKind) => !output.hidden.includes(kind);
+  const query = {
+    kinds: logKinds.filter((kind) => shows(kindOf(kind))),
+    ...{ element: only, find: output.find, most: MOST_LINES },
+  };
+  // One question at a time, and always the latest one.
+  const asked = useRef({ query, busy: false, again: false });
+  useEffect(() => {
+    const now = asked.current;
+    now.query = query;
+    now.again = true;
+    if (now.busy) return;
+    now.busy = true;
+    (async () => {
+      while (now.again) {
+        now.again = false;
+        setLines(await engine.log(now.query));
+      }
+      now.busy = false;
+    })();
+  }, [frame, only, output]);
+
+  const word = output.find.trim().toLowerCase();
+  const found = [...problems, ...frame.problems].filter(
+    (p) =>
+      shows(p.severity) &&
+      (!only || p.element === only) &&
+      p.message.toLowerCase().includes(word),
+  );
+  const { start } = periodOf(doc.model.run);
+  const row = (
+    key: string,
+    time: string,
+    kind: LineKind,
+    who: string,
+    say: string,
+    go: () => void,
+  ) => (
+    <button
+      key={key}
+      type="button"
+      className="line"
+      title={o.goTo}
+      onClick={go}
+    >
+      <span className="mute">{time}</span>
+      <span style={{ color: `var(${kindColors[kind]})` }}>{o.kind[kind]}</span>
+      <span className="cut">{who}</span>
+      <span>{say}</span>
+    </button>
+  );
+  const isEmpty = lines.length + found.length === 0;
+  return (
+    <div
+      className="output code"
+      role="log"
+      aria-label={text.panels.output}
+      aria-live="off"
+    >
+      {isEmpty && (
+        <p className="mute">{frame.status === "ready" ? o.noRun : o.noMatch}</p>
+      )}
+      {lines.map((line) =>
+        row(
+          `${line.line}`,
+          showClock(start + line.time),
+          kindOf(line.kind),
+          titleOf(doc, line.element),
+          describe(line),
+          () => {
+            set({ selected: line.element });
+            engine.send({ do: "pause" });
+            // Just after it, so the line itself has happened.
+            engine.send({ do: "jump", time: line.time + 1e-6 });
+          },
+        ),
+      )}
+      {found.map((p, i) =>
+        row(
+          `${i} ${p.message}`,
+          o.model,
+          p.severity,
+          p.element ? titleOf(doc, p.element) : "",
+          p.message,
+          () => {
+            if (p.element) openProperty(p.element, p.setting ?? "name");
+          },
+        ),
+      )}
+    </div>
+  );
+}
+
+/* Runs */
+
+const pickedRun = (): Run | undefined => {
+  const { runs, picked } = get();
+  return runs.find((run) => run.id === picked) ?? runs.at(-1);
+};
+
+function RunTools() {
+  const { runs } = useStudio();
+  const r = text.runs;
+  const run = pickedRun();
+  return (
+    <>
+      <span className="mute grow">
+        {runs.length > 0 && r.count(runs.length)}
+      </span>
+      <button
+        type="button"
+        className="button"
+        title={r.renameTip}
+        disabled={!run}
+        onClick={() => run && set({ naming: run.id, picked: run.id })}
+      >
+        {r.rename}
+      </button>
+      <button
+        type="button"
+        className="button"
+        title={r.replayTip}
+        disabled={!run}
+        onClick={() => run && replay(run.id)}
+      >
+        {r.replay}
+      </button>
+    </>
+  );
+}
+
+const showDate = (at: number) =>
+  new Date(at).toLocaleString("en-GB", {
+    ...{ day: "numeric", month: "short", hour: "2-digit" },
+    ...{ minute: "2-digit", second: "2-digit" },
+  });
+
+function RunsTab() {
+  const state = useStudio();
+  const { runs, naming, current, frame } = state;
+  const r = text.runs;
+  const picked = pickedRun();
+  if (runs.length === 0) {
+    return (
+      <div className="output">
+        <p className="mute">{r.none}</p>
+      </div>
+    );
+  }
+  const statusOf = (run: Run) => {
+    const isLive =
+      run.id === current?.id &&
+      (frame.status === "running" || frame.status === "paused");
+    if (isLive) return r.replayingNow;
+    if (run.stopped === undefined) return text.status.finished;
+    const { start } = periodOf(run.doc.model.run);
+    return r.stoppedAt(showClock(start + run.stopped, false));
+  };
+  return (
+    <div className="output">
+      <table className="runs" aria-label={r.list}>
+        <thead>
+          <tr>
+            {[r.started, r.id, r.scenarioColumn, r.changed].map((name) => (
+              <th key={name}>{name}</th>
+            ))}
+            <th className="number">{r.finished}</th>
+            <th className="number">{r.time}</th>
+            <th>{r.status}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {runs.toReversed().map((run) => {
+            const { changes, results } = run;
+            const say =
+              changes === null ? r.first : changes.join(". ") || r.nothing;
+            return (
+              <tr
+                key={run.id}
+                aria-selected={run === picked}
+                onClick={() => set({ picked: run.id })}
+                onDoubleClick={() => set({ naming: run.id, picked: run.id })}
+              >
+                <td>
+                  <button
+                    type="button"
+                    className="pick"
+                    aria-pressed={run === picked}
+                    onClick={() => set({ picked: run.id })}
+                  >
+                    {showDate(run.at)}
+                  </button>
+                </td>
+                <td className="code">{run.id}</td>
+                <td>
+                  {naming === run.id ? (
+                    <ScenarioName run={run} />
+                  ) : (
+                    <strong>{scenarioOf(state, run.doc)}</strong>
+                  )}
+                </td>
+                <td className="mute" title={say}>
+                  {say}
+                </td>
+                <td className="number">{results.left.mean}</td>
+                <td className="number">
+                  {showDuration(results.timeInSystem.mean)}
+                </td>
+                <td>{statusOf(run)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ScenarioName({ run }: { run: Run }) {
+  const [name, setName] = useState(scenarioOf(get(), run.doc));
+  const dropped = useRef(false);
+  const done = () => {
+    if (!dropped.current) renameScenario(run.doc, name);
+    dropped.current = true;
+    set({ naming: null });
+  };
+  return (
+    <input
+      className="field"
+      aria-label={text.runs.name}
+      // biome-ignore lint/a11y/noAutofocus: it opens to be typed in.
+      autoFocus
+      maxLength={60}
+      autoComplete="off"
+      value={name}
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => setName(event.target.value)}
+      onBlur={done}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") dropped.current = true;
+        if (event.key === "Enter" || event.key === "Escape") done();
+        event.stopPropagation();
+      }}
+    />
+  );
+}

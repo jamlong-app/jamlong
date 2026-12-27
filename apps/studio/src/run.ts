@@ -1,6 +1,7 @@
 // Connects the document to the engine: problems after each edit, and the run.
 import { type EngineHost, WorkerHost } from "@jamlong/engine-host";
 import type { Doc } from "./model";
+import { addSamples, begin, record } from "./runs";
 import { engine, get, noFrame, set, useStudio } from "./store";
 
 export function connect(): () => void {
@@ -12,13 +13,29 @@ export function connect(): () => void {
   let loaded: Doc | null = null;
   let checked: Doc | null = null;
   let timer = 0;
+  /** False until a run is loaded for the first time. A replay keeps its ID. */
+  let isLoaded = false;
+  const hasError = () => get().problems.some((p) => p.severity === "error");
 
   /** Gives the engine the model as it is now, if it can run. */
   const load = () => {
-    const { doc, problems } = get();
-    if (doc === loaded || problems.some((p) => p.severity === "error")) return;
+    const { doc, runs, current } = get();
+    if (doc === loaded || hasError()) return;
     loaded = doc;
-    host.load(doc.model, doc.layout);
+    // A changed model is another run, unless this one is not in the list yet.
+    if (!current || (isLoaded && runs.some((r) => r.id === current.id))) {
+      begin();
+    }
+    isLoaded = true;
+    const { id = "", at = 0 } = get().current ?? {};
+    set({ current: { id, at, doc } });
+    host.load(doc.model, doc.layout, id);
+  };
+  const clear = () => {
+    loaded = null;
+    isLoaded = false;
+    host.command({ do: "clear" });
+    set({ frame: noFrame, current: null });
   };
   const check = async () => {
     const { doc } = get();
@@ -26,29 +43,43 @@ export function connect(): () => void {
     const problems = await host.check(doc.model, doc.layout);
     if (get().doc !== doc) return;
     set({ problems });
-    // A run that has begun is replayed with the new settings.
-    if (get().frame.status !== "ready") load();
+    const { status } = get().frame;
+    // A run that goes on is replayed with the new settings.
+    if (status === "running" || status === "paused") load();
+    else if (loaded && doc !== loaded) clear();
   };
 
+  engine.clear = clear;
+  engine.log = (query) => host.log(query);
+  engine.onMotion = (listener) => host.onMotion(listener);
   engine.send = async (command) => {
-    if (["run", "fastForward", "step", "jump"].includes(command.do)) {
+    // A command after an edit is about the edited model.
+    if (command.do !== "speed" && checked !== get().doc) {
       clearTimeout(timer);
-      if (checked !== get().doc) await check();
-      if (get().problems.some((p) => p.severity === "error")) return;
+      await check();
+    }
+    if (["run", "fastForward", "step", "jump"].includes(command.do)) {
+      if (hasError()) return;
       const { status } = get().frame;
-      if (
-        command.do !== "jump" &&
-        (status === "stopped" || status === "finished")
-      ) {
-        host.command({ do: "clear" });
-        loaded = null;
-      }
+      const isOver = ["stopped", "finished", "failed"].includes(status);
+      if (command.do !== "jump" && isOver) clear();
       load();
     }
     host.command(command);
   };
 
-  const stopFrames = host.onFrame((frame) => set({ frame }));
+  const stopFrames = host.onFrame((frame) => {
+    const { samples } = frame;
+    if (samples && frame.run !== undefined) {
+      set({ history: addSamples(get().history, samples, frame.run) });
+    }
+    set({ frame });
+    if (frame.status === "finished" || frame.status === "stopped") {
+      record(frame);
+      const { history } = get();
+      if (history?.run === frame.run) set({ ended: history });
+    }
+  });
   const stopDocs = useStudio.subscribe((now, before) => {
     if (now.doc === before.doc) return;
     // A new period or another model starts from the beginning.
@@ -56,9 +87,16 @@ export function connect(): () => void {
       now.doc.model.run !== before.doc.model.run ||
       now.opened !== before.opened
     ) {
-      loaded = null;
-      host.command({ do: "clear" });
-      set({ frame: noFrame });
+      clear();
+    }
+    if (now.opened !== before.opened) {
+      set({
+        runs: [],
+        scenarios: {},
+        picked: null,
+        history: null,
+        ended: null,
+      });
     }
     clearTimeout(timer);
     timer = window.setTimeout(check, 80);

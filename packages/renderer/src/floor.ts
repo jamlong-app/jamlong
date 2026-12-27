@@ -18,8 +18,14 @@ export interface FloorBlock {
   height: number;
   color: string | null;
   off: boolean;
-  /** Whether its zones have a limit: a solid or a dashed outline. */
-  limits: { incoming: boolean; outgoing: boolean };
+  /** Places in its zones. A solid outline has a limit, a dashed one has none. */
+  limits: { incoming: number | null; outgoing: number | null };
+  /** How many waiting and finished entities to draw, if not all that fit. */
+  draw: { waiting: number | null; finished: number | null };
+  /** Its own workers, or the size of a pool. */
+  workers: number | null;
+  /** Workers that it takes from a pool for each entity. */
+  takes: { pool: string; each: number } | null;
 }
 
 export interface FloorLink {

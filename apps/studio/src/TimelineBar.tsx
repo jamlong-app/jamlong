@@ -1,9 +1,9 @@
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { type Action, runActions } from "./actions";
-import { titleOf } from "./model";
 import { Arrow, arrows } from "./ObjectsPanel";
-import { parseClock, periodOf, showClock, showDuration } from "./quantity";
-import { edit, engine, prefer, set, togglePanel, useStudio } from "./store";
+import { parseClock, periodOf, showClock } from "./quantity";
+import { keyOf, scenarioOf } from "./runs";
+import { edit, engine, prefer, set, showTab, useStudio } from "./store";
 import { text } from "./strings";
 
 const t = text.run;
@@ -162,7 +162,7 @@ export function TimelineBar() {
         min={0}
         max={length}
         step="any"
-        value={Math.min(frame.time, length)}
+        value={Math.min(frame.goal ?? frame.time, length)}
         disabled={cannot}
         onChange={(event) =>
           engine.send({ do: "jump", time: Number(event.target.value) })
@@ -257,8 +257,11 @@ function SpeedControl() {
 }
 
 export function StatusBar() {
-  const { doc, frame, problems } = useStudio();
+  const state = useStudio();
+  const { doc, frame, problems, current, runs } = state;
   const s = text.status;
+  const known = runs.findLast((run) => keyOf(run.doc) === keyOf(doc));
+  const id = current?.id ?? known?.id;
   const all = [...problems, ...frame.problems];
   const count = (severity: string) =>
     all.filter((p) => p.severity === severity).length;
@@ -268,7 +271,10 @@ export function StatusBar() {
     ? s.empty
     : [errors > 0 && s.errors(errors), warnings > 0 && s.warnings(warnings)]
         .filter(Boolean)
-        .join(", ") || s[frame.status];
+        .join(", ") ||
+      (frame.goal !== undefined && frame.status !== "running"
+        ? s.catching
+        : s[frame.status]);
   const took =
     frame.took === undefined
       ? ""
@@ -277,6 +283,17 @@ export function StatusBar() {
     <div className="status">
       <span className="mute">{s.model}</span>
       <strong className="cut">{doc.model.name}</strong>
+      <button
+        type="button"
+        className="button cut"
+        data-testid="scenario"
+        title={text.panels.runs}
+        onClick={() => showTab("runs")}
+      >
+        <span className="mute">{s.scenario}</span>
+        <strong>{scenarioOf(state, doc)}</strong>
+        <span className="code mute">{id ?? s.notRun}</span>
+      </button>
       <span
         role="status"
         data-testid="status"
@@ -284,90 +301,18 @@ export function StatusBar() {
           empty ? "" : errors > 0 ? "error" : warnings > 0 ? "warning" : ""
         }
       >
-        {say}
-        {frame.status === "finished" && took && (
-          <span className="mute"> {took}</span>
-        )}
-      </span>
-    </div>
-  );
-}
-
-export function BottomPanel() {
-  const { frame, preferences, doc } = useStudio();
-  const open = preferences.panels.results;
-  const r = text.results;
-  const { results } = frame;
-  const label = (open ? text.panels.collapse : text.panels.expand)(
-    text.panels.results,
-  );
-  const totals: [string, ReactNode][] = results
-    ? [
-        [r.created, results.created.mean],
-        [r.left, results.left.mean],
-        [r.time, showDuration(results.timeInSystem.mean)],
-      ]
-    : [];
-  return (
-    <section className="panel" aria-label={text.panels.results}>
-      <div className="panel-head">
-        <h2>{text.panels.results}</h2>
-        <span className="mute grow" style={{ paddingLeft: 12 }}>
-          {results && r.one}
-        </span>
         <button
           type="button"
           className="button"
-          aria-label={label}
-          title={label}
-          onClick={() => togglePanel("results")}
+          title={text.panels.output}
+          onClick={() => showTab("output")}
         >
-          <Arrow d={open ? arrows.down : arrows.up} size={12} />
+          {say}
+          {frame.status === "finished" && took && (
+            <span className="mute"> {took}</span>
+          )}
         </button>
-      </div>
-      {open && !results && (
-        <div className="results-body">
-          <p className="mute">{r.none}</p>
-        </div>
-      )}
-      {open && results && (
-        <div className="results-body">
-          <dl>
-            {totals.map(([name, value]) => (
-              <div key={name}>
-                <dt>{name}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <table>
-            <thead>
-              <tr>
-                {[r.object, r.entered, r.waiting, r.waited, r.busy].map(
-                  (name) => (
-                    <th key={name}>{name}</th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {results.blocks.map((b) => (
-                <tr key={b.id}>
-                  <td>{titleOf(doc, b.id)}</td>
-                  <td>{b.entered.mean}</td>
-                  <td>{b.averageWaiting.mean?.toFixed(2)}</td>
-                  <td>{showDuration(b.waitingTime.mean)}</td>
-                  <td>
-                    {b.utilisation?.mean == null
-                      ? "–"
-                      : `${(b.utilisation.mean * 100).toFixed(1)}%`}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+      </span>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 # 0007: Throughput
 
-Date: 28 December 2026. Milestone: 0.5. Status: proposed, until macOS and Safari are measured.
+Date: 28 December 2026. Milestone: 0.5. Status: proposed, until the reference laptop is measured.
 
 ## Question
 
@@ -29,10 +29,13 @@ Release build. The desktop PC is an i7-14700 with Linux under WSL 2, much faster
 | Windows runner, native | 4.7 M | 2.2 M | 53% | |
 | Windows runner, Chrome 159 | 4.0 M | 1.8 M | 54% | 11 ms |
 | Windows runner, Firefox 162 | 3.3 M | 1.5 M | 56% | 9 ms |
+| macOS runner, native | 3.4 M | 2.1 M | 38% | |
+| macOS runner, Chrome 159 | 3.0 M | 1.4 M | 53% | 11 ms |
+| macOS runner, Safari 27.2 | 2.8 M | 1.6 M | 43% | 11 ms |
 
 The budgets are 1 M native, 0.5 M WASM and 100 ms. Working in slices costs under 3%.
 
-Still to come from CI: macOS and Safari. The reference laptop has not been measured.
+The reference laptop has not been measured.
 
 ## Findings
 

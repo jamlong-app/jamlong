@@ -376,7 +376,7 @@ Shows how the most recent run went. Code: `apps/studio`.
 Lists everything the engine did up to the current time. For finding out why. Code: `apps/studio`.
 
 - **On screen:** Output.
-- **Contains:** Time, kind, object, text. Filters for six kinds, Only selected, search.
+- **Contains:** Time, kind, object, text. Filters for events, calculations, warnings and errors, Only selected, search. Logic and written lines join in 2.4.
 - **States:** No run, lines, nothing matches.
 - **Behaviour:** Newest at the bottom. Click a line to jump to that time and select the object. Problems found before the run come first.
 - **Data:** Trace of the run, compiler problems, print from scripts.
@@ -387,7 +387,7 @@ Lists every run, so an earlier one can be replayed. Code: `apps/studio`.
 
 - **On screen:** Runs.
 - **Contains:** One row per run, newest first: when it started (real date and time), ID, scenario, what changed since the run before, orders finished, average time, status. Rename and Replay act on the chosen row.
-- **States:** No run yet, rows, renaming. A row reads Running, Paused, Stopped at a time, Finished or Replaying.
+- **States:** No run yet, rows, renaming. A run joins the list when it finishes or stops. A row reads Finished, Stopped at a time, or Replaying.
 - **Behaviour:** Click chooses a row; double-click or Rename changes the name of its scenario, in every run of it. Replay brings back the model and settings of that run and plays it from the start: same results, same ID, no new row. Undo returns to the model that was open.
 - **Data:** Per run: ID (seven random hex digits), start time, a copy of the model with its settings and seed, results.
 
@@ -460,7 +460,7 @@ What opens on top of the workspace.
 Says what the app is and under which licence it is shared. Code: `apps/studio`.
 
 - **On screen:** About Jamlong.
-- **Contains:** The moving J, name, where the name comes from, licence, website.
+- **Contains:** The moving J, name, where the name comes from, licence, website, source code, licences of the libraries.
 - **States:** Open. The dot travels once, then rests.
 - **Behaviour:** Opens from Help. Escape, Close or a click outside closes it.
 - **Data:** App version, once there is one.

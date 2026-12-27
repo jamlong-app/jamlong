@@ -50,7 +50,7 @@ import {
   toFloorData,
 } from "./model";
 import { DRAG_TYPE, matches, ObjectTile } from "./ObjectsPanel";
-import { endStep, get, prefer, set, useStudio } from "./store";
+import { endStep, engine, get, prefer, set, useStudio } from "./store";
 import { text } from "./strings";
 
 /** Follows the pointer until it is released. `start` says what moving does. */
@@ -60,6 +60,7 @@ type Drag = {
 };
 
 const CLICK_PIXELS = 4;
+const MOST_STARTS = 5;
 
 export function FloorView() {
   const state = useStudio();
@@ -68,6 +69,8 @@ export function FloorView() {
   const box = useRef<HTMLElement>(null);
   const scene = useRef<FloorScene>(null);
   const [ready, setReady] = useState(false);
+  /** Counts how often the graphics had to start again. */
+  const [starts, setStarts] = useState(0);
   const [pulling, setPulling] = useState<Floor["pulling"]>(null);
   const floor = useMemo(
     () => toFloorData(doc, selected, dark, pulling),
@@ -77,18 +80,26 @@ export function FloorView() {
   // Three.js loads on its own, so the panels show without waiting for it.
   useEffect(() => {
     let closed = false;
+    let stop = () => {};
     import("@jamlong/renderer/scene").then(({ FloorScene }) => {
       if (closed || !box.current) return;
-      scene.current = new FloorScene();
-      box.current.prepend(scene.current.canvas);
+      const now = new FloorScene(() => {
+        if (starts < MOST_STARTS) setStarts(starts + 1);
+        else set({ notice: text.graphics });
+      });
+      scene.current = now;
+      box.current.prepend(now.canvas);
+      stop = engine.onMotion((motion) => now.move(motion));
       setReady(true);
     });
     return () => {
       closed = true;
+      stop();
       scene.current?.close();
       scene.current = null;
+      setReady(false);
     };
-  }, []);
+  }, [starts]);
 
   useEffect(() => {
     const it = box.current;
@@ -375,7 +386,7 @@ function NamePlate(props: {
     }
     if (!spec.hasOut) counts.push(["--ink", t.finished, `${live.passed}`]);
   } else if (id in frame.pools) {
-    counts.push(["--ink", t.used, of(frame.pools[id] ?? 0, "size")]);
+    counts.push(["--ink", t.used, of(frame.pools[id]?.used ?? 0, "size")]);
   }
   const limit = settingOf(settings, "maxWaiting");
   const isFull =
