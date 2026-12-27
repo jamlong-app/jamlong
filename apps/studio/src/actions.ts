@@ -27,6 +27,7 @@ import {
   zoom,
   zoomToFit,
 } from "./commands";
+import { openExperiment } from "./experiment";
 import { download, pickFile } from "./files";
 import { startLesson } from "./lesson";
 import { offers } from "./offers";
@@ -368,7 +369,10 @@ export function menus(): Record<MenuName, Action[]> {
       })),
       { label: c.link, gap: true, run: () => set({ linking: {}, notice: "" }) },
     ],
-    run: Object.values(run),
+    run: [
+      ...Object.values(run),
+      { ...{ label: c.experiment, keys: "E", gap: true }, run: openExperiment },
+    ],
     help: [
       ...lessons.map((lesson) => ({
         label: text.lesson.menu(lesson.title),

@@ -13,13 +13,20 @@ import { text } from "./strings";
 
 const t = text.lesson;
 
-/** A lesson beside the floor: what to do next, and whether it is done. */
-export function LessonPanel() {
+/**
+ * A lesson beside the floor: what to do next, and whether it is done. While the
+ * experiment covers the floor, it is in there.
+ */
+export function LessonPanel({ inExperiment = false }) {
   const state = useStudio();
   const { lesson: progress } = state.preferences;
   const lesson = lessonOf(progress);
-  useEffect(checkStep, [state.doc, state.frame, state.runs, progress]);
+  useEffect(checkStep, [
+    ...[state.doc, state.root, state.frame, state.runs],
+    ...[state.experiment, progress],
+  ]);
   if (!progress || !lesson) return null;
+  if (inExperiment !== (state.popup?.type === "experiment")) return null;
   const { steps, title } = lesson;
   return (
     <section className="panel lesson" aria-label={t.label}>

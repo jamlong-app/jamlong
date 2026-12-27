@@ -3,6 +3,8 @@ import { itemActions, keysOf, menus, runActions } from "./actions";
 import { BottomPanel } from "./BottomPanel";
 import { chosen, move, openDoc, paste, readClipboard } from "./commands";
 import { DetailsPanel } from "./DetailsPanel";
+import { ExperimentWindow } from "./ExperimentWindow";
+import { watchExperiment } from "./experiment";
 import { FloorView } from "./FloorView";
 import { loadAutosave, startAutosave } from "./files";
 import { LessonPanel } from "./LessonPanel";
@@ -31,7 +33,11 @@ function onKeyDown(event: KeyboardEvent) {
   );
   const keys = keysOf(event);
   // It has its own keys, and Escape closes it by itself.
-  if (popup?.type === "logic") return;
+  if (popup?.type === "logic" || popup?.type === "experiment") {
+    // Only undo and redo are for the model, outside of a field.
+    if (popup.type === "logic" || typing) return;
+    if (!["Ctrl+Z", "Ctrl+Y"].includes(keys)) return;
+  }
   if (event.key === "Escape") {
     if (typing) (target as HTMLElement).blur();
     set({ popup: null, linking: null, notice: "" });
@@ -75,7 +81,7 @@ export function App() {
   useEffect(() => {
     const saved = loadAutosave();
     if (saved) openDoc(saved);
-    const stops = [connect(), startAutosave()];
+    const stops = [connect(), startAutosave(), watchExperiment()];
     openAddress();
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("paste", onPaste);
@@ -111,6 +117,7 @@ export function App() {
       <ContextMenu />
       <AboutWindow />
       <LogicEditor />
+      <ExperimentWindow />
     </div>
   );
 }

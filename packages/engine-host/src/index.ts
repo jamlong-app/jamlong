@@ -1,9 +1,14 @@
 import type {
   Diagnostic,
+  ExperimentsDocument,
   LayoutDocument,
   Logic,
   ModelDocument,
 } from "@jamlong/schema-types";
+
+import type { Evaluation } from "./experiment";
+
+export * from "./experiment";
 
 /** The only way the UI talks to an engine (`docs/ARCHITECTURE.md` section 1). */
 export interface EngineHost {
@@ -36,6 +41,20 @@ export interface EngineHost {
   ): Promise<Trial>;
   /** `Trial.branches` in the run up to now. */
   branches(block: string): Promise<number[]>;
+  /** Problems of each scenario, the model as it is first. */
+  checkExperiment(
+    model: ModelDocument,
+    layout: LayoutDocument,
+    experiments: ExperimentsDocument,
+  ): Promise<Diagnostic[][]>;
+  /**
+   * `outcomes` has a list for each scenario, in the order of the replications,
+   * as JSON. Null if they cannot be read.
+   */
+  evaluate(
+    experiments: ExperimentsDocument,
+    outcomes: string,
+  ): Promise<Evaluation | null>;
   close(): void;
 }
 
@@ -281,6 +300,14 @@ export type ToWorker =
       block: string;
     }
   | { type: "branches"; id: number; block: string }
+  | {
+      type: "scenarios";
+      id: number;
+      model: string;
+      layout: string;
+      experiments: string;
+    }
+  | { type: "evaluate"; id: number; experiments: string; outcomes: string }
   | { type: "command"; command: Command };
 
 export type FromWorker =
@@ -351,6 +378,25 @@ export class WorkerHost implements EngineHost {
 
   branches(block: string) {
     return this.#ask<number[]>((id) => ({ type: "branches", id, block }));
+  }
+
+  checkExperiment(
+    model: ModelDocument,
+    layout: LayoutDocument,
+    experiments: ExperimentsDocument,
+  ) {
+    return this.#ask<Diagnostic[][]>((id) => ({
+      ...{ type: "scenarios", id },
+      ...texts(model, layout),
+      experiments: JSON.stringify(experiments),
+    }));
+  }
+
+  evaluate(experiments: ExperimentsDocument, outcomes: string) {
+    return this.#ask<Evaluation | null>((id) => ({
+      ...{ type: "evaluate", id, outcomes },
+      experiments: JSON.stringify(experiments),
+    }));
   }
 
   #ask<T>(message: (id: number) => ToWorker) {

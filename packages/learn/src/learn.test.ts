@@ -1,8 +1,15 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import {
   copyLinked,
   type Doc,
   emptyDoc,
+  experimentsOf,
   group,
   insideOf,
   shownOf,
@@ -21,11 +28,17 @@ const examples = new URL("../../../examples/", import.meta.url);
 const example = (name: string): Doc => {
   const read = (file: string) =>
     JSON.parse(readFileSync(new URL(`${name}/${file}`, examples), "utf8"));
-  return toDoc(read("model.json"), read("layout.json"));
+  const more = existsSync(new URL(`${name}/experiments.json`, examples));
+  return toDoc(
+    read("model.json"),
+    read("layout.json"),
+    more ? read("experiments.json") : undefined,
+  );
 };
 
 const situation = (doc: Doc) => ({
   ...{ doc, started: false, finished: false },
+  compared: 0,
   answer: null as number | null,
 });
 
@@ -84,7 +97,20 @@ function act(now: ReturnType<typeof situation>, action: Action) {
     const block = model.blocks[idOf(action.kind)];
     Object.assign(block?.settings ?? {}, { [action.key]: idOf(action.of) });
   }
-  if (!["run", "fastForward", "answer"].includes(action.do)) {
+  if (action.do === "scenario") {
+    const { name, kind, key, value } = action;
+    const it = experimentsOf(now.doc);
+    it.factors.push({ id: "f1", block: idOf(kind), key });
+    it.scenarios.push({ id: "s1", name, values: { f1: value } });
+    now.doc.experiments = it;
+  }
+  if (action.do === "experiment") {
+    const it = { ...experimentsOf(now.doc), replications: action.runs };
+    now.doc.experiments = it;
+    now.compared = action.runs;
+  }
+  const others = ["run", "fastForward", "answer", "scenario", "experiment"];
+  if (!others.includes(action.do)) {
     now.finished = false;
   }
   if (action.do === "run") now.started = true;
@@ -96,7 +122,8 @@ function act(now: ReturnType<typeof situation>, action: Action) {
 function keepExample(folder: string, name: string, doc = emptyDoc()) {
   doc.model.name = name;
   if (process.env.UPDATE) {
-    for (const file of ["model", "layout"] as const) {
+    for (const file of ["model", "layout", "experiments"] as const) {
+      if (!doc[file]) continue;
       const url = new URL(`${folder}/${file}.json`, examples);
       mkdirSync(new URL(".", url), { recursive: true });
       writeFileSync(url, `${JSON.stringify(doc[file], null, 2)}\n`);
@@ -197,6 +224,31 @@ test("lesson 4 makes the examples that its numbers come from", () => {
   expect(rush).toEqual([14, 7, 5, 5]);
   // The script does the same as the diagram, to the last order.
   expect(all[3]).toEqual(all[2]);
+});
+
+test("lesson 5 makes the example that its numbers come from", () => {
+  const lesson = lessons.find(({ id }) => id === "better-or-luck");
+  const now = situation(structuredClone(example("single-server")));
+  for (const step of lesson?.steps ?? [])
+    for (const action of step.solve) act(now, action);
+  keepExample("steady-machine", "A steady machine", now.doc);
+  const file = new URL("steady-machine/experiment-results.json", examples);
+  const { measures } = JSON.parse(readFileSync(file, "utf8"));
+  const { scenarios } = measures[0];
+  const average = (scenario: number, runs: number) => {
+    const values: number[] = scenarios[scenario].values.slice(0, runs);
+    const seconds = values.reduce((a, b) => a + b, 0) / runs;
+    return Number((seconds / 60).toFixed(1));
+  };
+  // The numbers that the lesson says.
+  expect([average(0, 1), average(1, 1)]).toEqual([6.6, 8.2]);
+  expect([average(0, 10), average(1, 10)]).toEqual([13.6, 12.7]);
+  const { mean, halfWidth, isClear } = scenarios[1].difference;
+  expect([mean, halfWidth].map((it) => (it / 60).toFixed(1))).toEqual([
+    "-2.6",
+    "1.0",
+  ]);
+  expect(isClear).toBe(true);
 });
 
 test("lesson 6 makes the examples that its numbers come from", () => {

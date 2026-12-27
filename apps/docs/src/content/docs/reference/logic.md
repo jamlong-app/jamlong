@@ -68,6 +68,8 @@ Formulas use `+ - * / // %`, compare with `== ~= < <= > >=`, and join conditions
 
 Random functions follow the seed of the run, so the same seed gives the same day.
 
+A number divided by 0 stops the run. A diagram stops at the step that did it. A script stops when it ends, and only if the result is still in the order by then.
+
 ## Limits of scripts
 
 Scripts are [Luau](https://luau.org/), a kind of Lua. A model can come from anybody, so scripts cannot open files, use the network or run without end. One script that runs for too long stops the run, and the message names its line. A script cannot keep values from one order to the next: put them into an attribute of the order.

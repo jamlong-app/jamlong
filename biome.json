@@ -12,6 +12,7 @@
       "!pnpm-lock.yaml",
       "!**/*.md",
       "!vendor",
+      "!examples/*/experiment-results.json",
       "!docs/design/prototype",
       "!docs/design/brand/guideline"
     ]

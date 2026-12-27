@@ -158,7 +158,7 @@ const fields = ({ properties = {}, required = [] }) =>
       safe(it.description ?? ""),
     ]),
   );
-// Only what can stand in the two files.
+// Only what can stand in the files.
 const inFiles = new Set();
 const visit = (value) => {
   if (value === null || typeof value !== "object") return;
@@ -172,6 +172,7 @@ const visit = (value) => {
 };
 visit(schema.properties.model);
 visit(schema.properties.layout);
+visit(schema.properties.experiments);
 const parts = [...inFiles].map((name) => {
   const it = schema.$defs[name];
   const kinds = (it.oneOf ?? it.anyOf ?? []).map((kind) => {
@@ -200,11 +201,11 @@ writeFileSync(
   page(
     "File format",
     "What is inside a .jamlong file.",
-    `A \`.jamlong\` file is a zip archive with two JSON files. \`model.json\` says how the model works, and \`layout.json\` says where everything stands on the floor. You can read them, compare them and keep them in Git.
+    `A \`.jamlong\` file is a zip archive with JSON files. \`model.json\` says how the model works, and \`layout.json\` says where everything stands on the floor. If the model has scenarios, they are in \`experiments.json\`. You can read them, compare them and keep them in Git.
 
 The format is free to use in your own programs, under the MIT or Apache 2.0 licence. The [JSON Schema](https://github.com/jamlong-app/jamlong/blob/main/packages/schema-types/src/model.schema.json) is made from the same source as this page.
 
-\`model.json\` is a [ModelDocument](#modeldocument), \`layout.json\` a [LayoutDocument](#layoutdocument).
+\`model.json\` is a [ModelDocument](#modeldocument), \`layout.json\` a [LayoutDocument](#layoutdocument), and \`experiments.json\` an [ExperimentsDocument](#experimentsdocument).
 
 ## Parts
 

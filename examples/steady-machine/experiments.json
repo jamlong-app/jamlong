@@ -1,0 +1,27 @@
+{
+  "replications": 200,
+  "seed": 42,
+  "factors": [
+    {
+      "id": "f1",
+      "block": "packing",
+      "key": "time"
+    }
+  ],
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "s1",
+      "name": "Steady machine",
+      "values": {
+        "f1": {
+          "from": "constant",
+          "value": {
+            "value": 4.2,
+            "unit": "min"
+          }
+        }
+      }
+    }
+  ]
+}

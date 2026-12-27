@@ -90,7 +90,8 @@ The agreed design is in `docs/design/`: pictures, the name and purpose of every 
 
 - **One screen for building and running.** Editing stays possible during a run.
 - **Every panel collapses** to a thin strip, resizes and remembers its state. The floor takes the space and refits.
-- **Experiment** (define factors, replications and objective; watch progress; cancel) and the full **Results** explorer (intervals, scenario comparison, charts, SQL) open as their own screens from the Run menu when they arrive.
+- **Experiment** (E) opens over the workspace from the Run menu. Its table has the model as it is on top and one scenario in each row, so the plan and its results are in one place. Verdicts are in words first ("Could be chance"), numbers second. It goes on when the window is closed, and the status bar shows how far it is. A lesson that needs it moves into it.
+- The full **Results** explorer (charts, SQL) opens as its own screen when it arrives.
 - **Menus** hold every command, with its shortcut. The outline and other secondary panels open from View.
 
 Smallest supported window: 1280 x 720. Tablets get running and results only; phones get read-only results.

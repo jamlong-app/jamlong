@@ -1,0 +1,442 @@
+//! Compares variants of a model. Every scenario gets the same random numbers,
+//! so what differs between two runs with the same number is the change itself.
+//!
+//! Hosts run [`Prepared::run`] for each scenario and replication, in any order
+//! and on any worker. [`evaluate`] puts the outcomes together.
+
+use crate::{Kpi, busy_workers, prepare};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sim_core::engine::{Report, RunKey, Simulation};
+use sim_core::program::Program;
+use sim_core::time::SimTime;
+use sim_schema::diagnostics::{Diagnostic, Severity};
+use sim_schema::experiments::ExperimentsDocument;
+use sim_schema::units::Dimension;
+use sim_stats::{Observations, confidence_interval, quantile, runs_needed, warm_up};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Moments at which the entities in the model are counted, after the start.
+const SAMPLES: u64 = 240;
+const CONFIDENCE: f64 = 0.95;
+/// Of the mean, on each side: how narrow an interval should be.
+const PRECISION: f64 = 0.05;
+
+/// What a number is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum What {
+    /// Seconds from creation to the Sink.
+    TimeInSystem,
+    Left,
+    Lost,
+    MostWaiting,
+    /// Share of the time of all workers.
+    Utilisation,
+    /// Of a type: seconds from creation to the Sink.
+    TypeTime,
+    TypeLeft,
+    /// Of a block, in seconds.
+    WaitingTime,
+    AverageWaiting,
+    BlockUtilisation,
+    GaveUp,
+    /// Seconds that a Stop timer measured.
+    Timed,
+    PoolUtilisation,
+    /// Share of the time that a Downtime took.
+    Down,
+    /// What logic counted under a name.
+    Count,
+    /// The average of what logic recorded under a name.
+    Recorded,
+}
+
+impl What {
+    /// If a run has no number for it, nothing happened.
+    fn counts(self) -> bool {
+        matches!(
+            self,
+            Self::Left | Self::Lost | Self::TypeLeft | Self::GaveUp | Self::Count
+        )
+    }
+}
+
+/// One number that every run has.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Measure {
+    pub what: What,
+    /// The block, pool or type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub element: Option<String>,
+    /// That logic gave it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+/// What one run gave.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Outcome {
+    pub values: Vec<(Measure, f64)>,
+    /// Entities in the model at even steps, warm-up included.
+    pub inside: Vec<u32>,
+}
+
+/// A scenario that is ready to run.
+pub struct Prepared {
+    program: Program,
+    seed: u64,
+    warm_up: SimTime,
+}
+
+/// The model with the changes of a scenario. Number 0 is the model as it is.
+pub fn scenario_model(
+    model: &str,
+    experiments: &ExperimentsDocument,
+    number: usize,
+) -> Result<String, Vec<Diagnostic>> {
+    let Some(at) = number.checked_sub(1) else {
+        return Ok(model.to_owned());
+    };
+    let fail = |message: String| vec![Diagnostic::error(None, None, message)];
+    let mut model: Value = serde_json::from_str(model).map_err(|e| fail(e.to_string()))?;
+    let scenario = (experiments.scenarios.get(at))
+        .ok_or_else(|| fail(format!("There is no scenario {number}")))?;
+    for factor in &experiments.factors {
+        let Some(value) = scenario.values.get(&factor.id) else {
+            continue;
+        };
+        let floor = match &factor.subsystem {
+            Some(id) => (model.get_mut("subsystems")).and_then(|all| all.get_mut(id)),
+            None => Some(&mut model),
+        };
+        let settings = (floor.and_then(|floor| floor.get_mut("blocks")))
+            .and_then(|blocks| blocks.get_mut(&factor.block))
+            .and_then(|block| block.get_mut("settings"))
+            .and_then(Value::as_object_mut);
+        let Some(settings) = settings else {
+            let message = "The experiment changes an object that is not there any more".to_owned();
+            return Err(vec![Diagnostic::error(None, Some(&factor.key), message)]);
+        };
+        let is_copy = settings.get("kind").is_some_and(|k| k == "subsystem");
+        let place = if is_copy {
+            let values = settings.entry("values").or_insert_with(|| json!({}));
+            values.as_object_mut()
+        } else {
+            Some(settings)
+        };
+        if let Some(place) = place {
+            place.insert(factor.key.clone(), value.clone());
+        }
+    }
+    Ok(model.to_string())
+}
+
+impl Prepared {
+    pub fn new(
+        model: &str,
+        layout: &str,
+        experiments: &ExperimentsDocument,
+        number: usize,
+    ) -> Result<Self, Vec<Diagnostic>> {
+        let model = scenario_model(model, experiments, number)?;
+        let (program, _) = prepare(&model, layout)?;
+        let fail = |message: &str| {
+            let message = message.to_owned();
+            vec![Diagnostic::error(None, Some("warmUp"), message)]
+        };
+        let warm_up = match experiments.warm_up {
+            None => SimTime(0),
+            Some(time) if time.unit.dimension() != Dimension::Time => {
+                return Err(fail("The time to leave out needs a unit of time"));
+            }
+            Some(time) => SimTime::from_seconds(time.in_base_units())
+                .ok_or_else(|| fail("The time to leave out cannot be negative"))?,
+        };
+        if warm_up >= program.length {
+            return Err(fail("The time to leave out is as long as the whole run"));
+        }
+        Ok(Self {
+            program,
+            seed: experiments.seed.into(),
+            warm_up,
+        })
+    }
+
+    /// Runs one replication from start to end.
+    pub fn run(&self, replication: u64) -> Result<Outcome, Diagnostic> {
+        let key = RunKey {
+            seed: self.seed,
+            replication,
+        };
+        let mut run = Simulation::new(self.program.clone(), key);
+        let mut inside = vec![run.inside()];
+        let mut is_warm = self.warm_up == SimTime(0);
+        let mut all = || {
+            for sample in 1..=SAMPLES {
+                let length = u128::from(self.program.length.0);
+                let time = length * u128::from(sample) / u128::from(SAMPLES);
+                let time = SimTime(time as u64);
+                if !is_warm && self.warm_up <= time {
+                    run.run_until(self.warm_up)?;
+                    run.restart_statistics();
+                    is_warm = true;
+                }
+                run.run_until(time)?;
+                inside.push(run.inside());
+            }
+            run.run_to_end()
+        };
+        all().map_err(|e| Diagnostic {
+            severity: Severity::Error,
+            element: e.elements.first().cloned(),
+            setting: e.line.map(|_| "logic".to_owned()),
+            line: e.line,
+            message: e.message,
+        })?;
+        Ok(Outcome {
+            values: values(&run.report()),
+            inside,
+        })
+    }
+}
+
+fn values(report: &Report) -> Vec<(Measure, f64)> {
+    let mut all = Vec::new();
+    let mut add = |what, element: Option<&String>, name: Option<&String>, value: Option<f64>| {
+        let measure = Measure {
+            what,
+            element: element.cloned(),
+            name: name.cloned(),
+        };
+        all.extend(value.map(|value| (measure, value)));
+    };
+    let most = (report.blocks.iter()).map(|b| f64::from(b.waiting.1));
+    let whole = [
+        (What::TimeInSystem, report.time_in_system.mean()),
+        (What::Left, Some(report.left as f64)),
+        (What::Lost, Some(report.lost as f64)),
+        (What::MostWaiting, most.reduce(f64::max)),
+        (What::Utilisation, busy_workers(report)),
+    ];
+    for (what, value) in whole {
+        add(what, None, None, value);
+    }
+    for of in &report.types {
+        add(What::TypeTime, Some(&of.id), None, of.time_in_system.mean());
+        add(What::TypeLeft, Some(&of.id), None, Some(of.left as f64));
+    }
+    for block in &report.blocks {
+        let id = Some(&block.id);
+        if let Some((_, share)) = block.outage {
+            add(What::Down, id, None, Some(share));
+        }
+        if block.is_aside {
+            continue;
+        }
+        // Where nobody ever waits, such as at a Source, there is nothing to say.
+        if let Some(time) = block.waiting_time.mean() {
+            add(What::WaitingTime, id, None, Some(time));
+            add(What::AverageWaiting, id, None, Some(block.waiting.0));
+        }
+        add(What::BlockUtilisation, id, None, block.utilisation);
+        add(What::GaveUp, id, None, Some(block.gave_up as f64));
+        add(What::Timed, id, None, block.timed.mean());
+        for tally in &block.tallies {
+            let name = Some(&tally.name);
+            add(What::Count, id, name, Some(tally.count as f64));
+            add(What::Recorded, id, name, tally.values.mean());
+        }
+    }
+    for pool in &report.pools {
+        let share = Some(pool.utilisation);
+        add(What::PoolUtilisation, Some(&pool.id), None, share);
+    }
+    all
+}
+
+/// Results of an experiment, the same in every host.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Evaluation {
+    pub seed: u32,
+    pub scenarios: Vec<ScenarioResults>,
+    pub measures: Vec<MeasureResults>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScenarioResults {
+    /// Empty for the model as it is.
+    pub name: String,
+    /// Runs that are done.
+    pub runs: usize,
+    /// Average number of entities in the model at even steps, over all runs.
+    pub inside: Vec<f64>,
+    /// A share of the run that is better left out. Absent if it does not settle.
+    pub warm_up: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeasureResults {
+    #[serde(flatten)]
+    pub measure: Measure,
+    /// In the order of the scenarios.
+    pub scenarios: Vec<Spread>,
+}
+
+/// How one number came out over the runs of a scenario.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Spread {
+    #[serde(flatten)]
+    pub kpi: Kpi,
+    /// Of each run, in order. Null if it is not done or had nothing to measure.
+    pub values: Vec<Option<f64>>,
+    /// Four of five runs lie between these two.
+    pub low: Option<f64>,
+    pub high: Option<f64>,
+    /// How many runs it takes for an interval of 5% of the mean on each side.
+    pub needed: Option<u64>,
+    /// To the model as it is. Absent for that one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub difference: Option<Difference>,
+}
+
+/// Over pairs of runs with the same random numbers.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Difference {
+    pub mean: f64,
+    /// Wider than usual with several scenarios, so that all of them together are
+    /// right in 95% of experiments (Bonferroni).
+    pub half_width: f64,
+    /// The interval does not hold 0.
+    pub is_clear: bool,
+    /// How many runs it would take to be clear, if the difference is this large.
+    pub needed: Option<u64>,
+}
+
+/// `outcomes` has a list for each scenario, in the order of the replications,
+/// with nothing for those that are not done.
+#[must_use]
+pub fn evaluate(
+    experiments: &ExperimentsDocument,
+    outcomes: &[Vec<Option<Outcome>>],
+) -> Evaluation {
+    let of_run = |outcome: &Outcome| outcome.values.iter().cloned().collect::<BTreeMap<_, _>>();
+    let values: Vec<Vec<Option<BTreeMap<Measure, f64>>>> = (outcomes.iter())
+        .map(|runs| runs.iter().map(|run| run.as_ref().map(of_run)).collect())
+        .collect();
+    let measures: BTreeSet<&Measure> = (values.iter().flatten().flatten())
+        .flat_map(BTreeMap::keys)
+        .collect();
+    let names = (experiments.scenarios.iter()).map(|scenario| scenario.name.clone());
+    let comparisons = outcomes.len().saturating_sub(1).max(1) as f64;
+    let confidence = 1.0 - (1.0 - CONFIDENCE) / comparisons;
+
+    let results = measures.into_iter().filter_map(|measure| {
+        let columns: Vec<Vec<Option<f64>>> = (values.iter())
+            .map(|runs| {
+                let value = |run: &BTreeMap<Measure, f64>| {
+                    let nothing = measure.what.counts().then_some(0.0);
+                    run.get(measure).copied().or(nothing)
+                };
+                runs.iter().map(|run| value(run.as_ref()?)).collect()
+            })
+            .collect();
+        // Nobody ever gave up, for example.
+        let is_empty = (columns.iter().flatten().flatten()).all(|&v| v == 0.0);
+        if is_empty && matches!(measure.what, What::Lost | What::GaveUp) {
+            return None;
+        }
+        let first = columns.first()?.clone();
+        let scenarios = (columns.into_iter().enumerate())
+            .map(|(i, runs)| {
+                let difference = (i > 0)
+                    .then(|| compare(&first, &runs, confidence))
+                    .flatten();
+                spread(runs, difference)
+            })
+            .collect();
+        Some(MeasureResults {
+            measure: measure.clone(),
+            scenarios,
+        })
+    });
+    Evaluation {
+        seed: experiments.seed,
+        measures: results.collect(),
+        scenarios: (std::iter::once(String::new()).chain(names))
+            .zip(outcomes)
+            .map(|(name, runs)| {
+                let done: Vec<&Outcome> = runs.iter().flatten().collect();
+                let inside = average(&done);
+                let settles = warm_up(&inside).filter(|_| !done.is_empty());
+                ScenarioResults {
+                    name,
+                    runs: done.len(),
+                    warm_up: settles.map(|at| at as f64 / SAMPLES as f64),
+                    inside,
+                }
+            })
+            .collect(),
+    }
+}
+
+fn average(runs: &[&Outcome]) -> Vec<f64> {
+    let samples = runs.first().map_or(0, |run| run.inside.len());
+    let sum = |i: usize| -> u64 { runs.iter().map(|run| u64::from(run.inside[i])).sum() };
+    (0..samples)
+        .map(|i| sum(i) as f64 / runs.len() as f64)
+        .collect()
+}
+
+fn spread(values: Vec<Option<f64>>, difference: Option<Difference>) -> Spread {
+    let mut sorted: Vec<f64> = values.iter().flatten().copied().collect();
+    let all: Observations = sorted.iter().copied().collect();
+    sorted.sort_by(f64::total_cmp);
+    let interval = confidence_interval(&all, CONFIDENCE);
+    Spread {
+        kpi: Kpi {
+            mean: all.mean(),
+            half_width: interval.map(|i| i.half_width),
+        },
+        low: quantile(&sorted, 0.1),
+        high: quantile(&sorted, 0.9),
+        needed: (all.mean()).and_then(|mean| runs_needed(&all, CONFIDENCE, mean.abs() * PRECISION)),
+        values,
+        difference,
+    }
+}
+
+fn compare(first: &[Option<f64>], other: &[Option<f64>], confidence: f64) -> Option<Difference> {
+    let pairs = first.iter().zip(other);
+    let all: Observations = pairs.filter_map(|(a, b)| Some((*b)? - (*a)?)).collect();
+    let interval = confidence_interval(&all, confidence)?;
+    Some(Difference {
+        mean: interval.mean,
+        half_width: interval.half_width,
+        is_clear: interval.mean.abs() > interval.half_width,
+        needed: runs_needed(&all, confidence, interval.mean.abs()),
+    })
+}
+
+/// The text that every host prints, so that outputs can be compared.
+#[must_use]
+pub fn to_json(results: &Evaluation) -> String {
+    serde_json::to_string_pretty(results).expect("results are always valid JSON")
+}
+
+/// Problems of each scenario, the model as it is first.
+#[must_use]
+pub fn check(model: &str, layout: &str, experiments: &ExperimentsDocument) -> Vec<Vec<Diagnostic>> {
+    (0..=experiments.scenarios.len())
+        .map(|number| {
+            let made = Prepared::new(model, layout, experiments, number);
+            made.err().unwrap_or_default()
+        })
+        .collect()
+}

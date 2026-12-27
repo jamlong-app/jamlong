@@ -2,8 +2,10 @@ import { namesOf, toDoc } from "@jamlong/document";
 import type { Diagnostic, ModelDocument } from "@jamlong/schema-types";
 import { canRunEngine, oldBrowserMessage } from "./browser-support";
 import init, {
+  checkExperiment,
   checkModel,
   describeLogic,
+  evaluateExperiment,
   StudioRun,
   selfCheckHash,
 } from "./generated/wasm/sim_wasm.js";
@@ -85,6 +87,21 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   } else if (data.type === "branches") {
     const answer = run ? [...run.branches(data.block)] : [];
     reply({ type: "answer", id: data.id, answer });
+  } else if (data.type === "scenarios") {
+    const { id, model, layout, experiments } = data;
+    const answer = why
+      ? [[{ severity: "error", message: why }]]
+      : JSON.parse(checkExperiment(model, layout, experiments));
+    reply({ type: "answer", id, answer });
+  } else if (data.type === "evaluate") {
+    const { id, experiments, outcomes } = data;
+    let answer = null;
+    try {
+      answer = JSON.parse(evaluateExperiment(experiments, outcomes));
+    } catch {
+      // Without an engine there are no outcomes either.
+    }
+    reply({ type: "answer", id, answer });
   } else if (why === null) {
     if (data.type === "load") load(data);
     else command(data.command);

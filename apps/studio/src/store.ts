@@ -1,6 +1,7 @@
 import {
   type Doc,
   emptyDoc,
+  followBlocks,
   followNames,
   type Path,
   putBack,
@@ -9,6 +10,7 @@ import {
 } from "@jamlong/document";
 import type {
   Command,
+  Evaluation,
   Frame,
   LogicDescription,
   LogLine,
@@ -21,6 +23,7 @@ import type {
   Block,
   BlockLayout,
   Diagnostic,
+  ExperimentsDocument,
   Logic,
   ModelDocument,
   Point,
@@ -29,6 +32,7 @@ import type {
 } from "@jamlong/schema-types";
 import { type Draft, produce } from "immer";
 import { create } from "zustand";
+import type { Progress as ExperimentProgress } from "./experiment";
 import type { Progress } from "./lesson";
 import type { History, Run } from "./runs";
 
@@ -59,6 +63,7 @@ export type Popup =
   | { type: "rename"; id: string }
   /** The logic of an object, at a step or a line if one is named. */
   | { type: "logic"; id: string; line?: number | undefined }
+  | { type: "experiment" }
   | { type: "about" };
 
 /** Kept for each person, not in the model. */
@@ -119,6 +124,7 @@ export interface Studio {
   ended: History | null;
   /** What the output tab shows. */
   output: { hidden: LineKind[]; only: boolean; find: string };
+  experiment: ExperimentProgress;
   /** From the self-check of the engine. */
   engineHash: string;
 }
@@ -165,6 +171,7 @@ export const useStudio = create<Studio>(() => ({
   naming: null,
   ...{ history: null, ended: null },
   output: { hidden: [], only: false, find: "" },
+  experiment: { is: "idle", done: 0, total: 0, problems: [], results: null },
   ...{ problems: [], frame: noFrame, preferences: loadPreferences() },
 }));
 
@@ -199,7 +206,9 @@ export function editAll(change: (root: Draft<Doc>) => void, step?: string) {
 
 function keep(change: Doc, step?: string) {
   const model = followNames(get().root.model, change.model);
-  const next = model ? { ...change, model } : change;
+  const named = model ? { ...change, model } : change;
+  const experiments = followBlocks(named);
+  const next = experiments ? { ...named, experiments } : named;
   set(({ root, path, past, editing }) => {
     const same = step !== undefined && step === editing;
     return {
@@ -234,7 +243,7 @@ export function redo() {
 }
 
 function show(root: Doc, past: Doc[], future: Doc[]) {
-  set(({ selected, path }) => {
+  set(({ selected, path, popup }) => {
     const floor = onFloor(root, path);
     const { blocks, connections } = floor.doc.model;
     const exists =
@@ -243,7 +252,9 @@ function show(root: Doc, past: Doc[], future: Doc[]) {
       (selected in blocks || selected in connections);
     return {
       ...floor,
-      ...{ past, future, editing: null, popup: null, linking: null },
+      ...{ past, future, editing: null, linking: null },
+      // Its table shows what was undone.
+      popup: popup?.type === "experiment" ? popup : null,
       ...{ selected: exists ? selected : null, also: [] },
     };
   });
@@ -294,6 +305,14 @@ export const engine: {
   ) => Promise<LogicDescription | null>;
   tryOut: (root: Doc, block: string) => Promise<Trial | null>;
   branches: (block: string) => Promise<number[]>;
+  checkExperiment: (
+    root: Doc,
+    experiments: ExperimentsDocument,
+  ) => Promise<Diagnostic[][]>;
+  evaluate: (
+    experiments: ExperimentsDocument,
+    outcomes: string,
+  ) => Promise<Evaluation | null>;
 } = {
   send: () => {},
   clear: () => {},
@@ -302,6 +321,8 @@ export const engine: {
   describeLogic: async () => null,
   tryOut: async () => null,
   branches: async () => [],
+  checkExperiment: async () => [],
+  evaluate: async () => null,
 };
 
 export function showTab(tab: Tab) {

@@ -139,6 +139,8 @@ test("problems name the step and the line", async ({ page }) => {
     page.getByRole("option", { name: "order.work_time" }),
   ).toBeVisible();
   await shot(page, "completion");
+  // The editor ignores Enter just after the list opened, against accidents.
+  await page.waitForTimeout(200);
   await page.keyboard.press("Enter");
   await expect(code).toContainText("order.work_time = order.work_time");
   await expect(problem).toHaveCount(0);

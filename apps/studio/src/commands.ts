@@ -969,6 +969,7 @@ export function openAsEdit(doc: Doc) {
     // Without subsystems, those of the old model have to go.
     delete draft.model.subsystems;
     delete draft.layout.subsystems;
+    delete draft.experiments;
     Object.assign(draft, doc);
   });
   const { selected } = get();
@@ -976,7 +977,7 @@ export function openAsEdit(doc: Doc) {
 }
 
 export function openDoc(doc: Doc) {
-  const root = toDoc(doc.model, doc.layout);
+  const root = toDoc(doc.model, doc.layout, doc.experiments);
   set({
     opened: get().opened + 1,
     ...{

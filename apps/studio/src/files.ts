@@ -1,20 +1,24 @@
-// Projects as files (.jamlong is a zip with model.json and layout.json) and in
+// Projects as files (.jamlong is a zip with model.json, layout.json
+// and experiments.json) and in
 // the browser, so closing the tab never loses work.
 
 import {
+  changeableOf,
   type Doc,
   emptyDoc,
+  experimentsOf,
   toDoc,
   toFloorData,
   viewOf,
 } from "@jamlong/document";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { showValue } from "./runs";
 import { get, useStudio } from "./store";
 import { text } from "./strings";
 
 const KEY = "jamlong.autosave";
 const MAX_BYTES = 32 * 1024 * 1024;
-const NAMES = ["model.json", "layout.json"];
+const NAMES = ["model.json", "layout.json", "experiments.json"];
 
 const pretty = (value: unknown) =>
   `${JSON.stringify(sorted(value), null, 2)}\n`;
@@ -27,10 +31,11 @@ function sorted(value: unknown): unknown {
   return Object.fromEntries(entries.map(([key, v]) => [key, sorted(v)]));
 }
 
-export const pack = ({ model, layout }: Doc) =>
+export const pack = ({ model, layout, experiments }: Doc) =>
   zipSync({
     "model.json": strToU8(pretty(model)),
     "layout.json": strToU8(pretty(layout)),
+    ...(experiments && { "experiments.json": strToU8(pretty(experiments)) }),
   });
 
 /** Throws a message for the user when the file is not a model. */
@@ -53,20 +58,28 @@ export function unpack(bytes: Uint8Array): Doc {
       throw new Error(text.files.notAModel);
     }
   };
-  return check(read("model.json"), read("layout.json"));
+  return check(
+    read("model.json"),
+    read("layout.json"),
+    read("experiments.json"),
+  );
 }
 
 /**
  * Refuses what the floor cannot draw. The engine checks everything else, and
  * its problems show like those of any model.
  */
-function check(model: Doc["model"] | undefined, layout?: Doc["layout"]): Doc {
+function check(
+  model: Doc["model"] | undefined,
+  layout?: Doc["layout"],
+  experiments?: Doc["experiments"],
+): Doc {
   if (typeof model?.name !== "string") throw new Error(text.files.notAModel);
   if (model.schemaVersion !== emptyDoc().model.schemaVersion) {
     throw new Error(text.files.otherVersion);
   }
   try {
-    const doc = toDoc(model, layout);
+    const doc = toDoc(model, layout, experiments);
     const ids = Object.keys(model.subsystems ?? {});
     const floors = [doc, ...ids.map((of) => viewOf(doc, [{ copy: "", of }]))];
     const drawn = floors.map((it) => toFloorData(it, null, false, null));
@@ -78,7 +91,15 @@ function check(model: Doc["model"] | undefined, layout?: Doc["layout"]): Doc {
       ...blocks.flatMap(({ place: p }) => [p.x, p.y, p.width, p.length]),
       ...links.flatMap(({ points }) => points.flatMap((p) => [p.x, p.y])),
     ];
+    const { scenarios, factors } = experimentsOf(doc);
+    for (const { values } of scenarios) {
+      for (const factor of factors) {
+        const found = changeableOf(doc, factor);
+        if (found) showValue(values[factor.id], found.spec, doc);
+      }
+    }
     const names = [
+      ...scenarios,
       ...floors.flatMap((it) => Object.values(it.model.blocks)),
       ...Object.values(model.subsystems ?? {}),
       doc.model,
@@ -121,8 +142,10 @@ export async function pickFile(): Promise<Doc | null> {
 
 export function loadAutosave(): Doc | null {
   try {
-    const { model, layout } = JSON.parse(localStorage.getItem(KEY) ?? "");
-    return check(model, layout);
+    const { model, layout, experiments } = JSON.parse(
+      localStorage.getItem(KEY) ?? "",
+    );
+    return check(model, layout, experiments);
   } catch {
     return null;
   }

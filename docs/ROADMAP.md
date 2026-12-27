@@ -177,6 +177,16 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 - Built: decision, chance, set, count, record, write, send, wait, seize and release, in diagrams; everything instant also in scripts. Open, for when a template needs them: Switch, table lookup, find best or all, for each, while, wait until, create, remove, messages, a script step inside a flow, and flows that several objects share. Breakpoints on a step belong to 2.6.
 
 **2.5** Experiments: worker pool, replications, warm-up, intervals, sweeps, Monte Carlo, paired comparison, cancel and resume.
+
+- Tasks:
+  - [x] `experiments.json`: scenarios that change settings of the model, also inside subsystems
+  - [x] Statistics in `sim-stats`, checked against theory: paired differences, runs needed, warm-up suggestion
+  - [x] A pool of workers with cancel and resume; `jamlong experiment` with the same numbers
+  - [x] The experiment window: scenarios, ranges, comparison, spread of the runs, orders over time
+  - [x] Lesson 5, a guide, a concept page and an example with a golden of its experiment
+- Done when: the browser, the CLI and native code give the same numbers for the same experiment, an experiment can be cancelled and taken up without repeating a run, and lesson 5 can be finished in the browser.
+- Open: objectives and optimisation (later phase), and random values for a setting in each run. Monte Carlo is many runs with other random numbers, shown as a histogram.
+
 **2.6** Entity inspector, breakpoints, trace viewer, model tests, CSV, HTML report.
 - Phase done when: the call-centre and production-line templates each use subsystems, shifts, failures and a two-scenario comparison, all built without a script, and their model tests pass in CI.
 

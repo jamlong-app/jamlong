@@ -1,6 +1,8 @@
 //! Replications for JavaScript.
 
-use sim_experiments::{describe, prepare, replicate, summarise, to_json};
+use serde_json::json;
+use sim_experiments::experiment::{self, Outcome, Prepared, check, evaluate};
+use sim_experiments::{describe, load_experiments, prepare, replicate, summarise, to_json};
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// Runs a model and returns the same JSON as `jamlong run --json`.
@@ -17,4 +19,51 @@ pub fn run_model(
         .map(|i| replicate(&program, seed, i.into()))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(to_json(&summarise(seed, &reports)))
+}
+
+/// One scenario of an experiment. Number 0 is the model as it is.
+#[wasm_bindgen]
+pub struct ScenarioRuns(Prepared);
+
+#[wasm_bindgen]
+impl ScenarioRuns {
+    /// Fails with a JSON list of `Diagnostic`.
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        model: &str,
+        layout: &str,
+        experiments: &str,
+        number: usize,
+    ) -> Result<ScenarioRuns, String> {
+        let experiments = load_experiments(experiments).map_err(|p| json!(p).to_string())?;
+        let made = Prepared::new(model, layout, &experiments, number);
+        made.map(Self).map_err(|p| json!(p).to_string())
+    }
+
+    /// An `Outcome` as JSON. Fails with a JSON list of `Diagnostic`.
+    pub fn run(&self, replication: u32) -> Result<String, String> {
+        let outcome = self.0.run(replication.into());
+        let outcome = outcome.map_err(|p| json!([p]).to_string())?;
+        Ok(json!(outcome).to_string())
+    }
+}
+
+/// Problems of each scenario, as a JSON list of lists of `Diagnostic`.
+#[wasm_bindgen(js_name = checkExperiment)]
+#[must_use]
+pub fn check_experiment(model: &str, layout: &str, experiments: &str) -> String {
+    match load_experiments(experiments) {
+        Ok(experiments) => json!(check(model, layout, &experiments)).to_string(),
+        Err(problems) => json!([problems]).to_string(),
+    }
+}
+
+/// `outcomes` is a JSON list for each scenario, in the order of the runs, with
+/// null for those that are not done. Returns an `Evaluation` as JSON.
+#[wasm_bindgen(js_name = evaluateExperiment)]
+pub fn evaluate_experiment(experiments: &str, outcomes: &str) -> Result<String, String> {
+    let experiments = load_experiments(experiments).map_err(|p| describe(&p))?;
+    let outcomes: Vec<Vec<Option<Outcome>>> =
+        serde_json::from_str(outcomes).map_err(|e| e.to_string())?;
+    Ok(experiment::to_json(&evaluate(&experiments, &outcomes)))
 }

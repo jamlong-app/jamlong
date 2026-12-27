@@ -624,6 +624,131 @@ export const lessons: Lesson[] = [
     ],
   },
   {
+    id: "better-or-luck",
+    title: "Is it really better?",
+    minutes: 12,
+    goal: "Compare an idea with today, and find out whether the difference is real or luck.",
+    start: "single-server",
+    steps: [
+      {
+        title: "One day",
+        say: [
+          "One person packs an order in 4 minutes on average, some much faster and some much slower. An order comes about every 5 minutes.",
+          "Press Fast-forward, and look at the average time.",
+        ],
+        point: "fast-forward",
+        checks: [{ check: "finished" }],
+        hint: "Fast-forward is at the bottom. Results opens above it.",
+        solve: [{ do: "fastForward" }],
+        why: ["An order took 6.6 minutes on this day. Remember that number."],
+      },
+      {
+        title: "An idea",
+        say: [
+          "A machine could pack every order in exactly 4.2 minutes. That is slower on average, but always the same. Would orders get out sooner?",
+          "Open the Run menu and choose Experiment. Press Add a scenario. Under Change a setting, choose Packing and then Time each. Let it be always the same, 4.2 min.",
+          "Set Runs of each to 1, and press Run experiment. The model on the floor stays as it is.",
+        ],
+        point: "run-experiment",
+        checks: [
+          {
+            ...{ check: "scenario", kind: "service", key: "time" },
+            ...{ from: "constant", min: 252, max: 252 },
+          },
+          { check: "compared", min: 1, max: 1 },
+        ],
+        hint: "Time each has two parts: how it varies, and the time. Runs of each is at the bottom.",
+        solve: [
+          {
+            ...{ do: "scenario", name: "Steady machine" },
+            ...{ kind: "service", key: "time" },
+            value: { from: "constant", value: { value: 4.2, unit: "min" } },
+          },
+          { do: "experiment", runs: 1 },
+        ],
+        why: [
+          "Both scenarios got the same orders at the same times. With the machine an order took 8.2 minutes, and without it 6.6.",
+        ],
+      },
+      {
+        title: "Decide",
+        say: ["So on this day, the machine was slower."],
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "Should you forget about the machine?",
+          options: [
+            {
+              text: "Yes, it was 1.6 minutes slower",
+              why: "On this day, yes. On another day it can be the other way round.",
+            },
+            {
+              text: "I cannot tell from one day",
+              right: true,
+              why: "Right. Days differ a lot by chance, and this is only one of them.",
+            },
+            {
+              text: "No, a machine is always better",
+              why: "It is slower on average, so that is not certain at all.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Ten days",
+        say: ["Set Runs of each to 10, and run the others."],
+        point: "run-experiment",
+        checks: [{ check: "compared", min: 10, max: 99 }],
+        hint: "Runs that are done are kept. Only the missing ones are made.",
+        solve: [{ do: "experiment", runs: 10 }],
+        why: [
+          "Now the machine looks a little better: 12.7 minutes instead of 13.6. But the difference is −51 seconds ± 4.5 minutes, so it could just as well be worse.",
+          "The table says so, and also about how many runs would tell: 209.",
+        ],
+      },
+      {
+        title: "As many as it takes",
+        say: ["Set Runs of each to 200, and run the others."],
+        point: "run-experiment",
+        checks: [{ check: "compared", min: 200 }],
+        solve: [{ do: "experiment", runs: 200 }],
+        why: [
+          "The machine saves 2.6 minutes, ± 1 minute. It is not by chance. The first day told you the opposite!",
+          "Although it is slower, it never takes very long for one order, and that is what makes lines long. Click the two scenarios, and compare how the runs came out.",
+        ],
+      },
+      {
+        title: "Leave out the start?",
+        say: [
+          "The other picture shows how many orders are in the model over time. Every day begins with an empty line, so the first hour is quieter than the rest.",
+          "For work that never stops, such as a factory that runs day and night, an empty start is not real. For that, you can leave out the first hours. It is called a warm-up.",
+        ],
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "Our packing table opens at 8:00 and closes at 16:00. Should you leave out the first hour?",
+          options: [
+            {
+              text: "Yes, it makes the average look too good",
+              why: "But the quiet first hour is real here. It happens every morning.",
+            },
+            {
+              text: "No, each day really begins empty",
+              right: true,
+              why: "Right. Leave out only what never happens in real life.",
+            },
+          ],
+        },
+      },
+    ],
+    learned: [
+      "One run is one day. A single day can say the opposite of the truth.",
+      "± says how sure the average is. If the difference can be on both sides of zero, it could be chance.",
+      "Four times as many runs make ± about half as wide.",
+      "Leave out a warm-up only for work that never starts empty.",
+    ],
+  },
+  {
     id: "reusable-blocks",
     title: "Reusable blocks",
     minutes: 10,

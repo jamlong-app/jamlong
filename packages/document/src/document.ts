@@ -13,6 +13,7 @@ import type {
   BlockSpec,
   Connection,
   ConnectionLayout,
+  ExperimentsDocument,
   LayoutDocument,
   ModelDocument,
   Point,
@@ -31,7 +32,7 @@ export const specs = blockSpecs as unknown as BlockSpec[];
 const byKind = new Map(specs.map((spec) => [spec.kind, spec]));
 export const specOf = (kind: string) => byKind.get(kind) as BlockSpec;
 
-/** Both files of a project, with every map present. */
+/** The files of a project, with every map present. */
 export interface Doc {
   model: ModelDocument & {
     blocks: Record<string, Block>;
@@ -42,12 +43,19 @@ export interface Doc {
     blocks: Record<string, BlockLayout>;
     connections: Record<string, ConnectionLayout>;
   };
+  /** Absent if nothing was ever compared. */
+  experiments?: ExperimentsDocument;
 }
 
 const VERSION = 1;
 
-export function toDoc(model: ModelDocument, layout?: LayoutDocument): Doc {
+export function toDoc(
+  model: ModelDocument,
+  layout?: LayoutDocument,
+  experiments?: ExperimentsDocument | null,
+): Doc {
   return {
+    ...(experiments && { experiments }),
     model: {
       ...model,
       blocks: model.blocks ?? {},

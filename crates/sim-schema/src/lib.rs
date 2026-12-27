@@ -1,6 +1,7 @@
 //! Model document types. JSON Schema and TypeScript are generated from here.
 
 pub mod diagnostics;
+pub mod experiments;
 pub mod layout;
 pub mod load;
 pub mod model;
@@ -17,6 +18,7 @@ use schemars::{JsonSchema, Schema, schema_for};
 struct Documents {
     model: model::ModelDocument,
     layout: layout::LayoutDocument,
+    experiments: experiments::ExperimentsDocument,
     diagnostics: Vec<diagnostics::Diagnostic>,
     block_specs: Vec<spec::BlockSpec>,
 }

@@ -62,6 +62,17 @@ export type Check =
   | { check: "own"; key: string; min?: number; max?: number }
   /** The logic of an object has all these texts in it. */
   | { check: "logic"; kind: string; uses: string[]; as?: "steps" | "script" }
+  /** A scenario of the experiment changes this. Numbers as in "setting". */
+  | {
+      check: "scenario";
+      kind: string;
+      key: string;
+      from?: ValueSource["from"];
+      min?: number;
+      max?: number;
+    }
+  /** The experiment as it is now is done, with so many runs of each scenario. */
+  | { check: "compared"; min: number; max?: number }
   /** The run has begun, or is over. */
   | { check: "started" }
   /** The model as it is now has run to its stop time. */
@@ -84,6 +95,10 @@ export type Action =
   | { do: "own"; key: string; value: unknown }
   /** Gives an object this logic. */
   | { do: "logic"; kind: string; logic: Logic }
+  /** Adds a scenario that changes one setting. */
+  | { do: "scenario"; name: string; kind: string; key: string; value: unknown }
+  /** Opens the experiment and runs it, with so many runs of each scenario. */
+  | { do: "experiment"; runs: number }
   | { do: "run" }
   | { do: "fastForward" }
   | { do: "answer" };

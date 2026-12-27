@@ -1,6 +1,7 @@
 //! Reads documents from text, bringing old versions up to date.
 
 use crate::diagnostics::Diagnostic;
+use crate::experiments::ExperimentsDocument;
 use crate::layout::LayoutDocument;
 use crate::model::{ModelDocument, SCHEMA_VERSION};
 use serde::de::DeserializeOwned;
@@ -28,6 +29,10 @@ pub fn load_model(text: &str) -> Result<ModelDocument, Vec<Diagnostic>> {
 
 pub fn load_layout(text: &str) -> Result<LayoutDocument, Vec<Diagnostic>> {
     load(text, "layout.json")
+}
+
+pub fn load_experiments(text: &str) -> Result<ExperimentsDocument, Vec<Diagnostic>> {
+    load(text, "experiments.json")
 }
 
 /// Formats a document for saving. Keys of elements are sorted.
@@ -107,6 +112,8 @@ mod tests {
         assert_eq!(save(&load_model(text).unwrap()), text);
         let text = include_str!("../fixtures/v1/layout.json");
         assert_eq!(save(&load_layout(text).unwrap()), text);
+        let text = include_str!("../fixtures/v1/experiments.json");
+        assert_eq!(save(&load_experiments(text).unwrap()), text);
     }
 
     #[test]

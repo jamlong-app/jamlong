@@ -471,7 +471,7 @@ function changeSetting(id: string, key: string, value: unknown) {
   }, `${id}.${key}`);
 }
 
-function BlockSetting(props: {
+export function BlockSetting(props: {
   id: string;
   spec: SettingSpec;
   settings: Settings;

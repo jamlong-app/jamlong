@@ -105,9 +105,29 @@ fn same_as_script(steps: &Value) -> String {
         (Ok(ours), Ok(theirs)) => assert_eq!(ours, theirs, "{script}"),
         // Both stop at the same moment; only the words may differ.
         (Err(_), Err(_)) => {}
+        // A diagram stops at the step, see `a_diagram_stops_where_a_number_is_missing`.
+        (Err(why), Ok(_)) if why.contains(NO_NUMBER) => {}
         (ours, theirs) => panic!("{ours:?}\n{theirs:?}\n{script}"),
     }
     script
+}
+
+const NO_NUMBER: &str = "gives no number";
+
+/// A diagram names the step that divides by 0. A script may put something else
+/// in its place before the hook ends, because only then its order is read.
+#[test]
+fn a_diagram_stops_where_a_number_is_missing() {
+    let set = |to: &str| json!({"do": "set", "what": "order.lines", "to": to});
+    let logic = json!({"steps": {"on_finish": [set("0 / 0"), set("1")]}});
+    let script = both_views(&logic).script.expect("nothing takes time");
+    let why = run(&model(&logic)).expect_err("0 / 0");
+    assert!(why.contains(NO_NUMBER), "{why}");
+    run(&model(&json!({"script": script}))).expect("it is 1 in the end");
+    // Without the second step, the script stops too.
+    let logic = json!({"steps": {"on_finish": [set("0 / 0")]}});
+    let script = both_views(&logic).script.expect("nothing takes time");
+    run(&model(&json!({"script": script}))).expect_err("0 / 0");
 }
 
 /// "Send rush orders to the shortest queue, otherwise the nearest."

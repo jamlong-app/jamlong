@@ -1416,3 +1416,173 @@ dialog::backdrop {
   align-items: center;
   gap: 8px;
 }
+
+/* Experiment */
+.experiment {
+  width: min(1240px, 96vw);
+  height: min(800px, 94vh);
+}
+.experiment .logic-body {
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+.experiment > header::after {
+  content: none;
+}
+.experiment-main {
+  overflow: auto;
+  padding: 12px 14px;
+  background: var(--field);
+}
+.experiment-table {
+  overflow-x: auto;
+}
+.experiment table {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+.experiment th {
+  font-weight: 600;
+  text-align: left;
+  vertical-align: bottom;
+}
+.experiment tbody th {
+  vertical-align: middle;
+}
+.experiment figure .button {
+  justify-self: start;
+}
+.experiment thead .mute {
+  font-weight: 400;
+}
+.experiment :is(th, td) {
+  padding: 4px 12px 4px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.experiment tbody tr {
+  cursor: pointer;
+}
+.experiment tbody tr:hover {
+  background: var(--panel);
+}
+.experiment tbody tr[aria-selected="true"] {
+  background: var(--pick);
+}
+.experiment tbody th .button {
+  background: none;
+  text-align: left;
+  max-width: 260px;
+}
+.experiment .number {
+  white-space: nowrap;
+}
+.experiment td.interval {
+  width: 200px;
+  padding: 0 12px 0 0;
+}
+.experiment td.interval svg {
+  display: block;
+}
+.experiment table + p {
+  padding: 8px 4px;
+}
+.experiment svg circle {
+  fill: var(--in);
+  stroke: var(--field);
+  stroke-width: 2;
+}
+.experiment svg .most {
+  stroke: var(--mute);
+  stroke-width: 1;
+}
+.experiment svg .sure {
+  stroke: var(--in);
+  stroke-width: 5;
+  opacity: 0.45;
+}
+.experiment svg .now-line {
+  stroke: var(--mute);
+  stroke-dasharray: 3 3;
+}
+.experiment svg .bar {
+  fill: var(--in);
+}
+.experiment svg .hit {
+  fill: transparent;
+}
+.experiment svg g:hover .hit {
+  fill: var(--pick);
+}
+.experiment svg .line {
+  fill: none;
+  stroke: var(--in);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.experiment svg .left-out {
+  fill: var(--pick);
+}
+.experiment svg .base {
+  stroke: var(--line);
+}
+.experiment-pictures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  padding: 16px 4px;
+}
+.experiment-pictures figure {
+  margin: 0;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.experiment-pictures figcaption {
+  font-weight: 600;
+}
+.experiment-pictures svg {
+  width: 100%;
+}
+.experiment-pictures .axis {
+  display: flex;
+  justify-content: space-between;
+}
+.experiment .lesson {
+  width: auto;
+  margin: -12px -14px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+.experiment .logic-side h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+}
+.experiment .logic-side section > .button {
+  justify-self: start;
+  margin-top: 6px;
+}
+.experiment > footer .logic-buttons {
+  align-items: flex-start;
+}
+.experiment > footer .row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.experiment > footer .row > label {
+  width: auto;
+  padding: 0;
+  white-space: nowrap;
+}
+.experiment > footer .row .grow {
+  width: 76px;
+}
+.experiment > footer .wrong {
+  margin-left: 0;
+}
+.experiment progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--in);
+}

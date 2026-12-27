@@ -1,6 +1,7 @@
 import { parseClock, periodOf, showClock } from "@jamlong/document";
 import { useState } from "react";
 import { type Action, runActions } from "./actions";
+import { openExperiment } from "./experiment";
 import { Arrow, arrows } from "./ObjectsPanel";
 import { keyOf, scenarioOf } from "./runs";
 import { edit, engine, prefer, set, showTab, useStudio } from "./store";
@@ -295,6 +296,14 @@ export function StatusBar() {
         <strong>{scenarioOf(state, doc)}</strong>
         <span className="code mute">{id ?? s.notRun}</span>
       </button>
+      {state.experiment.is === "running" && (
+        <button type="button" className="button" onClick={openExperiment}>
+          {text.experiment.status(
+            state.experiment.done,
+            state.experiment.total,
+          )}
+        </button>
+      )}
       <span
         role="status"
         data-testid="status"

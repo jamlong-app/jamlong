@@ -120,6 +120,11 @@ Not asked for by name. They came with the design and were in the versions the ow
 | [x] | Objects can be grouped into a subsystem, which opens as a floor of its own and can be taken apart again | `PathBar` | 2.3 |
 | [x] | A subsystem can be used many times, each copy with its own values for the settings that it shows | `CopySettings` | 2.3 |
 | [x] | Subsystems of the model are in the object library, and go to another model by copy and paste | `ObjectsPanel` | 2.3 |
+| [x] | Experiment (E): scenarios change settings of the model, each compared with the model as it is, over many runs on all cores | `ExperimentWindow`, `ScenarioTable` | 2.5 |
+| [x] | A difference is explained in words: real, or chance and about how many runs would tell | `ScenarioTable` | 2.5 |
+| [x] | A range of numbers becomes one scenario for each step | `RangeForm` | 2.5 |
+| [x] | How the runs came out, and orders over time with a suggested warm-up | `ScenarioPictures` | 2.5 |
+| [x] | An experiment can be cancelled and goes on later with the missing runs only | `ExperimentControls` | 2.5 |
 | [x] | One problem at a time above the floor, with a button that fixes it | `MessageBar` | 1.4 |
 | [x] | Search in the object library, also by everyday words | `ObjectsPanel` | 1.4 |
 | [x] | Undo and redo | `MenuBar` | 1.4 |

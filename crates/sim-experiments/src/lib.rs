@@ -1,9 +1,12 @@
 //! Runs a model many times and sums up the results. It does not decide where the
 //! runs happen: each host spreads the replications over its own threads or workers.
 
+pub mod experiment;
 mod watched;
 
 pub use watched::{SAMPLES, Watched};
+
+pub use sim_schema::load::load_experiments;
 
 use serde::Serialize;
 use sim_compiler::compile_text;

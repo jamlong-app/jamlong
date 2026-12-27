@@ -110,7 +110,9 @@ export function replay(id: string) {
   if (!run) return;
   const isOther = keyOf(state.root) !== keyOf(run.doc);
   engine.clear();
-  if (isOther) openAsEdit(run.doc);
+  // Scenarios belong to the model, not to one run of it.
+  const { model, layout } = run.doc;
+  if (isOther) openAsEdit({ ...state.root, model, layout });
   set({
     current: { id: run.id, at: run.at, doc: run.doc },
     picked: id,

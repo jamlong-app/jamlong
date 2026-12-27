@@ -17,6 +17,7 @@ DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, TimesFiel
 TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
 StatusBar
 On top             AboutWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
+                   ExperimentWindow > ScenarioTable, ScenarioPictures, ScenarioDetails, RangeForm, ExperimentControls
 ```
 
 ![The workspace with its eight parts named](component-map.jpg)
@@ -275,7 +276,7 @@ Teaches by building: says what to do, checks it, and helps. Code: `apps/studio`;
 - **On screen:** The lesson's name, "Step 2 of 5", the step.
 - **Contains:** Text, a question with an explanation for every answer, "Give me a hint", "Do it for me", Next.
 - **States:** To do, hint shown, done with the reason why it works, last page with what was learned.
-- **Behaviour:** Opens from Help, EmptyFloor or a link on the website. A yellow ring marks what the step is about. It checks the model and its results, not clicks, so any way of getting there counts. Closing keeps the place in the lesson. The learner's own model is one Undo away.
+- **Behaviour:** Opens from Help, EmptyFloor or a link on the website. A yellow ring marks what the step is about. It checks the model and its results, not clicks, so any way of getting there counts. Closing keeps the place in the lesson. While ExperimentWindow is open, the lesson is inside it. The learner's own model is one Undo away.
 - **Data:** Lesson, step, answer; kept in this browser.
 
 ## Details panel
@@ -511,7 +512,7 @@ Sets how fast a run plays. Code: `apps/studio`.
 Says what is open, what is being run, and whether the model can run. Code: `apps/studio`.
 
 - **On screen:** The line under the timeline.
-- **Contains:** Left: model name; scenario name and run ID. Right: status with a symbol.
+- **Contains:** Left: model name; scenario name and run ID; the progress of an experiment, which opens its window. Right: status with a symbol.
 - **States:** Ready, Running, Paused, Stopped, Finished, No objects yet; or the number of errors and warnings, which comes first.
 - **Behaviour:** Clicking the scenario opens RunsTab; clicking the status opens OutputTab, where the problems are listed. A changed model that has not run yet reads "not run yet" in place of an ID.
 - **Data:** Model name, current run, problems from the compiler and errors from scripts.
@@ -589,3 +590,63 @@ The outcome of Validate. Code: `apps/studio`.
 - **States:** Not checked, trying, good, problems, refused (such as a switch that would drop comments).
 - **Behaviour:** Click a line to go to the step or the line of code.
 - **Data:** Compiler problems of this logic, plus a trial run.
+
+### ExperimentWindow
+
+Compares variants of the model with the model as it is. Code: `apps/studio`.
+
+- **On screen:** Experiment.
+- **Contains:** ScenarioTable, ScenarioPictures, ScenarioDetails (or RangeForm, for the model as it is), ExperimentControls.
+- **States:** No scenarios, not run, running, partly done, done, failed.
+- **Behaviour:** Opens with E or from the Run menu. The floor never changes. Every change is one undo step, and Undo works in the window. Closing does not stop the runs. A change that makes runs useless ends them; the others are kept.
+- **Data:** `experiments.json`, and the evaluation from `sim-experiments`.
+
+### ScenarioTable
+
+One row for each scenario, with what it changes and how it came out. Code: `apps/studio`.
+
+- **On screen:** Scenario, the changed settings, a measure, Difference from as it is.
+- **Contains:** Name; value of each changed setting (grey where it is as in the model); average ± interval; a bar on one scale for all rows; the difference with a verdict in words.
+- **States:** Row normal, chosen, not run yet.
+- **Behaviour:** The list in the heading chooses what to compare. A click chooses a scenario.
+- **Data:** Scenarios and evaluation.
+
+### ScenarioPictures
+
+What an average hides, for the chosen scenario. Code: `apps/studio`.
+
+- **On screen:** How the runs came out; Orders in the model over time.
+- **Contains:** A histogram on the same scale for all scenarios; a line with the suggested warm-up (dashed) and the time that is left out (shaded), with a button to use the suggestion.
+- **States:** Fewer than five runs, settles, does not settle.
+- **Behaviour:** Pointing at a bar or at the line says its numbers below.
+- **Data:** Evaluation.
+
+### ScenarioDetails
+
+Changes the chosen scenario. Code: `apps/studio`.
+
+- **On screen:** Name, one part for each changed setting, Change a setting.
+- **Contains:** The same field as in DetailsPanel for each setting, and its value in the model; Add one like this; Delete scenario.
+- **States:** Normal, wrong value.
+- **Behaviour:** Choose an object and then a setting to add it. × leaves the setting as it is.
+- **Data:** `BlockSpec` of the object.
+
+### RangeForm
+
+Makes a scenario for each step of a range. Code: `apps/studio`.
+
+- **On screen:** Try a range.
+- **Contains:** Object, setting, from, to, number of scenarios.
+- **States:** Empty, ready, wrong number.
+- **Behaviour:** Offers only settings that are a number. A time that varies keeps the way it varies.
+- **Data:** `BlockSpec` of the object.
+
+### ExperimentControls
+
+Runs an experiment and shows how far it is. Code: `apps/studio`.
+
+- **On screen:** Runs of each, Leave out first, Random seed, Run experiment.
+- **Contains:** The three fields, a progress bar with words, Run experiment, Run the others or Cancel, and what is wrong if a scenario cannot run.
+- **States:** Ready, running, partly done, done, cannot run.
+- **Behaviour:** Runs that are done are kept after a cancel and when there are to be more.
+- **Data:** Progress of the workers.

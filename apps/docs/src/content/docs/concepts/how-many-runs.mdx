@@ -1,0 +1,41 @@
+---
+title: How many runs, and which part of them
+description: What the ± means, how many runs are enough, and when to leave out the start.
+sidebar:
+  order: 4
+---
+import Live from "../../../components/Live.astro";
+
+One run is one possible day. The next one can be twice as good or twice as bad.
+
+## What ± means
+
+After several runs, Jamlong shows an average such as 13.6 ± 5.0 minutes. If you could simulate endless days, their average would be within that range, 95% sure.
+
+Every run counts as one number, however many orders it has. Orders of the same day wait in the same line, so a thousand of them say less than a thousand different days would.
+
+Four times as many runs make the range about half as wide. The studio works out how many you need.
+
+## Why pairs help
+
+Each scenario gets the same days: the first run of both has the same orders at the same times. Jamlong compares day by day, which removes most of the luck. So a difference can be certain although the two averages have wide ranges.
+
+If you compare many scenarios at once, one of them will look good by accident. Jamlong asks for stronger proof the more you compare.
+
+## When to leave out the start
+
+Every run begins with an empty floor. Is that so in real life?
+
+- **A shop that opens at 8:00** does begin empty. Keep the whole day.
+- **A factory that runs day and night** does not. Leave out the time until it has filled up. This is called the **warm-up**.
+
+The experiment draws how many orders are in the model over time, and suggests where it has settled. Type the time under **Leave out first**. If it never settles, more comes in than the floor can handle, or the run is too short.
+
+## An example
+
+A packer takes 4 minutes on average, sometimes much less and sometimes much more. A machine always takes 4.2 minutes. On the first day the machine is slower. Over 200 days, orders are out 2.6 minutes sooner with it.
+
+<Live
+  example="steady-machine"
+  description="One packer whose times vary a lot. The scenario with the steady machine is in the experiment."
+/>

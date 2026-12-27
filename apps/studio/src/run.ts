@@ -5,6 +5,9 @@ import { openEngine } from "@jamlong/engine-host";
 import { addSamples, begin, record } from "./runs";
 import { engine, get, noFrame, set, useStudio } from "./store";
 
+/** Whether the same model is in both. */
+const isSame = (a: Doc, b: Doc) => a.model === b.model && a.layout === b.layout;
+
 export function connect(): () => void {
   const host = openEngine();
   let loaded: Doc | null = null;
@@ -38,7 +41,7 @@ export function connect(): () => void {
     const { root: doc } = get();
     checked = doc;
     const problems = await host.check(doc.model, doc.layout);
-    if (get().root !== doc) return;
+    if (!isSame(get().root, doc)) return;
     set({ problems });
     const { status } = get().frame;
     // A run that goes on is replayed with the new settings.
@@ -52,6 +55,9 @@ export function connect(): () => void {
   engine.tryOut = ({ model, layout }, block) =>
     host.tryOut(model, layout, block);
   engine.branches = (block) => host.branches(block);
+  engine.checkExperiment = ({ model, layout }, experiments) =>
+    host.checkExperiment(model, layout, experiments);
+  engine.evaluate = (...of) => host.evaluate(...of);
   engine.onMotion = (listener) => host.onMotion(listener);
   engine.send = async (command) => {
     // A command after an edit is about the edited model.
@@ -83,6 +89,12 @@ export function connect(): () => void {
   });
   const stopDocs = useStudio.subscribe((now, before) => {
     if (now.root === before.root) return;
+    // Scenarios of an experiment are not part of the run.
+    if (isSame(now.root, before.root)) {
+      if (loaded === before.root) loaded = now.root;
+      if (checked === before.root) checked = now.root;
+      return;
+    }
     // A new period or another model starts from the beginning.
     if (
       now.root.model.run !== before.root.model.run ||

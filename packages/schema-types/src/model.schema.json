@@ -16,6 +16,9 @@
         "$ref": "#/$defs/Diagnostic"
       }
     },
+    "experiments": {
+      "$ref": "#/$defs/ExperimentsDocument"
+    },
     "layout": {
       "$ref": "#/$defs/LayoutDocument"
     },
@@ -26,6 +29,7 @@
   "required": [
     "model",
     "layout",
+    "experiments",
     "diagnostics",
     "blockSpecs"
   ],
@@ -599,6 +603,92 @@
       "required": [
         "name",
         "color"
+      ]
+    },
+    "ExperimentsDocument": {
+      "description": "The contents of `experiments.json`.",
+      "type": "object",
+      "properties": {
+        "factors": {
+          "description": "The settings that scenarios can change.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Factor"
+          }
+        },
+        "replications": {
+          "description": "Runs of each scenario, each with other random numbers.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 10,
+          "minimum": 0
+        },
+        "scenarios": {
+          "description": "Variants of the model. The model as it is always comes first, and is not\nin this list.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Scenario"
+          }
+        },
+        "schemaVersion": {
+          "description": "Same number as in `model.json`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "seed": {
+          "description": "Start of the random numbers. All scenarios get the same ones.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 42,
+          "minimum": 0
+        },
+        "warmUp": {
+          "description": "Results leave out this time at the start of each run.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion"
+      ]
+    },
+    "Factor": {
+      "description": "One setting of one block.",
+      "type": "object",
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "key": {
+          "description": "The field in its settings. In a subsystem, the ID of what that one shows.",
+          "type": "string"
+        },
+        "subsystem": {
+          "description": "Where the block is, if it is inside a subsystem. All copies change.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "block",
+        "key"
       ]
     },
     "Footprint": {
@@ -1189,6 +1279,28 @@
       "required": [
         "start",
         "stop"
+      ]
+    },
+    "Scenario": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "values": {
+          "description": "By the ID of the factor. Others stay as they are in the model.",
+          "type": "object",
+          "additionalProperties": true,
+          "default": {}
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
       ]
     },
     "ScheduleTime": {

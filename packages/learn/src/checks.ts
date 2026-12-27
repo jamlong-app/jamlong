@@ -1,7 +1,9 @@
 import {
   allFloors,
   allSteps,
+  changeableOf,
   type Doc,
+  experimentsOf,
   levelAt,
   settingOf,
   shownOf,
@@ -16,6 +18,8 @@ export interface Situation {
   started: boolean;
   /** Whether the model as it is now has run to its stop time. */
   finished: boolean;
+  /** Runs of each scenario, if all of the experiment are done. Or 0. */
+  compared: number;
   /** The chosen option of the question in this step. */
   answer: number | null;
 }
@@ -46,7 +50,7 @@ export function numberOf(value: unknown): number | null {
 }
 
 function holds(check: Check, situation: Situation): boolean {
-  const { doc, started, finished, answer } = situation;
+  const { doc, started, finished, compared, answer } = situation;
   // Also inside subsystems.
   const blocks = allFloors(doc).flatMap((it) => Object.values(it));
   const copies = Object.entries(doc.model.blocks).flatMap(([id, it]) =>
@@ -146,6 +150,27 @@ function holds(check: Check, situation: Situation): boolean {
           check.uses.every((it) => (script ?? parts.join("\n")).includes(it))
         );
       });
+    case "scenario": {
+      const { factors, scenarios } = experimentsOf(doc);
+      const { kind, key, from, min = -Infinity, max = Infinity } = check;
+      return factors.some((factor) => {
+        const of = changeableOf(doc, factor);
+        return scenarios.some(({ values }) => {
+          const value = values[factor.id];
+          const number = numberOf(value);
+          return (
+            of?.kind === kind &&
+            of.spec.key === key &&
+            (!from || (value as ValueSource | undefined)?.from === from) &&
+            number !== null &&
+            number >= min - 1e-6 &&
+            number <= max + 1e-6
+          );
+        });
+      });
+    }
+    case "compared":
+      return compared >= check.min && compared <= (check.max ?? Infinity);
     case "started":
       return started;
     case "finished":

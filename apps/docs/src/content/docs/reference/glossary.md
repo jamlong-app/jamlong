@@ -11,11 +11,15 @@ description: The words of the studio and of simulation.
 
 **Entity.** In simulation books, anything that moves through a model. The studio says *order*.
 
+**Experiment.** Many runs of the model as it is and of its scenarios, to compare them.
+
 **Exponential.** The pattern behind **Often short**: many short times, and now and then a long one. Usual for customers who don't know of each other.
 
 **Link.** The way between two objects. Its length and speed say how long the trip takes.
 
 **Load.** Several orders that move as one, made by a Batch. Also the share of their time that workers are needed. Also called utilisation.
+
+**Confidence interval.** The range behind ±. The true average is in it, 95% sure.
 
 **Downtime.** Time in which a machine or a place cannot work, such as a breakdown or maintenance.
 
@@ -33,7 +37,7 @@ description: The words of the studio and of simulation.
 
 **Run.** One simulated day, from the start time to the stop time.
 
-**Scenario.** A model with its settings. Two runs of the same model belong to one scenario.
+**Scenario.** A model with its settings. Two runs of the same model belong to one scenario. In an experiment, a scenario is the model with some settings changed.
 
 **Schedule.** A number that changes during the day, such as the people on a shift.
 
@@ -46,3 +50,5 @@ description: The words of the studio and of simulation.
 **Type.** A kind of order, with its own colour and attributes. In simulation books, *entity type*.
 
 **Zone.** The marked space at an object where orders wait or stand when they are done.
+
+**Warm-up.** The start of a run that is left out of the results, because the floor is still filling up.

@@ -31,6 +31,7 @@ export function viewOf(root: Doc, path: Path): Doc {
   const { blocks = {}, connections = {} } = root.model.subsystems?.[of] ?? {};
   const layout = root.layout.subsystems?.[of];
   return {
+    ...root,
     model: { ...root.model, blocks, connections },
     layout: {
       ...root.layout,
@@ -48,6 +49,7 @@ export function putBack(root: Doc, path: Path, view: Doc): Doc {
   const { blocks, connections } = view.model;
   const { model, layout } = root;
   return {
+    ...view,
     model: {
       ...view.model,
       ...{ blocks: model.blocks, connections: model.connections },
@@ -377,6 +379,7 @@ export function group(
   return {
     copy,
     doc: {
+      ...doc,
       model: {
         ...doc.model,
         ...{ blocks: outside.blocks, connections: outside.connections },

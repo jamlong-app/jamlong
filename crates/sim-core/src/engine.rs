@@ -708,6 +708,12 @@ impl Simulation {
         &self.program
     }
 
+    /// Entities in the model at this moment, also those that are part of a load.
+    #[must_use]
+    pub fn inside(&self) -> u32 {
+        self.entities.len() as u32
+    }
+
     /// What each block holds at this moment, in the order of the program.
     pub fn live_blocks(&self) -> impl Iterator<Item = LiveBlock> {
         let now = self.now().0;

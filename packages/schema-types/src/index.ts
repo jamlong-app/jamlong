@@ -134,6 +134,7 @@ export type Severity =
    * The model cannot run.
    */
   | "error";
+export type Unit = "ms" | "s" | "min" | "h" | "d" | "cm" | "m" | "km" | "ft" | "m/s" | "km/h" | "";
 /**
  * How a link runs between its nodes and turning points.
  */
@@ -764,7 +765,6 @@ export type ValueSource =
       from: "attribute";
       id: string;
     };
-export type Unit = "ms" | "s" | "min" | "h" | "d" | "cm" | "m" | "km" | "ft" | "m/s" | "km/h" | "";
 /**
  * Which link an entity takes when there are several.
  */
@@ -875,6 +875,7 @@ export type Distance =
 export interface Documents {
   blockSpecs: BlockSpec[];
   diagnostics: Diagnostic[];
+  experiments: ExperimentsDocument;
   layout: LayoutDocument;
   model: ModelDocument;
 }
@@ -996,6 +997,68 @@ export interface Diagnostic {
    */
   setting?: string | null;
   severity: Severity;
+}
+/**
+ * The contents of `experiments.json`.
+ */
+export interface ExperimentsDocument {
+  /**
+   * The settings that scenarios can change.
+   */
+  factors?: Factor[];
+  /**
+   * Runs of each scenario, each with other random numbers.
+   */
+  replications?: number;
+  /**
+   * Variants of the model. The model as it is always comes first, and is not
+   * in this list.
+   */
+  scenarios?: Scenario[];
+  /**
+   * Same number as in `model.json`.
+   */
+  schemaVersion: number;
+  /**
+   * Start of the random numbers. All scenarios get the same ones.
+   */
+  seed?: number;
+  /**
+   * Results leave out this time at the start of each run.
+   */
+  warmUp?: Quantity | null;
+}
+/**
+ * One setting of one block.
+ */
+export interface Factor {
+  block: string;
+  id: string;
+  /**
+   * The field in its settings. In a subsystem, the ID of what that one shows.
+   */
+  key: string;
+  /**
+   * Where the block is, if it is inside a subsystem. All copies change.
+   */
+  subsystem?: string | null;
+}
+export interface Scenario {
+  id: string;
+  name: string;
+  /**
+   * By the ID of the factor. Others stay as they are in the model.
+   */
+  values?: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * A number with its unit, such as `{ "value": 90, "unit": "s" }`.
+ */
+export interface Quantity {
+  unit: Unit;
+  value: number;
 }
 /**
  * The contents of `layout.json`.
@@ -1144,13 +1207,6 @@ export interface Block {
    */
   off?: boolean;
   settings: Settings;
-}
-/**
- * A number with its unit, such as `{ "value": 90, "unit": "s" }`.
- */
-export interface Quantity {
-  unit: Unit;
-  value: number;
 }
 export interface ScheduleTime {
   /**

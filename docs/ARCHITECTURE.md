@@ -26,7 +26,8 @@ interface EngineHost {
   command(cmd: "run" | "pause" | "stop" | "fastForward" | "step" | "clear" | Speed | Jump): void;
   onFrame(cb: (frame: Frame) => void): Unsubscribe;
 }
-// Joined by motion buffers in 1.5, runExperiment in 2.5 and inspect in 2.6.
+// Joined by motion buffers in 1.5, checkExperiment and evaluate in 2.5, and inspect in 2.6.
+// The runs of an experiment have workers of their own: runJob(job) in the same package.
 ```
 
 `WorkerHost` serves the web and the first desktop builds. `TauriHost` replaces it in Phase 5 with native speed and no UI change.
@@ -59,7 +60,7 @@ A project is a folder. `.jamlong` is the same folder zipped, for sharing and for
 my-model/
   model.json         schemaVersion, units, entity types, blocks, connections, parameters
   layout.json        positions, paths, areas, camera bookmarks
-  experiments.json   scenarios, factors, objectives
+  experiments.json   replications, seed, warm-up, factors, scenarios (objectives later)
   tests.json         expected results with tolerances
   scripts/*.luau
   data/*.csv
@@ -219,7 +220,7 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 
 **Buffers.** WASM memory cannot be transferred. Copy once from WASM memory into an `ArrayBuffer` and transfer it. The rate and the names of the elements travel beside it in the same message. Times are `f32` offsets from now. Entity references carry a generation so a reused slot is never mistaken for the old entity.
 
-**Experiments.** A pool of `hardwareConcurrency - 1` workers, one engine each. Compile the WASM module once and post the `WebAssembly.Module` to each worker. Aggregate by replication index, not by arrival order.
+**Experiments.** A pool of `hardwareConcurrency - 1` workers, one engine each. Compile the WASM module once and post the `WebAssembly.Module` to each worker. Aggregate by replication index, not by arrival order. Replication 0 of every scenario runs first, then 1 and so on, so pairs are there from the start. Workers return one `Outcome` for each run; `sim-experiments` evaluates them in the engine worker, the same code as the CLI. Cancelling ends the workers and keeps the finished outcomes. An outcome is kept for as long as its model, settings, seed and warm-up are the same, so only missing runs are made.
 
 **Memory.** Event logging has levels: `off` (default), `summary`, `sampled`, `full`. Ten million events at 40 bytes is 400 MB, so `full` warns before starting.
 
@@ -242,9 +243,9 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 
 - Time-weighted averages for levels (queue length, utilisation): the integral of value over time, divided by time.
 - Per-observation statistics (waiting time): Welford mean and variance, plus a quantile sketch or a full sample for small runs.
-- Warm-up: a user-set cut-off, with MSER-5 as a suggestion shown on a plot.
+- Warm-up: a user-set cut-off, with MSER-5 as a suggestion shown on a plot. The suggestion looks at the first half of the run only; without a minimum there, it says that the run does not settle.
 - Confidence intervals **across independent replications** using Student's t. Observations inside one run are correlated, so an interval built from them is misleadingly narrow.
-- Scenario comparison: paired differences under common random numbers.
+- Scenario comparison: paired differences under common random numbers, each with the model as it is. With several scenarios the intervals are wider (Bonferroni), so that all of them hold together with 95%.
 - How many replications are needed for a requested precision.
 
 **Output log.** For an interactive run the engine can record what happened: time, element ID, kind (event, calculation, logic, written, warning, error) and values. The records are data, and the host turns them into text, so the engine formats nothing. Recording is off for experiments, has a size limit, and never changes the trace hash.

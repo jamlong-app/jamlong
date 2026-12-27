@@ -3,6 +3,7 @@
 import {
   type Doc,
   emptyDoc,
+  experimentsOf,
   insideOf,
   shownOf,
   specOf,
@@ -16,7 +17,11 @@ import {
   lessons,
   type Situation,
 } from "@jamlong/learn";
-import type { LayoutDocument, ModelDocument } from "@jamlong/schema-types";
+import type {
+  ExperimentsDocument,
+  LayoutDocument,
+  ModelDocument,
+} from "@jamlong/schema-types";
 import {
   addLink,
   addNext,
@@ -31,6 +36,13 @@ import {
   toggleShown,
   zoomToFit,
 } from "./commands";
+import {
+  change,
+  comparedRuns,
+  openExperiment,
+  runExperiment,
+  setValue,
+} from "./experiment";
 import { keyOf } from "./runs";
 import { edit, engine, get, openPath, prefer, set } from "./store";
 import { text } from "./strings";
@@ -50,7 +62,7 @@ export const lessonOf = (progress: Progress | null): Lesson | undefined =>
   lessons.find(({ id }) => id === progress?.id);
 
 const files = import.meta.glob<{ default: unknown }>(
-  "../../../examples/*/{model,layout}.json",
+  "../../../examples/*/{model,layout,experiments}.json",
 );
 async function loadExample(name: string): Promise<Doc> {
   const read = async (file: string) => {
@@ -59,7 +71,13 @@ async function loadExample(name: string): Promise<Doc> {
     return structuredClone((await load()).default);
   };
   const [model, layout] = await Promise.all([read("model"), read("layout")]);
-  return toDoc(model as ModelDocument, layout as LayoutDocument);
+  const more = `../../../examples/${name}/experiments.json` in files;
+  const experiments = more ? await read("experiments") : undefined;
+  return toDoc(
+    model as ModelDocument,
+    layout as LayoutDocument,
+    experiments as ExperimentsDocument | undefined,
+  );
 }
 
 /** The learner's own model is one undo away. */
@@ -101,7 +119,8 @@ export function situation(): Situation | null {
       keyOf(run.doc) === keyOf(doc),
   );
   const started = finished || !["ready", "failed"].includes(frame.status);
-  return { doc, started, finished, answer: lesson.answer };
+  const compared = comparedRuns(doc);
+  return { doc, started, finished, compared, answer: lesson.answer };
 }
 
 /** Marks the step as done when it is. The panel calls this on every change. */
@@ -235,6 +254,34 @@ export function perform(actions: Action[]) {
         if (id) set({ selected: id });
         break;
       }
+      case "scenario": {
+        const { root } = get();
+        const { scenarios } = experimentsOf(root);
+        const { kind, key, name, value } = action;
+        const block = Object.keys(root.model.blocks).find(
+          (id) => root.model.blocks[id]?.settings.kind === kind,
+        );
+        if (!block) break;
+        const isThere = scenarios.some((it) => it.name === name);
+        if (!isThere) {
+          const id = `s${Date.now()}`;
+          change((it) => {
+            it.scenarios.push({ id, name, values: {} });
+          });
+        }
+        const number = isThere
+          ? scenarios.findIndex((it) => it.name === name) + 1
+          : scenarios.length + 1;
+        setValue(number, { block, key }, value);
+        break;
+      }
+      case "experiment":
+        change((it) => {
+          it.replications = action.runs;
+        });
+        openExperiment();
+        void runExperiment();
+        break;
       case "run":
       case "fastForward":
         engine.send({ do: action.do });
@@ -261,7 +308,7 @@ export function openAddress() {
     startLesson(lesson);
   } else if (shared) {
     const isEmpty = Object.keys(get().root.model.blocks).length === 0;
-    replaceModel(toDoc(shared.model, shared.layout));
+    replaceModel(toDoc(shared.model, shared.layout, shared.experiments));
     if (!isEmpty) set({ notice: text.lesson.replaced });
   }
 }
