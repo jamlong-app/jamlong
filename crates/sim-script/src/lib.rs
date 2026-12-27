@@ -5,14 +5,13 @@
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod browser;
+mod math;
 
 use mlua::chunk::ChunkMode;
 use mlua::{Lua, MultiValue, VmState};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::rc::Rc;
-use std::sync::Once;
-use std::sync::atomic::{AtomicI32, Ordering};
 
 /// Everything else is removed, so a new Luau version cannot add access silently.
 const ALLOWED_GLOBALS: &[&str] = &[
@@ -43,26 +42,6 @@ const ALLOWED_GLOBALS: &[&str] = &[
     "vector",
     "xpcall",
 ];
-
-/// Deepest nesting of brackets and blocks in a script. Luau's own limit of 1,000
-/// overflows the stack of a browser worker, which would stop the whole engine.
-const MAX_NESTING: i32 = 100;
-
-unsafe extern "C" {
-    /// Luau's `FInt::LuauRecursionLimit`, whose first field is the value. It has
-    /// no public setter for numbers. A Luau update that renames it fails to link.
-    #[cfg_attr(not(target_env = "msvc"), link_name = "_ZN4FInt18LuauRecursionLimitE")]
-    #[cfg_attr(
-        target_env = "msvc",
-        link_name = "?LuauRecursionLimit@FInt@@3U?$FValue@H@Luau@@A"
-    )]
-    static LUAU_RECURSION_LIMIT: AtomicI32;
-}
-
-fn limit_nesting() {
-    static ONCE: Once = Once::new();
-    ONCE.call_once(|| unsafe { LUAU_RECURSION_LIMIT.store(MAX_NESTING, Ordering::Relaxed) });
-}
 
 /// Prepares the C++ runtime. Call once, before anything else in this crate.
 /// Only the browser build needs it; elsewhere it does nothing.
@@ -109,6 +88,10 @@ impl fmt::Display for ScriptError {
 
 impl std::error::Error for ScriptError {}
 
+/// Where `math.random` gets its bits: the random stream of the block that runs
+/// the script. Each call of `math.random` takes exactly one value.
+pub type Random = Box<dyn FnMut() -> u64>;
+
 /// A Rust function that scripts can call by name.
 pub struct HostFunction {
     pub name: &'static str,
@@ -128,20 +111,22 @@ pub struct ScriptHost {
     lua: Lua,
     limits: Limits,
     budget: Rc<Budget>,
+    random: Rc<RefCell<Option<Random>>>,
     /// Collect garbage when a call ends with more memory than this in use.
     collect_above: Cell<usize>,
 }
 
 impl ScriptHost {
     pub fn new(limits: Limits, functions: &[HostFunction]) -> Result<Self, ScriptError> {
-        limit_nesting();
         let budget = Rc::new(Budget::default());
+        let random = Rc::new(RefCell::new(None));
         let lua = Lua::new();
-        prepare(&lua, limits, functions, &budget).map_err(|e| describe(&e))?;
+        prepare(&lua, limits, functions, &budget, &random).map_err(|e| describe(&e))?;
         Ok(Self {
             lua,
             limits,
             budget,
+            random,
             collect_above: Cell::new(limits.memory_bytes / 2),
         })
     }
@@ -167,6 +152,19 @@ impl ScriptHost {
                 .collect::<mlua::Result<MultiValue>>()?;
             from_lua(&script.0.call::<mlua::Value>(args)?)
         })
+    }
+
+    /// Like [`Self::call`], for a script that may use `math.random`.
+    pub fn call_with_random(
+        &self,
+        script: &Script,
+        args: &[Value],
+        random: Random,
+    ) -> (Result<Value, ScriptError>, Random) {
+        *self.random.borrow_mut() = Some(random);
+        let result = self.call(script, args);
+        let random = self.random.borrow_mut().take();
+        (result, random.expect("only this function takes the source"))
     }
 
     #[must_use]
@@ -214,6 +212,7 @@ fn prepare(
     limits: Limits,
     functions: &[HostFunction],
     budget: &Rc<Budget>,
+    random: &Rc<RefCell<Option<Random>>>,
 ) -> mlua::Result<()> {
     let globals = lua.globals();
     let names = globals
@@ -242,6 +241,19 @@ fn prepare(
             })?,
         )?;
     }
+    let math = globals.get::<mlua::Table>("math")?;
+    math.set("randomseed", mlua::Value::Nil)?;
+    let random = Rc::clone(random);
+    math.set(
+        "random",
+        lua.create_function(move |_, (a, b): (Option<f64>, Option<f64>)| {
+            let mut random = random.borrow_mut();
+            let next = random.as_mut().ok_or_else(|| {
+                mlua::Error::runtime("math.random is not available in this script")
+            })?;
+            random_number(next, a, b).map_err(mlua::Error::runtime)
+        })?,
+    )?;
     lua.sandbox(true)?;
     // The sandbox gives scripts a writable copy that later scripts would see.
     lua.globals().set_readonly(true);
@@ -258,6 +270,28 @@ fn prepare(
     });
     lua.set_memory_limit(limits.memory_bytes)?;
     Ok(())
+}
+
+/// The three forms of `math.random`: a fraction, 1 to `a`, and `a` to `b`.
+fn random_number(next: &mut Random, a: Option<f64>, b: Option<f64>) -> Result<f64, &'static str> {
+    const LARGEST: f64 = 9_007_199_254_740_992.0; // 2^53, above which integers have gaps
+
+    let (low, high) = match (a, b) {
+        (None, _) => return Ok((next() >> 11) as f64 / LARGEST),
+        (Some(high), None) => (1.0, high),
+        (Some(low), Some(high)) => (low, high),
+    };
+    if low.fract() != 0.0 || high.fract() != 0.0 || low.abs() > LARGEST || high.abs() > LARGEST {
+        return Err("math.random needs whole numbers");
+    }
+    if low > high {
+        return Err("math.random needs a range that is not empty");
+    }
+    let (low, high) = (low as i64, high as i64);
+    let count = (high - low) as u64 + 1;
+    // The high half of the product spreads 64 random bits evenly over the range.
+    let offset = (u128::from(next()) * u128::from(count)) >> 64;
+    Ok((low + offset as i64) as f64)
 }
 
 fn to_lua(lua: &Lua, value: &Value) -> mlua::Result<mlua::Value> {

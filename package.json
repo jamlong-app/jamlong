@@ -20,6 +20,7 @@
     "test:e2e": "pnpm build && pnpm --filter @jamlong/studio e2e",
     "docs:dev": "node scripts/docs-dev.mjs",
     "docs:check": "node scripts/docs-check.mjs",
+    "vendor:luau": "node scripts/vendor-luau.mjs",
     "bench": "cargo bench --workspace",
     "fix": "cargo fmt --all && biome check --write ."
   },

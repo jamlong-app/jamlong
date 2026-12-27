@@ -6,7 +6,14 @@ import { must, root } from "./lib.mjs";
 
 const { stdout } = await must(
   "git",
-  ["ls-files", "--cached", "--others", "--exclude-standard", "*.md"],
+  [
+    "ls-files",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+    "*.md",
+    ":!vendor/luau0-src",
+  ],
   { echo: false },
 );
 

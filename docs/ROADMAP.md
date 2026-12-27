@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 0.2.** Update this line when a milestone closes.
+**Current milestone: 0.3.** Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -37,12 +37,20 @@ Throwaway code is fine here; the findings are the output. Record each result in 
   - [x] System calls answered in Rust, message for old browsers
   - [x] Test page (`spikes/luau`) with checks and speed tests in a worker
   - [x] Chrome, Firefox and Safari runner; Tauri test app
-  - [ ] CI passes on Linux, Windows and macOS, with every browser and Tauri
-  - [ ] Results recorded in `docs/adr/0002-luau-in-the-browser.md`
+  - [x] CI passes on Linux, Windows and macOS, with every browser and Tauri
+  - [x] Results recorded in `docs/adr/0002-luau-in-the-browser.md`
 
 **0.3 Determinism.** A minimal clock, queue, named streams and exponential sampler, plus a Luau script that uses maths, random draws and table iteration, built native and as WASM.
 - Done when: 10 million events give the same trace hash on Linux, Windows, macOS ARM and WASM.
 - If not: find the first differing event, and widen `sim_core::math` (or the script API) until hashes match.
+- Tasks:
+  - [x] Clock and event queue: ties, cancelling, livelock guard
+  - [x] Named random streams and exponential sampler
+  - [x] Script maths and `math.random` go through our library and streams
+  - [x] Patched Luau (`vendor/`): table order, addresses and weak tables
+  - [x] 10 million events, native and WASM, with a report of the first difference
+  - [ ] CI passes on Linux, Windows and macOS
+  - [ ] Results recorded in `docs/adr/0003-determinism.md`
 
 **0.4 Rendering.** 10,000 entities moving along paths from synthetic motion segments, in one orthographic and one perspective view.
 - Done when: budgets in `ARCHITECTURE.md` section 10 are measured in Chrome, Firefox, Safari, and Tauri on Windows, macOS and Linux, with WebGPU and with WebGL 2.

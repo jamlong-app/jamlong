@@ -105,7 +105,7 @@ No block buffers silently. State time (idle, busy, blocked, starved, failed, set
 
 **Randomness.** `ChaCha8` streams keyed by `(experiment seed, replication, element ID, purpose)`. Streams belong to blocks and agent types, not to individual entities. Changing one block must leave every other block's draws unchanged; test this.
 
-**Portable maths.** Rust documents the precision of `f64::ln`, `exp`, `sin` and similar as varying by platform and compiler version (https://doc.rust-lang.org/std/primitive.f64.html). Measured on Linux x86-64: the platform functions and the `libm` crate gave different bits for 3-10% of inputs. One different bit in an inter-arrival time can reorder events. Therefore wrap a pinned `libm`, and write samplers against it. Scripts follow the same rules (section 6).
+**Portable maths.** Rust documents the precision of `f64::ln`, `exp`, `sin` and similar as varying by platform and compiler version (https://doc.rust-lang.org/std/primitive.f64.html). Measured on Linux x86-64: the platform functions and the `libm` crate gave different bits for 3-10% of inputs. One different bit in an inter-arrival time can reorder events. Therefore wrap a pinned `libm`, and write samplers against it. Scripts follow the same rules (section 6): our copy of Luau in `vendor/` is patched to use the same `libm`, and to keep memory addresses and garbage collection from affecting results.
 
 **Trace hash.** A rolling 64-bit hash of `(time, element, event kind, entity)`. Every example has a golden hash checked on Linux x86-64, Windows, macOS ARM and WASM.
 
@@ -152,7 +152,7 @@ Three limits that Luau does not apply by itself (ADR 0002):
 
 - Globals are read-only, so one script cannot leave data behind for the next.
 - Garbage is collected after a call that ends near the memory limit. Otherwise one greedy script makes every later one fail.
-- Nesting stops at 100 levels in source text and 50 levels of calls through built-in functions such as `pcall`. Luau's defaults of 1,000 and 200 overflow the stack of a browser worker, which stops the engine. Safari on macOS gives a worker only 512 KB.
+- Nesting stops at 32 levels of brackets, 49 of blocks and 97 of chains such as `elseif` in source text, and at 30 levels of calls through built-in functions such as `pcall`. Luau's defaults of 1,000 and 200 overflow the stack of a browser worker, which stops the engine. Safari on macOS gives a worker only 512 KB.
 
 **Determinism.** Replace `math.sin`, `exp`, `log`, `pow` and similar with `sim_core::math`, and `math.random` with the block's named stream. The `^` operator also reaches the C maths library: route it through our function or reject it with a suggestion to use `math.pow`. Test that table iteration order is the same on every platform, including tables keyed by objects; if it is not, provide an ordered iterator and reject `pairs` on such tables.
 
@@ -275,7 +275,7 @@ Versions seen as stable on 27 Dec 2026, as a starting point. Pin exact versions 
 | Docs website, tours | Astro Starlight (Astro 7.5), driver.js | 0.43, 1.14 |
 | Maps | MapLibre GL with PMTiles for offline tiles | 6.23, 4.5 |
 | Desktop | Tauri | 2.13 |
-| Scripting | Luau through `mlua` (features `luau`, `vendored`) | 0.12.3 |
+| Scripting | Luau through `mlua` (feature `luau`), patched in `vendor/` | 0.12.3 |
 | C++ for WASM | WASI SDK | 34, as in the `mlua` guide |
 | Random | `rand_chacha` | 0.10 |
 | Maths | `libm` | 0.2.16 |

@@ -42,6 +42,7 @@ packages/
   learn/            Lesson runner and interactive documentation components
   domain-packs/     Composite blocks as data: warehousing, manufacturing...
 examples/           Runnable models; every one is a regression test
+vendor/             Luau with our patch; see its README before changing it
 spikes/             Throwaway experiments from Phase 0; nothing may depend on them
 ```
 
@@ -56,6 +57,7 @@ Dependencies point one way. `sim-core` uses `sim-script` and `sim-stats`, and ne
    - Transcendental maths goes through `sim_core::math` (wraps the pinned `libm` crate). `f64::ln`, `exp`, `sin`, `powf` and friends are blocked by clippy `disallowed-methods`.
    - Random numbers come from a named stream (D5). Samplers are our own code.
    - Anything iterated in simulation code has a defined order: `Vec`, `slotmap`, `IndexMap` or `BTreeMap`.
+   - Compare exact values, not only event times: rounding to nanoseconds hides most differences.
    - Random integers and hashes use explicit `u32`/`u64`, since `usize` is 32-bit in WASM.
 3. **The schema is defined once, in Rust.** Run `pnpm gen` after changing `sim-schema`; CI fails if `packages/schema-types` is stale.
 4. **A block is defined once.** Its `BlockSpec` in Rust drives the palette, inspector form, validation and reference docs. Adding a block needs no hand-written React.
@@ -91,6 +93,7 @@ pnpm test:golden  trace hashes, native and WASM
 pnpm test:e2e     Playwright
 pnpm docs:dev     docs website with live models (from milestone 1.6)
 pnpm docs:check   coverage, example results, lessons, links
+pnpm vendor:luau  recreates vendor/luau0-src from the crate and our patch
 pnpm bench        engine and renderer budgets
 ```
 

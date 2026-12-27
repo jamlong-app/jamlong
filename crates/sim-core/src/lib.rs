@@ -1,5 +1,9 @@
 //! Simulation engine core. Builds for native and WASM with no platform dependency.
 
+pub mod clock;
+pub mod determinism;
 pub mod math;
-pub mod self_check;
+pub mod queue;
+pub mod random;
+pub mod time;
 pub mod trace;

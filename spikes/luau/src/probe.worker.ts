@@ -3,15 +3,19 @@ import {
   oldBrowserMessage,
 } from "../../../apps/studio/src/browser-support";
 import init, {
+  determinismHashes,
+  ScriptChecks,
   ScriptProbe,
-  scriptChecks,
-  selfCheckHash,
 } from "../../../apps/studio/src/generated/wasm/sim_wasm.js";
+import golden from "../../../crates/sim-core/goldens/determinism.txt?raw";
 
 export interface Report {
   passed: boolean;
   lines: string[];
 }
+
+// Browsers record 10 to 100 stack frames by default.
+(Error as { stackTraceLimit?: number }).stackTraceLimit = 10_000;
 
 const MILLION = 1_000_000;
 const report: Report = { passed: true, lines: [] };
@@ -29,6 +33,47 @@ function speed(name: string, calls: number, run: () => void) {
   report.lines.push(`     ${name}: ${rate} calls/s`);
 }
 
+/** Calls itself `depth` times, then runs `then` with that much stack in use. */
+function atDepth(depth: number, then: () => void) {
+  if (depth > 0) atDepth(depth - 1, then);
+  else then();
+}
+
+/** How deep plain JavaScript can recurse: a measure of the worker's stack. */
+function stackDepth(): number {
+  let depth = 0;
+  try {
+    for (depth = 256; ; depth += 256) atDepth(depth, () => {});
+  } catch {
+    return depth;
+  }
+}
+
+/**
+ * Runs every check. If one stops the engine, says which one and why.
+ *
+ * A quarter of the stack is already in use. Browsers need a different amount on each
+ * run, so a check that only just fits would otherwise fail now and then.
+ */
+function runScriptChecks(stack: number): string {
+  const checks = new ScriptChecks();
+  for (let i = 0; i < checks.count; i++) {
+    const name = checks.name(i);
+    try {
+      atDepth(Math.floor(stack / 4), () => checks.run(i));
+    } catch (error) {
+      const frames = (error instanceof Error && error.stack?.split("\n")) || [];
+      report.lines.push(
+        `     engine stopped at check ${i}: ${name}`,
+        `     ${error}, ${frames.length} stack frames, innermost first:`,
+        ...frames.slice(0, 40).map((frame) => `       ${frame.trim()}`),
+      );
+      throw error;
+    }
+  }
+  return checks.failures;
+}
+
 async function main() {
   if (!canRunEngine()) throw new Error(oldBrowserMessage);
 
@@ -36,9 +81,19 @@ async function main() {
   const { memory } = await init();
   const loading = performance.now() - started;
   report.lines.push(`     load: ${loading.toFixed(0)} ms`);
-  report.lines.push(`     self-check hash: ${selfCheckHash()}`);
 
-  const failures = scriptChecks();
+  started = performance.now();
+  const hashes = determinismHashes(MILLION);
+  const seconds = (performance.now() - started) / 1000;
+  check(
+    "a million events match the golden hashes",
+    hashes !== "" && golden.startsWith(hashes),
+    `${hashes.trim().split("\n").at(-1)}, ${seconds.toFixed(1)} s`,
+  );
+
+  const stack = stackDepth();
+  report.lines.push(`     JavaScript stack depth: ${stack} calls`);
+  const failures = runScriptChecks(stack);
   check("errors and limits, engine keeps running", failures === "", failures);
 
   const formula = new ScriptProbe(

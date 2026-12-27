@@ -14,10 +14,14 @@ bench = false
 
 [dependencies]
 libm.workspace = true
+rand_chacha.workspace = true
+rand_core.workspace = true
+sim-script.workspace = true
 
 [dev-dependencies]
 criterion.workspace = true
+proptest.workspace = true
 
 [[bench]]
-name = "trace_hash"
+name = "engine"
 harness = false

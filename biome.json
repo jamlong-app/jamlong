@@ -6,7 +6,8 @@
       "**",
       "!packages/schema-types/src",
       "!pnpm-lock.yaml",
-      "!**/*.md"
+      "!**/*.md",
+      "!vendor"
     ]
   },
   "formatter": { "indentStyle": "space" }

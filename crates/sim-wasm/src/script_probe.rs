@@ -21,13 +21,26 @@ fn new_host() -> Result<ScriptHost, ScriptError> {
     ScriptHost::new(limits, &[label])
 }
 
-/// Runs every check on one host, so each also proves the host survived the last.
-/// Returns one line per failure; empty means that all passed.
-#[wasm_bindgen(js_name = scriptChecks)]
-#[must_use]
-pub fn script_checks() -> String {
-    let nested = format!("return {}1{}", "(".repeat(100_000), ")".repeat(100_000));
-    let checks: [(&str, Result<Value, ErrorKind>); 17] = [
+type Check = (String, Result<Value, ErrorKind>);
+
+fn checks() -> Vec<Check> {
+    let nested = |count: usize, open: &str, close: &str| {
+        format!("return {}1{}", open.repeat(count), close.repeat(count))
+    };
+    // The kinds that need the most stack, far above the limit and just below it.
+    let brackets = nested(100_000, "(", ")");
+    let calls = nested(100_000, "f(", ")");
+    let functions = nested(100_000, "f(function() return ", " end)");
+    let deepest_brackets = nested(32, "(", ")");
+    let deepest_functions = format!(
+        "local f = type {}",
+        nested(12, "f(function() return ", " end)")
+    );
+    let elseif = format!(
+        "if false then {} end return 1",
+        "elseif false then ".repeat(97)
+    );
+    let checks: [(&str, Result<Value, ErrorKind>); 23] = [
         ("return 6 * 7", Ok(Value::Number(42.0))),
         ("return label(3)", Ok(Value::Text("item 3".to_owned()))),
         ("return (pcall(error, 'x'))", Ok(Value::Bool(false))),
@@ -35,7 +48,12 @@ pub fn script_checks() -> String {
         ("label('x')", Err(ErrorKind::Runtime)),
         ("return (pcall(label, 'x'))", Ok(Value::Bool(false))),
         ("local =", Err(ErrorKind::Syntax)),
-        (&nested, Err(ErrorKind::Syntax)),
+        (&brackets, Err(ErrorKind::Syntax)),
+        (&calls, Err(ErrorKind::Syntax)),
+        (&functions, Err(ErrorKind::Syntax)),
+        (&deepest_brackets, Ok(Value::Number(1.0))),
+        (&deepest_functions, Ok(Value::Text("function".to_owned()))),
+        (&elseif, Ok(Value::Number(1.0))),
         (
             "local function f() return f() + 1 end return f()",
             Err(ErrorKind::Runtime),
@@ -44,6 +62,10 @@ pub fn script_checks() -> String {
             "local function f() return (pcall(f)) end return f()",
             // Only the innermost call fails, and the one around it catches that.
             Ok(Value::Bool(true)),
+        ),
+        (
+            "local function f() return (xpcall(f, f)) end return type(f())",
+            Ok(Value::Text("boolean".to_owned())),
         ),
         (
             "local t = setmetatable({}, {__index = function(t, k) return t[k] end}) return t.x",
@@ -66,24 +88,66 @@ pub fn script_checks() -> String {
         (GREEDY, Err(ErrorKind::MemoryLimit)),
         ("return type(os)", Ok(Value::Text("nil".to_owned()))),
     ];
-    let host = match new_host() {
-        Ok(host) => host,
-        Err(error) => return format!("could not start: {error}"),
-    };
-    let run = |source: &str| {
-        let script = host.compile("check", source)?;
-        host.call(&script, &[])
-    };
-    let mut failures = String::new();
-    for (source, expected) in &checks {
+    checks
+        .map(|(source, expected)| (source.to_owned(), expected))
+        .into()
+}
+
+/// Every check uses one host, so each also proves that the host survived the last.
+///
+/// JavaScript starts them one by one, so that it knows which one stopped the engine.
+/// `run` returns no text: the code that `wasm-bindgen` generates to free a text would
+/// replace the browser's own error with "Module terminated".
+#[wasm_bindgen]
+pub struct ScriptChecks {
+    host: ScriptHost,
+    checks: Vec<Check>,
+    failures: String,
+}
+
+#[wasm_bindgen]
+impl ScriptChecks {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Result<Self, String> {
+        Ok(Self {
+            host: new_host().map_err(|e| e.to_string())?,
+            checks: checks(),
+            failures: String::new(),
+        })
+    }
+
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.checks.len()
+    }
+
+    /// Start of the script's text.
+    #[must_use]
+    pub fn name(&self, index: usize) -> String {
+        self.checks[index].0.chars().take(60).collect()
+    }
+
+    pub fn run(&mut self, index: usize) {
+        let run = |source: &str| {
+            let script = self.host.compile("check", source)?;
+            self.host.call(&script, &[])
+        };
+        let (source, expected) = &self.checks[index];
         let actual = run(source).map_err(|e| e.kind);
         let after = run("return 'alive'");
         if actual != *expected || after != Ok(Value::Text("alive".to_owned())) {
-            let source: String = source.chars().take(60).collect();
-            failures += &format!("{source}: {actual:?}, then {after:?}\n");
+            let name = self.name(index);
+            self.failures += &format!("{name}: {actual:?}, then {after:?}\n");
         }
     }
-    failures
+
+    /// One line per failure; empty means that all passed.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn failures(&self) -> String {
+        self.failures.clone()
+    }
 }
 
 /// One compiled script that JavaScript can call many times.
