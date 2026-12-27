@@ -19,6 +19,8 @@ export interface Candidate {
   /** Resolves when the GPU has finished all work so far. */
   finish(): Promise<void>;
   drawCalls(): number;
+  /** Whether the browser took the graphics away. WebGL only. */
+  isLost(): boolean;
   dispose(): void;
 }
 
@@ -54,6 +56,7 @@ export async function makeCandidate(kind: Kind): Promise<Candidate> {
       render: (scene, camera) => renderer.render(scene, camera),
       finish: waitForGl(gl),
       drawCalls: () => renderer.info.render.calls,
+      isLost: () => gl.isContextLost(),
       dispose: () => {
         renderer.dispose();
         renderer.forceContextLoss();
@@ -106,6 +109,7 @@ export async function makeCandidate(kind: Kind): Promise<Candidate> {
           await gpu?.queue.onSubmittedWorkDone();
         },
     drawCalls: () => renderer.info.render.drawCalls,
+    isLost: () => gl?.isContextLost() ?? false,
     dispose: () => renderer.dispose(),
   };
 }

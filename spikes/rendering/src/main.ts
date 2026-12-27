@@ -1,7 +1,13 @@
 // Runs every candidate through every view and load, and reports frame times.
 
-import { height, only, seconds, smoke, width } from "./options";
-import { type Candidate, kinds, makeCandidate, titles } from "./renderers";
+import { attempt, height, only, seconds, smoke, width } from "./options";
+import {
+  type Candidate,
+  type Kind,
+  kinds,
+  makeCandidate,
+  titles,
+} from "./renderers";
 import { entityCount, type Load, makeWorld, type View } from "./scene";
 import "./style.css";
 
@@ -35,6 +41,24 @@ function print(line: string) {
   } else {
     fetch("/progress", { method: "POST", body: line }).catch(() => {});
   }
+}
+
+const attempts = 3;
+/**
+ * A browser may take the graphics away from a page, such as when its GPU
+ * process hangs. The app then starts its scene again, so do the same here: it
+ * only fails when it keeps happening. The log shows each time.
+ */
+async function startAgain(kind: Kind) {
+  print(`LOST ${kind}: the browser took the graphics away, try ${attempt}`);
+  if (window.__TAURI__ || attempt >= attempts) return false;
+  await new Promise((resolve) => setTimeout(resolve, 5000));
+  const rest = kinds.slice(kinds.indexOf(kind));
+  const next = new URLSearchParams(location.search);
+  next.set("only", rest.filter((it) => !only || only.includes(it)).join(","));
+  next.set("attempt", `${attempt + 1}`);
+  location.search = next.toString();
+  return true;
 }
 
 /** The next displayed frame. A hidden window gets none, so say so. */
@@ -86,6 +110,9 @@ async function measure(candidate: Candidate, view: View, load: Load) {
     draw(0);
     await candidate.finish();
     const first = performance.now() - cold;
+    if (candidate.isLost()) {
+      throw new Error(`lost in the first frame, after ${first.toFixed(0)} ms`);
+    }
     draw(0.1);
     const before = entityPixels(candidate.canvas);
     draw(2);
@@ -153,6 +180,7 @@ async function measure(candidate: Candidate, view: View, load: Load) {
 }
 
 async function run() {
+  if (attempt > 1) print(`Try ${attempt}`);
   print(navigator.userAgent);
   if (smoke) print("Short run: frame times do not count");
   print(
@@ -178,9 +206,14 @@ async function run() {
         for (const load of loads) await measure(candidate, view, load);
       }
     } catch (error) {
-      if (!optional) passed = false;
       const detail =
         error instanceof Error ? `${error.message}\n${error.stack}` : error;
+      if (candidate.isLost()) {
+        print(`${detail}`);
+        // The new page goes on from here, and sends the report.
+        if (await startAgain(kind)) return new Promise<never>(() => {});
+      }
+      if (!optional) passed = false;
       print(`${optional ? "WARN" : "FAIL"} ${kind}: ${detail}`);
     }
     candidate.canvas.remove();
