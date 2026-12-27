@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 1.4.** 0.4 and 0.5 are merged but stay open for measurements on real machines. Update this line when a milestone closes.
+**Current milestone: 1.5.** 0.4 and 0.5 are merged but stay open for measurements on real machines. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -108,6 +108,14 @@ The UI is designed in Claude Design before it is built (`design/README.md`, "Cha
 
 **1.4 Studio.** The workspace in `UX.md`, in Plan view: floor with default tiles and links, movable nodes and turning points, Objects and Details panels generated from `BlockSpec`, collapsible panels, menu bar, right-click menu and shortcuts, quick add, resizing, the three line types, undo/redo, autosave, problem strip, outline, run controls (run, pause, stop, fast-forward, step), start and stop time, status bar, logo. Parts are named as in `docs/design/COMPONENTS.md`. All colours, sizes and type from one token file.
 - Done when: a Playwright test builds M/M/1 from an empty floor, runs it, undoes every step and redoes them, and every row for 1.4 in `STUDIO_FEATURES.md` is ticked.
+- Tasks:
+  - [x] `sim-wasm`: a run that the studio controls, with live counts
+  - [x] `packages/engine-host`: the engine in a worker; an edit during a run replays the same period
+  - [x] `packages/renderer`: one scene for Plan and 3D; its links have the length that the compiler measures (shared fixture)
+  - [x] Document store with undo, autosave, `.jamlong` files, copy and paste between windows
+  - [x] Floor, Objects, Details, menus, keys, outline, run controls, status bar, About
+  - [x] Speed, timeline and jumping to a time came early from 1.5, because a run is of little use without them
+  - [x] Browser tests: build M/M/1, run it, undo and redo every step
 
 **1.5 Live view.** Moving orders, workers, zones and status lights; the 3D camera with default tiles; live charts; the Output tab; timeline; clock to the millisecond with jump to a typed time; the Runs tab with scenario names and replay; speed control; offline PWA. Licence texts of every library in the build, generated and shown from the About window, with a link to the source code.
 - Done when: the single-server template runs with the network off in Plan and 3D, the UI budget holds, and every row for 1.5 in `STUDIO_FEATURES.md` is ticked.

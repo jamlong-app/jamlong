@@ -12,8 +12,14 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@jamlong/engine-host": "workspace:*",
+    "@jamlong/renderer": "workspace:*",
+    "@jamlong/schema-types": "workspace:*",
+    "fflate": "0.8.4",
+    "immer": "11.2.26",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "zustand": "5.1.1"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

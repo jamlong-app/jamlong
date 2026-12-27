@@ -1,0 +1,176 @@
+import type { Command, Frame } from "@jamlong/engine-host";
+import type { View } from "@jamlong/renderer";
+import type {
+  Block,
+  BlockLayout,
+  Diagnostic,
+  Point,
+} from "@jamlong/schema-types";
+import { type Draft, produce } from "immer";
+import { create } from "zustand";
+import { type Doc, emptyDoc } from "./model";
+
+export interface Clip {
+  block: Block;
+  layout: BlockLayout;
+}
+
+/** What opens over the floor. Only one of these at a time. */
+export type Popup =
+  /** Right-click menu. `screen` is in the window, `floor` in metres. */
+  | { type: "context"; id: string | null; screen: Point; floor: Point }
+  /** Adds an object, after another one or into a link if one is named. */
+  | { type: "quick"; floor: Point; from?: string; into?: string }
+  | { type: "next"; from: string }
+  | { type: "rename"; id: string }
+  | { type: "about" };
+
+/** Kept for each person, not in the model. */
+export interface Preferences {
+  dark: boolean;
+  labels: boolean;
+  panels: Record<Panel, boolean>;
+  /** Groups and sections that are closed. */
+  folded: string[];
+  recent: string[];
+  speed: number;
+}
+export type Panel = "objects" | "details" | "results" | "outline";
+
+export interface Studio {
+  doc: Doc;
+  /** Counts opened models, to tell a new one from an edit. */
+  opened: number;
+  /** Earlier and later versions. They share everything that did not change. */
+  past: Doc[];
+  future: Doc[];
+  /** Edits with the same name in a row are one undo step. */
+  editing: string | null;
+  selected: string | null;
+  popup: Popup | null;
+  /** The link tool: `from` is absent until the first object is chosen. */
+  linking: { from?: string } | null;
+  notice: string;
+  view: View;
+  size: { width: number; height: number };
+  clip: Clip | null;
+  problems: Diagnostic[];
+  frame: Frame;
+  preferences: Preferences;
+  /** From the self-check of the engine. */
+  engineHash: string;
+}
+
+export const noFrame: Frame = {
+  ...{ status: "ready", time: 0, problems: [] },
+  ...{ blocks: {}, links: {}, pools: {} },
+};
+
+const KEY = "jamlong.preferences";
+const standard: Preferences = {
+  dark: false,
+  labels: true,
+  panels: { objects: true, details: true, results: true, outline: false },
+  folded: [],
+  recent: ["source", "service", "sink"],
+  speed: 60,
+};
+
+function loadPreferences(): Preferences {
+  try {
+    const dark = globalThis.matchMedia?.(
+      "(prefers-color-scheme: dark)",
+    ).matches;
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    const panels = { ...standard.panels, ...saved.panels };
+    return { ...standard, dark: dark ?? false, ...saved, panels };
+  } catch {
+    return standard;
+  }
+}
+
+export const useStudio = create<Studio>(() => ({
+  doc: emptyDoc(),
+  opened: 0,
+  ...{ past: [], future: [], editing: null, engineHash: "" },
+  ...{ selected: null, popup: null, linking: null, notice: "", clip: null },
+  view: { plan: true, turn: 14, zoom: 24, x: 60, y: 120 },
+  size: { width: 0, height: 0 },
+  ...{ problems: [], frame: noFrame, preferences: loadPreferences() },
+}));
+
+export const get = useStudio.getState;
+export const set = useStudio.setState;
+
+const MAX_UNDO = 500;
+
+/**
+ * Changes the document. This is the only way to do it, so everything can be
+ * undone. Edits with the same `step` in a row, such as one drag, count as one.
+ */
+export function edit(change: (doc: Draft<Doc>) => void, step?: string) {
+  set(({ doc, past, editing }) => {
+    const next = produce(doc, change);
+    if (next === doc) return {};
+    const same = step !== undefined && step === editing;
+    return {
+      doc: next,
+      past: same ? past : [...past.slice(-MAX_UNDO), doc],
+      future: [],
+      editing: step ?? null,
+    };
+  });
+}
+
+/** Ends a step: the next edit with the same name is a new one. */
+export const endStep = () => set({ editing: null });
+
+export function undo() {
+  const { past, future, doc } = get();
+  const before = past.at(-1);
+  if (before) show(before, past.slice(0, -1), [doc, ...future]);
+}
+
+export function redo() {
+  const { past, future, doc } = get();
+  const [after, ...rest] = future;
+  if (after) show(after, [...past, doc], rest);
+}
+
+function show(doc: Doc, past: Doc[], future: Doc[]) {
+  set(({ selected }) => {
+    const exists =
+      selected !== null &&
+      (selected in doc.model.blocks || selected in doc.model.connections);
+    return {
+      ...{ doc, past, future, editing: null, popup: null, linking: null },
+      selected: exists ? selected : null,
+    };
+  });
+}
+
+export function prefer(change: Partial<Preferences>) {
+  set(({ preferences }) => ({ preferences: { ...preferences, ...change } }));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(get().preferences));
+  } catch {
+    // Without storage, choices last until the window closes.
+  }
+}
+
+export const togglePanel = (panel: Panel) => {
+  const { panels } = get().preferences;
+  prefer({ panels: { ...panels, [panel]: !panels[panel] } });
+};
+
+export const toggleFold = (name: string) => {
+  const { folded } = get().preferences;
+  prefer({
+    folded: folded.includes(name)
+      ? folded.filter((n) => n !== name)
+      : [...folded, name],
+  });
+};
+
+/** Set by the engine connection (`run.ts`). */
+export const engine: { send: (command: Command) => void } = { send: () => {} };

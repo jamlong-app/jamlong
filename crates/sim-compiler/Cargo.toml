@@ -17,4 +17,5 @@ sim-core.workspace = true
 sim-schema.workspace = true
 
 [dev-dependencies]
+serde.workspace = true
 serde_json.workspace = true

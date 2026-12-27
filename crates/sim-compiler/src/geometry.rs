@@ -228,4 +228,27 @@ mod tests {
         let flat = measure(a, place(20.0, 0.0), &link(Line::Curve, &[]));
         assert!((flat - 16.0).abs() < 1e-9, "{flat}");
     }
+
+    /// `packages/renderer` draws the same lines, and tests the same fixture.
+    #[test]
+    fn lengths_match_the_shared_fixture() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            from: (f64, f64),
+            to: (f64, f64),
+            layout: ConnectionLayout,
+            length: f64,
+        }
+        #[derive(serde::Deserialize)]
+        struct Fixture {
+            cases: Vec<Case>,
+        }
+        let text = include_str!("../fixtures/lines.json");
+        let fixture: Fixture = serde_json::from_str(text).unwrap();
+        for (i, case) in fixture.cases.iter().enumerate() {
+            let from = place(case.from.0, case.from.1);
+            let to = place(case.to.0, case.to.1);
+            assert_eq!(measure(from, to, &case.layout), case.length, "case {i}");
+        }
+    }
 }

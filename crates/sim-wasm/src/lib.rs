@@ -2,6 +2,7 @@
 
 pub mod experiments;
 pub mod script_probe;
+pub mod studio;
 pub mod throughput;
 
 use sim_core::determinism;

@@ -1,0 +1,350 @@
+// The one list of commands behind the menus, the right-click menu and the keys.
+import type { Line, Point } from "@jamlong/schema-types";
+import {
+  addObject,
+  addTurn,
+  changeLayout,
+  changeLinkLayout,
+  copy,
+  cut,
+  duplicate,
+  look,
+  openDoc,
+  openProperty,
+  paste,
+  remove,
+  removeTurn,
+  reverse,
+  turnNear,
+  zoom,
+  zoomToFit,
+} from "./commands";
+import { download, pickFile } from "./files";
+import { emptyDoc, specOf, specs, starterDoc, titleOf } from "./model";
+import {
+  edit,
+  engine,
+  get,
+  type Panel,
+  prefer,
+  redo,
+  set,
+  togglePanel,
+  undo,
+} from "./store";
+import { text } from "./strings";
+
+export interface Action {
+  label: string;
+  run: () => void;
+  /** Such as "Ctrl+D". On a Mac, Cmd takes the place of Ctrl. */
+  keys?: string;
+  disabled?: boolean;
+  ticked?: boolean;
+  /** Starts a new group. */
+  gap?: boolean;
+  danger?: boolean;
+}
+
+const c = text.commands;
+
+export const canRun = () => {
+  const { problems, doc } = get();
+  return (
+    Object.keys(doc.model.blocks).length > 0 &&
+    !problems.some((p) => p.severity === "error")
+  );
+};
+
+const setOff = (id: string) =>
+  edit(({ model }) => {
+    const block = model.blocks[id];
+    if (block) block.off = !block.off;
+  });
+
+const open = async () => {
+  try {
+    const doc = await pickFile();
+    if (doc) openDoc(doc);
+  } catch (error) {
+    set({ notice: (error as Error).message });
+  }
+};
+
+/** Commands for one object. The first group is also in the Edit menu. */
+export function objectActions(id: string): Action[] {
+  const { doc } = get();
+  const block = doc.model.blocks[id];
+  const layout = doc.layout.blocks[id];
+  if (!block || !layout) return [];
+  const spec = specOf(block.settings.kind);
+  const list: (Action | false)[] = [
+    {
+      label: c.rename,
+      keys: "F2",
+      run: () => set({ popup: { type: "rename", id } }),
+    },
+    { label: c.property, keys: "/", run: () => openProperty(id) },
+    spec.hooks.length > 0 && {
+      label: c.editLogic,
+      keys: "L",
+      disabled: true,
+      run: () => {},
+    },
+    spec.hasOut && {
+      ...{ label: c.linkFrom, keys: "K", gap: true },
+      run: () => set({ linking: { from: id }, notice: "" }),
+    },
+    (spec.hasIn || spec.hasOut) && {
+      label: c.resetNodes,
+      disabled: !layout.inNode && !layout.outNode,
+      run: () =>
+        changeLayout(id, (it) => {
+          delete it.inNode;
+          delete it.outNode;
+        }),
+    },
+    { label: c.zoomTo, keys: "F", run: () => zoomToFit(id) },
+    { label: c.showOutput, keys: "O", disabled: true, run: () => {} },
+    { label: c.cut, keys: "Ctrl+X", gap: true, run: cut },
+    { label: c.copy, keys: "Ctrl+C", run: copy },
+    { label: c.duplicate, keys: "Ctrl+D", run: duplicate },
+    {
+      ...{
+        label: c.lock,
+        keys: "Ctrl+L",
+        gap: true,
+        ticked: layout.locked ?? false,
+      },
+      run: () =>
+        changeLayout(id, (it) => {
+          it.locked = !it.locked;
+        }),
+    },
+    // Without a way in and out, orders have nothing to pass through.
+    spec.hasIn &&
+      spec.hasOut && {
+        ...{ label: c.off, keys: "T", ticked: block.off ?? false },
+        run: () => setOff(id),
+      },
+    {
+      label: c.delete,
+      keys: "Del",
+      gap: true,
+      danger: true,
+      run: () => remove(id),
+    },
+  ];
+  return list.filter((it) => it !== false);
+}
+
+export function linkActions(id: string, at?: Point): Action[] {
+  const { doc } = get();
+  const layout = doc.layout.connections[id] ?? {};
+  const near = at ? turnNear(id, at) : -1;
+  const lines: Line[] = ["straight", "grid", "curve"];
+  const list: (Action | false | undefined)[] = [
+    {
+      label: c.rename,
+      keys: "F2",
+      run: () => set({ popup: { type: "rename", id } }),
+    },
+    { label: c.property, keys: "/", run: () => openProperty(id) },
+    ...lines.map((line, i) => ({
+      ...{
+        label: c[line],
+        gap: i === 0,
+        ticked: (layout.line ?? "straight") === line,
+      },
+      run: () =>
+        changeLinkLayout(id, (it) => {
+          it.line = line;
+        }),
+    })),
+    at &&
+      near < 0 && {
+        label: c.addTurn,
+        gap: true,
+        run: () => void addTurn(id, at),
+      },
+    near >= 0 && {
+      label: c.removeTurn,
+      gap: true,
+      run: () => removeTurn(id, near),
+    },
+    {
+      label: c.removeTurns,
+      disabled: !layout.turns?.length,
+      run: () =>
+        changeLinkLayout(id, (it) => {
+          it.turns = [];
+        }),
+    },
+    at && {
+      ...{ label: c.insertInto, gap: true },
+      run: () => set({ popup: { type: "quick", floor: at, into: id } }),
+    },
+    { label: c.reverse, run: () => reverse(id) },
+    { label: c.zoomTo, keys: "F", run: () => zoomToFit(id) },
+    {
+      label: c.delete,
+      keys: "Del",
+      gap: true,
+      danger: true,
+      run: () => remove(id),
+    },
+  ];
+  return list.filter((it) => it !== false && it !== undefined);
+}
+
+export const floorActions = (at: Point): Action[] => [
+  {
+    label: c.addObject,
+    run: () => set({ popup: { type: "quick", floor: at } }),
+  },
+  {
+    label: c.paste,
+    keys: "Ctrl+V",
+    disabled: !get().clip,
+    run: () => paste(at),
+  },
+  { label: c.fit, keys: "Shift+F", gap: true, run: () => zoomToFit() },
+  labels(),
+];
+
+const labels = (): Action => {
+  const on = get().preferences.labels;
+  return { label: c.labels, ticked: on, run: () => prefer({ labels: !on }) };
+};
+
+export const itemActions = (id: string | null, at?: Point): Action[] => {
+  if (!id) return [];
+  return id in get().doc.model.blocks ? objectActions(id) : linkActions(id, at);
+};
+
+export function runActions() {
+  const { status } = get().frame;
+  const ready = canRun();
+  const begun = status === "running" || status === "paused";
+  return {
+    run: {
+      ...{ label: status === "paused" ? c.continue : c.run, keys: "Space" },
+      ...{ disabled: !ready || status === "running" },
+      run: () => engine.send({ do: "run" }),
+    },
+    pause: {
+      ...{ label: c.pause, disabled: status !== "running" },
+      run: () => engine.send({ do: "pause" }),
+    },
+    stop: {
+      ...{ label: c.stop, disabled: !begun },
+      run: () => engine.send({ do: "stop" }),
+    },
+    fastForward: {
+      ...{ label: c.fastForward, disabled: !ready },
+      run: () => engine.send({ do: "fastForward" }),
+    },
+    step: {
+      ...{ label: c.step, disabled: !ready },
+      run: () => engine.send({ do: "step" }),
+    },
+  } satisfies Record<string, Action>;
+}
+
+export type MenuName = keyof typeof text.menus;
+
+export function menus(): Record<MenuName, Action[]> {
+  const { past, future, selected, clip, view, preferences, doc } = get();
+  const item = itemActions(selected);
+  const isBlock = selected !== null && selected in doc.model.blocks;
+  const none = (label: string, keys: string): Action => ({
+    ...{ label, keys, disabled: true },
+    run: () => {},
+  });
+  const of = (label: string, keys: string) =>
+    item.find((it) => it.label === label) ?? none(label, keys);
+  const panel = (name: Panel, gap = false): Action => ({
+    ...{ label: text.panels[name], ticked: preferences.panels[name], gap },
+    run: () => togglePanel(name),
+  });
+  const run = runActions();
+  return {
+    file: [
+      { label: c.newModel, run: () => openDoc(emptyDoc()) },
+      { label: c.starter, run: () => openDoc(starterDoc()) },
+      { label: c.open, keys: "Ctrl+O", run: open },
+      { label: c.save, keys: "Ctrl+S", gap: true, run: download },
+    ],
+    edit: [
+      { label: c.undo, keys: "Ctrl+Z", disabled: past.length === 0, run: undo },
+      {
+        label: c.redo,
+        keys: "Ctrl+Y",
+        disabled: future.length === 0,
+        run: redo,
+      },
+      { ...of(c.cut, "Ctrl+X"), gap: true },
+      of(c.copy, "Ctrl+C"),
+      { label: c.paste, keys: "Ctrl+V", disabled: !clip, run: () => paste() },
+      of(c.duplicate, "Ctrl+D"),
+      { ...of(c.rename, "F2"), gap: true },
+      of(c.property, "/"),
+      ...(isBlock
+        ? item.filter((it) =>
+            [c.linkFrom, c.resetNodes, c.lock, c.off].includes(it.label),
+          )
+        : []),
+      of(c.delete, "Del"),
+    ],
+    view: [
+      { label: c.threeD, ticked: !view.plan, run: () => look({ plan: false }) },
+      { label: c.plan, ticked: view.plan, run: () => look({ plan: true }) },
+      { label: c.zoomIn, keys: "+", gap: true, run: () => zoom(1.25) },
+      { label: c.zoomOut, keys: "-", run: () => zoom(0.8) },
+      { label: c.fit, keys: "Shift+F", run: () => zoomToFit() },
+      { ...of(c.zoomTo, "F") },
+      { ...panel("objects", true) },
+      ...(["details", "results", "outline"] as const).map((name) =>
+        panel(name),
+      ),
+      { ...labels(), gap: true },
+      {
+        ...{ label: c.dark, ticked: preferences.dark },
+        run: () => prefer({ dark: !preferences.dark }),
+      },
+    ],
+    insert: [
+      ...specs.map((spec) => ({
+        label: spec.name,
+        run: () => addObject(spec.kind),
+      })),
+      { label: c.link, gap: true, run: () => set({ linking: {}, notice: "" }) },
+    ],
+    run: Object.values(run),
+    help: [{ label: c.about, run: () => set({ popup: { type: "about" } }) }],
+  };
+}
+
+export const popupTitle = (id: string | null) =>
+  id ? titleOf(get().doc, id) : text.floor.label;
+
+export const isMac = /mac/i.test(globalThis.navigator?.platform ?? "");
+export const showKeys = (keys: string) =>
+  isMac ? keys.replace("Ctrl+", "⌘") : keys;
+
+/** The name of a pressed key, written as in `Action.keys`. */
+export function keysOf(event: KeyboardEvent): string {
+  const names: Record<string, string> = {
+    " ": "Space",
+    Delete: "Del",
+    Backspace: "Del",
+    "=": "+",
+  };
+  const key =
+    names[event.key] ??
+    (event.key.length === 1 ? event.key.toUpperCase() : event.key);
+  const main = isMac ? event.metaKey : event.ctrlKey;
+  if (main && event.shiftKey && key === "Z") return "Ctrl+Y";
+  const shift = event.shiftKey && /^[A-Z]$/.test(key);
+  return `${main ? "Ctrl+" : ""}${shift ? "Shift+" : ""}${key}`;
+}

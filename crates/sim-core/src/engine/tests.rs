@@ -103,6 +103,28 @@ fn one_worker_by_hand() {
     assert_eq!(work.waiting.1, 5);
 }
 
+/// Stopping on the way, as the studio does in every frame, changes nothing.
+#[test]
+fn running_in_pieces_gives_the_same_trace() {
+    let every = Sampler::Exponential { mean: 6.0 };
+    let work = Sampler::Exponential { mean: 5.0 };
+    let kinds = vec![
+        source(every),
+        service(None, Workers::Own(1), work, None),
+        Kind::Sink,
+    ];
+    let program = program(1e4, kinds, &[(0, 1, 0.0), (1, 2, 0.0)]);
+    let whole = run(program.clone());
+    let mut pieces = Simulation::new(program, KEY);
+    for i in 1..=1000 {
+        pieces.run_until(duration(f64::from(i) * 10.7)).unwrap();
+    }
+    assert_eq!(pieces.trace_hash(), whole.trace_hash());
+    assert_eq!(pieces.report(), whole.report());
+    let live: Vec<_> = pieces.live_blocks().collect();
+    assert_eq!(live[1].passed, whole.report().blocks[1].left);
+}
+
 /// With OUT full and the next block full, the worker keeps its order and stops.
 #[test]
 fn a_full_block_blocks_the_one_before() {

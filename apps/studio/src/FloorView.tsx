@@ -1,0 +1,1023 @@
+import {
+  along,
+  distance,
+  extent,
+  type Floor,
+  fit,
+  hit,
+  pairs,
+  toFloor,
+  toScreen,
+  zoomAt,
+} from "@jamlong/renderer";
+import type { FloorScene } from "@jamlong/renderer/scene";
+import type { Point } from "@jamlong/schema-types";
+import {
+  type CSSProperties,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  addLink,
+  addNext,
+  addObject,
+  addTurn,
+  changeLayout,
+  changeLinkLayout,
+  look,
+  openDoc,
+  openProperty,
+  removeTurn,
+  rename,
+  snap,
+  zoom,
+  zoomToFit,
+} from "./commands";
+import {
+  type Doc,
+  linkLength,
+  placeOf,
+  settingOf,
+  specOf,
+  specs,
+  starterDoc,
+  titleOf,
+  toFloorData,
+} from "./model";
+import { DRAG_TYPE, matches, ObjectTile } from "./ObjectsPanel";
+import { endStep, get, prefer, set, useStudio } from "./store";
+import { text } from "./strings";
+
+/** Follows the pointer until it is released. `start` says what moving does. */
+type Drag = {
+  move: (at: Point, screen: Point) => void;
+  end?: (at: Point, moved: boolean) => void;
+};
+
+const CLICK_PIXELS = 4;
+
+export function FloorView() {
+  const state = useStudio();
+  const { doc, selected, view, linking, popup, preferences } = state;
+  const { dark } = preferences;
+  const box = useRef<HTMLElement>(null);
+  const scene = useRef<FloorScene>(null);
+  const [ready, setReady] = useState(false);
+  const [pulling, setPulling] = useState<Floor["pulling"]>(null);
+  const floor = useMemo(
+    () => toFloorData(doc, selected, dark, pulling),
+    [doc, selected, dark, pulling],
+  );
+
+  // Three.js loads on its own, so the panels show without waiting for it.
+  useEffect(() => {
+    let closed = false;
+    import("@jamlong/renderer/scene").then(({ FloorScene }) => {
+      if (closed || !box.current) return;
+      scene.current = new FloorScene();
+      box.current.prepend(scene.current.canvas);
+      setReady(true);
+    });
+    return () => {
+      closed = true;
+      scene.current?.close();
+      scene.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const it = box.current;
+    if (!it) return;
+    let first = true;
+    const observer = new ResizeObserver(() => {
+      const size = { width: it.clientWidth, height: it.clientHeight };
+      set({ size });
+      // The model stays in view when a panel opens or closes.
+      const { doc: now, view: seen } = get();
+      const all = extent(toFloorData(now, null, false, null));
+      if (first || all.length > 0) set({ view: fit(seen, all, size) });
+      first = false;
+    });
+    observer.observe(it);
+    // React listens to the wheel passively, so it could not stop the page.
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const factor = Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0015));
+      set({ view: zoomAt(get().view, factor, localOf(event, it)) });
+    };
+    it.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      observer.disconnect();
+      it.removeEventListener("wheel", onWheel);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (ready && state.size.width > 0)
+      scene.current?.show(floor, view, state.size);
+  }, [ready, floor, view, state.size]);
+
+  const local = (event: { clientX: number; clientY: number }) =>
+    localOf(event, box.current);
+  const under = (event: { clientX: number; clientY: number }) =>
+    toFloor(get().view, local(event));
+
+  /** Starts a drag that goes on outside the element it began on. */
+  const follow = (event: PointerEvent, drag: Drag) => {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    const began = { x: event.clientX, y: event.clientY };
+    let moved = false;
+    const onMove = (e: globalThis.PointerEvent) => {
+      moved ||= distance(began, { x: e.clientX, y: e.clientY }) >= CLICK_PIXELS;
+      if (moved) drag.move(under(e), local(e));
+    };
+    const onEnd = (e: globalThis.PointerEvent) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      drag.end?.(under(e), moved);
+      endStep();
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+  };
+
+  /** Clicks with the link tool choose its two ends. */
+  const pickEnd = (id: string | null) => {
+    if (!linking) return false;
+    if (id && id in doc.model.blocks) {
+      if (linking.from) addLink(linking.from, id);
+      else set({ linking: { from: id }, selected: id });
+    }
+    return true;
+  };
+
+  const moveObject = (id: string, event: PointerEvent) => {
+    const from = under(event);
+    const old = get().doc.layout.blocks[id];
+    if (!old) return;
+    follow(event, {
+      move: (at) => {
+        if (old.locked) return;
+        changeLayout(
+          id,
+          (it) => {
+            it.x = snap(old.x + at.x - from.x);
+            it.y = snap(old.y + at.y - from.y);
+          },
+          "move",
+        );
+      },
+    });
+  };
+
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0) return;
+    const at = under(event);
+    const id = hit(floor, at, view.zoom);
+    if (pickEnd(id)) return;
+    const wasSelected = id !== null && id === selected;
+    set({ selected: id, popup: null, notice: "" });
+    if (id && id in doc.model.blocks) return moveObject(id, event);
+    if (id && wasSelected) {
+      let index = -1;
+      return follow(event, {
+        move: (to) => {
+          if (index < 0) index = addTurn(id, to, "turn");
+          else moveTurn(id, index, to, "turn");
+        },
+      });
+    }
+    const { x, y } = get().view;
+    const start = local(event);
+    follow(event, {
+      move: (_, to) =>
+        set({
+          view: { ...get().view, x: x + to.x - start.x, y: y + to.y - start.y },
+        }),
+    });
+  };
+
+  const openMenu = (
+    event: { clientX: number; clientY: number; preventDefault: () => void },
+    id: string | null,
+  ) => {
+    event.preventDefault();
+    const screen = { x: event.clientX, y: event.clientY };
+    set({
+      popup: { type: "context", id, screen, floor: under(event) },
+      ...{ selected: id ?? selected, linking: null },
+    });
+  };
+
+  const pullLink = (from: string, event: PointerEvent) => {
+    const start = placeOf(doc, from)?.outNode;
+    if (!start) return;
+    follow(event, {
+      move: (at) => setPulling([start, at]),
+      end: (at, moved) => {
+        setPulling(null);
+        if (!moved) return set({ popup: { type: "next", from } });
+        const to = hit(
+          toFloorData(get().doc, null, false, null),
+          at,
+          view.zoom,
+        );
+        if (to && to in get().doc.model.blocks) addLink(from, to);
+        else set({ popup: { type: "quick", floor: at, from } });
+      },
+    });
+  };
+
+  return (
+    <main
+      ref={box}
+      className="floor"
+      aria-label={text.floor.label}
+      onContextMenu={(event) => {
+        if ((event.target as Element).closest(".popup, input")) return;
+        openMenu(event, hit(floor, under(event), view.zoom));
+      }}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes(DRAG_TYPE))
+          event.preventDefault();
+      }}
+      onDrop={(event) => {
+        const kind = event.dataTransfer.getData(DRAG_TYPE);
+        if (kind) addObject(kind, under(event));
+      }}
+    >
+      <div
+        className="surface"
+        role="presentation"
+        data-testid="floor"
+        style={{ cursor: linking ? "crosshair" : "default" }}
+        onPointerDown={onPointerDown}
+        onDoubleClick={(event) => {
+          const at = under(event);
+          const id = hit(floor, at, view.zoom);
+          if (id) openProperty(id);
+          else set({ popup: { type: "quick", floor: at } });
+        }}
+      />
+      {preferences.labels && (
+        <>
+          {floor.links.map((link) => (
+            <LinkTag
+              key={link.id}
+              {...{ link, floor }}
+              onContextMenu={openMenu}
+            />
+          ))}
+          {floor.blocks.map(({ id }) => (
+            <NamePlate
+              key={id}
+              id={id}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                if (pickEnd(id)) return event.stopPropagation();
+                set({ selected: id, popup: null, notice: "" });
+                moveObject(id, event);
+              }}
+              onContextMenu={openMenu}
+            />
+          ))}
+        </>
+      )}
+      <StickyNotes />
+      {selected && !linking && (
+        <Handles id={selected} follow={follow} openMenu={openMenu} />
+      )}
+      <AddButtons floor={floor} pull={pullLink} />
+      {popup?.type === "next" && <NextMenu from={popup.from} />}
+      {popup?.type === "quick" && <QuickAdd {...popup} />}
+      {popup?.type === "rename" && <RenameField key={popup.id} id={popup.id} />}
+      {floor.blocks.length === 0 && !popup && <EmptyFloor />}
+      <MessageBar />
+      <ViewControls />
+    </main>
+  );
+}
+
+function localOf(
+  event: { clientX: number; clientY: number },
+  box: Element | null,
+): Point {
+  const { left = 0, top = 0 } = box?.getBoundingClientRect() ?? {};
+  return { x: event.clientX - left, y: event.clientY - top };
+}
+
+const at = ({ x, y }: Point): CSSProperties => ({ left: x, top: y });
+
+function moveTurn(id: string, index: number, to: Point, step: string) {
+  changeLinkLayout(
+    id,
+    (it) => {
+      const turn = it.turns?.[index];
+      if (turn) Object.assign(turn, { x: snap(to.x), y: snap(to.y) });
+    },
+    step,
+  );
+}
+
+type OpenMenu = (
+  event: { clientX: number; clientY: number; preventDefault: () => void },
+  id: string | null,
+) => void;
+
+/** The middle of the front edge, where the name goes. */
+const plateAt = (doc: Doc, id: string): Point | null => {
+  const p = placeOf(doc, id);
+  return p && { x: p.x + p.width / 2, y: p.y + p.length };
+};
+
+function NamePlate(props: {
+  id: string;
+  onPointerDown: (event: PointerEvent) => void;
+  onContextMenu: OpenMenu;
+}) {
+  const { id } = props;
+  const { doc, selected, view, frame } = useStudio();
+  const block = doc.model.blocks[id];
+  const front = plateAt(doc, id);
+  if (!block || !front) return null;
+  const live = frame.blocks[id];
+  const { settings } = block;
+  const spec = specOf(settings.kind);
+  const t = text.floor;
+  const of = (count: number, key: string) => {
+    const limit = settingOf(settings, key);
+    return limit == null ? `${count}` : `${count}/${limit}`;
+  };
+  const counts: [string, string, string][] = [];
+  if (live) {
+    const busy = live.working + live.blocked;
+    for (const value of spec.live) {
+      if (value === "waiting")
+        counts.push(["--in", t.in, of(live.waiting, "maxWaiting")]);
+      if (value === "working") {
+        const service = settings.kind === "service" && !settings.pool;
+        counts.push([
+          "--ink",
+          service ? t.work : t.stays,
+          of(busy, service ? "workers" : "atOnce"),
+        ]);
+      }
+      if (value === "finished")
+        counts.push(["--out", t.out, of(live.finished, "maxFinished")]);
+    }
+    if (!spec.hasOut) counts.push(["--ink", t.finished, `${live.passed}`]);
+  } else if (id in frame.pools) {
+    counts.push(["--ink", t.used, of(frame.pools[id] ?? 0, "size")]);
+  }
+  const limit = settingOf(settings, "maxWaiting");
+  const isFull =
+    live && typeof limit === "number" && limit > 0 && live.waiting >= limit;
+  const problem = block.off
+    ? t.off
+    : live?.blocked
+      ? t.blocked
+      : isFull
+        ? t.full
+        : "";
+  const place = toScreen(view, front);
+  return (
+    <button
+      type="button"
+      className="plate"
+      aria-pressed={selected === id}
+      style={at({ x: place.x, y: place.y + 7 })}
+      onPointerDown={props.onPointerDown}
+      onClick={(event) => {
+        // A mouse click was handled when the button went down.
+        if (event.detail === 0) set({ selected: id });
+      }}
+      onDoubleClick={() => openProperty(id)}
+      onContextMenu={(event) => {
+        event.stopPropagation();
+        props.onContextMenu(event, id);
+      }}
+    >
+      <strong>{block.name}</strong>
+      {problem && <span className="problem">{problem}</span>}
+      {counts.length > 0 && (
+        <span className="counts">
+          {counts.map(([color, name, value]) => (
+            <span
+              key={name}
+              style={selected === id ? undefined : { color: `var(${color})` }}
+            >
+              {name} {value}
+            </span>
+          ))}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function LinkTag(props: {
+  link: Floor["links"][number];
+  floor: Floor;
+  onContextMenu: OpenMenu;
+}) {
+  const { link, floor } = props;
+  const { doc, selected, view, frame, linking } = useStudio();
+  const data = doc.model.connections[link.id];
+  if (!data) return null;
+  // Slides along the line until it covers no object, or stays in the middle.
+  const free = [0.5, 0.4, 0.6, 0.3, 0.7].map((share) =>
+    along(link.points, share),
+  );
+  const clear = (p: Point) =>
+    floor.blocks.every(
+      ({ place: q }) =>
+        p.x < q.x ||
+        p.x > q.x + q.width ||
+        p.y < q.y ||
+        p.y > q.y + q.length + 2,
+    );
+  const place = toScreen(view, free.find(clear) ?? along(link.points, 0.5));
+  const length = linkLength(doc, link.id);
+  const moving = frame.links[link.id];
+  const busy =
+    data.maxMoving != null && moving !== undefined
+      ? `, ${moving}/${data.maxMoving}`
+      : "";
+  return (
+    <button
+      type="button"
+      className="tag"
+      aria-pressed={selected === link.id}
+      aria-label={`${text.link.type} ${titleOf(doc, link.id)}`}
+      style={at({ x: place.x, y: place.y - 16 })}
+      disabled={linking !== null}
+      onClick={() => set({ selected: link.id, popup: null })}
+      onDoubleClick={() => openProperty(link.id)}
+      onContextMenu={(event) => {
+        event.stopPropagation();
+        props.onContextMenu(event, link.id);
+      }}
+    >
+      {data.name ? `${data.name}, ` : ""}
+      {Math.round(length.value * 10) / 10} {length.unit}
+      {busy}
+    </button>
+  );
+}
+
+function StickyNotes() {
+  const { doc, view } = useStudio();
+  const notes = [
+    ...Object.entries(doc.layout.blocks).map(([id, layout]) => {
+      const p = placeOf(doc, id);
+      return {
+        ...{ id, shown: layout.showNotes, note: doc.model.blocks[id]?.notes },
+        place: p && { x: p.x + p.width / 2, y: p.y },
+      };
+    }),
+    ...Object.entries(doc.layout.connections).map(([id, layout]) => {
+      const link = toFloorData(doc, null, false, null).links.find(
+        (l) => l.id === id,
+      );
+      return {
+        ...{
+          id,
+          shown: layout.showNotes,
+          note: doc.model.connections[id]?.notes,
+        },
+        place: link ? along(link.points, 0.5) : null,
+      };
+    }),
+  ];
+  return notes.map(({ id, shown, note, place }) => {
+    if (!shown || !note || !place) return null;
+    const p = toScreen(view, place);
+    return (
+      <div key={id} className="sticky" style={at({ x: p.x, y: p.y - 30 })}>
+        {note}
+      </div>
+    );
+  });
+}
+
+function Grip(props: {
+  place: Point;
+  title: string;
+  className?: string;
+  cursor?: string;
+  down: (event: PointerEvent) => void;
+  twice?: () => void;
+  menu: (event: MouseEvent) => void;
+}) {
+  const { view } = useStudio();
+  return (
+    // Details has the same values as fields, for the keyboard.
+    <span
+      role="presentation"
+      className={`grip ${props.className ?? ""}`}
+      title={props.title}
+      style={{ ...at(toScreen(view, props.place)), cursor: props.cursor }}
+      onPointerDown={props.down}
+      onDoubleClick={props.twice}
+      onContextMenu={props.menu}
+    />
+  );
+}
+
+/** What can be dragged on the selection: corners, nodes and turning points. */
+function Handles(props: {
+  id: string;
+  follow: (event: PointerEvent, drag: Drag) => void;
+  openMenu: OpenMenu;
+}): ReactNode {
+  const { id, follow } = props;
+  const { doc, view } = useStudio();
+  const menu = (event: MouseEvent) => {
+    event.stopPropagation();
+    props.openMenu(event, id);
+  };
+  const block = doc.model.blocks[id];
+  const place = placeOf(doc, id);
+  if (block && place) {
+    const { footprint, hasIn, hasOut } = specOf(block.settings.kind);
+    const locked = doc.layout.blocks[id]?.locked;
+    const least = smallest(footprint);
+    const corners = [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ].map(([right = 0, front = 0]) => (
+      <Grip
+        key={`${right}${front}`}
+        place={{
+          x: place.x + right * place.width,
+          y: place.y + front * place.length,
+        }}
+        title={text.floor.resize}
+        cursor={right === front ? "nwse-resize" : "nesw-resize"}
+        menu={menu}
+        down={(event) =>
+          follow(event, {
+            move: (to) =>
+              changeLayout(
+                id,
+                (it) => {
+                  // The opposite corner stays where it is.
+                  const x = right ? place.x : place.x + place.width;
+                  const y = front ? place.y : place.y + place.length;
+                  it.width = Math.max(least.width, snap(Math.abs(to.x - x)));
+                  it.length = Math.max(least.length, snap(Math.abs(to.y - y)));
+                  it.x = right ? x : x - it.width;
+                  it.y = front ? y : y - it.length;
+                },
+                "resize",
+              ),
+          })
+        }
+      />
+    ));
+    const node = (key: "inNode" | "outNode", name: string) => (
+      <Grip
+        key={key}
+        place={place[key]}
+        title={text.floor.moveNode(name)}
+        menu={menu}
+        twice={() => changeLayout(id, (it) => void delete it[key])}
+        down={(event) =>
+          follow(event, {
+            move: (to) =>
+              changeLayout(
+                id,
+                (it) => {
+                  it[key] = {
+                    x: snap(to.x - place.x),
+                    y: snap(to.y - place.y),
+                  };
+                },
+                "node",
+              ),
+          })
+        }
+      />
+    );
+    return [
+      ...(locked ? [] : corners),
+      hasIn && node("inNode", "IN"),
+      hasOut && node("outNode", "OUT"),
+    ];
+  }
+  const link = toFloorData(doc, null, false, null).links.find(
+    (l) => l.id === id,
+  );
+  if (!link) return null;
+  const { points, turns } = link;
+  const stops = [points[0], ...turns, points.at(-1)] as Point[];
+  const dots = turns.map((turn, i) => (
+    <Grip
+      key={`turn${i}`}
+      place={turn}
+      title={text.floor.moveTurn}
+      menu={menu}
+      twice={() => removeTurn(id, i)}
+      down={(event) =>
+        follow(event, { move: (to) => moveTurn(id, i, to, "turn") })
+      }
+    />
+  ));
+  const isPlain =
+    (doc.layout.connections[id]?.line ?? "straight") === "straight";
+  const rings = isPlain
+    ? [...pairs(stops)].map(([a, b], i) =>
+        distance(a, b) * view.zoom < 60 ? null : (
+          <Grip
+            key={`ring${i}`}
+            className="pull"
+            place={{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }}
+            title={text.floor.pullTurn}
+            menu={menu}
+            down={(event) => {
+              let index = -1;
+              follow(event, {
+                move: (to) => {
+                  if (index < 0) index = addTurn(id, to, "turn");
+                  else moveTurn(id, index, to, "turn");
+                },
+              });
+            }}
+          />
+        ),
+      )
+    : [];
+  return [...dots, ...rings];
+}
+
+export const smallest = (f: {
+  incoming: number;
+  model: number;
+  outgoing: number;
+  length: number;
+}) => ({
+  width: snap((f.incoming + f.model + f.outgoing) * 0.6),
+  length: snap(f.length * 0.6),
+});
+
+/** A + at the selected object, and at each object without a way out. */
+function AddButtons({
+  floor,
+  pull,
+}: {
+  floor: Floor;
+  pull: (from: string, event: PointerEvent) => void;
+}) {
+  const { doc, selected, view, linking } = useStudio();
+  if (linking) return null;
+  const starts = new Set(
+    Object.values(doc.model.connections).map((l) => l.from),
+  );
+  return floor.blocks
+    .filter(
+      ({ id, spec }) => spec.hasOut && (id === selected || !starts.has(id)),
+    )
+    .map(({ id, place }) => {
+      const p = toScreen(view, place.outNode);
+      const label = text.objects.addNext(titleOf(doc, id));
+      return (
+        <button
+          key={id}
+          type="button"
+          className="add"
+          aria-label={label}
+          title={text.objects.addNextTip}
+          style={at({ x: p.x + 20, y: p.y - 18 })}
+          onPointerDown={(event) => pull(id, event)}
+          onClick={(event) => {
+            // A mouse click was handled when the button was released.
+            if (event.detail === 0) set({ popup: { type: "next", from: id } });
+          }}
+        >
+          +
+        </button>
+      );
+    });
+}
+
+function NextMenu({ from }: { from: string }) {
+  const { doc, view, size } = useStudio();
+  const node = placeOf(doc, from)?.outNode;
+  if (!node) return null;
+  const p = toScreen(view, node);
+  const offers = specs.filter((spec) =>
+    ["service", "queue", "delay", "sink"].includes(spec.kind),
+  );
+  return (
+    <div
+      className="popup next"
+      role="menu"
+      aria-label={text.objects.next}
+      style={at({
+        x: Math.min(p.x + 38, size.width - 180),
+        y: Math.min(p.y - 20, size.height - 170),
+      })}
+    >
+      <p className="mute">{text.objects.next}</p>
+      {offers.map((spec, i) => (
+        <button
+          key={spec.kind}
+          type="button"
+          role="menuitem"
+          className="button"
+          // biome-ignore lint/a11y/noAutofocus: the menu opens because of a click on +.
+          autoFocus={i === 0}
+          onClick={() => addNext(from, spec.kind)}
+        >
+          {spec.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function QuickAdd({
+  floor,
+  from,
+  into,
+}: {
+  floor: Point;
+  from?: string;
+  into?: string;
+}) {
+  const { view, size, preferences } = useStudio();
+  const [find, setFind] = useState("");
+  const fits = specs.filter(
+    (s) => (!into || (s.hasIn && s.hasOut)) && (!from || s.hasIn),
+  );
+  const found = find.trim() ? fits.filter((spec) => matches(spec, find)) : [];
+  const recent = [...preferences.recent, "service", "queue", "delay"]
+    .filter((kind, i, all) => all.indexOf(kind) === i)
+    .flatMap((kind) => fits.find((spec) => spec.kind === kind) ?? [])
+    .slice(0, 3);
+  const shown = find.trim() ? found.slice(0, 6) : recent;
+  const add = (kind: string) => addObject(kind, floor, { from, into });
+  const p = toScreen(view, floor);
+  return (
+    <div
+      className="popup quick"
+      role="dialog"
+      aria-label={text.objects.addOne}
+      style={at({
+        x: Math.max(6, Math.min(p.x - 20, size.width - 266)),
+        y: Math.max(6, Math.min(p.y - 20, size.height - 200)),
+      })}
+    >
+      <input
+        type="search"
+        className="field"
+        // biome-ignore lint/a11y/noAutofocus: it opens to be typed in.
+        autoFocus
+        aria-label={text.objects.find}
+        placeholder={text.objects.find}
+        autoComplete="off"
+        value={find}
+        onChange={(event) => setFind(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && shown[0]) add(shown[0].kind);
+        }}
+      />
+      <p className="mute">
+        {find.trim() ? text.objects.matching : text.objects.lastUsed}
+      </p>
+      <div className="tiles">
+        {shown.map((spec) => (
+          <ObjectTile key={spec.kind} spec={spec} add={() => add(spec.kind)} />
+        ))}
+      </div>
+      {shown.length === 0 && <p className="mute">{text.objects.none}</p>}
+      <button
+        type="button"
+        className="button"
+        onClick={() => {
+          set({ popup: null });
+          prefer({ panels: { ...get().preferences.panels, objects: true } });
+          requestAnimationFrame(() =>
+            document.getElementById("find-object")?.focus(),
+          );
+        }}
+      >
+        {text.objects.all}
+      </button>
+    </div>
+  );
+}
+
+function RenameField({ id }: { id: string }) {
+  const { doc, view } = useStudio();
+  const [name, setName] = useState(titleOf(doc, id));
+  const link = toFloorData(doc, null, false, null).links.find(
+    (l) => l.id === id,
+  );
+  const floor = plateAt(doc, id) ?? (link && along(link.points, 0.5));
+  // Escape closes the field, which also takes the focus away.
+  const dropped = useRef(false);
+  if (!floor) return null;
+  const p = toScreen(view, floor);
+  const keep = () => {
+    if (!dropped.current && name !== titleOf(doc, id)) rename(id, name);
+    dropped.current = true;
+    set({ popup: null });
+  };
+  return (
+    <input
+      className="field rename"
+      aria-label={text.floor.newName}
+      style={at({ x: p.x, y: p.y + 6 })}
+      // biome-ignore lint/a11y/noAutofocus: it opens to be typed in.
+      autoFocus
+      value={name}
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => setName(event.target.value)}
+      onBlur={keep}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") dropped.current = true;
+        if (event.key === "Enter" || event.key === "Escape") keep();
+        event.stopPropagation();
+      }}
+    />
+  );
+}
+
+function EmptyFloor() {
+  const t = text.floor;
+  return (
+    <section className="popup empty">
+      <h2>{t.emptyTitle}</h2>
+      <p className="mute">{t.emptyText}</p>
+      <div>
+        <button
+          type="button"
+          className="button main"
+          onClick={() => addObject("source")}
+        >
+          {t.addSource}
+        </button>
+        <button
+          type="button"
+          className="button soft"
+          onClick={() => openDoc(starterDoc())}
+        >
+          {t.openStarter}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** What to do next, or the first problem with a way to solve it. */
+function MessageBar() {
+  const { notice, linking, problems, frame, doc } = useStudio();
+  if (notice || linking) {
+    const say = notice || (linking?.from ? text.link.second : text.link.first);
+    return (
+      <div className="panel message" role="status">
+        <span>{say}</span>
+        <button
+          type="button"
+          className="button soft"
+          onClick={() => set({ notice: "", linking: null })}
+        >
+          {linking ? text.link.cancel : text.problems.dismiss}
+        </button>
+      </div>
+    );
+  }
+  const empty = Object.keys(doc.model.blocks).length === 0;
+  const all = [...problems, ...frame.problems].sort(
+    (a, b) => Number(b.severity === "error") - Number(a.severity === "error"),
+  );
+  const [first] = all;
+  if (!first || empty) return null;
+  const t = text.problems;
+  const { element: id } = first;
+  const block = id ? doc.model.blocks[id] : undefined;
+  const spec = block && specOf(block.settings.kind);
+  const noWayOut =
+    !first.setting &&
+    spec?.hasOut &&
+    !Object.values(doc.model.connections).some((link) => link.from === id);
+  const noSource =
+    !id &&
+    !Object.values(doc.model.blocks).some((b) => b.settings.kind === "source");
+  return (
+    <div className={`panel message ${first.severity}`} role="status">
+      <strong>{first.severity === "error" ? t.title : t.advice}</strong>
+      <span>{first.message}</span>
+      {id && noWayOut && (
+        <button
+          type="button"
+          className="button soft"
+          onClick={() =>
+            set({ selected: id, popup: { type: "next", from: id } })
+          }
+        >
+          {t.addNext}
+        </button>
+      )}
+      {noSource && (
+        <button
+          type="button"
+          className="button soft"
+          onClick={() => addObject("source")}
+        >
+          {text.floor.addSource}
+        </button>
+      )}
+      {id && (
+        <button
+          type="button"
+          className="button soft"
+          onClick={() => openProperty(id, first.setting ?? "name")}
+        >
+          {t.show}
+        </button>
+      )}
+      {all.length > 1 && <span className="mute">{t.more(all.length - 1)}</span>}
+    </div>
+  );
+}
+
+const icons = {
+  left: "M4 3v4h4M4.4 7A5 5 0 1 1 4 11",
+  right: "M12 3v4H8M11.6 7A5 5 0 1 0 12 11",
+  out: "M3 8h10",
+  in: "M3 8h10M8 3v10",
+};
+
+function ViewControls() {
+  const { view } = useStudio();
+  const c = text.commands;
+  const button = (label: string, d: string, run: () => void) => (
+    <button
+      type="button"
+      className="button"
+      aria-label={label}
+      title={label}
+      onClick={run}
+    >
+      <svg
+        aria-hidden="true"
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      >
+        <path d={d} />
+      </svg>
+    </button>
+  );
+  const camera = (label: string, plan: boolean) => (
+    <button
+      type="button"
+      className="button"
+      aria-pressed={view.plan === plan}
+      onClick={() => look({ plan })}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <>
+      <div className="panel view" style={{ top: 10 }}>
+        {camera(c.threeD, false)}
+        {camera(c.plan, true)}
+      </div>
+      <div className="panel view" style={{ bottom: 10 }}>
+        {!view.plan &&
+          button(c.turnLeft, icons.left, () => look({ turn: view.turn - 15 }))}
+        {!view.plan &&
+          button(c.turnRight, icons.right, () =>
+            look({ turn: view.turn + 15 }),
+          )}
+        {button(c.zoomOut, icons.out, () => zoom(0.8))}
+        {button(c.zoomIn, icons.in, () => zoom(1.25))}
+        <button
+          type="button"
+          className="button"
+          title={c.fit}
+          onClick={() => zoomToFit()}
+        >
+          {text.floor.fit}
+        </button>
+      </div>
+    </>
+  );
+}

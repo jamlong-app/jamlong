@@ -1,0 +1,369 @@
+import type { Point } from "@jamlong/schema-types";
+import {
+  Matrix4,
+  OrthographicCamera,
+  Scene,
+  Vector3,
+  WebGPURenderer,
+} from "three/webgpu";
+import { Batch } from "./batch";
+import { angles, toFloor, type View } from "./camera";
+import type { Floor, FloorBlock } from "./floor";
+import { along, distance, lengthOf, standardWidth } from "./geometry";
+import {
+  drawSymbol,
+  groupColors,
+  shapes,
+  strokeWidth,
+  tileOf,
+} from "./symbols";
+
+const palettes = {
+  light: {
+    ...{
+      floor: "#dcdcd4",
+      grid: "#d0d0c8",
+      metres5: "#c0c0b8",
+      ink: "#3a3c36",
+    },
+    ...{ in: "#1f5a94", out: "#2c6b3b", base: "#d6d8cf", panel: "#f3f3ef" },
+  },
+  dark: {
+    ...{
+      floor: "#2b2e29",
+      grid: "#343731",
+      metres5: "#42463f",
+      ink: "#c6c8bd",
+    },
+    ...{ in: "#86b8ea", out: "#86cc95", base: "#4a4e46", panel: "#1c1e1b" },
+  },
+};
+const YELLOW = "#f2b90f";
+const DARK = "#1d1f1b";
+const OFF = "#9a9d93";
+
+/** Draws the floor in Plan and in 3D. It draws only when something changed. */
+export class FloorScene {
+  readonly canvas = document.createElement("canvas");
+  readonly #scene = new Scene();
+  readonly #camera = new OrthographicCamera();
+  readonly #ground = new Batch(0);
+  readonly #blocks = new Batch(1);
+  readonly #overlay = new Batch(2, true);
+  readonly #renderer: WebGPURenderer;
+  readonly #ready: Promise<unknown>;
+  #floor: Floor | null = null;
+  #view: View | null = null;
+  #size = { width: 1, height: 1 };
+  #frame = 0;
+  #closed = false;
+
+  constructor() {
+    const { canvas } = this;
+    this.#renderer = new WebGPURenderer({ canvas, antialias: true });
+    this.#ready = this.#renderer.init();
+    this.#scene.add(this.#ground.mesh, this.#blocks.mesh, this.#overlay.mesh);
+    this.#camera.matrixAutoUpdate = false;
+  }
+
+  show(floor: Floor, view: View, size: { width: number; height: number }) {
+    if (floor !== this.#floor) this.#drawBlocks(floor);
+    if (floor !== this.#floor || view !== this.#view || size !== this.#size) {
+      this.#drawGround(floor, view, size);
+      this.#drawOverlay(floor, view);
+    }
+    if (size !== this.#size) {
+      this.#renderer.setPixelRatio(window.devicePixelRatio);
+      this.#renderer.setSize(size.width, size.height);
+    }
+    this.#floor = floor;
+    this.#view = view;
+    this.#size = size;
+    this.#aim(view, size);
+    if (this.#frame === 0) {
+      this.#frame = requestAnimationFrame(async () => {
+        await this.#ready;
+        this.#frame = 0;
+        if (!this.#closed) this.#renderer.render(this.#scene, this.#camera);
+      });
+    }
+  }
+
+  close() {
+    this.#closed = true;
+    cancelAnimationFrame(this.#frame);
+    for (const b of [this.#ground, this.#blocks, this.#overlay]) b.dispose();
+    this.#ready.then(() => this.#renderer.dispose());
+    this.canvas.remove();
+  }
+
+  /** Points the camera so that the scene matches `toScreen` to the pixel. */
+  #aim(view: View, { width, height }: { width: number; height: number }) {
+    const { cos, sin, down, up } = angles(view);
+    const right = new Vector3(cos, sin, 0);
+    const above = new Vector3(-sin * down, cos * down, up);
+    const back = new Vector3(sin * up, -cos * up, down);
+    const middle = toFloor(view, { x: width / 2, y: height / 2 });
+    const camera = this.#camera;
+    camera.matrix
+      .copy(new Matrix4().makeBasis(right, above, back))
+      .setPosition(
+        new Vector3(middle.x, -middle.y, 0).addScaledVector(back, 500),
+      );
+    camera.matrixWorldNeedsUpdate = true;
+    const [w, h] = [width / view.zoom / 2, height / view.zoom / 2];
+    Object.assign(camera, {
+      left: -w,
+      right: w,
+      top: h,
+      bottom: -h,
+      near: 1,
+      far: 1000,
+    });
+    camera.updateProjectionMatrix();
+  }
+
+  #drawBlocks(floor: Floor) {
+    for (const block of floor.blocks) this.#drawBlock(block, floor.dark);
+    this.#blocks.finish();
+  }
+
+  #drawBlock(
+    { spec, place, height, color, off, limits }: FloorBlock,
+    dark: boolean,
+  ) {
+    const colors = palettes[dark ? "dark" : "light"];
+    const batch = this.#blocks;
+    const { footprint } = spec;
+    const [sx, sy] = [
+      place.width / standardWidth(footprint),
+      place.length / footprint.length,
+    ];
+    const box = (x: number, y: number, w: number, l: number): Point[] =>
+      [
+        [x, y],
+        [x + w, y],
+        [x + w, y + l],
+        [x, y + l],
+      ].map(([px = 0, py = 0]) => ({
+        x: place.x + px * sx,
+        y: place.y + py * sy,
+      }));
+
+    // Taped zones: solid with a limit, dashed without.
+    const zone = (x: number, width: number, tape: string, limit: boolean) => {
+      if (width === 0) return;
+      const outline = box(x + 0.1, 0.4, width - 0.2, footprint.length - 0.8);
+      const closed = [...outline, ...outline.slice(0, 1)];
+      if (limit) batch.ribbon(closed, 0.09, 0.01, tape);
+      else batch.dashes(closed, 0.09, 0.01, tape, 0.28);
+    };
+    const start = footprint.incoming;
+    zone(0, start, colors.in, limits.incoming);
+    zone(
+      start + footprint.model,
+      footprint.outgoing,
+      colors.out,
+      limits.outgoing,
+    );
+
+    const tile = tileOf(spec.kind);
+    const fill = off ? OFF : (color ?? groupColors[spec.group]);
+    const flat = spec.group === "flow";
+    const z = flat ? 0 : 0.12;
+    const area = {
+      x: place.x + (start + tile.x) * sx,
+      y: place.y + tile.y * sy,
+    };
+    const size = { x: tile.width * sx, y: tile.length * sy };
+    if (!flat)
+      batch.prism(
+        box(start + tile.x, tile.y, tile.width, tile.length),
+        0,
+        z,
+        colors.base,
+      );
+    if (spec.kind === "queue") {
+      batch.prism(box(0, 0.35, footprint.model, 2.3), 0, 0.2, colors.base);
+      for (const y of [0.35, 2.53])
+        batch.prism(box(1.75, y, 4.25, 0.12), 0.2, 0.12, fill);
+    }
+    const outline = shapes[spec.group].map((p) => ({
+      x: area.x + p.x * size.x,
+      y: area.y + p.y * size.y,
+    }));
+    batch.prism(outline, z, height, fill);
+
+    // The symbol lies just above the tile.
+    const scale = tile.symbol * Math.min(sx, sy);
+    const move = (p: Point) => ({
+      x: area.x + size.x / 2 + tile.shift * sx + p.x * scale,
+      y: area.y + size.y / 2 + p.y * scale,
+    });
+    const mark = isBright(fill) ? DARK : "#ffffff";
+    const top = z + height + 0.02;
+    drawSymbol(spec.symbol, {
+      stroke: (points, closed) => {
+        const all = closed ? [...points, ...points.slice(0, 1)] : points;
+        batch.ribbon(all.map(move), strokeWidth * scale, top, mark);
+      },
+      fill: (points) => batch.polygon(points.map(move), top, mark),
+    });
+  }
+
+  #drawGround(
+    floor: Floor,
+    view: View,
+    size: { width: number; height: number },
+  ) {
+    const colors = palettes[floor.dark ? "dark" : "light"];
+    const pixel = 1 / view.zoom;
+    this.#renderer.setClearColor(colors.floor);
+    const seen = [0, size.width].flatMap((x) =>
+      [0, size.height].map((y) => toFloor(view, { x, y })),
+    );
+    const step = view.zoom < 9 ? 5 : 1;
+    const range = (values: number[]) =>
+      [
+        Math.floor(Math.min(...values) / step) * step,
+        Math.ceil(Math.max(...values) / step) * step,
+      ] as const;
+    const [left, right] = range(seen.map((p) => p.x));
+    const [back, front] = range(seen.map((p) => p.y));
+    const rule = (a: Point, b: Point, value: number) => {
+      const strong = value % 5 === 0;
+      const color = strong ? colors.metres5 : colors.grid;
+      this.#ground.ribbon([a, b], pixel, strong ? -0.02 : -0.03, color);
+    };
+    for (let x = left; x <= right; x += step)
+      rule({ x, y: back }, { x, y: front }, x);
+    for (let y = back; y <= front; y += step)
+      rule({ x: left, y }, { x: right, y }, y);
+
+    for (const link of floor.links) {
+      const selected = link.id === floor.selected;
+      const color = link.color ?? colors.ink;
+      const lane = link.laneWidth ?? 0;
+      if (lane > 0) {
+        this.#ground.ribbon(link.points, lane, 0.002, color);
+        this.#ground.ribbon(
+          link.points,
+          Math.max(0, lane - 4 * pixel),
+          0.004,
+          colors.floor,
+        );
+      }
+      if (selected) this.#ground.ribbon(link.points, 7 * pixel, 0.006, YELLOW);
+      this.#ground.ribbon(link.points, 1.6 * pixel, 0.008, color);
+      this.#arrows(link.points, pixel, color);
+    }
+    this.#ground.finish();
+  }
+
+  #arrows(points: Point[], pixel: number, color: string) {
+    const total = lengthOf(points);
+    const head = (share: number) => {
+      const p = along(points, share);
+      const [long, wide] = [10 * pixel, 4.5 * pixel];
+      const base = { x: p.x - p.dx * long, y: p.y - p.dy * long };
+      this.#ground.polygon(
+        [
+          { x: p.x, y: p.y },
+          { x: base.x - p.dy * wide, y: base.y + p.dx * wide },
+          { x: base.x + p.dy * wide, y: base.y - p.dx * wide },
+        ],
+        0.01,
+        color,
+      );
+    };
+    if (total <= 0) return;
+    head(Math.max(0.5, 1 - (6 * pixel) / total));
+    if (total > 90 * pixel) head(0.4);
+  }
+
+  #drawOverlay(floor: Floor, view: View) {
+    const colors = palettes[floor.dark ? "dark" : "light"];
+    const pixel = 1 / view.zoom;
+    const dot = (p: Point, radius: number, edge: string, fill: string) => {
+      this.#overlay.disc(p, radius * pixel, 0.03, edge);
+      this.#overlay.disc(p, (radius - 1.8) * pixel, 0.03, fill);
+    };
+    for (const { id, spec, place: p } of floor.blocks) {
+      const selected = id === floor.selected;
+      if (selected) {
+        const [x, y, r, f] = [p.x, p.y, p.x + p.width, p.y + p.length];
+        const corners = [
+          { x, y },
+          { x: r, y },
+          { x: r, y: f },
+          { x, y: f },
+        ];
+        const outline = [...corners, ...corners.slice(0, 1)];
+        this.#overlay.ribbon(outline, 5 * pixel, 0.03, DARK);
+        this.#overlay.ribbon(outline, 2.5 * pixel, 0.03, YELLOW);
+        const half = 4 * pixel;
+        for (const c of corners) {
+          const [l, right, t, b] = [
+            c.x - half,
+            c.x + half,
+            c.y - half,
+            c.y + half,
+          ];
+          const grip = [
+            { x: l, y: t },
+            { x: right, y: t },
+            { x: right, y: b },
+            { x: l, y: b },
+          ];
+          this.#overlay.polygon(grip, 0.03, DARK);
+        }
+      }
+      // A dotted line shows whose node it is, when it is far away.
+      const node = (at: Point, color: string) => {
+        if (distance(at, middleOf(p)) > Math.hypot(p.width, p.length) / 2) {
+          this.#overlay.dashes(
+            [middleOf(p), at],
+            pixel,
+            0.03,
+            color,
+            5 * pixel,
+          );
+        }
+        dot(at, selected ? 6.5 : 5, color, selected ? color : colors.panel);
+      };
+      if (spec.hasIn) node(p.inNode, colors.in);
+      if (spec.hasOut) node(p.outNode, colors.out);
+    }
+    for (const link of floor.links) {
+      const selected = link.id === floor.selected;
+      for (const turn of link.turns) {
+        dot(turn, selected ? 6 : 3.5, colors.ink, colors.ink);
+      }
+    }
+    if (floor.pulling) {
+      this.#overlay.dashes(
+        floor.pulling,
+        2 * pixel,
+        0.03,
+        colors.ink,
+        6 * pixel,
+      );
+    }
+    this.#overlay.finish();
+  }
+}
+
+const middleOf = (p: {
+  x: number;
+  y: number;
+  width: number;
+  length: number;
+}) => ({
+  x: p.x + p.width / 2,
+  y: p.y + p.length / 2,
+});
+
+function isBright(hex: string) {
+  const part = (i: number) => Number.parseInt(hex.slice(i, i + 2), 16);
+  return 0.3 * part(1) + 0.59 * part(3) + 0.11 * part(5) > 165;
+}

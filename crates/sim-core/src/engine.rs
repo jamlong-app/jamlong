@@ -204,6 +204,17 @@ struct PoolState {
     users: Vec<u32>,
 }
 
+/// What a block holds at one moment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LiveBlock {
+    pub waiting: u32,
+    pub working: u32,
+    /// Finished, but still with their workers because OUT is full.
+    pub blocked: u32,
+    pub finished: u32,
+    pub passed: u64,
+}
+
 /// Results of one block.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BlockReport {
@@ -304,7 +315,17 @@ impl Simulation {
 
     /// Runs one event. False when the run has reached its end.
     pub fn step(&mut self) -> Result<bool, RunError> {
-        let end = self.program.length;
+        self.step_before(self.program.length)
+    }
+
+    /// Runs every event before `time`, and leaves the clock there.
+    pub fn run_until(&mut self, time: SimTime) -> Result<(), RunError> {
+        let end = time.min(self.program.length);
+        while self.step_before(end)? {}
+        Ok(())
+    }
+
+    fn step_before(&mut self, end: SimTime) -> Result<bool, RunError> {
         let next = self.clock.advance_before(end);
         let Some(event) = next.map_err(|e| self.stands_still(e.elements.into_iter(), e.events))?
         else {
@@ -361,6 +382,32 @@ impl Simulation {
         self.pools.iter_mut().for_each(|p| p.used.restart(now));
         (self.created, self.left) = (0, 0);
         self.time_in_system = Observations::default();
+    }
+
+    #[must_use]
+    pub fn program(&self) -> &Program {
+        &self.program
+    }
+
+    /// What each block holds at this moment, in the order of the program.
+    pub fn live_blocks(&self) -> impl Iterator<Item = LiveBlock> {
+        self.blocks.iter().map(|state| LiveBlock {
+            waiting: state.waiting.len(),
+            working: state.working,
+            blocked: state.held.len() as u32,
+            finished: state.finished.len() as u32,
+            passed: state.left,
+        })
+    }
+
+    /// Entities on their way on each link.
+    pub fn live_links(&self) -> impl Iterator<Item = u32> {
+        self.links.iter().map(|link| link.moving.value())
+    }
+
+    /// Workers in use from each pool.
+    pub fn live_pools(&self) -> impl Iterator<Item = u32> {
+        self.pools.iter().map(|pool| pool.used.value())
     }
 
     #[must_use]

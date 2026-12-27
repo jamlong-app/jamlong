@@ -21,12 +21,12 @@ The document is for people and Git: names, hierarchy, optional fields. The progr
 
 ```ts
 interface EngineHost {
-  load(doc: ModelDocument, opts: RunOptions): Promise<Diagnostics>;
-  command(cmd: "run" | "pause" | "step" | "stop" | "fastForward" | JumpTo | SetSpeed | SetParameter): void;
-  onFrame(cb: (motion: ArrayBuffer, metrics: ArrayBuffer) => void): Unsubscribe;
-  inspect(target: ElementId | EntityHandle): Promise<Inspection>;
-  runExperiment(spec: ExperimentSpec, onProgress: ProgressFn): Promise<ResultHandle>;
+  check(model, layout): Promise<Diagnostic[]>;
+  load(model, layout): void;                    // replaces a run at the same time
+  command(cmd: "run" | "pause" | "stop" | "fastForward" | "step" | "clear" | Speed | Jump): void;
+  onFrame(cb: (frame: Frame) => void): Unsubscribe;
 }
+// Joined by motion buffers in 1.5, runExperiment in 2.5 and inspect in 2.6.
 ```
 
 `WorkerHost` serves the web and the first desktop builds. `TauriHost` replaces it in Phase 5 with native speed and no UI change.
@@ -302,8 +302,9 @@ Versions seen as stable on 27 Dec 2026, as a starting point. Pin exact versions 
 | UI | React, TypeScript, Vite | 19.3, 7.1, 8.4 |
 | Logic-flow and diagram editors | `@xyflow/react` | 13.1 |
 | Rendering | `three` | 0.188 |
-| Styling | Tailwind, shadcn/ui | 4.3 |
-| State | Zustand; document edits as patches (Immer) for undo | 5.1, 11.2 |
+| Styling | Plain CSS from the agreed prototype, with every colour, size and type value in `tokens.css` | |
+| State | Zustand; document edits with Immer. Undo keeps earlier versions, which share every part that did not change | 5.1, 11.2 |
+| `.jamlong` files | `fflate` | 0.8 |
 | Charts | ECharts, imported by module | 6.1 |
 | Auto-layout | `@dagrejs/dagre` (elkjs is EPL/GPL) | 3.1 |
 | Offline | `vite-plugin-pwa` | 2.0 |

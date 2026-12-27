@@ -1,0 +1,163 @@
+// The document that is open, and what the studio works out from it.
+import {
+  type Floor,
+  lengthOf,
+  line,
+  type Place,
+  place,
+} from "@jamlong/renderer";
+import type {
+  Block,
+  BlockLayout,
+  BlockSpec,
+  Connection,
+  ConnectionLayout,
+  LayoutDocument,
+  ModelDocument,
+  Quantity,
+  Settings,
+} from "@jamlong/schema-types";
+import blockSpecs from "@jamlong/schema-types/block-specs.json";
+
+export const specs = blockSpecs as unknown as BlockSpec[];
+const byKind = new Map(specs.map((spec) => [spec.kind, spec]));
+export const specOf = (kind: string) => byKind.get(kind) as BlockSpec;
+
+/** Both files of a project, with every map present. */
+export interface Doc {
+  model: ModelDocument & {
+    blocks: Record<string, Block>;
+    connections: Record<string, Connection>;
+    run: { start: string; stop: string };
+  };
+  layout: LayoutDocument & {
+    blocks: Record<string, BlockLayout>;
+    connections: Record<string, ConnectionLayout>;
+  };
+}
+
+const VERSION = 1;
+
+export function toDoc(model: ModelDocument, layout?: LayoutDocument): Doc {
+  return {
+    model: {
+      ...model,
+      blocks: model.blocks ?? {},
+      connections: model.connections ?? {},
+      run: model.run ?? { start: "08:00", stop: "16:00" },
+    },
+    layout: {
+      schemaVersion: layout?.schemaVersion ?? VERSION,
+      blocks: layout?.blocks ?? {},
+      connections: layout?.connections ?? {},
+    },
+  };
+}
+
+export const emptyDoc = () =>
+  toDoc({ schemaVersion: VERSION, name: "New model" });
+
+export function starterDoc(): Doc {
+  const block = (kind: string, name: string): Block => ({
+    name,
+    settings: { ...specOf(kind).defaults } as Settings,
+  });
+  return toDoc(
+    {
+      schemaVersion: VERSION,
+      name: "Single server",
+      blocks: {
+        orders: block("source", "Orders arrive"),
+        packing: block("service", "Packing"),
+        shipped: block("sink", "Shipped"),
+      },
+      connections: {
+        l1: { from: "orders", to: "packing" },
+        l2: { from: "packing", to: "shipped" },
+      },
+    },
+    {
+      schemaVersion: VERSION,
+      blocks: {
+        orders: { x: 0, y: 0 },
+        packing: { x: 12, y: 0 },
+        shipped: { x: 26, y: 0 },
+      },
+    },
+  );
+}
+
+export function placeOf(doc: Doc, id: string): Place | null {
+  const block = doc.model.blocks[id];
+  const layout = doc.layout.blocks[id];
+  return block && layout
+    ? place(layout, specOf(block.settings.kind).footprint)
+    : null;
+}
+
+export function lineOf(doc: Doc, id: string) {
+  const link = doc.model.connections[id];
+  const from = link && placeOf(doc, link.from);
+  const to = link && placeOf(doc, link.to);
+  return from && to ? line(from, to, doc.layout.connections[id] ?? {}) : null;
+}
+
+/** One setting, or its default. */
+export const settingOf = (settings: Settings, key: string): unknown =>
+  (settings as Record<string, unknown>)[key] ??
+  specOf(settings.kind).defaults[key];
+
+export const DEFAULT_HEIGHT = 0.42;
+/** As in the schema. */
+export const STANDARD_SPEED: Quantity = { value: 1.2, unit: "m/s" };
+
+export function toFloorData(
+  doc: Doc,
+  selected: string | null,
+  dark: boolean,
+  pulling: Floor["pulling"],
+): Floor {
+  const blocks = Object.entries(doc.model.blocks).flatMap(([id, block]) => {
+    const where = placeOf(doc, id);
+    if (!where) return [];
+    const { settings } = block;
+    const layout = doc.layout.blocks[id];
+    return {
+      ...{ id, place: where, off: block.off ?? false },
+      spec: specOf(settings.kind),
+      color: layout?.color ?? null,
+      height: layout?.height ?? DEFAULT_HEIGHT,
+      limits: {
+        incoming: settingOf(settings, "maxWaiting") != null,
+        outgoing: settingOf(settings, "maxFinished") != null,
+      },
+    };
+  });
+  const links = Object.keys(doc.model.connections).flatMap((id) => {
+    const points = lineOf(doc, id);
+    const layout = doc.layout.connections[id];
+    return points
+      ? {
+          ...{ id, points, turns: layout?.turns ?? [] },
+          color: layout?.color ?? null,
+          laneWidth: layout?.laneWidth ?? null,
+        }
+      : [];
+  });
+  return { blocks, links, selected, pulling, dark };
+}
+
+export const linkLength = (doc: Doc, id: string) => {
+  const typed = doc.model.connections[id]?.distance;
+  if (typed?.mode === "typed") return typed.length;
+  return { value: lengthOf(lineOf(doc, id) ?? []), unit: "m" as const };
+};
+
+export const titleOf = (doc: Doc, id: string): string => {
+  const block = doc.model.blocks[id];
+  if (block) return block.name;
+  const link = doc.model.connections[id];
+  if (!link) return "";
+  const end = (at: string) => doc.model.blocks[at]?.name ?? "?";
+  return link.name || `${end(link.from)} → ${end(link.to)}`;
+};
