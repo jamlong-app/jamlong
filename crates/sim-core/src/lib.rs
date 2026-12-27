@@ -2,6 +2,7 @@
 
 pub mod clock;
 pub mod determinism;
+pub mod engine;
 pub mod math;
 pub mod program;
 pub mod queue;

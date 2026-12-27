@@ -1,6 +1,8 @@
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use sim_core::clock::{Clock, Event};
 use sim_core::determinism;
+use sim_core::engine::{RunKey, Simulation};
+use sim_core::program::{Block, Kind, Link, Program, Route, Sampler, Source, Waiting, Workers};
 use sim_core::throughput;
 use sim_core::time::SimTime;
 use sim_core::trace::{TraceEvent, TraceHash};
@@ -69,8 +71,77 @@ fn throughput_model(c: &mut Criterion) {
     group.finish();
 }
 
+/// The same 100 lines with the blocks that real models use.
+fn block_engine(c: &mut Criterion) {
+    const EVENTS: u64 = 10_000;
+    let mut program = Program {
+        length: SimTime(u64::MAX),
+        ..Program::default()
+    };
+    let waiting = Waiting {
+        limit: Some(10),
+        ..Waiting::default()
+    };
+    for line in 0..100_u32 {
+        let kinds = [
+            Kind::Source(Source {
+                every: Sampler::Exponential { mean: 0.95 },
+                at_a_time: 1,
+                rush_share: 0.1,
+                start_after: 0.0,
+                stop_after: None,
+            }),
+            Kind::Queue(waiting),
+            Kind::Service {
+                waiting,
+                time: Sampler::Exponential { mean: 80.0 },
+                setup: 0.0,
+                workers: Workers::Own(90),
+                max_finished: Some(3),
+            },
+            Kind::Sink,
+        ];
+        let first = program.blocks.len() as u32;
+        for (kind, at) in kinds.into_iter().zip(0..) {
+            let link = program.links.len() as u32;
+            program.blocks.push(Block {
+                id: format!("{line}-{at}"),
+                kind,
+                exits: if at < 3 { vec![link] } else { vec![] },
+                route: Route::ShortestQueue,
+            });
+            if at < 3 {
+                program.links.push(Link {
+                    id: format!("link-{line}-{at}"),
+                    from: first + at,
+                    to: first + at + 1,
+                    length: 0.0,
+                    travel: SimTime(0),
+                    max_moving: None,
+                });
+            }
+        }
+    }
+    let key = RunKey {
+        seed: 42,
+        replication: 0,
+    };
+    let mut simulation = Simulation::new(program, key);
+    let mut run = |events| {
+        for _ in 0..events {
+            simulation.step().unwrap();
+        }
+    };
+    run(throughput::WARM_UP);
+    let mut group = c.benchmark_group("block engine");
+    group.throughput(Throughput::Elements(EVENTS));
+    group.bench_function("event", |b| b.iter(|| run(EVENTS)));
+    group.finish();
+}
+
 criterion_group!(
     benches,
+    block_engine,
     trace_hash,
     clock,
     determinism_model,

@@ -110,6 +110,16 @@ impl Clock {
         Ok(Some(event))
     }
 
+    /// Like [`Self::advance`], but stops at `end`: an event at or after it does
+    /// not happen, and the clock then shows `end`.
+    pub fn advance_before(&mut self, end: SimTime) -> Result<Option<Event>, Livelock> {
+        if self.queue.next_time().is_some_and(|time| time < end) {
+            return self.advance();
+        }
+        self.now = self.now.max(end);
+        Ok(None)
+    }
+
     #[cold]
     fn check_livelock(&mut self, event: Event) -> Result<(), Livelock> {
         if self.events_at_once + REPORTED_EVENTS == self.max_events_at_once + 1 {

@@ -1,6 +1,7 @@
 //! Named random streams and samplers (D5).
 
 use crate::math;
+use crate::program::Sampler;
 use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
 
@@ -46,6 +47,34 @@ impl Stream {
     pub fn exponential(&mut self, mean: f64) -> f64 {
         // 1 - u is never 0, whose logarithm is infinite.
         -mean * math::ln(1.0 - self.uniform())
+    }
+
+    /// Spread evenly between `min` and `max`.
+    pub fn uniform_between(&mut self, min: f64, max: f64) -> f64 {
+        min + (max - min) * self.uniform()
+    }
+
+    /// Between `min` and `max`, mostly near `mode`, by inverting its distribution.
+    pub fn triangular(&mut self, min: f64, mode: f64, max: f64) -> f64 {
+        let u = self.uniform();
+        let width = max - min;
+        if width <= 0.0 {
+            return min;
+        }
+        if u * width < mode - min {
+            min + (u * width * (mode - min)).sqrt()
+        } else {
+            max - ((1.0 - u) * width * (max - mode)).sqrt()
+        }
+    }
+
+    pub fn draw(&mut self, sampler: Sampler) -> f64 {
+        match sampler {
+            Sampler::Constant(value) => value,
+            Sampler::Exponential { mean } => self.exponential(mean),
+            Sampler::Uniform { min, max } => self.uniform_between(min, max),
+            Sampler::Triangular { min, mode, max } => self.triangular(min, mode, max),
+        }
     }
 }
 
@@ -130,5 +159,50 @@ mod tests {
             .fold(0.0, f64::max);
         // Exceeded by chance once in about 1,000 seeds.
         assert!(distance < 1.95 / n.sqrt(), "{distance}");
+    }
+
+    #[test]
+    fn uniform_and_triangular_match_golden_values() {
+        let mut stream = Stream::new(KEY);
+        let actual = [
+            stream.uniform_between(5.0, 15.0).to_bits(),
+            stream.triangular(1.0, 2.0, 6.0).to_bits(),
+            stream.triangular(1.0, 2.0, 6.0).to_bits(),
+        ];
+        assert_eq!(
+            actual,
+            [
+                4618246569101046692,
+                4610593537587599849,
+                4615052394303752493
+            ]
+        );
+    }
+
+    /// Means and variances of the closed forms, within four standard errors.
+    #[test]
+    fn uniform_and_triangular_match_theory() {
+        const COUNT: usize = 200_000;
+        let (a, m, b) = (1.0, 2.0, 6.0);
+        let triangular = Sampler::Triangular {
+            min: a,
+            mode: m,
+            max: b,
+        };
+        let square = (a * a + b * b + m * m - a * b - a * m - b * m) / 18.0;
+        for (sampler, mean, variance) in [
+            (Sampler::Uniform { min: a, max: b }, 3.5, 25.0 / 12.0),
+            (triangular, 3.0, square),
+        ] {
+            let mut stream = Stream::new(KEY);
+            let all: sim_stats::Observations = (0..COUNT).map(|_| stream.draw(sampler)).collect();
+            let error = 4.0 * (variance / COUNT as f64).sqrt();
+            assert!((all.mean().unwrap() - mean).abs() < error, "{all:?}");
+            assert!(
+                (all.variance().unwrap() / variance - 1.0).abs() < 0.015,
+                "{all:?}"
+            );
+            assert!(all.min().unwrap() >= a && all.max().unwrap() <= b);
+        }
     }
 }

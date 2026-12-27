@@ -818,6 +818,7 @@ dependencies = [
  "rand_chacha",
  "rand_core",
  "sim-script",
+ "sim-stats",
 ]
 
 [[package]]
@@ -836,6 +837,13 @@ dependencies = [
  "criterion",
  "libm",
  "mlua",
+]
+
+[[package]]
+name = "sim-stats"
+version = "0.0.0"
+dependencies = [
+ "libm",
 ]
 
 [[package]]

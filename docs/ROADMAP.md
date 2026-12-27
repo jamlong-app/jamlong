@@ -93,6 +93,11 @@ The UI is designed in Claude Design before it is built (`design/README.md`, "Cha
 
 **1.2 Engine.** Offer/accept protocol, incoming and outgoing capacity, travel time on connections, state times, resource requests, distributions, `sim-stats` basics.
 - Done when: M/M/1 and M/M/3 match theory inside a 95% interval over 30 replications, and conservation holds on 1,000 random models.
+- Tasks:
+  - [x] `sim-stats`: levels over time, observations, confidence intervals
+  - [x] Samplers: uniform and triangular beside exponential
+  - [x] Blocks, links with travel time, shared pools (`sim_core::engine`)
+  - [x] Hand-worked traces, M/M/1 and M/M/3, 1,000 random models checked after every event
 
 **1.3 CLI.** `jamlong run model.json --replications 30 --seed 42 --json`.
 - Done when: the CLI and a WASM test print identical KPIs.
