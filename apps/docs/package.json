@@ -8,7 +8,7 @@
     "generate": "node generate.mjs",
     "dev": "node generate.mjs && astro dev",
     "build": "node generate.mjs && astro build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "astro sync && tsc --noEmit",
     "e2e": "playwright test"
   },
   "dependencies": {
