@@ -1,0 +1,121 @@
+# Roadmap
+
+**Current milestone: 0.1.** Update this line when a milestone closes.
+
+Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
+
+Full parity with a mature commercial tool is a map, not the first release. The order below gets one audience (warehouse and manufacturing analysts) to a useful tool first, then widens.
+
+## Phase 0: Prove the risky parts
+
+Throwaway code is fine here; the findings are the output. Record each result in `docs/adr/`.
+
+**0.1 Repository.** Cargo and pnpm workspaces, the commands listed in `CLAUDE.md`, CI on Linux, Windows and macOS, licence checks (`cargo-deny` plus an npm checker), clippy `disallowed-methods`. Set package names as described in `CLAUDE.md`.
+- Done when: `pnpm check && pnpm test` passes on all three systems from a clean clone.
+
+**0.2 Luau in the browser.** The riskiest dependency, so it goes first. Build a small Rust crate with `mlua` (`luau`, `vendored`) for `wasm32-unknown-unknown` and call it from a page. Start from `docs/wasm32.md` and `tests/wasm/` in the `mlua` repository. Details and known problems: `ARCHITECTURE.md` section 6.
+- Done when, with a release build in a Web Worker:
+  1. Rust exports made with `wasm-bindgen` and Luau calls work in the same module, in current Chrome, Firefox and Safari, and in Tauri on Windows, macOS and Linux.
+  2. A script error and an exceeded time or memory limit both return a normal error, and the engine keeps running.
+  3. A million calls with allocations on both sides show no corruption or steady memory growth.
+  4. CI builds it from a clean clone on Linux, Windows and macOS with one command.
+  5. Speed, module size and minimum browser versions are recorded.
+- If only `wasm-bindgen` fails: try plain `extern "C"` exports with a thin hand-written JavaScript layer before giving up.
+- If any point still fails: switch to Rhai, record why in an ADR, and update D14. Do not run Luau in a separate WASM module; the cost per call removes its advantage.
+
+**0.3 Determinism.** A minimal clock, queue, named streams and exponential sampler, plus a Luau script that uses maths, random draws and table iteration, built native and as WASM.
+- Done when: 10 million events give the same trace hash on Linux, Windows, macOS ARM and WASM.
+- If not: find the first differing event, and widen `sim_core::math` (or the script API) until hashes match.
+
+**0.4 Rendering.** 10,000 entities moving along paths from synthetic motion segments, in one orthographic and one perspective view.
+- Done when: budgets in `ARCHITECTURE.md` section 10 are measured in Chrome, Firefox, Safari, and Tauri on Windows, macOS and Linux, with WebGPU and with WebGL 2.
+- If WebGPURenderer misses on the fallback: use `WebGLRenderer` for v1 and hide it behind the renderer package.
+
+**0.5 Throughput.** Source, Queue, Delay and Sink with 10,000 entities inside, in a worker, once with native values and once with a Luau script in every Delay.
+- Done when: events per second are recorded for WASM and native, and pause answers within 100 ms.
+- If scripts still exceed half the run time in the scripted case: schedule native compilation of the arithmetic subset (`ARCHITECTURE.md`, end of section 6) for Phase 4.
+
+## Phase 1: One queue, end to end
+
+**1.1 Schema and compiler.** Document types for Source, Queue, Delay, Service, ResourcePool, Sink; units; `ValueSource`; diagnostics; migrations; type generation.
+- Done when: a hand-written `model.json` compiles, and ten broken variants each give an error naming the right element.
+
+**1.2 Engine.** Offer/accept protocol, state times, resource requests, distributions, `sim-stats` basics.
+- Done when: M/M/1 and M/M/3 match theory inside a 95% interval over 30 replications, and conservation holds on 1,000 random models.
+
+**1.3 CLI.** `jamlong run model.json --replications 30 --seed 42 --json`.
+- Done when: the CLI and a WASM test print identical KPIs.
+
+**1.4 Studio.** Flow canvas, palette and inspector generated from `BlockSpec`, undo/redo, autosave, problem list, run controls.
+- Done when: a Playwright test builds M/M/1 from an empty canvas, runs it, undoes every step and redoes them.
+
+**1.5 Live view.** 2D animation, live queue and utilisation charts, speed control, offline PWA.
+- Done when: the single-server template runs with the network off, and the UI budget holds.
+
+**1.6 Interactive documentation.** `packages/learn` with `<LiveModel>`, `<Predict>` and the lesson runner; the website; generated block reference; lessons 1 and 2; deployment to GitHub Pages.
+- Done when: an automated run completes both lessons, `pnpm docs:check` passes, and three people who have never used the app finish lesson 1 without help.
+
+**Release 0.1 alpha.** Public demo with two templates and the docs website.
+
+From here on, every phase includes its lessons and reference pages from `DOCUMENTATION.md`. A phase is not done while they are missing.
+
+## Phase 2: A trustworthy process simulator
+
+**2.1** Remaining process blocks, entity types and attributes, queue policies, reneging.
+**2.2** Schedules, shifts, failures, maintenance, setups, preemption.
+**2.3** Subsystems with parameters and ports; "Group into subsystem"; reusable blocks saved to a project library.
+**2.4** Logic slots (`UX.md`, "Building logic"): presets, decision flows, process flows, and a script editor with completion and inline errors. Build in that order.
+- Done when: "send rush orders to the shortest queue, otherwise the nearest" is drawn as a flowchart, saved, reopened and edited without typing code, and the equivalent script gives the same trace hash. A process flow that seizes a worker, waits and releases passes the same tests as the Service block.
+
+**2.5** Experiments: worker pool, replications, warm-up, intervals, sweeps, Monte Carlo, paired comparison, cancel and resume.
+**2.6** Entity inspector, breakpoints, trace viewer, model tests, CSV, HTML report.
+- Phase done when: the call-centre and production-line templates each use subsystems, shifts, failures and a two-scenario comparison, all built without a script, and their model tests pass in CI.
+
+## Phase 3: Layout, 3D and material flow
+
+**3.1** Layout editor: grid, snapping, paths, nodes, areas, plan underlay, links between layout and blocks.
+**3.2** 3D view, `.glb` import with triangle report and simplification, starter asset set with clear licences (CC0 or our own), heatmaps.
+**3.3** Transport kernel: free movement, networks, fleets, dispatch rules, charging.
+**3.4** Conveyor kernel.
+**3.5** Storage kernel.
+**3.6** Traffic reservation, deadlock detection and display.
+**3.7** Warehousing and manufacturing packs, made only from kernels and blocks.
+- Phase done when: the warehouse template (receiving, putaway, picking, packing, shipping, 30 vehicles, 10,000 stored loads plus moving entities) meets the frame-rate and determinism budgets, the whole template contains no scripts, and someone new to the tool changes the fleet size and compares results in under five minutes.
+
+**Release 0.5 beta.** Get feedback from at least five practising analysts before Phase 4.
+
+## Phase 4: Agents, continuous models, hybrids
+
+**4.1** Script profiling, shared script libraries, and the logic-flow steps for agents (messages, neighbours, movement).
+**4.2** Statecharts: editor, compiler, live state highlighting.
+**4.3** Populations, messages, networks, space, neighbour queries.
+**4.4** System dynamics: stock-and-flow editor, solver, table functions.
+**4.5** Hybrid links: agents as entities, events that change stocks, thresholds that raise events.
+- Phase done when: the epidemic, stock-and-flow and hybrid supply-chain templates pass the checks in `ARCHITECTURE.md` section 13, and 10,000 agents meet the budget.
+
+## Phase 5: Version 1.0
+
+**5.1** Desktop: native file access, `TauriHost`, Rayon experiments, signing, updates.
+**5.2** Optimisation and calibration with noisy objectives: replication-aware search, constraints, multi-objective front, sensitivity and design of experiments.
+**5.3** Results explorer: DuckDB-WASM on demand with self-hosted extensions, Parquet, Excel, distribution fitting.
+**5.4** Record, scrub, video export, read-only player.
+**5.5** Supply-chain pack, map view, DXF underlay.
+**5.6** Documentation review with real users, example gallery, accessibility audit, format frozen at `schemaVersion` 1 with a compatibility promise.
+- Phase done when: every row in `FEATURES.md` marked 1 to 5 is demonstrated by an example, and all budgets pass.
+
+## Phase 6: Specialist libraries
+
+Separate kernels in any order, chosen by user demand: fluid and bulk, pedestrian, road traffic, rail. Each needs a published reference model to validate against before its UI is built.
+
+## Phase 7: Ecosystem
+
+Community packs, Python bindings, reinforcement-learning environment, databases and live feeds, self-hosted run server, live collaboration.
+
+## Open decisions for the project owner
+
+| Decision | Needed by | Default if undecided |
+| :-- | :-- | :-- |
+| Trademark search for "Jamlong" | 0.1 alpha release | Keep the name; web, npm and crates.io searches on 27 Dec 2026 found no software using it |
+| Contribution terms | First outside contribution | Developer Certificate of Origin, no CLA |
+| UI languages beyond English | 0.5 beta | English only, strings ready for translation |
+| First real model to rebuild as the reference case | Phase 3 | A generic pick-and-pack warehouse |

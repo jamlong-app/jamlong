@@ -1,0 +1,278 @@
+# Architecture
+
+Facts marked "checked" were verified on 27 Dec 2026. Numbers marked "target" are goals to be proven in Phase 0.
+
+## 1. Shape of the system
+
+```text
+ Document (JSON, edited in the UI)
+      |  sim-compiler: resolve, flatten, type- and unit-check
+      v
+ Program (dense arrays, integer handles) ---> diagnostics back to the UI
+      |  sim-core: run
+      +--> motion buffers  --> renderer
+      +--> live metrics    --> charts
+      +--> results/events  --> sim-stats --> KPIs --> UI, report, CLI
+```
+
+The document is for people and Git: names, hierarchy, optional fields. The program is for speed: no strings, no hierarchy, everything pre-resolved. Keeping them separate lets each change without breaking the other.
+
+`EngineHost` (TypeScript) is the only way the UI talks to an engine:
+
+```ts
+interface EngineHost {
+  load(doc: ModelDocument, opts: RunOptions): Promise<Diagnostics>;
+  command(cmd: "run" | "pause" | "step" | "stop" | SetSpeed | SetParameter): void;
+  onFrame(cb: (motion: ArrayBuffer, metrics: ArrayBuffer) => void): Unsubscribe;
+  inspect(target: ElementId | EntityHandle): Promise<Inspection>;
+  runExperiment(spec: ExperimentSpec, onProgress: ProgressFn): Promise<ResultHandle>;
+}
+```
+
+`WorkerHost` serves the web and the first desktop builds. `TauriHost` replaces it in Phase 5 with native speed and no UI change.
+
+## 2. Decisions
+
+| ID | Decision | Why |
+| :-- | :-- | :-- |
+| D1 | Rust engine, compiled to WASM and native | One implementation, predictable memory, both targets |
+| D2 | Compile the document to a flat program before running | Speed, and complete error reporting in the editor before a run |
+| D3 | Time is `u64` nanoseconds; events order by `(time, priority, sequence)` | Exact comparison; modelers can control ties |
+| D4 | Pinned `libm` for transcendental functions | Std results vary by platform (section 4) |
+| D5 | One named random stream per use site | Allows common random numbers; adding a block leaves others unchanged |
+| D6 | Parameters are a typed `ValueSource`. Logic slots take a preset, a flow or a script | No code required, code always allowed; presets and flows skip the interpreter |
+| D7 | Algorithm-heavy libraries are native kernels; packs only compose | Conveyors, traffic and crowds need speed and proper tests |
+| D8 | Moving things are described as motion segments | Exact corners, tiny data volume, independent of run speed |
+| D9 | One Three.js scene for 2D and 3D | One layout editor, one picking system, no drift between views |
+| D10 | Statistics in Rust; DuckDB is an optional explorer | Same numbers everywhere; small first load |
+| D11 | JSON is the only canonical format | One serialiser, one diff format. YAML adds ambiguity for no gain |
+| D12 | JSON Schema from `schemars`; TypeScript generated from it | One pipeline also drives inspector forms and file validation |
+| D13 | Tauri v2 stable | v3 is in alpha (checked: 3.0.0-alpha.7). Revisit when stable |
+| D14 | Luau for scripts, with Rhai as fallback if milestone 0.2 fails | Speed, optional types, large Lua community (section 6) |
+
+## 3. Document format
+
+A project is a folder. `.jamlong` is the same folder zipped, for sharing and for browsers without folder access.
+
+```text
+my-model/
+  model.json         schemaVersion, units, entity types, blocks, connections, parameters
+  layout.json        positions, paths, areas, camera bookmarks
+  experiments.json   scenarios, factors, objectives
+  tests.json         expected results with tolerances
+  scripts/*.luau
+  data/*.csv
+  assets/*.glb
+```
+
+- Every element has a stable random ID plus a display name. References use IDs, so renaming is safe.
+- The serialiser sorts keys and elements, so a one-field change is a one-line diff.
+- `schemaVersion` is an integer. Each bump ships a migration and an old fixture that must still load.
+- Quantities are stored as value and unit: `{ "value": 90, "unit": "s" }`. The compiler converts and checks dimensions.
+- Storage in the browser: OPFS for projects, assets and results; the File System Access API where available, otherwise import and export.
+
+`ValueSource`, used by every parameter:
+
+```text
+constant | distribution | attribute | parameter | table lookup | schedule | logic flow | script expression
+```
+
+**Logic flows** (`UX.md`, "Building logic") are stored as a typed graph of steps plus layout, never as generated script text, so they always reopen as flowcharts. The compiler checks types, unreachable steps and missing branches, then lowers the graph to a compact instruction list run natively.
+
+- A *decision flow* runs to completion inside one event and returns a value.
+- A *process flow* is a suspendable instance: instruction position, local values and held resources. `Wait` and `Seize` park it and an event resumes it. An interrupted instance releases what it holds. This is the same mechanism that agents use, so build it once in `sim-core`.
+- Scripts are instant. They run as a logic slot or as a step inside a flow.
+
+Named policies (dispatch, queue order, picking) are enums with parameters.
+
+## 4. Engine core
+
+**Event queue.** Start with a binary heap plus a slab of event records. A handle is `(index, generation)`. Cancel marks the record dead and the loop skips it; compact the heap when more than half is dead. Cancellation is required for timeouts, preemption, failures and statecharts. Keep the queue behind a small interface so a 4-ary heap or calendar queue can be benchmarked later.
+
+**Livelock guard.** Stop with an error naming the blocks involved after 1,000,000 events at one timestamp (configurable).
+
+**Block protocol.** Entities move by offer and accept:
+
+1. A block with a finished entity offers it to its output port.
+2. The downstream block accepts, or refuses if it is full.
+3. After a refusal the entity stays put and its block is *blocked*. The downstream block records the waiter and wakes it, first come first served, when space appears.
+
+No block buffers silently. State time (idle, busy, blocked, starved, failed, setup) falls out of this protocol and feeds every utilisation chart. Write this contract as tests before writing the second block.
+
+**Resources.** Requests may name several pools and are granted all at once, so partial holds cannot deadlock. Support priority, preemption (resume, restart or discard), shifts and failures. Queues support FIFO, LIFO, priority and expression order, with reneging and capacity.
+
+**Entities.** `slotmap` with struct-of-arrays attributes, one table per entity type, attributes resolved to column indexes at compile time. No allocation per event in steady state.
+
+**Randomness.** `ChaCha8` streams keyed by `(experiment seed, replication, element ID, purpose)`. Streams belong to blocks and agent types, not to individual entities. Changing one block must leave every other block's draws unchanged; test this.
+
+**Portable maths.** Rust documents the precision of `f64::ln`, `exp`, `sin` and similar as varying by platform and compiler version (https://doc.rust-lang.org/std/primitive.f64.html). Measured on Linux x86-64: the platform functions and the `libm` crate gave different bits for 3-10% of inputs. One different bit in an inter-arrival time can reorder events. Therefore wrap a pinned `libm`, and write samplers against it. Scripts follow the same rules (section 6).
+
+**Trace hash.** A rolling 64-bit hash of `(time, element, event kind, entity)`. Every example has a golden hash checked on Linux x86-64, Windows, macOS ARM and WASM.
+
+**Continuous models.** System dynamics runs as a kernel that schedules its own integration events: fixed-step Euler and RK4 first. Threshold crossings are located by bisection inside the step, then raise a normal event. Algebraic loops are a compile error that lists the cycle.
+
+**Agents.** Statecharts compile to transition tables. Condition transitions are re-evaluated only when something they read changes, or on an explicit step. Neighbour queries use a uniform grid; static geometry may use an R-tree. Agents act in a defined order: by ID, or shuffled from a named stream.
+
+## 5. Movement
+
+Two channels:
+
+| Channel | Used by | Content |
+| :-- | :-- | :-- |
+| Segments | Vehicles, conveyors, people on paths | "Entity E follows path P from distance s0 with speed v0 and acceleration a, from t0 to t1" |
+| Samples | Free-space crowds, agents steering every step | Position and heading at time t |
+
+A segment is sent only when motion changes. The renderer evaluates it at display time, which gives exact cornering and smooth slow motion.
+
+Transport kernels, in order of difficulty:
+
+1. Free movement and shortest path (A*, with cached routes per network version).
+2. Conveyors: entities ordered along the belt, next-event computation of collisions and gaps.
+3. Vehicle fleets: nodes and path sections are reserved before entry. Detect deadlock as a cycle in the wait-for graph and report it on the layout; add avoidance rules after detection works.
+
+## 6. Scripting
+
+**Luau, through `mlua`.** Chosen over Rhai for speed, optional types that help the editor catch mistakes, one number type, and the large body of Lua learning material. Saved models depend on the language, so it is fixed before any release. Rhai is the fallback only if milestone 0.2 fails.
+
+Measured natively on one 2.1 GHz server core, without JIT:
+
+| Test | Luau | Rhai |
+| :-- | :-- | :-- |
+| Small conditional formula | 10.1 M/s | 3.0 M/s |
+| 200-step loop | 139,000/s | 16,000/s |
+| For scale: bare event queue, 10,000 pending | 9.8 M events/s | same |
+
+Browser speed is unmeasured until milestone 0.2. JIT stays off everywhere, so all platforms run the same way.
+
+**Script API.** The host exposes the current entity, block, parameters, simulation clock and random draws. Compile each script once and reuse the function.
+
+**Sandbox.** Models come from strangers. Use Luau's sandbox mode, a memory limit, and an interrupt that stops a script after a fixed count of interrupt checks rather than wall time, so a stop is repeatable. Remove `os`, `debug`, `require`, `loadstring` and coroutines from what scripts can see. Load source text only, never bytecode.
+
+**Determinism.** Replace `math.sin`, `exp`, `log`, `pow` and similar with `sim_core::math`, and `math.random` with the block's named stream. The `^` operator also reaches the C maths library: route it through our function or reject it with a suggestion to use `math.pow`. Test that table iteration order is the same on every platform, including tables keyed by objects; if it is not, provide an ordered iterator and reject `pairs` on such tables.
+
+**Building for the browser.** Rust and C++ are linked into one WASM module (guide: https://github.com/mlua-rs/mlua/blob/main/docs/wasm32.md).
+
+| Need | Approach |
+| :-- | :-- |
+| C++ compiler for WASM | WASI SDK, pinned version, fetched by one script. Provide a dev container; on Windows use WSL or that container |
+| System calls the C runtime imports | A small JavaScript shim with only the imports the build lists. Clock and random imports return fixed values |
+| Luau's C++ exceptions | WASM exceptions enabled in compiler and browser. Detect support at start-up and show a clear message if missing |
+| Memory | One shared allocator for Rust and C, as in `mlua`'s test crate |
+| Calls to and from JavaScript | `wasm-bindgen`, which the guide does not cover. Biggest unknown |
+
+Native desktop and CLI builds need only a normal C++ compiler.
+
+`sim-script` exposes its own small interface (compile, call, limits, errors), so a different language could replace Luau without touching the engine.
+
+If scripts still miss the budget, compile the arithmetic subset to native instructions, using the same instruction list as logic flows.
+
+## 7. Running in the browser
+
+**Loop.** Without shared memory, a worker cannot receive "pause" while it is busy. The engine exposes `step(budget_ms)`; the worker runs about 8 ms, posts output, yields through a `MessageChannel`, and repeats.
+
+**Pacing.** Output follows wall-clock time, never simulated time; otherwise a 1000x run floods the UI.
+
+- Paced run: simulate just ahead of the display and send new segments.
+- Max speed: send one full position keyframe per displayed frame and drop the rest.
+
+**Buffers.** WASM memory cannot be transferred. Copy once from WASM memory into an `ArrayBuffer` from a small pool, transfer it, and have the receiver send it back. Each buffer starts with a header: magic, protocol version, sequence number, base time (`f64`), counts. Record times are `f32` offsets from the base time. Entity references carry a generation so a reused slot is never mistaken for the old entity.
+
+**Experiments.** A pool of `hardwareConcurrency - 1` workers, one engine each. Compile the WASM module once and post the `WebAssembly.Module` to each worker. Aggregate by replication index, not by arrival order.
+
+**Memory.** Event logging has levels: `off` (default), `summary`, `sampled`, `full`. Ten million events at 40 bytes is 400 MB, so `full` warns before starting.
+
+## 8. Rendering
+
+- Three.js `WebGPURenderer`, with its WebGL 2 backend as an equal, tested target. WebGPU coverage differs between browsers and webviews (https://web.dev/blog/webgpu-supported-major-browsers); Tauri uses WebKitGTK on Linux, where graphics problems are documented (https://v2.tauri.app/develop/debug/linux-graphics/).
+- One `InstancedMesh` per asset and detail level. Update matrices from segments on the CPU first; move to a compute shader only if the benchmark requires it.
+- `BatchedMesh` on the WebGL 2 path ran at half the speed of the alternatives in one public test at 100,000 objects (https://digitalgarden.si/benchmarks/threejs-webgpu-vs-webgl-instancing/), so prefer `InstancedMesh`.
+- Instancing cuts draw calls, not triangles. In that test 100,000 plants of 6,056 triangles ran at about 20 FPS on an RTX 5070 Ti. Budget for moving entities: 1,500 triangles near, 300 mid, a box or sprite far. The importer reports triangle counts and offers simplification.
+- Skinned characters do not instance simply. Use rigid parts or baked vertex animation.
+- 2D is the same scene with an orthographic top camera and flat materials.
+- Process flow uses `@xyflow/react`. Keep one level under about 300 nodes by using subsystems, memoise nodes, and keep live values out of React Flow's node state: draw them on an overlay refreshed at most 10 times a second.
+
+## 9. Results
+
+`sim-stats` computes:
+
+- Time-weighted averages for levels (queue length, utilisation): the integral of value over time, divided by time.
+- Per-observation statistics (waiting time): Welford mean and variance, plus a quantile sketch or a full sample for small runs.
+- Warm-up: a user-set cut-off, with MSER-5 as a suggestion shown on a plot.
+- Confidence intervals **across independent replications** using Student's t. Observations inside one run are correlated, so an interval built from them is misleadingly narrow.
+- Scenario comparison: paired differences under common random numbers.
+- How many replications are needed for a requested precision.
+
+DuckDB-WASM arrives in Phase 5 and loads only when the SQL explorer opens. Checked facts that drive this:
+
+- Its engine file is 36 MB, about 8 MB compressed. Bundling it breaks the original "~10 MB desktop app" target.
+- It fetches extensions such as Parquet and JSON from `extensions.duckdb.org` when first used (https://duckdb.org/docs/api/wasm/extensions). Self-host them and test with the network off.
+- npm's `latest` tag points to a development build. Pin an exact version.
+
+Reports are self-contained HTML with a print stylesheet; users print to PDF.
+
+## 10. Budgets
+
+Reference machine: four-core laptop, integrated GPU, 16 GB, current Chrome, 1920 x 1080.
+
+| Measure | Target |
+| :-- | :-- |
+| Moving entities on screen at 60 FPS | 10,000 |
+| Same, WebGL 2 fallback | 10,000 at 30 FPS or better |
+| Process-block events per second, WASM | 500,000 |
+| Same, native | 1,000,000 |
+| Agents with a simple statechart and neighbour query, 10 steps per simulated second | 10,000 at 10x real time |
+| Main-thread work per frame while running | under 4 ms |
+| Pause response | under 100 ms |
+| Compile a 1,000-block model | under 200 ms |
+| First load of the studio, compressed, without 3D assets or DuckDB | under 3 MB |
+| Desktop installer (Windows, macOS) | under 25 MB |
+
+`pnpm bench` prints this table with actual values. A regression over 10% fails CI on the engine rows. Renderer rows run on a real machine before each milestone closes.
+
+## 11. Desktop
+
+- Tauri v2 with capability files in `src-tauri/capabilities/`. The app's own commands are open to every window by default; restrict them through `AppManifest::commands` in `build.rs` (https://v2.tauri.app/security/capabilities/).
+- Commands that do I/O are `async`. Simulation is CPU-bound, so it runs on dedicated threads and Rayon, never on the async runtime.
+- Motion buffers go to the webview as raw bytes over a channel, not JSON.
+
+## 12. Safety of shared models
+
+A model is untrusted input: strict schema validation, size limits on every file, script limits, a content security policy without `unsafe-eval` (allow `wasm-unsafe-eval`), no remote URLs loaded from a model without asking, and zip extraction that rejects path traversal.
+
+## 13. Testing
+
+| Layer | How |
+| :-- | :-- |
+| Samplers | Fixed-seed golden values; moments and goodness-of-fit over large samples |
+| Queues | M/M/1, M/M/c, M/G/1 and Little's law, inside the confidence interval |
+| Any flow model | Conservation: entered = left + inside, by property tests on random models |
+| Kernels | Hand-worked traces: two AGVs meeting, a full conveyor, a preempted repair |
+| System dynamics | Closed-form decay, logistic and harmonic oscillator |
+| Agents | SIR agents against the SIR equations for large populations |
+| Determinism | Golden trace hashes on four platforms |
+| UI | Playwright: template to result, undo of every action, offline reload |
+
+## 14. Stack
+
+Versions seen as stable on 27 Dec 2026, as a starting point. Pin exact versions on install.
+
+| Area | Choice | Version |
+| :-- | :-- | :-- |
+| UI | React, TypeScript, Vite | 19.3, 7.1, 8.4 |
+| Flow canvas | `@xyflow/react` | 13.1 |
+| Rendering | `three` | 0.188 |
+| Styling | Tailwind, shadcn/ui | 4.3 |
+| State | Zustand; document edits as patches (Immer) for undo | 5.1, 11.2 |
+| Charts | ECharts, imported by module | 6.1 |
+| Auto-layout | `@dagrejs/dagre` (elkjs is EPL/GPL) | 3.1 |
+| Offline | `vite-plugin-pwa` | 2.0 |
+| Docs website, tours | Astro Starlight (Astro 7.5), driver.js | 0.43, 1.14 |
+| Maps | MapLibre GL with PMTiles for offline tiles | 6.23, 4.5 |
+| Desktop | Tauri | 2.13 |
+| Scripting | Luau through `mlua` (features `luau`, `vendored`) | 0.12.3 |
+| C++ for WASM | WASI SDK | 34, as in the `mlua` guide |
+| Random | `rand_chacha` | 0.10 |
+| Maths | `libm` | 0.2.16 |
+| Schema | `schemars`, `json-schema-to-typescript` | 1.2, 17.0 |
+| Files | `arrow`, `parquet` (native; WASM only if size allows) | 60.3 |
+| Tests | proptest, criterion, Vitest, Playwright | 1.12, 0.8, 5.1, 1.66 |
