@@ -1,5 +1,5 @@
 //! The maths functions that Luau calls instead of the C library's. See
-//! `vendor/luau0-src/jamlong/math.h`.
+//! `vendor/luau0-src/jamlong/maths.h`.
 //!
 //! These are the same pinned `libm` functions as `sim_core::math`, which this
 //! crate cannot use because `sim-core` depends on it.

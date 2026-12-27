@@ -1,29 +1,50 @@
-// Found before the system's <math.h> when Luau is compiled (../src/lib.rs). C maths
+// Read before the first line of every Luau source file (../src/lib.rs). C maths
 // libraries give different bits on each platform, so Luau calls the functions in
 // crates/sim-script/src/math.rs instead. This covers `math.*`,
 // the `^` operator and constants that the compiler works out in advance.
 //
 // Not listed, because IEEE 754 makes them exact: sqrt, fmod, ldexp, floor, ceil.
+//
+// Do not name this file math.h or put its folder on the include path. The C++ libraries
+// of Windows and macOS include <math.h> from the middle of their own headers, and those
+// headers would then be read again before they are complete.
 
-#ifndef JAMLONG_MATH_H
-#define JAMLONG_MATH_H
+#ifndef JAMLONG_MATHS_H
+#define JAMLONG_MATHS_H
 
-#ifdef _MSC_VER
-#include <../ucrt/math.h>
-#else
-#include_next <math.h>
-#endif
-
-#ifdef __cplusplus
-// Read first, so that the macros below do not reach into the C++ library.
+// Every C++ header that Luau uses, so that the macros below do not reach into them.
 #include <algorithm>
+#include <array>
+#include <bitset>
+#include <chrono>
+#include <climits>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <exception>
 #include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <limits>
+#include <list>
 #include <memory>
+#include <mutex>
+#include <new>
 #include <optional>
+#include <stdexcept>
 #include <string>
+#include <string_view>
+#include <tuple>
+#include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
+#include <utility>
 #include <vector>
+
+#include <math.h>
+#include <stdlib.h>
 
 extern "C"
 {
@@ -81,6 +102,5 @@ using ::jamlong_tanh;
 #define tan(x) jamlong_tan(x)
 #define tanh(x) jamlong_tanh(x)
 // clang-format on
-#endif
 
 #endif

@@ -171,10 +171,14 @@ impl Build {
             config.flag_if_supported("-fno-math-errno");
         }
 
-        // JAMLONG: our math.h comes before the system's. See the comment inside it.
-        let jamlong_include_dir = source_base_dir.join("jamlong");
+        // JAMLONG: every file starts by reading our maths.h. See the comment inside it.
+        let maths_header = source_base_dir.join("jamlong").join("maths.h");
         println!("cargo:rerun-if-changed={}", source_base_dir.display());
-        config.include(&jamlong_include_dir);
+        if target.contains("msvc") {
+            config.flag(format!("/FI{}", maths_header.display()));
+        } else {
+            config.flag("-include").flag(&maths_header);
+        }
         // JAMLONG: stops ARM compilers from fusing a multiply and an add, which changes
         // the result.
         config.flag_if_supported("-ffp-contract=off");

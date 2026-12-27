@@ -1,35 +1,56 @@
-diff --git a/vendor/luau0-src/jamlong/math.h b/vendor/luau0-src/jamlong/math.h
+diff --git a/vendor/luau0-src/jamlong/maths.h b/vendor/luau0-src/jamlong/maths.h
 new file mode 100644
-index 0000000..4aa7537
+index 0000000..2d23ad7
 --- /dev/null
-+++ b/vendor/luau0-src/jamlong/math.h
-@@ -0,0 +1,86 @@
-+// Found before the system's <math.h> when Luau is compiled (../src/lib.rs). C maths
++++ b/vendor/luau0-src/jamlong/maths.h
+@@ -0,0 +1,106 @@
++// Read before the first line of every Luau source file (../src/lib.rs). C maths
 +// libraries give different bits on each platform, so Luau calls the functions in
 +// crates/sim-script/src/math.rs instead. This covers `math.*`,
 +// the `^` operator and constants that the compiler works out in advance.
 +//
 +// Not listed, because IEEE 754 makes them exact: sqrt, fmod, ldexp, floor, ceil.
++//
++// Do not name this file math.h or put its folder on the include path. The C++ libraries
++// of Windows and macOS include <math.h> from the middle of their own headers, and those
++// headers would then be read again before they are complete.
 +
-+#ifndef JAMLONG_MATH_H
-+#define JAMLONG_MATH_H
++#ifndef JAMLONG_MATHS_H
++#define JAMLONG_MATHS_H
 +
-+#ifdef _MSC_VER
-+#include <../ucrt/math.h>
-+#else
-+#include_next <math.h>
-+#endif
-+
-+#ifdef __cplusplus
-+// Read first, so that the macros below do not reach into the C++ library.
++// Every C++ header that Luau uses, so that the macros below do not reach into them.
 +#include <algorithm>
++#include <array>
++#include <bitset>
++#include <chrono>
++#include <climits>
 +#include <cmath>
++#include <cstddef>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <exception>
 +#include <functional>
++#include <initializer_list>
++#include <iterator>
++#include <limits>
++#include <list>
 +#include <memory>
++#include <mutex>
++#include <new>
 +#include <optional>
++#include <stdexcept>
 +#include <string>
++#include <string_view>
++#include <tuple>
++#include <type_traits>
 +#include <unordered_map>
++#include <unordered_set>
++#include <utility>
 +#include <vector>
++
++#include <math.h>
++#include <stdlib.h>
 +
 +extern "C"
 +{
@@ -87,7 +108,6 @@ index 0000000..4aa7537
 +#define tan(x) jamlong_tan(x)
 +#define tanh(x) jamlong_tanh(x)
 +// clang-format on
-+#endif
 +
 +#endif
 diff --git a/vendor/luau0-src/luau/Ast/src/Parser.cpp b/vendor/luau0-src/luau/Ast/src/Parser.cpp
@@ -304,17 +324,21 @@ index 10d8430..3c34cad 100644
  
  // For static raw equality dispatch on a known tag
 diff --git a/vendor/luau0-src/src/lib.rs b/vendor/luau0-src/src/lib.rs
-index 92c578c..a411001 100644
+index 92c578c..820ff83 100644
 --- a/vendor/luau0-src/src/lib.rs
 +++ b/vendor/luau0-src/src/lib.rs
-@@ -171,6 +171,14 @@ impl Build {
+@@ -171,6 +171,18 @@ impl Build {
              config.flag_if_supported("-fno-math-errno");
          }
  
-+        // JAMLONG: our math.h comes before the system's. See the comment inside it.
-+        let jamlong_include_dir = source_base_dir.join("jamlong");
++        // JAMLONG: every file starts by reading our maths.h. See the comment inside it.
++        let maths_header = source_base_dir.join("jamlong").join("maths.h");
 +        println!("cargo:rerun-if-changed={}", source_base_dir.display());
-+        config.include(&jamlong_include_dir);
++        if target.contains("msvc") {
++            config.flag(format!("/FI{}", maths_header.display()));
++        } else {
++            config.flag("-include").flag(&maths_header);
++        }
 +        // JAMLONG: stops ARM compilers from fusing a multiply and an add, which changes
 +        // the result.
 +        config.flag_if_supported("-ffp-contract=off");

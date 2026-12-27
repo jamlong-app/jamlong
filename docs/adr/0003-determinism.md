@@ -18,7 +18,7 @@ Unpatched Luau broke the rule in four ways:
 
 | Cause | Fix |
 | :-- | :-- |
-| `math.*` and `^` used the C library of each platform. Luau calls these directly, so replacing the functions in a script's environment has no effect | A `math.h` of our own, which redirects them to the pinned `libm` |
+| `math.*` and `^` used the C library of each platform. Luau calls these directly, so replacing the functions in a script's environment has no effect | A header of our own, read before every Luau file, which redirects them to the pinned `libm` |
 | Tables keyed by tables or functions were ordered by memory address, and `tostring` showed the address | Every object gets a number in order of creation, used in place of its address |
 | Weak tables lose entries when garbage is collected, which happens at different moments | Weak tables act as normal ones |
 | `math.random` started from a memory address | It draws from the random stream of the block that runs the script. `math.randomseed` is gone |
