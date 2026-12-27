@@ -12,6 +12,10 @@ Every part of the screen has a name, a purpose and a list of states in [COMPONEN
 
 ![Default model of every object, in 3D and plan](default-models.jpg)
 
+## Brand
+
+The logo, its files and the brand guideline are in [brand/](brand/README.md).
+
 ## Prototype
 
 `prototype/` holds the source of the clickable prototype. It is a reference, not a starting point: nothing may import it.

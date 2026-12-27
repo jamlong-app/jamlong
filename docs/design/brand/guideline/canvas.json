@@ -1,0 +1,195 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-27T17:00:49Z"
+ },
+ "title": "Jamlong brand",
+ "launch": {
+  "view": "canvas",
+  "page": "logo"
+ },
+ "pages": [
+  {
+   "id": "logo",
+   "name": "Logo"
+  },
+  {
+   "id": "guide",
+   "name": "Guidelines"
+  },
+  {
+   "id": "tpl",
+   "name": "Templates"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "App icon",
+   "page": "logo"
+  },
+  "Name.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Name",
+   "page": "logo"
+  },
+  "Cover.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Cover",
+   "page": "guide"
+  },
+  "Idea.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Idea",
+   "page": "guide"
+  },
+  "Construction.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Construction",
+   "page": "guide"
+  },
+  "Versions.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Versions",
+   "page": "guide"
+  },
+  "Misuse.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Misuse",
+   "page": "guide"
+  },
+  "Colour.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Colour",
+   "page": "guide"
+  },
+  "Type.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Type",
+   "page": "guide"
+  },
+  "Route.dc.html": {
+   "x": 1520,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Route",
+   "page": "guide"
+  },
+  "Motion.dc.html": {
+   "x": 3040,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Motion",
+   "page": "guide",
+   "is_interactive": true
+  },
+  "Words.dc.html": {
+   "x": 0,
+   "y": 3060,
+   "w": 1440,
+   "h": 900,
+   "title": "Words",
+   "page": "guide"
+  },
+  "ShareDark.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1200,
+   "h": 630,
+   "title": "Share image, dark",
+   "page": "tpl"
+  },
+  "ShareYellow.dc.html": {
+   "x": 1280,
+   "y": 0,
+   "w": 1200,
+   "h": 630,
+   "title": "Release image",
+   "page": "tpl"
+  },
+  "Banner.dc.html": {
+   "x": 0,
+   "y": 1950,
+   "w": 1280,
+   "h": 320,
+   "title": "Project page banner",
+   "page": "tpl"
+  },
+  "SlideTitle.dc.html": {
+   "x": 0,
+   "y": 750,
+   "w": 1920,
+   "h": 1080,
+   "title": "Slide, title",
+   "page": "tpl"
+  },
+  "SlideContent.dc.html": {
+   "x": 2000,
+   "y": 750,
+   "w": 1920,
+   "h": 1080,
+   "title": "Slide, content",
+   "page": "tpl"
+  },
+  "Lesson.dc.html": {
+   "x": 2560,
+   "y": 0,
+   "w": 1200,
+   "h": 630,
+   "title": "Lesson cover",
+   "page": "tpl"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Name.dc.html",
+  "Cover.dc.html",
+  "Idea.dc.html",
+  "Construction.dc.html",
+  "Versions.dc.html",
+  "Misuse.dc.html",
+  "Colour.dc.html",
+  "Type.dc.html",
+  "Route.dc.html",
+  "Motion.dc.html",
+  "Words.dc.html",
+  "ShareDark.dc.html",
+  "ShareYellow.dc.html",
+  "Banner.dc.html",
+  "SlideTitle.dc.html",
+  "SlideContent.dc.html",
+  "Lesson.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

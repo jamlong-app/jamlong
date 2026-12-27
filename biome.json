@@ -8,7 +8,8 @@
       "!pnpm-lock.yaml",
       "!**/*.md",
       "!vendor",
-      "!docs/design/prototype"
+      "!docs/design/prototype",
+      "!docs/design/brand/guideline"
     ]
   },
   "formatter": { "indentStyle": "space" }
