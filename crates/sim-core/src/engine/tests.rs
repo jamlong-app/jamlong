@@ -369,6 +369,44 @@ fn queue_orders_and_routes() {
     }
 }
 
+/// The line behind a door counts as if there were no door.
+#[test]
+fn the_shortest_queue_is_seen_through_doors() {
+    let waiting = |doors: bool| {
+        let first = if doors {
+            Kind::PassThrough
+        } else {
+            queue(None)
+        };
+        let kinds = vec![
+            source(fixed(1.0)),
+            first,
+            Kind::PassThrough,
+            queue(None),
+            queue(None),
+            Kind::Sink,
+        ];
+        let mut links = vec![(0, 2, 0.0), (2, 4, 0.0), (0, 1, 0.0)];
+        if doors {
+            links.push((1, 3, 0.0));
+        }
+        let simulation = run(program(20.5, kinds, &links));
+        let line = |i: usize| simulation.blocks[i].waiting.len();
+        [line(if doors { 3 } else { 1 }), line(4)]
+    };
+    assert_eq!(waiting(true), [10, 10]);
+    assert_eq!(waiting(false), [10, 10]);
+
+    // A door that only leads back to itself has no line to look at.
+    let kinds = vec![source(fixed(1.0)), Kind::PassThrough, queue(None)];
+    let simulation = run(program(
+        5.5,
+        kinds,
+        &[(0, 1, 0.0), (0, 2, 0.0), (1, 1, 1.0)],
+    ));
+    assert!(simulation.blocks[2].waiting.len() > 0);
+}
+
 #[test]
 fn a_loop_without_time_is_an_error() {
     let kinds = vec![source(fixed(1.0)), queue(None), queue(None)];

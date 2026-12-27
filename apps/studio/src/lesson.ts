@@ -1,6 +1,13 @@
 // The lesson that is going on: what it can see, what it does for the learner,
 // and where the learner was. The lessons themselves are data in @jamlong/learn.
-import { type Doc, emptyDoc, toDoc } from "@jamlong/document";
+import {
+  type Doc,
+  emptyDoc,
+  insideOf,
+  shownOf,
+  specOf,
+  toDoc,
+} from "@jamlong/document";
 import {
   type Action,
   fromHash,
@@ -14,12 +21,18 @@ import {
   addLink,
   addNext,
   addObject,
+  choose,
+  duplicateLinked,
+  groupChosen,
+  linkLike,
   linkProblem,
   openAsEdit,
+  openCopy,
+  toggleShown,
   zoomToFit,
 } from "./commands";
 import { keyOf } from "./runs";
-import { edit, engine, get, prefer, set } from "./store";
+import { edit, engine, get, openPath, prefer, set } from "./store";
 import { text } from "./strings";
 
 /** Kept in the browser, so a lesson can be left and taken up again. */
@@ -60,7 +73,7 @@ function replaceModel(doc: Doc) {
 export async function startLesson(lesson: Lesson) {
   const doc = lesson.start ? await loadExample(lesson.start) : emptyDoc();
   doc.model.name = lesson.title;
-  const isEmpty = Object.keys(get().doc.model.blocks).length === 0;
+  const isEmpty = Object.keys(get().root.model.blocks).length === 0;
   replaceModel(doc);
   const since = Date.now();
   const step = { step: 0, done: false, answer: null, since };
@@ -78,7 +91,7 @@ export function nextStep() {
 }
 
 export function situation(): Situation | null {
-  const { doc, frame, runs, preferences } = get();
+  const { root: doc, frame, runs, preferences } = get();
   const { lesson } = preferences;
   if (!lesson) return null;
   const finished = runs.some(
@@ -123,7 +136,78 @@ export function perform(actions: Action[]) {
         if (from && to && !linkProblem(get().doc, from, to)) addLink(from, to);
         break;
       }
+      case "group": {
+        const { blocks } = get().doc.model;
+        choose(
+          Object.keys(blocks).filter(
+            (id) => blocks[id]?.settings.kind === action.kind,
+          ),
+        );
+        groupChosen();
+        break;
+      }
+      case "show": {
+        const { root } = get();
+        const [of, block] = insideOf(root, action.kind) ?? [];
+        const copy = Object.keys(root.model.blocks).find((id) => {
+          const { settings } = root.model.blocks[id] ?? {};
+          return settings?.kind === "subsystem" && settings.of === of;
+        });
+        if (!of || !block || !copy) break;
+        openPath([]);
+        openCopy(copy);
+        const { name } = get().doc.model.blocks[block] ?? { name: "" };
+        const spec = specOf(action.kind).settings.find(
+          ({ key }) => key === action.key,
+        );
+        const label = `${name}, ${spec?.label.toLowerCase()}`;
+        toggleShown(block, action.key, label);
+        set({ selected: block });
+        break;
+      }
+      case "copy": {
+        openPath([]);
+        const id = idOf("subsystem");
+        const { model } = get().doc;
+        const isThere = Object.values(model.blocks).filter(
+          ({ settings }) => settings.kind === "subsystem",
+        );
+        if (!id) break;
+        if (isThere.length > 1) linkLike(id);
+        else duplicateLinked(id);
+        zoomToFit();
+        break;
+      }
+      case "own": {
+        openPath([]);
+        const { doc } = get();
+        const id = Object.keys(doc.model.blocks).findLast(
+          (it) => doc.model.blocks[it]?.settings.kind === "subsystem",
+        );
+        edit(({ model }) => {
+          const settings = model.blocks[id ?? ""]?.settings;
+          if (settings?.kind !== "subsystem") return;
+          const shown = shownOf(doc, settings.of).find(
+            (it) => it.spec.key === action.key,
+          );
+          settings.values ??= {};
+          if (shown) settings.values[shown.id] = action.value;
+        });
+        if (id) set({ selected: id });
+        break;
+      }
       case "set": {
+        // It can be inside a subsystem, which then opens.
+        const inside = insideOf(get().root, action.kind);
+        if (!idOf(action.kind) && inside) {
+          const { blocks } = get().root.model;
+          const copy = Object.keys(blocks).find((it) => {
+            const { settings } = blocks[it] ?? {};
+            return settings?.kind === "subsystem" && settings.of === inside[0];
+          });
+          openPath([]);
+          if (copy) openCopy(copy);
+        }
         const id = idOf(action.kind);
         edit(({ model }) => {
           const block = id ? model.blocks[id] : undefined;
@@ -167,7 +251,7 @@ export function openAddress() {
   if (lesson) {
     startLesson(lesson);
   } else if (shared) {
-    const isEmpty = Object.keys(get().doc.model.blocks).length === 0;
+    const isEmpty = Object.keys(get().root.model.blocks).length === 0;
     replaceModel(toDoc(shared.model, shared.layout));
     if (!isEmpty) set({ notice: text.lesson.replaced });
   }

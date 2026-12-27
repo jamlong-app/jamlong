@@ -338,6 +338,13 @@
         "from": {
           "type": "string"
         },
+        "fromWay": {
+          "description": "The Way out that it leaves by, if `from` is a subsystem. Absent means the\nfirst.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "maxMoving": {
           "description": "How many can be on their way at once. Absent means no limit.",
           "type": [
@@ -362,6 +369,13 @@
         },
         "to": {
           "type": "string"
+        },
+        "toWay": {
+          "description": "The Way in that it enters by, if `to` is a subsystem.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": false,
@@ -566,7 +580,8 @@
         "routing",
         "grouping",
         "resources",
-        "timing"
+        "timing",
+        "subsystems"
       ]
     },
     "Hook": {
@@ -623,6 +638,13 @@
           "type": "integer",
           "format": "uint32",
           "minimum": 0
+        },
+        "subsystems": {
+          "description": "The inside of each subsystem, on a floor of its own.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/SubsystemLayout"
+          }
         }
       },
       "additionalProperties": false,
@@ -735,6 +757,13 @@
           "type": "integer",
           "format": "uint32",
           "minimum": 0
+        },
+        "subsystems": {
+          "description": "Parts of a model that can be used many times.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Subsystem"
+          }
         }
       },
       "additionalProperties": false,
@@ -1094,6 +1123,32 @@
             "type": {
               "type": "string",
               "const": "times"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Which subsystem a block is a copy of.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "subsystem"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Values for what that subsystem shows. Each is a setting of its own.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "shown"
             }
           },
           "required": [
@@ -2188,6 +2243,68 @@
           "required": [
             "kind"
           ]
+        },
+        {
+          "description": "A copy of a subsystem.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "subsystem"
+            },
+            "of": {
+              "description": "Which one.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "values": {
+              "description": "Its own values, by the ID of the shown setting. Others are as inside.",
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "A door of a subsystem.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "wayIn"
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "A door of a subsystem.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "wayOut"
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
         }
       ]
     },
@@ -2220,6 +2337,85 @@
           "const": "error"
         }
       ]
+    },
+    "ShownSetting": {
+      "description": "A setting of a block inside that shows outside. The value inside is the one\nthat a new copy begins with.",
+      "type": "object",
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "key": {
+          "description": "The field in its settings. In a subsystem, the ID of what that one shows.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "block",
+        "key"
+      ]
+    },
+    "Subsystem": {
+      "description": "Blocks that belong together. Each block of the kind `subsystem` is a copy of\nits own. Way in and Way out are its doors.",
+      "type": "object",
+      "properties": {
+        "blocks": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Block"
+          },
+          "default": {}
+        },
+        "connections": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Connection"
+          },
+          "default": {}
+        },
+        "name": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "settings": {
+          "description": "What each copy can set for itself.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ShownSetting"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "SubsystemLayout": {
+      "type": "object",
+      "properties": {
+        "blocks": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/BlockLayout"
+          },
+          "default": {}
+        },
+        "connections": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ConnectionLayout"
+          },
+          "default": {}
+        }
+      },
+      "additionalProperties": false
     },
     "Unit": {
       "type": "string",

@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "name": "One table",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 3,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "packing": {
+      "name": "Packing",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "workers": 1,
+        "maxFinished": 3
+      }
+    },
+    "weighing": {
+      "name": "Weighing",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 1,
+            "unit": "min"
+          }
+        },
+        "workers": 1,
+        "maxFinished": 3
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "packing"
+    },
+    "l2": {
+      "from": "packing",
+      "to": "weighing"
+    },
+    "l3": {
+      "from": "weighing",
+      "to": "shipped"
+    }
+  }
+}

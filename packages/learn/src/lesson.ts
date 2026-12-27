@@ -50,6 +50,14 @@ export type Check =
   | { check: "names"; kind: string; key: string; of: string }
   /** The number of a Schedule at a time of day. */
   | { check: "level"; at: string; min?: number; max?: number }
+  /** An object of this kind is inside a subsystem that is on the floor. */
+  | { check: "grouped"; kind: string }
+  /** Copies of that subsystem can set this for themselves. */
+  | { check: "shown"; kind: string; key: string }
+  /** Copies of one subsystem, each with a link in and a link out. */
+  | { check: "copies"; min: number }
+  /** A copy has its own value for a setting of the objects inside. */
+  | { check: "own"; key: string; min?: number; max?: number }
   /** The run has begun, or is over. */
   | { check: "started" }
   /** The model as it is now has run to its stop time. */
@@ -62,6 +70,14 @@ export type Action =
   | { do: "set"; kind: string; key: string; value: unknown }
   /** Names the object of a kind in a setting. */
   | { do: "name"; kind: string; key: string; of: string }
+  /** Puts all objects of a kind into one subsystem. */
+  | { do: "group"; kind: string }
+  /** Lets each copy set this for itself. */
+  | { do: "show"; kind: string; key: string }
+  /** Makes a second copy of the subsystem, with the same links. */
+  | { do: "copy" }
+  /** Sets that in the last copy only. */
+  | { do: "own"; key: string; value: unknown }
   | { do: "run" }
   | { do: "fastForward" }
   | { do: "answer" };

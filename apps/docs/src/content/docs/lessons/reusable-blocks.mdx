@@ -1,0 +1,22 @@
+---
+title: Reusable blocks
+description: Make a block of your own from several objects, use it twice, and change both at once.
+sidebar:
+  order: 6
+---
+
+import Guess from "../../../components/Guess.astro";
+import LessonText from "../../../components/LessonText.astro";
+
+<LessonText id="reusable-blocks" />
+
+## Test yourself
+
+<Guess
+  example="tables-faster"
+  of="timeInSystem"
+  question="Two tables, one with two packers and one with one. With 4 minutes to pack, an order takes about 6 minutes. How long does it take when packing needs only 3 minutes at both?"
+  min={2}
+  max={15}
+  explain="Most of the time was packing, not waiting, so a minute less there is most of what an order gains."
+/>

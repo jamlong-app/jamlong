@@ -1,7 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import {
+  copyLinked,
   type Doc,
   emptyDoc,
+  group,
+  insideOf,
+  shownOf,
   specOf,
   starterDoc,
   toDoc,
@@ -25,9 +29,19 @@ const situation = (doc: Doc) => ({
   answer: null as number | null,
 });
 
+/** Always the same names, so the examples of a lesson have them too. */
+let named = 0;
+const newId = () => `n${++named}`;
+
 /** What the studio does for "Do it for me", without the studio. */
 function act(now: ReturnType<typeof situation>, action: Action) {
   const { model } = now.doc;
+  const copies = Object.values(model.blocks).flatMap(({ settings }) =>
+    settings.kind === "subsystem" ? [settings] : [],
+  );
+  const firstCopy = Object.keys(model.blocks).find(
+    (id) => model.blocks[id]?.settings.kind === "subsystem",
+  );
   const idOf = (kind: string) =>
     Object.keys(model.blocks).find(
       (id) => model.blocks[id]?.settings.kind === kind,
@@ -39,14 +53,34 @@ function act(now: ReturnType<typeof situation>, action: Action) {
     const { from, to } = action;
     model.connections[from + to] = { from: idOf(from), to: idOf(to) };
   } else if (action.do === "set") {
-    const block = model.blocks[idOf(action.kind)];
+    const [of = "", inner = ""] = insideOf(now.doc, action.kind) ?? [];
+    const block =
+      model.blocks[idOf(action.kind)] ??
+      model.subsystems?.[of]?.blocks?.[inner];
     Object.assign(block?.settings ?? {}, { [action.key]: action.value });
+  } else if (action.do === "group") {
+    const ids = Object.keys(model.blocks).filter(
+      (id) => model.blocks[id]?.settings.kind === action.kind,
+    );
+    now.doc = group(now.doc, ids, "Table", newId).doc;
+  } else if (action.do === "copy") {
+    now.doc = copyLinked(now.doc, firstCopy ?? "", newId);
+  } else if (action.do === "show") {
+    const [of = "", block = ""] = insideOf(now.doc, action.kind) ?? [];
+    const part = model.subsystems?.[of];
+    const name = `${part?.blocks?.[block]?.name}, ${action.key}`;
+    if (part) part.settings = { [newId()]: { name, block, key: action.key } };
+  } else if (action.do === "own") {
+    const last = copies.at(-1);
+    const shown = shownOf(now.doc, last?.of);
+    const { id = "" } = shown.find((it) => it.spec.key === action.key) ?? {};
+    if (last) last.values = { ...last.values, [id]: action.value };
   }
   if (action.do === "name") {
     const block = model.blocks[idOf(action.kind)];
     Object.assign(block?.settings ?? {}, { [action.key]: idOf(action.of) });
   }
-  if (["add", "link", "set", "name"].includes(action.do)) {
+  if (!["run", "fastForward", "answer"].includes(action.do)) {
     now.finished = false;
   }
   if (action.do === "run") now.started = true;
@@ -116,6 +150,41 @@ test("lesson 3 passes through the examples that its numbers come from", () => {
       time,
     ),
   ).toEqual([5, 6, 12, 15]);
+});
+
+test("lesson 6 makes the examples that its numbers come from", () => {
+  const lesson = lessons.find(({ id }) => id === "reusable-blocks");
+  named = 0;
+  const now = situation(structuredClone(example("table")));
+  const seen = lesson?.steps.map((step) => {
+    for (const action of step.solve) act(now, action);
+    return structuredClone(now.doc);
+  });
+  const steps: [string, number, string][] = [
+    ["tables-two", 3, "Two tables"],
+    ["tables-own", 4, "Two tables, one with help"],
+    ["tables-faster", 6, "Two faster tables"],
+  ];
+  for (const [folder, step, name] of steps) {
+    const doc = seen?.[step] as Doc;
+    doc.model.name = name;
+    // `UPDATE=1 pnpm exec vitest run packages/learn` writes them.
+    if (process.env.UPDATE) {
+      for (const file of ["model", "layout"] as const) {
+        const url = new URL(`${folder}/${file}.json`, examples);
+        mkdirSync(new URL(".", url), { recursive: true });
+        writeFileSync(url, `${JSON.stringify(doc[file], null, 2)}\n`);
+      }
+    }
+    expect(example(folder)).toEqual(doc);
+  }
+  const time = (name: string) => {
+    const file = new URL(`${name}/results.json`, examples);
+    const { timeInSystem } = JSON.parse(readFileSync(file, "utf8"));
+    return Math.round(timeInSystem.mean / 60);
+  };
+  // The numbers that the lesson says.
+  expect(steps.map(([folder]) => time(folder))).toEqual([8, 6, 4]);
 });
 
 test("reads settings as one number", () => {

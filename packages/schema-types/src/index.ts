@@ -3,7 +3,7 @@
 /**
  * Decides the shape and colour of the tile.
  */
-export type Group = "flow" | "routing" | "grouping" | "resources" | "timing";
+export type Group = "flow" | "routing" | "grouping" | "resources" | "timing" | "subsystems";
 export type Hook = "on_create" | "on_arrive" | "on_start" | "on_finish" | "on_leave";
 export type LiveValue =
   | "waiting"
@@ -104,6 +104,18 @@ export type SettingKind =
    */
   | {
       type: "times";
+    }
+  /**
+   * Which subsystem a block is a copy of.
+   */
+  | {
+      type: "subsystem";
+    }
+  /**
+   * Values for what that subsystem shows. Each is a setting of its own.
+   */
+  | {
+      type: "shown";
     };
 export type Dimension =
   | "time"
@@ -575,6 +587,36 @@ export type Settings =
        * Workers of a pool always finish first.
        */
       work?: AtStop;
+    }
+  /**
+   * A copy of a subsystem.
+   */
+  | {
+      kind: "subsystem";
+      /**
+       * Which one.
+       */
+      of?: string | null;
+      /**
+       * Its own values, by the ID of the shown setting. Others are as inside.
+       */
+      values?: {
+        [k: string]: unknown;
+      };
+    }
+  /**
+   * A door of a subsystem.
+   */
+  | {
+      kind: "wayIn";
+      route?: Route;
+    }
+  /**
+   * A door of a subsystem.
+   */
+  | {
+      kind: "wayOut";
+      route?: Route;
     };
 /**
  * Where a setting gets its value.
@@ -850,6 +892,12 @@ export interface LayoutDocument {
    * Same number as in `model.json`.
    */
   schemaVersion: number;
+  /**
+   * The inside of each subsystem, on a floor of its own.
+   */
+  subsystems?: {
+    [k: string]: SubsystemLayout;
+  };
 }
 export interface BlockLayout {
   color?: string | null;
@@ -901,6 +949,14 @@ export interface ConnectionLayout {
    */
   turns?: Point[];
 }
+export interface SubsystemLayout {
+  blocks?: {
+    [k: string]: BlockLayout;
+  };
+  connections?: {
+    [k: string]: ConnectionLayout;
+  };
+}
 /**
  * The contents of `model.json`.
  *
@@ -934,6 +990,12 @@ export interface ModelDocument {
    * Version of the document format. Older versions are migrated on load.
    */
   schemaVersion: number;
+  /**
+   * Parts of a model that can be used many times.
+   */
+  subsystems?: {
+    [k: string]: Subsystem;
+  };
 }
 /**
  * A value that each entity has.
@@ -993,6 +1055,11 @@ export interface Connection {
   exitOrder?: number;
   from: string;
   /**
+   * The Way out that it leaves by, if `from` is a subsystem. Absent means the
+   * first.
+   */
+  fromWay?: string | null;
+  /**
    * How many can be on their way at once. Absent means no limit.
    */
   maxMoving?: number | null;
@@ -1000,6 +1067,10 @@ export interface Connection {
   notes?: string;
   speed?: Quantity;
   to: string;
+  /**
+   * The Way in that it enters by, if `to` is a subsystem.
+   */
+  toWay?: string | null;
 }
 /**
  * Entities of one type look the same, and get their attributes in the same way.
@@ -1036,4 +1107,36 @@ export interface RunPeriod {
    * A stop time at or before the start is on the next day.
    */
   stop: string;
+}
+/**
+ * Blocks that belong together. Each block of the kind `subsystem` is a copy of
+ * its own. Way in and Way out are its doors.
+ */
+export interface Subsystem {
+  blocks?: {
+    [k: string]: Block;
+  };
+  connections?: {
+    [k: string]: Connection;
+  };
+  name: string;
+  notes?: string;
+  /**
+   * What each copy can set for itself.
+   */
+  settings?: {
+    [k: string]: ShownSetting;
+  };
+}
+/**
+ * A setting of a block inside that shows outside. The value inside is the one
+ * that a new copy begins with.
+ */
+export interface ShownSetting {
+  block: string;
+  /**
+   * The field in its settings. In a subsystem, the ID of what that one shows.
+   */
+  key: string;
+  name: string;
 }

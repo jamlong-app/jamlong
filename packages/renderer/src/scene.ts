@@ -333,7 +333,7 @@ export class FloorScene {
       this.#overlay.disc(p, (radius - 1.8) * pixel, 0.03, fill);
     };
     for (const { id, spec, place: p } of floor.blocks) {
-      const selected = id === floor.selected;
+      const selected = id === floor.selected || floor.also.includes(id);
       if (selected) {
         const [x, y, r, f] = [p.x, p.y, p.x + p.width, p.y + p.length];
         const corners = [
@@ -375,6 +375,11 @@ export class FloorScene {
         }
         dot(at, selected ? 6.5 : 5, color, selected ? color : colors.panel);
       };
+      if (p.ways) {
+        for (const { at } of p.ways.in) node(at, colors.in);
+        for (const { at } of p.ways.out) node(at, colors.out);
+        continue;
+      }
       if (spec.hasIn) node(p.inNode, colors.in);
       if (spec.hasOut) node(p.outNode, colors.out);
     }

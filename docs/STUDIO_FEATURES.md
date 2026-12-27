@@ -116,6 +116,10 @@ Not asked for by name. They came with the design and were in the versions the ow
 | :-: | :-- | :-- | :-: |
 | [x] | 3D and Plan view, turn, zoom and fit | `ViewControls` | 1.4, 1.5 |
 | [x] | **+** on the selected object adds and links the next one | `AddButton` | 1.4 |
+| [x] | Several objects can be selected, with Shift+click or a rectangle, and moved, deleted or grouped together | `FloorView` | 2.3 |
+| [x] | Objects can be grouped into a subsystem, which opens as a floor of its own and can be taken apart again | `PathBar` | 2.3 |
+| [x] | A subsystem can be used many times, each copy with its own values for the settings that it shows | `CopySettings` | 2.3 |
+| [x] | Subsystems of the model are in the object library, and go to another model by copy and paste | `ObjectsPanel` | 2.3 |
 | [x] | One problem at a time above the floor, with a button that fixes it | `MessageBar` | 1.4 |
 | [x] | Search in the object library, also by everyday words | `ObjectsPanel` | 1.4 |
 | [x] | Undo and redo | `MenuBar` | 1.4 |

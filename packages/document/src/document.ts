@@ -15,6 +15,7 @@ import type {
   ConnectionLayout,
   LayoutDocument,
   ModelDocument,
+  Point,
   Quantity,
   ScheduleTime,
   SettingSpec,
@@ -24,6 +25,7 @@ import blockSpecs from "@jamlong/schema-types/block-specs.json" with {
   type: "json",
 };
 import { parseClock } from "./quantity";
+import { findIn, viewOf } from "./subsystems";
 
 export const specs = blockSpecs as unknown as BlockSpec[];
 const byKind = new Map(specs.map((spec) => [spec.kind, spec]));
@@ -56,6 +58,7 @@ export function toDoc(model: ModelDocument, layout?: LayoutDocument): Doc {
       schemaVersion: layout?.schemaVersion ?? VERSION,
       blocks: layout?.blocks ?? {},
       connections: layout?.connections ?? {},
+      ...(layout?.subsystems && { subsystems: layout.subsystems }),
     },
   };
 }
@@ -96,16 +99,57 @@ export function starterDoc(): Doc {
 export function placeOf(doc: Doc, id: string): Place | null {
   const block = doc.model.blocks[id];
   const layout = doc.layout.blocks[id];
-  return block && layout
-    ? place(layout, specOf(block.settings.kind).footprint)
-    : null;
+  if (!block || !layout) return null;
+  const { settings } = block;
+  const it = place(layout, specOf(settings.kind).footprint);
+  if (settings.kind !== "subsystem") return it;
+  // The nodes of a subsystem stand below each other, one for each door. As in
+  // crates/sim-compiler/src/expand.rs, which measures the links.
+  const nodes = (side: "in" | "out") => {
+    const ids = waysOf(doc, settings.of, side);
+    const x = side === "in" ? it.x : it.x + it.width;
+    return ids.map((way, i) => ({
+      id: way,
+      at: { x, y: it.y + it.length * ((i + 1) / (ids.length + 1)) },
+    }));
+  };
+  const ways = { in: nodes("in"), out: nodes("out") };
+  return {
+    ...{ ...it, ways },
+    inNode: ways.in[0]?.at ?? it.inNode,
+    outNode: ways.out[0]?.at ?? it.outNode,
+  };
+}
+
+/** The doors of a subsystem at one side, from the back to the front inside. */
+export function waysOf(
+  doc: Doc,
+  of: string | null | undefined,
+  side: "in" | "out",
+): string[] {
+  const kind = side === "in" ? "wayIn" : "wayOut";
+  const { blocks = {} } = doc.model.subsystems?.[of ?? ""] ?? {};
+  const places = doc.layout.subsystems?.[of ?? ""]?.blocks ?? {};
+  const y = (id: string) => places[id]?.y ?? 0;
+  return Object.keys(blocks)
+    .filter((id) => blocks[id]?.settings.kind === kind)
+    .sort((a, b) => y(a) - y(b) || (a < b ? -1 : 1));
 }
 
 export function lineOf(doc: Doc, id: string) {
   const link = doc.model.connections[id];
   const from = link && placeOf(doc, link.from);
   const to = link && placeOf(doc, link.to);
-  return from && to ? line(from, to, doc.layout.connections[id] ?? {}) : null;
+  if (!from || !to) return null;
+  const find = (nodes: { id: string; at: Point }[] = [], way?: string | null) =>
+    nodes.find((it) => it.id === way)?.at;
+  const outNode = find(from.ways?.out, link?.fromWay) ?? from.outNode;
+  const inNode = find(to.ways?.in, link?.toWay) ?? to.inNode;
+  return line(
+    { ...from, outNode },
+    { ...to, inNode },
+    doc.layout.connections[id] ?? {},
+  );
 }
 
 /** One setting, or its default. Null is a limit that is not there. */
@@ -153,6 +197,7 @@ export function toFloorData(
   selected: string | null,
   dark: boolean,
   pulling: Floor["pulling"],
+  also: string[] = [],
 ): Floor {
   const blocks = Object.entries(doc.model.blocks).flatMap(([id, block]) => {
     const where = placeOf(doc, id);
@@ -193,7 +238,7 @@ export function toFloorData(
   });
   const types = Object.entries(doc.model.entityTypes ?? {});
   const colors = Object.fromEntries(types.map(([id, it]) => [id, it.color]));
-  return { blocks, links, colors, selected, pulling, dark };
+  return { blocks, links, colors, selected, also, pulling, dark };
 }
 
 export const linkLength = (doc: Doc, id: string) => {
@@ -244,6 +289,13 @@ export const isShown = ({ when }: SettingSpec, settings: Settings) => {
 };
 
 export const titleOf = (doc: Doc, id: string): string => {
+  if (id.includes("/")) {
+    const { path, id: own } = findIn(doc, id);
+    const around = path.map(
+      ({ copy }, i) => viewOf(doc, path.slice(0, i)).model.blocks[copy]?.name,
+    );
+    return [...around, titleOf(viewOf(doc, path), own)].join(" › ");
+  }
   const block = doc.model.blocks[id];
   if (block) return block.name;
   const link = doc.model.connections[id];

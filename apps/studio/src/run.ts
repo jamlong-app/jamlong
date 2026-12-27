@@ -16,7 +16,7 @@ export function connect(): () => void {
 
   /** Gives the engine the model as it is now, if it can run. */
   const load = () => {
-    const { doc, runs, current } = get();
+    const { root: doc, runs, current } = get();
     if (doc === loaded || hasError()) return;
     loaded = doc;
     // A changed model is another run, unless this one is not in the list yet.
@@ -35,10 +35,10 @@ export function connect(): () => void {
     set({ frame: noFrame, current: null });
   };
   const check = async () => {
-    const { doc } = get();
+    const { root: doc } = get();
     checked = doc;
     const problems = await host.check(doc.model, doc.layout);
-    if (get().doc !== doc) return;
+    if (get().root !== doc) return;
     set({ problems });
     const { status } = get().frame;
     // A run that goes on is replayed with the new settings.
@@ -51,7 +51,7 @@ export function connect(): () => void {
   engine.onMotion = (listener) => host.onMotion(listener);
   engine.send = async (command) => {
     // A command after an edit is about the edited model.
-    if (command.do !== "speed" && checked !== get().doc) {
+    if (command.do !== "speed" && checked !== get().root) {
       clearTimeout(timer);
       await check();
     }
@@ -78,10 +78,10 @@ export function connect(): () => void {
     }
   });
   const stopDocs = useStudio.subscribe((now, before) => {
-    if (now.doc === before.doc) return;
+    if (now.root === before.root) return;
     // A new period or another model starts from the beginning.
     if (
-      now.doc.model.run !== before.doc.model.run ||
+      now.root.model.run !== before.root.model.run ||
       now.opened !== before.opened
     ) {
       clear();

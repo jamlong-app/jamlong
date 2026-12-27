@@ -2,6 +2,7 @@
 
 mod clock_time;
 mod entities;
+mod expand;
 pub mod geometry;
 mod hours;
 mod steps;
@@ -43,6 +44,26 @@ pub fn compile_text(model: &str, layout: &str) -> Compiled {
 
 #[must_use]
 pub fn compile(model: &ModelDocument, layout: &LayoutDocument) -> Compiled {
+    if expand::is_plain(model) {
+        return compile_plain(model, layout);
+    }
+    let expanded = expand::expand(model, layout);
+    let mut compiled = compile_plain(&expanded.model, &expanded.layout);
+    // What is wrong with a copy comes first: other problems often follow from it.
+    let mut diagnostics = expanded.diagnostics;
+    if !diagnostics.is_empty() {
+        compiled.program = None;
+        diagnostics.retain(|d| !compiled.diagnostics.contains(d));
+    }
+    diagnostics.append(&mut compiled.diagnostics);
+    Compiled {
+        diagnostics,
+        ..compiled
+    }
+}
+
+/// A model without subsystems.
+fn compile_plain(model: &ModelDocument, layout: &LayoutDocument) -> Compiled {
     let mut compiler = Compiler {
         model,
         layout,
@@ -293,6 +314,8 @@ impl<'a> Compiler<'a> {
             Settings::Sink(_) => (Kind::Sink, Route::default()),
             Settings::Schedule(s) => (Kind::Schedule(self.times(id, s)), Route::default()),
             Settings::Downtime(d) => (self.downtime(id, d, pools, blocks), Route::default()),
+            Settings::WayIn(s) | Settings::WayOut(s) => (Kind::PassThrough, s.route),
+            Settings::Subsystem(_) => unreachable!("they are expanded before"),
             Settings::ResourcePool(_) => unreachable!("pools are compiled on their own"),
             _ => self.step(id, &block.settings, pools, blocks),
         };
@@ -358,7 +381,9 @@ impl<'a> Compiler<'a> {
                 return None;
             };
             let (name, allowed) = (spec.name, if leaves { spec.has_out } else { spec.has_in });
-            if !allowed {
+            // A door has two sides, one on each floor.
+            let is_way = matches!(spec.kind, "wayIn" | "wayOut");
+            if !allowed && !is_way {
                 let direction = if leaves { "start at" } else { "end at" };
                 self.error(at, format!("A link cannot {direction} a {name}"));
                 return None;
@@ -553,6 +578,10 @@ impl<'a> Compiler<'a> {
             let document = &self.model.blocks[&block.id];
             let name = &document.name;
             let spec = &self.specs[block.id.as_str()];
+            // For a door, the link is missing on the floor outside.
+            let is_way = matches!(spec.kind, "wayIn" | "wayOut");
+            let door = block.id.rsplit_once('/').map(|(copy, _)| copy);
+            let element = door.filter(|_| is_way).unwrap_or(&block.id);
             if !reached.contains(&i) {
                 // Others follow it, or it stops them. No entity goes there.
                 let is_aside = !spec.has_in && !spec.has_out;
@@ -562,13 +591,12 @@ impl<'a> Compiler<'a> {
                     } else {
                         format!("No orders reach {name}. Link it to the objects before it")
                     };
-                    self.diagnostics
-                        .push(Diagnostic::warning(&block.id, message));
+                    self.diagnostics.push(Diagnostic::warning(element, message));
                 }
-            } else if block.exits.is_empty() && spec.has_out {
+            } else if block.exits.is_empty() && (spec.has_out || is_way) {
                 let message = format!("Orders cannot leave {name}. Link it to the next object");
                 self.diagnostics
-                    .push(Diagnostic::error(Some(&block.id), None, message));
+                    .push(Diagnostic::error(Some(element), None, message));
             }
         }
     }

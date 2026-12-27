@@ -1,9 +1,11 @@
 import {
   type Doc,
   periodOf,
+  prefixOf,
   showClock,
   showDuration,
   titleOf,
+  viewOf,
 } from "@jamlong/document";
 import {
   describe,
@@ -22,6 +24,7 @@ import {
   SAMPLES,
   scenarioOf,
 } from "./runs";
+import { fullId, goTo, nameOf } from "./scope";
 import {
   engine,
   get,
@@ -99,7 +102,7 @@ function ResultsTab() {
     : (runs.find((it) => it.id === current?.id) ??
       runs.find((it) => it.id === last?.run));
   const history = isGoing || run === undefined ? state.history : last;
-  const doc = run?.doc ?? state.doc;
+  const doc = run?.doc ?? state.root;
   const results = run?.results;
   const number = (value: number | null) => `${Math.round(value ?? 0)}`;
   const totals: [string, ReactNode][] = results
@@ -177,18 +180,32 @@ function Chart(props: {
   time: boolean;
 }) {
   const { history, doc, selected } = props;
-  const { frame } = useStudio();
+  const { frame, path } = useStudio();
   const r = text.results;
   const { blocks, links, pools, rows, count } = history;
   const size = blocks.length * 3 + links.length + pools.length;
   // Nothing ever stays in these, so show the whole model there.
+  const floor = viewOf(doc, path);
+  const settings = floor.model.blocks[selected ?? ""]?.settings;
   const isEmpty = ["sink", "schedule", "downtime"].includes(
-    doc.model.blocks[selected ?? ""]?.settings.kind ?? "",
+    settings?.kind ?? "",
+  );
+  const full = prefixOf(path) + (selected ?? "");
+  // A subsystem has the sum of its inside. So has the open one, while nothing
+  // in it is selected.
+  const inside =
+    settings?.kind === "subsystem"
+      ? `${full}/`
+      : selected === null || isEmpty
+        ? prefixOf(path)
+        : null;
+  const summed = blocks.flatMap((id, i) =>
+    inside !== null && id.startsWith(inside) ? [i] : [],
   );
   const [block, link, pool] = [blocks, links, pools].map((ids) =>
-    selected === null || isEmpty ? -1 : ids.indexOf(selected),
+    inside !== null ? -1 : ids.indexOf(full),
   ) as [number, number, number];
-  const name = selected ? titleOf(doc, selected) : "";
+  const name = titleOf(doc, inside ? inside.slice(0, -1) : full);
   const single =
     link >= 0
       ? blocks.length * 3 + link
@@ -200,7 +217,7 @@ function Chart(props: {
       ? r.chartLink(name)
       : pool >= 0
         ? (block >= 0 ? r.chartZone : r.chartPool)(name)
-        : block >= 0
+        : block >= 0 || inside
           ? r.chartOf(name)
           : r.chart;
 
@@ -211,7 +228,7 @@ function Chart(props: {
   const sum = (sample: number, part: number) => {
     if (block >= 0) return at(sample, block * 3 + part);
     let all = 0;
-    for (let i = 0; i < blocks.length; i++) all += at(sample, i * 3 + part);
+    for (const i of summed) all += at(sample, i * 3 + part);
     return all;
   };
   const samples = Array.from({ length: count }, (_, i) => i);
@@ -305,7 +322,7 @@ const MOST_LINES = 150;
 const onlyOf = () => {
   const { output, selected, doc } = get();
   return output.only && selected && selected in doc.model.blocks
-    ? selected
+    ? fullId(selected)
     : null;
 };
 
@@ -395,7 +412,7 @@ function OutputTab() {
   const found = [...problems, ...frame.problems].filter(
     (p) =>
       shows(p.severity) &&
-      (!only || p.element === only) &&
+      (!only || p.element === only || p.element?.startsWith(`${only}/`)) &&
       p.message.toLowerCase().includes(word),
   );
   const { start } = periodOf(doc.model.run);
@@ -436,10 +453,10 @@ function OutputTab() {
           `${line.line}`,
           showClock(start + line.time),
           kindOf(line.kind),
-          titleOf(doc, line.element),
+          nameOf(line.element),
           describe(line),
           () => {
-            set({ selected: line.element });
+            set({ selected: goTo(line.element) });
             engine.send({ do: "pause" });
             // Just after it, so the line itself has happened.
             engine.send({ do: "jump", time: line.time + 1e-6 });
@@ -451,7 +468,7 @@ function OutputTab() {
           `${i} ${p.message}`,
           o.model,
           p.severity,
-          p.element ? titleOf(doc, p.element) : "",
+          p.element ? nameOf(p.element) : "",
           p.message,
           () => {
             if (p.element) openProperty(p.element, p.setting ?? "name");

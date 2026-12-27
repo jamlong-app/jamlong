@@ -1,3 +1,4 @@
+import { namesOf, toDoc } from "@jamlong/document";
 import type { Diagnostic, ModelDocument } from "@jamlong/schema-types";
 import { canRunEngine, oldBrowserMessage } from "./browser-support";
 import init, {
@@ -104,9 +105,7 @@ function load(next: typeof source) {
   clear();
   source = next;
   const model: ModelDocument = JSON.parse(next.model);
-  names = Object.fromEntries(
-    Object.entries(model.blocks ?? {}).map(([id, block]) => [id, block.name]),
-  );
+  names = namesOf(toDoc(model));
   attempt(() => {
     start();
     if (after !== "ready" && after !== "failed") {
@@ -312,14 +311,16 @@ function sendMotion() {
 function search({ kinds, element, find, most }: LogQuery): LogLine[] {
   const elements = [...ids.blocks, ...ids.links];
   const only = element === null ? -1 : elements.indexOf(element);
-  if (!run || (element !== null && only < 0)) return [];
+  // A subsystem is not in the run itself, but what is inside it is.
+  const inside = only < 0 && element !== null ? `${element}/` : "";
+  if (!run || !elements.some((id) => id.startsWith(inside))) return [];
   let bits = 0;
   for (const kind of kinds) bits |= 1 << logKinds.indexOf(kind);
   const word = find.trim().toLowerCase();
   const found: LogLine[] = [];
   let before = Number.MAX_SAFE_INTEGER;
   while (found.length < most) {
-    const part = run.log(before, bits, only, word ? 2000 : most);
+    const part = run.log(before, bits, only, word || inside ? 2000 : most);
     if (part.length === 0) break;
     const { next, more } = reader(part);
     while (more() && found.length < most) {
@@ -329,6 +330,7 @@ function search({ kinds, element, find, most }: LogQuery): LogLine[] {
         ...{ seconds: next(), load: next() === 1 },
       };
       before = line.line;
+      if (!line.element.startsWith(inside)) continue;
       const words = () => `${names[line.element] ?? ""} ${describe(line)}`;
       if (!word || words().toLowerCase().includes(word)) found.push(line);
     }

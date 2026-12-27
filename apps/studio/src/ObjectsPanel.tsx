@@ -2,18 +2,13 @@ import { specs, titleOf } from "@jamlong/document";
 import { groupColors, icon } from "@jamlong/renderer";
 import type { BlockSpec, Group } from "@jamlong/schema-types";
 import { useState } from "react";
-import { addObject } from "./commands";
+import { addObject, toggleChosen } from "./commands";
+import { matches, type Offer, offers } from "./offers";
 import { prefer, set, toggleFold, togglePanel, useStudio } from "./store";
 import { text } from "./strings";
 
 export const DRAG_TYPE = "application/x-jamlong-object";
 const groups = Object.keys(text.groups) as Group[];
-
-export const matches = (spec: BlockSpec, find: string) =>
-  [spec.name, spec.description, ...spec.search]
-    .join(" ")
-    .toLowerCase()
-    .includes(find.trim().toLowerCase());
 
 export const Arrow = ({ d, size = 10 }: { d: string; size?: number }) => (
   <svg
@@ -69,27 +64,27 @@ function ObjectIcon({ spec }: { spec: BlockSpec }) {
 }
 
 export function ObjectTile({
-  spec,
+  offer: { kind, name, spec, description },
   add,
 }: {
-  spec: BlockSpec;
+  offer: Offer;
   add: () => void;
 }) {
   return (
     <button
       type="button"
       className="button tile"
-      data-tour={spec.kind}
-      title={spec.description}
+      data-tour={kind}
+      title={description}
       draggable
       onDragStart={(event) => {
-        event.dataTransfer.setData(DRAG_TYPE, spec.kind);
+        event.dataTransfer.setData(DRAG_TYPE, kind);
         event.dataTransfer.effectAllowed = "copy";
       }}
       onClick={add}
     >
       <ObjectIcon spec={spec} />
-      {spec.name}
+      <span className="cut">{name}</span>
     </button>
   );
 }
@@ -111,8 +106,8 @@ export function ObjectsPanel() {
   const shown = groups
     .map((group) => ({
       group,
-      items: specs.filter(
-        (spec) => spec.group === group && matches(spec, find),
+      items: offers().filter(
+        (offer) => offer.spec.group === group && matches(offer, find),
       ),
     }))
     .filter(({ items }) => items.length > 0);
@@ -165,11 +160,11 @@ export function ObjectsPanel() {
               </button>
               {open && (
                 <div className="tiles">
-                  {items.map((spec) => (
+                  {items.map((offer) => (
                     <ObjectTile
-                      key={spec.kind}
-                      spec={spec}
-                      add={() => addObject(spec.kind)}
+                      key={offer.kind}
+                      offer={offer}
+                      add={() => addObject(offer.kind)}
                     />
                   ))}
                 </div>
@@ -235,7 +230,7 @@ export function CollapseButton({ panel, d }: { panel: SidePanel; d: string }) {
 
 /** Every object and link as a list, for use without a mouse. */
 export function OutlinePanel() {
-  const { doc, selected, preferences } = useStudio();
+  const { doc, selected, also, preferences } = useStudio();
   if (!preferences.panels.outline) return null;
   const { blocks, connections } = doc.model;
   const row = (id: string, type: string) => (
@@ -243,9 +238,15 @@ export function OutlinePanel() {
       key={id}
       type="button"
       className="button"
-      aria-pressed={selected === id}
-      onClick={() => set({ selected: id })}
-      onFocus={() => set({ selected: id })}
+      aria-pressed={selected === id || also.includes(id)}
+      onClick={(event) => {
+        if (event.shiftKey && id in blocks) toggleChosen(id);
+        else set({ selected: id, also: [] });
+      }}
+      // Focus selects, so that keys such as Delete act on it. With Shift, the
+      // click adds to the selection, which focus would clear first.
+      onMouseDown={(event) => event.shiftKey && event.preventDefault()}
+      onFocus={() => set({ selected: id, also: [] })}
     >
       <span className="grow cut">{titleOf(doc, id)}</span>
       <span className="mute">{type}</span>

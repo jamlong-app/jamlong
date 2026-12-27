@@ -46,6 +46,8 @@ const ANY_EXIT: u32 = u32::MAX;
 /// last ones the report looks at.
 const MOST_MOVES: u32 = 1_000_000;
 const RECENT_MOVES: u32 = 1000;
+/// How many pass-throughs in a row the shortest queue looks through.
+const MOST_DOORS: usize = 32;
 
 #[derive(Clone, Copy, Debug)]
 pub struct RunKey {
@@ -1312,10 +1314,9 @@ impl Simulation {
         }
         let open = exits.iter().copied().filter(|&l| self.is_open(l));
         let chosen = match route {
-            Route::ShortestQueue => open.min_by_key(|&l| {
-                let to = &self.blocks[self.program.links[l as usize].to as usize];
-                (to.expected(), !to.has_free_server())
-            }),
+            Route::ShortestQueue => {
+                open.min_by_key(|&l| self.line_behind(self.program.links[l as usize].to))
+            }
             _ => open.into_iter().next(),
         };
         if chosen.is_none() {
@@ -1325,6 +1326,37 @@ impl Simulation {
             }
         }
         chosen
+    }
+
+    /// How many wait at a block, and whether all are busy there. Nobody waits in
+    /// a pass-through for long, such as the door of a subsystem, so there the
+    /// line behind it counts as well.
+    fn line_behind(&self, block: u32) -> (u32, bool) {
+        let key = |block: u32| {
+            let state = &self.blocks[block as usize];
+            let stands = match state.role {
+                Role::PassThrough => state.finished.len() as u32,
+                _ => 0,
+            };
+            (state.expected() + stands, !state.has_free_server())
+        };
+        let mut at = block;
+        let mut line = key(at);
+        // Pass-throughs can lead back to themselves.
+        for _ in 0..MOST_DOORS {
+            if !matches!(self.blocks[at as usize].role, Role::PassThrough) {
+                break;
+            }
+            let exits = self.program.blocks[at as usize].exits.iter();
+            let next = exits.map(|&l| self.program.links[l as usize].to);
+            let Some(best) = next.min_by_key(|&to| key(to)) else {
+                break;
+            };
+            at = best;
+            let (waiting, busy) = key(at);
+            line = (line.0 + waiting, busy);
+        }
+        line
     }
 
     fn is_open(&self, link: u32) -> bool {

@@ -138,3 +138,39 @@ A press that jams, paint that needs a setup when the colour changes, and one mec
 An urgent job interrupts a normal one, which goes on afterwards.
 
 <Live example="repair-shop" description="Urgent jobs interrupt normal ones." />
+
+## One packing table
+
+Orders come faster than one person can pack them. Lesson 6 begins with this one.
+
+<Live example="table" description="Orders are packed by one person and weighed by another." />
+
+## Two tables
+
+Packing and weighing are grouped into a Subsystem, which is used twice.
+
+<Live
+  example="tables-two"
+  description="Orders go to the packing table with the shorter line. Both tables are copies of one subsystem."
+  controls={[
+    { block: "n2/packing", setting: "time", label: "Time to pack, at both tables", min: 1, max: 5, step: 0.5, unit: "min" },
+  ]}
+/>
+
+## Two tables, one with help
+
+The second table has two packers. Everything else is the same in both.
+
+<Live example="tables-own" description="Two copies of a packing table, one with a second packer." />
+
+## Two faster tables
+
+The time to pack was changed once, inside, and both tables follow.
+
+<Live example="tables-faster" description="Two copies of a packing table, both packing in 3 minutes." />
+
+## Two halls
+
+A Subsystem inside another one: each hall has two tables.
+
+<Live example="halls" description="Orders go to two halls with two packing tables each." />

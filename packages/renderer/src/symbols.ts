@@ -8,6 +8,7 @@ export const groupColors: Record<Group, string> = {
   grouping: "#1f7a76",
   resources: "#a9572b",
   timing: "#4b5a9c",
+  subsystems: "#5d6330",
 };
 
 /** Draws in a square from -1 to 1. */
@@ -195,6 +196,19 @@ const symbols: Record<string, Symbol> = {
     watch(pen);
     pen.fill(box(0.5, -0.2, 0.46, 0.6));
   },
+  subsystem: (pen) => {
+    pen.stroke(box(-0.95, -0.8, 1.9, 1.6), true);
+    blocks(pen, 0.5, [-0.65, -0.25], [0.15, -0.25]);
+    path(pen, [-0.15, 0], [0.15, 0]);
+  },
+  wayIn: (pen) => {
+    path(pen, [0.1, -0.85], [0.85, -0.85], [0.85, 0.85], [0.1, 0.85]);
+    pointer(pen, -0.95, 0, 0.35, 0);
+  },
+  wayOut: (pen) => {
+    path(pen, [-0.1, -0.85], [-0.85, -0.85], [-0.85, 0.85], [-0.1, 0.85]);
+    pointer(pen, -0.35, 0, 0.95, 0);
+  },
   schedule: (pen) => {
     path(pen, [-0.9, 0.8], [0.9, 0.8]);
     pen.fill(box(-0.85, 0.1, 0.44, 0.5));
@@ -238,6 +252,16 @@ export const shapes: Record<Group, Point[]> = {
     [0, 0.5],
   ]),
   resources: arc(0.5, 0.5, 0.5, 0, 2, 32),
+  subsystems: at([
+    [0.06, 0],
+    [0.94, 0],
+    [1, 0.12],
+    [1, 0.88],
+    [0.94, 1],
+    [0.06, 1],
+    [0, 0.88],
+    [0, 0.12],
+  ]),
   timing: at([
     [0, 0.08],
     [0.78, 0.08],
@@ -285,6 +309,7 @@ const tiles: Record<string, Tile> = {
     shift: -0.85,
   },
   resourcePool: { ...standard, x: 1.08 },
+  subsystem: { ...standard, width: 5.84 },
   ...{ select: diamond, hold: diamond, gate: diamond },
   ...{ exit: diamond, enter: diamond },
   ...{

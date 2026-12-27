@@ -9,10 +9,10 @@ AppHeader
 MenuBar            Menu
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool
 FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
-                   AddButton, QuickAdd, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote
+                   AddButton, QuickAdd, PathBar, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote
 LessonPanel
 BottomPanel        ResultsTab, OutputTab, RunsTab
-DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, TimesField,
+DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, TimesField, CopySettings,
                    NodeFields, TurningPointList, VisualizationSection, LogicSection
 TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
 StatusBar
@@ -65,16 +65,16 @@ One drop-down list of commands. Code: `apps/studio`.
 The library of everything that can be placed on the floor. Code: `apps/studio`.
 
 - **On screen:** Objects.
-- **Contains:** Search, expand or collapse all, six ObjectGroups, LinkTool, collapse to a strip.
+- **Contains:** Search, expand or collapse all, seven ObjectGroups, LinkTool, collapse to a strip.
 - **States:** Open (184 px wide), collapsed strip, searching, nothing found.
 - **Behaviour:** Search looks at names, descriptions and other words people use (wait, worker, split) and opens every group with a match.
-- **Data:** All BlockSpecs, grouped.
+- **Data:** All BlockSpecs, grouped, and the subsystems of the model. Way in and Way out show only inside a subsystem.
 
 ### ObjectGroup
 
 One family of object types, with its own colour and tile shape. Code: `apps/studio`.
 
-- **On screen:** Flow, Routing, Grouping, Resources, Timing and limits, Storage.
+- **On screen:** Flow, Routing, Grouping, Resources, Timing and limits, Subsystems, Storage.
 - **Contains:** Header with colour, name, count and arrow; three ObjectTiles in a row.
 - **States:** Open or collapsed, remembered per person. Search opens it.
 - **Behaviour:** Click the header to collapse or expand.
@@ -111,7 +111,7 @@ The place where the model is built and where it runs, in 3D or plan. Code: `pack
 - **On screen:** The floor.
 - **Contains:** Grid in metres, ObjectModels, Links, Nodes, moving orders, and the labels and buttons on top.
 - **States:** 3D, plan, empty, running, dragging, linking.
-- **Behaviour:** Drag empty floor to pan, zoom with ViewControls, double-click to add an object, right-click for ContextMenu. Dropping an object from ObjectsPanel places it. Positions snap to 0.5 m.
+- **Behaviour:** Drag empty floor to pan, zoom with ViewControls, double-click to add an object, right-click for ContextMenu. Shift+click adds an object to the selection, Shift+drag selects a rectangle, and all of them move together. Double-click a subsystem to open its floor. Dropping an object from ObjectsPanel places it. Positions snap to 0.5 m.
 - **Data:** Positions and looks from the model; motion straight from the engine, never through React.
 
 ### ObjectModel
@@ -139,7 +139,7 @@ The path orders travel from one object to the next. Its length sets the travel t
 Marks where orders enter and leave an object. Links always end here. Code: `packages/renderer`.
 
 - **On screen:** Blue IN dot, green OUT dot.
-- **Contains:** IN (blue) at the left edge and OUT (green) at the right edge. A Source and an Enter have only OUT, a Sink and an Exit only IN. Objects that work from where they stand have none.
+- **Contains:** IN (blue) at the left edge and OUT (green) at the right edge. A Source and an Enter have only OUT, a Sink and an Exit only IN. A subsystem has one for each Way in and Way out, evenly below each other; those cannot be moved. Objects that work from where they stand have none.
 - **States:** Standard place, moved (a dotted line shows its object), object selected (filled).
 - **Behaviour:** Drag it to move it alone; it keeps its place when the object moves or is resized. Double-click puts it back. Moving it changes the length of its links.
 - **Data:** Offset in metres from the back left corner of the object. Empty means standard.
@@ -203,6 +203,16 @@ Adds an object without leaving the floor. Code: `apps/studio`.
 - **States:** Last used, matching a search, nothing found.
 - **Behaviour:** Double-click empty floor to open it. Type to search all types, Enter adds the first one. Opened from a link, it puts the object into that link.
 - **Data:** Last three types (kept per person), all BlockSpecs.
+
+### PathBar
+
+Says which subsystem is open, and leads back out. Code: `apps/studio`.
+
+- **On screen:** Model › Table 1, at the top left of the floor.
+- **Contains:** The name of the model and of each open copy, and how many copies a change here changes.
+- **States:** Hidden on the main floor. MessageBar moves below it.
+- **Behaviour:** Click a name to go to that floor; U goes one out. The copy that was open is then selected.
+- **Data:** The copies that were opened, from outside to inside.
 
 ### MessageBar
 
@@ -331,6 +341,16 @@ The times of a Schedule. Code: `apps/studio`.
 - **States:** Normal, invalid (a sentence below says what to enter).
 - **Behaviour:** Lines keep the order in which they were typed; a time earlier in the day may stand below. A new line is an hour after the last one, with the same number.
 - **Data:** A list of times and numbers.
+
+### CopySettings
+
+What one copy of a subsystem sets for itself. Code: `apps/studio`.
+
+- **On screen:** Details of a subsystem, Settings.
+- **Contains:** Which subsystem it is, and a field for each setting that is shown. Inside a subsystem, a button beside each setting shows it on every copy, or hides it again.
+- **States:** No settings shown (a sentence says how to choose some), standard value, changed.
+- **Behaviour:** A value that equals the one inside is not kept, so the copy follows the inside. With nothing selected inside, Details lists the shown settings to rename or hide them. On the main floor it lists all subsystems; one without copies can be removed.
+- **Data:** Shown settings of the subsystem, values of the copy.
 
 ### SettingRow
 

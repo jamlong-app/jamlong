@@ -2,13 +2,16 @@
 // page builder starts it then (client:visible).
 import {
   type Doc,
+  findIn,
   periodOf,
+  putBack,
   settingOf,
   showClock,
   showDuration,
   showQuantity,
   toDoc,
   toFloorData,
+  viewOf,
 } from "@jamlong/document";
 import type { EngineHost, Frame } from "@jamlong/engine-host";
 import { extent, fit, toScreen, type View } from "@jamlong/renderer";
@@ -27,6 +30,7 @@ import { toHash } from "./share";
 
 /** A setting that the reader can change. */
 export interface Control {
+  /** Inside a subsystem, such as `table/packing`, it changes every copy. */
   block: string;
   setting: string;
   label: string;
@@ -164,12 +168,13 @@ export function LiveModel({
     engine.command({ do: what });
   };
   const change = ({ block, setting, unit }: Control, value: number) => {
-    const next = structuredClone(doc);
-    const settings = next.model.blocks[block]?.settings;
+    const { path, id } = findIn(doc, block);
+    const next = structuredClone(viewOf(doc, path));
+    const settings = next.model.blocks[id]?.settings;
     if (!settings) return;
     const old = settingOf(settings, setting);
     Object.assign(settings, { [setting]: changed(old, value, unit) });
-    setDoc(next);
+    setDoc(putBack(doc, path, next));
   };
 
   const { start: begins } = periodOf(doc.model.run);
@@ -257,7 +262,8 @@ export function LiveModel({
         <div className="jl-controls">
           {controls.map((control) => {
             const { block, setting, label, min, max, step = 1, unit } = control;
-            const settings = doc.model.blocks[block]?.settings;
+            const { path, id } = findIn(doc, block);
+            const { settings } = viewOf(doc, path).model.blocks[id] ?? {};
             const base = settings && numberOf(settingOf(settings, setting));
             const value = (base ?? 0) / (unit ? (perUnit[unit] ?? 1) : 1);
             const shown = unit ? showQuantity({ value, unit }) : `${value}`;

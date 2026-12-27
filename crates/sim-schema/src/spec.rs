@@ -2,7 +2,8 @@
 //! of block (`docs/ARCHITECTURE.md` section 3). Adding a block needs no React.
 
 use crate::model::{
-    Delay, Downtime, Queue, ResourcePool, Schedule, Service, Settings, Sink, Source,
+    Delay, Downtime, Queue, ResourcePool, Schedule, Service, Settings, Sink, Source, SubsystemCopy,
+    Way,
 };
 use crate::units::Dimension;
 use schemars::JsonSchema;
@@ -45,6 +46,7 @@ pub enum Group {
     Grouping,
     Resources,
     Timing,
+    Subsystems,
 }
 
 /// Standard size in metres. The width is the sum of the three parts.
@@ -131,6 +133,10 @@ pub enum SettingKind {
     },
     /// Times of day, and a number from each on.
     Times,
+    /// Which subsystem a block is a copy of.
+    Subsystem,
+    /// Values for what that subsystem shows. Each is a setting of its own.
+    Shown,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, JsonSchema)]
@@ -363,6 +369,9 @@ pub fn block_specs() -> Vec<BlockSpec> {
         stop_timer(),
         zone_start(),
         zone_end(),
+        subsystem(),
+        way_in(),
+        way_out(),
     ]
 }
 
@@ -397,6 +406,9 @@ pub fn spec_of(settings: &Settings) -> BlockSpec {
         Settings::ZoneEnd(_) => zone_end(),
         Settings::Schedule(_) => schedule(),
         Settings::Downtime(_) => downtime(),
+        Settings::Subsystem(_) => subsystem(),
+        Settings::WayIn(_) => way_in(),
+        Settings::WayOut(_) => way_out(),
     }
 }
 
@@ -874,6 +886,81 @@ fn downtime() -> BlockSpec {
         ],
         defaults: defaults(&Settings::Downtime(Downtime::default())),
         live: &[LiveValue::Down],
+        second_in: None,
+        numbered_out: false,
+        hooks: &[],
+    }
+}
+
+fn subsystem() -> BlockSpec {
+    BlockSpec {
+        kind: "subsystem",
+        name: "Subsystem",
+        description: "A part of the model with a floor of its own. Use it as often as you like.",
+        search: &["group", "reuse", "copy", "module", "composite", "template"],
+        group: Group::Subsystems,
+        symbol: "subsystem",
+        footprint: footprint(0.0, 6.0, 0.0),
+        has_in: true,
+        has_out: true,
+        settings: vec![
+            setting(
+                "Settings",
+                "of",
+                "Subsystem",
+                SettingKind::Subsystem,
+                "Which subsystem this is a copy of. A change inside changes all its copies.",
+            ),
+            setting(
+                "Settings",
+                "values",
+                "Own values",
+                SettingKind::Shown,
+                "What this copy sets for itself. Inside, choose which settings show here.",
+            ),
+        ],
+        defaults: defaults(&Settings::Subsystem(SubsystemCopy::default())),
+        live: &[LiveValue::Waiting, LiveValue::Working, LiveValue::Finished],
+        second_in: None,
+        numbered_out: false,
+        hooks: &[],
+    }
+}
+
+fn way_in() -> BlockSpec {
+    BlockSpec {
+        kind: "wayIn",
+        name: "Way in",
+        description: "Where orders come into this subsystem.",
+        search: &["door", "port", "input", "entrance"],
+        group: Group::Subsystems,
+        symbol: "wayIn",
+        footprint: footprint(0.0, 3.0, 0.0),
+        has_in: false,
+        has_out: true,
+        settings: vec![route()],
+        defaults: defaults(&Settings::WayIn(Way::default())),
+        live: &[LiveValue::Passed],
+        second_in: None,
+        numbered_out: false,
+        hooks: &[],
+    }
+}
+
+fn way_out() -> BlockSpec {
+    BlockSpec {
+        kind: "wayOut",
+        name: "Way out",
+        description: "Where orders leave this subsystem.",
+        search: &["door", "port", "output", "exit"],
+        group: Group::Subsystems,
+        symbol: "wayOut",
+        footprint: footprint(0.0, 3.0, 0.0),
+        has_in: true,
+        has_out: false,
+        settings: vec![route()],
+        defaults: defaults(&Settings::WayOut(Way::default())),
+        live: &[LiveValue::Passed],
         second_in: None,
         numbered_out: false,
         hooks: &[],

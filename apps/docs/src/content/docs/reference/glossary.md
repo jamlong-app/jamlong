@@ -37,6 +37,8 @@ description: The words of the studio and of simulation.
 
 **Seed.** The number that decides which random numbers a run gets. The same seed gives the same day.
 
+**Subsystem.** A part of a model that is one block on the floor and has a floor of its own. All copies share the inside.
+
 **Type.** A kind of order, with its own colour and attributes. In simulation books, *entity type*.
 
 **Zone.** The marked space at an object where orders wait or stand when they are done.

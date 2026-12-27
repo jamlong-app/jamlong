@@ -35,6 +35,9 @@ const variations = {
 };
 function shown(value) {
   if (value === undefined || value === null) return "None";
+  if (Array.isArray(value)) {
+    return value.map((it) => `${it.from}: ${it.level}`).join(", ");
+  }
   if (typeof value !== "object") return `${value}`;
   if ("unit" in value) return `${value.value} ${value.unit}`.trim();
   const { from, ...parts } = value;
@@ -60,6 +63,10 @@ function expects({ type, ...rest }) {
       return `A whole number from ${rest.min}, or empty for: ${rest.empty.toLowerCase()}`;
     case "times":
       return "Times of the day, each with a number";
+    case "subsystem":
+      return "A subsystem of the model";
+    case "shown":
+      return "A field for each setting that is shown";
     case "percent":
       return "A percentage";
     case "choice":

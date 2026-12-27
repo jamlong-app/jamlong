@@ -434,12 +434,59 @@ textarea.field {
   border-radius: var(--radius-panel);
   box-shadow: 0 0 0 1px var(--line);
 }
+.message[data-below] {
+  top: 48px;
+}
 .message strong {
   font-weight: 600;
   white-space: nowrap;
 }
 .message.error strong {
   color: var(--err);
+}
+.path {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  max-width: calc(100% - 140px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px 3px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.path strong {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.path .mute {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.area {
+  position: absolute;
+  border: 1.5px dashed var(--ink);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  pointer-events: none;
+}
+.showable {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+.showable > .grow {
+  min-width: 0;
+}
+.showable > .button {
+  flex: none;
+  padding: 0 5px;
+}
+.showable > .button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .view {
   position: absolute;

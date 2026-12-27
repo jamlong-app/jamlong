@@ -1,4 +1,6 @@
 import {
+  allFloors,
+  contains,
   DEFAULT_HEIGHT,
   type Doc,
   dimensionOf,
@@ -6,6 +8,7 @@ import {
   isShown,
   linkLength,
   linksAt,
+  nodeOf,
   numbersOf,
   parseClock,
   parseCount,
@@ -18,11 +21,13 @@ import {
   settingOf,
   showClock,
   showDuration,
+  shownOf,
   showQuantity,
   specOf,
   standardUnits,
   titleOf,
   usualOf,
+  waysOf,
 } from "@jamlong/document";
 import { groupColors, standardWidth } from "@jamlong/renderer";
 import type {
@@ -40,6 +45,7 @@ import {
   addAttribute,
   addTurn,
   addType,
+  changeCopy,
   changeLayout,
   changeLinkLayout,
   changeMeasure,
@@ -48,19 +54,23 @@ import {
   oneOf,
   remove,
   removeFromAll,
+  removeSubsystem,
   removeTurn,
   renumber,
   setTyped,
+  toggleShown,
 } from "./commands";
 import { smallest } from "./FloorView";
 import { Arrow, arrows, CollapseButton, SideButton } from "./ObjectsPanel";
-import { edit, endStep, toggleFold, useStudio } from "./store";
+import { useLive } from "./scope";
+import { edit, editAll, endStep, toggleFold, useStudio } from "./store";
 import { text } from "./strings";
 
 const t = text.details;
 
 export function DetailsPanel() {
-  const { doc, selected, preferences } = useStudio();
+  const { doc, path, selected, preferences } = useStudio();
+  const open = path.at(-1)?.of;
   const name = text.panels.details;
   if (!preferences.panels.details) return <SideButton panel="details" />;
   const block = selected ? doc.model.blocks[selected] : undefined;
@@ -108,7 +118,18 @@ export function DetailsPanel() {
         {selected && button(text.commands.delete, d.remove, () => remove())}
         <CollapseButton panel="details" d={arrows.right} />
       </div>
-      {!selected && (
+      {!selected && open && (
+        <>
+          <div className="rows">
+            <SubsystemName
+              of={open}
+              name={doc.model.subsystems?.[open]?.name ?? ""}
+            />
+          </div>
+          <ShownSettings of={open} />
+        </>
+      )}
+      {!selected && !open && (
         <div className="rows">
           <TextField
             label={t.model}
@@ -126,7 +147,8 @@ export function DetailsPanel() {
           <p className="mute">{t.nothing}</p>
         </div>
       )}
-      {!selected && <OrderDetails doc={doc} />}
+      {!selected && !open && <SubsystemList />}
+      {!selected && !open && <OrderDetails doc={doc} />}
       {selected && <LiveFacts id={selected} />}
       {selected && block && (
         <ObjectDetails key={selected} id={selected} doc={doc} />
@@ -140,7 +162,8 @@ export function DetailsPanel() {
 
 /** The numbers of the selection at this moment. */
 function LiveFacts({ id }: { id: string }) {
-  const { doc, frame } = useStudio();
+  const { doc } = useStudio();
+  const frame = useLive();
   const f = text.facts;
   const live = frame.blocks[id];
   const pool = frame.pools[id];
@@ -162,7 +185,9 @@ function LiveFacts({ id }: { id: string }) {
     else if (kind === "source") list.push([f.created, `${live.passed}`]);
     else if (kind === "sink") list.push([f.finished, `${live.passed}`]);
     else {
-      list.push([f.waitIn, showDuration(waitingTime)]);
+      if (kind !== "subsystem") {
+        list.push([f.waitIn, showDuration(waitingTime)]);
+      }
       list.push([f.passed, `${live.passed}`]);
       if (live.gaveUp > 0) list.push([f.gaveUp, `${live.gaveUp}`]);
     }
@@ -439,22 +464,28 @@ function changeSetting(id: string, key: string, value: unknown) {
   }, `${id}.${key}`);
 }
 
-function BlockSetting({
-  id,
-  spec,
-  settings,
-  doc,
-}: {
+function BlockSetting(props: {
   id: string;
   spec: SettingSpec;
   settings: Settings;
   doc: Doc;
+  /** What a copy sets for itself. Its value is not one of the block. */
+  own?: {
+    value: unknown;
+    usual: unknown;
+    /** The kind of object that has the setting. */
+    kind: string;
+    change: (value: unknown) => void;
+  };
 }) {
+  const { id, spec, settings, doc, own } = props;
   const { key, label, help, type } = spec;
-  const value = settingOf(settings, key);
-  const usual = usualOf(settings.kind, key);
+  const kind = own?.kind ?? settings.kind;
+  const value = own ? own.value : settingOf(settings, key);
+  const usual = own ? own.usual : usualOf(settings.kind, key);
   const blank = type.type === "limit" ? type.empty : "";
-  const change = (next: unknown) => changeSetting(id, key, next);
+  const change =
+    own?.change ?? ((next: unknown) => changeSetting(id, key, next));
   const isChanged =
     JSON.stringify(value ?? null) !== JSON.stringify(usual ?? null);
   const common = { label, help, field: key };
@@ -469,7 +500,7 @@ function BlockSetting({
           dimension={type.dimension}
           empty={type.empty ?? undefined}
           // Before it is made, an order has no attributes yet.
-          asksOrder={settings.kind !== "source"}
+          asksOrder={kind !== "source"}
           value={value as ValueSource | null}
           usual={usual as ValueSource | null}
         />
@@ -488,11 +519,7 @@ function BlockSetting({
       return (
         <TextField
           {...common}
-          value={
-            (settings as Record<string, unknown>)[key] === null || value == null
-              ? ""
-              : `${value}`
-          }
+          value={value == null ? "" : `${value}`}
           blank={blank}
           standard={standard(String)}
           change={(typed) => {
@@ -586,6 +613,10 @@ function BlockSetting({
           change={(next) => change(next || null)}
         />
       );
+    // Rows of their own, see `CopySettings`.
+    case "subsystem":
+    case "shown":
+      return null;
     case "reference": {
       const fits = Object.entries(doc.model.blocks).filter(([, b]) =>
         type.kinds.includes(b.settings.kind),
@@ -595,7 +626,7 @@ function BlockSetting({
           {...common}
           value={(value as string | null) ?? ""}
           options={[
-            ["", type.empty ?? t.choose],
+            ["", own ? text.subsystem.asInside : (type.empty ?? t.choose)],
             ...fits.map(([key, b]): [string, string] => [key, b.name]),
           ]}
           change={(next) => change(next || null)}
@@ -1252,11 +1283,20 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
           {spec.settings
             .filter((s) => s.section === name && isShown(s, settings))
             .map((s) => (
-              <BlockSetting key={s.key} {...{ id, settings, doc }} spec={s} />
+              <Showable
+                key={s.key}
+                {...{ id, spec: s }}
+                name={`${block.name}, ${s.label.toLowerCase()}`}
+              >
+                <BlockSetting {...{ id, settings, doc }} spec={s} />
+              </Showable>
             ))}
+          {settings.kind === "subsystem" && (
+            <CopySettings {...{ id, settings, doc }} title={block.name} />
+          )}
         </Section>
       ))}
-      {(spec.hasIn || spec.hasOut) && (
+      {(spec.hasIn || spec.hasOut) && !place.ways && (
         <Section name={t.nodes}>
           {spec.hasIn && node("inNode", "x", t.inAcross)}
           {spec.hasIn && node("inNode", "y", t.inDown)}
@@ -1294,6 +1334,247 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
   );
 }
 
+/** Beside a setting inside a subsystem: whether each copy has its own. */
+function Showable(props: {
+  id: string;
+  spec: SettingSpec;
+  name: string;
+  children: ReactNode;
+}) {
+  const { root, path } = useStudio();
+  const { id, spec, name, children } = props;
+  const of = path.at(-1)?.of;
+  // What an attribute has to be depends on another setting.
+  const { type } = spec.type;
+  if (!of || ["attributeValue", "subsystem", "shown"].includes(type)) {
+    return children;
+  }
+  const all = Object.values(root.model.subsystems?.[of]?.settings ?? {});
+  const isOn = all.some((it) => it.block === id && it.key === spec.key);
+  const s = text.subsystem;
+  const label = (isOn ? s.hide : s.show)(name);
+  return (
+    <div className="showable">
+      <div className="grow">{children}</div>
+      <button
+        type="button"
+        className="button"
+        aria-pressed={isOn}
+        aria-label={label}
+        title={label}
+        onClick={() => toggleShown(id, spec.key, name)}
+      >
+        <svg
+          aria-hidden="true"
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        >
+          <path d="M7 3H3v10h10V9M9 2h5v5M14 2 7.5 8.5" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+/** Which subsystem a block is a copy of, and what it sets for itself. */
+function CopySettings(props: {
+  id: string;
+  settings: Settings;
+  doc: Doc;
+  title: string;
+}) {
+  const { path } = useStudio();
+  const { id, settings, doc, title } = props;
+  if (settings.kind !== "subsystem") return null;
+  const { of, values = {} } = settings;
+  const open = path.at(-1)?.of;
+  const all = Object.entries(doc.model.subsystems ?? {}).filter(
+    ([it]) => !open || !contains(doc, it, open),
+  );
+  const shown = shownOf(doc, of);
+  const change = (key: string, value: unknown, usual: unknown) =>
+    edit(({ model }) => {
+      const it = model.blocks[id]?.settings;
+      if (it?.kind !== "subsystem") return;
+      it.values ??= {};
+      // Without a value of its own, it follows what is inside.
+      const isUsual = JSON.stringify(value) === JSON.stringify(usual ?? null);
+      if (isUsual) delete it.values[key];
+      else it.values[key] = value;
+    }, `${id}.${key}`);
+  const [help] = specOf("subsystem").settings;
+  return (
+    <>
+      <ChoiceField
+        label={text.subsystem.label}
+        help={help?.help}
+        field="of"
+        value={of ?? ""}
+        options={[
+          ...(of ? [] : [["", t.choose] as [string, string]]),
+          ...all.map(([key, it]): [string, string] => [key, it.name]),
+        ]}
+        change={(next) => next && changeCopy(id, next)}
+      />
+      {shown.length === 0 && of && (
+        <p className="mute">{text.subsystem.noOwn}</p>
+      )}
+      {shown.map(({ id: key, name, spec, usual, kind }) => {
+        const isName = spec.type.type === "reference";
+        // The name of an object inside means nothing out here.
+        const standard = isName ? null : usual;
+        const value = key in values ? values[key] : standard;
+        const row = { ...spec, key, label: name };
+        return (
+          <Showable
+            key={key}
+            {...{ id, spec: row }}
+            name={`${title}, ${name.toLowerCase()}`}
+          >
+            <BlockSetting
+              {...{ id, settings, doc }}
+              spec={row}
+              own={{
+                ...{ value, usual: standard, kind },
+                change: (next) => change(key, next ?? null, standard),
+              }}
+            />
+          </Showable>
+        );
+      })}
+    </>
+  );
+}
+
+/** What each copy of the open subsystem can set for itself. */
+function ShownSettings({ of }: { of: string }) {
+  const { root } = useStudio();
+  const s = text.subsystem;
+  const all = Object.entries(root.model.subsystems?.[of]?.settings ?? {});
+  return (
+    <Section name={s.shown} color="var(--work)">
+      {all.length === 0 && <p className="mute">{s.noneShown}</p>}
+      {all.map(([key, it]) => (
+        <div key={key} className="showable">
+          <div className="grow">
+            <TextField
+              label={t.name}
+              value={it.name}
+              change={(value) => {
+                const name = value.trim();
+                if (name) {
+                  editAll((draft) => {
+                    const now = draft.model.subsystems?.[of]?.settings?.[key];
+                    if (now) now.name = name;
+                  }, `${key}.name`);
+                }
+                return null;
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            className="button"
+            aria-label={s.hide(it.name)}
+            title={s.hide(it.name)}
+            onClick={() => toggleShown(it.block, it.key, it.name)}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+/** The subsystems of the model, to rename them and to take one away. */
+function SubsystemList() {
+  const { root } = useStudio();
+  const s = text.subsystem;
+  const all = Object.entries(root.model.subsystems ?? {});
+  const copies = allFloors(root).flatMap((blocks) =>
+    Object.values(blocks).flatMap(({ settings }) =>
+      settings.kind === "subsystem" ? [settings.of] : [],
+    ),
+  );
+  return (
+    <Section name={s.all} color="var(--work)">
+      {all.length === 0 && <p className="mute">{s.none}</p>}
+      {all.map(([of, it]) => {
+        const count = copies.filter((id) => id === of).length;
+        return (
+          <div key={of} className="showable">
+            <div className="grow">
+              <SubsystemName {...{ of }} name={it.name} help={s.count(count)} />
+            </div>
+            <button
+              type="button"
+              className="button"
+              aria-label={s.remove(it.name)}
+              title={count > 0 ? s.inUse : s.remove(it.name)}
+              disabled={count > 0}
+              onClick={() => removeSubsystem(of)}
+            >
+              ×
+            </button>
+          </div>
+        );
+      })}
+    </Section>
+  );
+}
+
+function SubsystemName(props: { of: string; name: string; help?: string }) {
+  return (
+    <TextField
+      label={t.name}
+      help={props.help}
+      value={props.name}
+      change={(value) => {
+        const name = value.trim();
+        if (name) {
+          editAll(({ model }) => {
+            const it = model.subsystems?.[props.of];
+            if (it) it.name = name;
+          }, `${props.of}.name`);
+        }
+        return null;
+      }}
+    />
+  );
+}
+
+/** Which door of a subsystem a link uses, if there are several. */
+function WayField(props: { link: string; end: "from" | "to"; doc: Doc }) {
+  const { link, end, doc } = props;
+  const it = doc.model.connections[link];
+  const settings = doc.model.blocks[it?.[end] ?? ""]?.settings;
+  if (!it || settings?.kind !== "subsystem") return null;
+  const ways = waysOf(doc, settings.of, end === "from" ? "out" : "in");
+  const key = end === "from" ? "fromWay" : "toWay";
+  const { blocks = {} } = doc.model.subsystems?.[settings.of ?? ""] ?? {};
+  if (ways.length < 2) return null;
+  const s = text.subsystem;
+  return (
+    <ChoiceField
+      label={end === "from" ? s.leavesBy : s.entersBy}
+      field={key}
+      value={it[key] ?? ways[0] ?? ""}
+      options={ways.map((way) => [way, blocks[way]?.name ?? ""])}
+      change={(way) =>
+        edit(({ model }) => {
+          const now = model.connections[link];
+          if (now) now[key] = way;
+        }, `${link}.${key}`)
+      }
+    />
+  );
+}
+
 function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
   const link = doc.model.connections[id];
   if (!link) return null;
@@ -1310,8 +1591,8 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
     }, `${id}.${key}`);
   /** In the middle of the longest part. */
   const addPoint = () => {
-    const from = placeOf(doc, link.from)?.outNode;
-    const to = placeOf(doc, link.to)?.inNode;
+    const from = nodeOf(doc, link.from, "out", link.fromWay);
+    const to = nodeOf(doc, link.to, "in", link.toWay);
     if (!from || !to) return;
     const stops = [from, ...turns, to];
     const parts = stops.slice(1).map((b, i) => {
@@ -1348,6 +1629,8 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
             })
           }
         />
+        <WayField link={id} end="from" doc={doc} />
+        <WayField link={id} end="to" doc={doc} />
         <ChoiceField
           label={t.line}
           help={text.tips.line}

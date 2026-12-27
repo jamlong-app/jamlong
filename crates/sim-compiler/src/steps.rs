@@ -155,7 +155,10 @@ impl<'a> Compiler<'a> {
             | Settings::ResourcePool(_)
             | Settings::Schedule(_)
             | Settings::Downtime(_)
-            | Settings::Sink(_) => unreachable!("compiled by the caller"),
+            | Settings::Sink(_)
+            | Settings::Subsystem(_)
+            | Settings::WayIn(_)
+            | Settings::WayOut(_) => unreachable!("compiled by the caller"),
         };
         if let Some(limit) = max_waiting.limit {
             self.at_least_one(id, "maxWaiting", limit);

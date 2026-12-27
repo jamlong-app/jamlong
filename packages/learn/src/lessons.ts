@@ -436,4 +436,140 @@ export const lessons: Lesson[] = [
       "Rare, long stops hurt more than their share of the time suggests.",
     ],
   },
+  {
+    id: "reusable-blocks",
+    title: "Reusable blocks",
+    minutes: 10,
+    goal: "Turn a packing table into one block, put a second one beside it, and change both at once.",
+    start: "table",
+    steps: [
+      {
+        title: "One table is not enough",
+        say: [
+          "An order comes about every 3 minutes. One person packs it in about 4 minutes, and another one weighs it.",
+          "Press Fast-forward, and look at the chart.",
+        ],
+        point: "fast-forward",
+        checks: [{ check: "finished" }],
+        hint: "Fast-forward is at the bottom. Results opens above it.",
+        solve: [{ do: "fastForward" }],
+        why: [
+          "The line only grows, because orders come faster than one person can pack. You need a second table, with the same two jobs.",
+        ],
+      },
+      {
+        title: "Make one block of it",
+        say: [
+          "You could draw everything twice. Instead, make a block of your own.",
+          "Click Packing, then hold Shift and click Weighing, so both are selected. Right-click one of them, and choose Group into subsystem.",
+        ],
+        checks: [{ check: "grouped", kind: "service" }],
+        hint: "With both selected, you can also press Ctrl+G, or Cmd+G on a Mac.",
+        solve: [{ do: "group", kind: "service" }],
+        why: [
+          "The two are now inside one Subsystem. Orders go in on its left side and come out on its right, and nothing else changed.",
+        ],
+      },
+      {
+        title: "Look inside",
+        say: [
+          "Double-click the Subsystem. It opens a floor of its own, with a Way in and a Way out where the links were.",
+          "Not every table has as many packers. Select Packing. In Details, press the button beside Workers: now each table can set its own number.",
+        ],
+        point: "workers",
+        checks: [{ check: "shown", kind: "service", key: "workers" }],
+        hint: "The button has an arrow that points out of a box. It is to the right of the field.",
+        solve: [{ do: "show", kind: "service", key: "workers" }],
+        why: [
+          "Everything else stays the same in all tables. Above the floor you see where you are. Click the name of the model there to go back.",
+        ],
+      },
+      {
+        title: "A second table",
+        say: [
+          "Back on the main floor, select the Subsystem and press Ctrl+D to duplicate it.",
+          "Link the new one like the first: from Orders arrive, and to Shipped. Then press Fast-forward.",
+        ],
+        checks: [{ check: "copies", min: 2 }, { check: "finished" }],
+        hint: "Drag from the + at Orders arrive to the second table, and from the + at that table to Shipped.",
+        solve: [{ do: "copy" }, { do: "fastForward" }],
+        why: [
+          "Each order goes to the table with the shorter line. Over 30 days, an order now takes about 8 minutes.",
+        ],
+      },
+      {
+        title: "One table gets help",
+        say: [
+          "A second packer comes to the new table. Select it, and in Details change Packing, workers to 2. Then press Fast-forward.",
+        ],
+        checks: [
+          { check: "own", key: "workers", min: 2 },
+          { check: "finished" },
+        ],
+        hint: "Click the second table once. Its settings are in Details, under Settings.",
+        solve: [{ do: "own", key: "workers", value: 2 }, { do: "fastForward" }],
+        why: [
+          "Only this table changed. Over 30 days, an order takes about 6 minutes.",
+        ],
+      },
+      {
+        title: "Make a guess",
+        say: [
+          "Better tape makes packing faster: 3 minutes instead of 4. You open the first table, and change the time of Packing there.",
+        ],
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "What happens at the second table?",
+          options: [
+            {
+              text: "Nothing, it still takes 4 minutes",
+              why: "It would, if you had drawn it twice. But both are copies of the same block.",
+            },
+            {
+              text: "It takes 3 minutes there too",
+              right: true,
+              why: "Right. The inside belongs to all copies. Only what a table sets for itself stays its own.",
+            },
+            {
+              text: "It loses its second packer",
+              why: "No, what a copy sets for itself stays as it is.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Change both at once",
+        say: [
+          "Try it: double-click one of the tables, select Packing, and change Time each to 3 min. Then press Fast-forward.",
+        ],
+        point: "time",
+        checks: [
+          {
+            check: "setting",
+            kind: "service",
+            key: "time",
+            min: 180,
+            max: 180,
+          },
+          { check: "copies", min: 2 },
+          { check: "finished" },
+        ],
+        hint: "Time each is in the Details of Packing, under Work.",
+        solve: [
+          { do: "set", kind: "service", key: "time", value: varies(3) },
+          { do: "fastForward" },
+        ],
+        why: [
+          "One change, two faster tables: over 30 days, an order takes about 4 minutes.",
+          "Your block is now in the Objects panel, under Subsystems. A third table is one click away.",
+        ],
+      },
+    ],
+    learned: [
+      "Group what belongs together into a Subsystem, and use it as often as you need.",
+      "The inside is the same in every copy. What you show outside, each copy sets for itself.",
+      "Fewer things on the floor make a model easier to read, and a change is made once.",
+    ],
+  },
 ];

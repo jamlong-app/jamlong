@@ -1,4 +1,11 @@
-import { type Doc, emptyDoc } from "@jamlong/document";
+import {
+  type Doc,
+  emptyDoc,
+  type Path,
+  putBack,
+  validPath,
+  viewOf,
+} from "@jamlong/document";
 import type {
   Command,
   Frame,
@@ -12,6 +19,8 @@ import type {
   BlockLayout,
   Diagnostic,
   Point,
+  Subsystem,
+  SubsystemLayout,
 } from "@jamlong/schema-types";
 import { type Draft, produce } from "immer";
 import { create } from "zustand";
@@ -21,6 +30,11 @@ import type { History, Run } from "./runs";
 export interface Clip {
   block: Block;
   layout: BlockLayout;
+  /** What it needs, if it is a copy of a subsystem. */
+  subsystems?: Record<string, Subsystem>;
+  places?: Record<string, SubsystemLayout>;
+  /** `opened` of the model that it was copied in, in this window. */
+  from?: number;
 }
 
 /** What opens over the floor. Only one of these at a time. */
@@ -28,8 +42,15 @@ export type Popup =
   /** Right-click menu. `screen` is in the window, `floor` in metres. */
   | { type: "context"; id: string | null; screen: Point; floor: Point }
   /** Adds an object, after another one or into a link if one is named. */
-  | { type: "quick"; floor: Point; from?: string; into?: string }
-  | { type: "next"; from: string }
+  | {
+      type: "quick";
+      floor: Point;
+      from?: string;
+      /** The door of `from`, if it is a subsystem. */
+      way?: string | undefined;
+      into?: string;
+    }
+  | { type: "next"; from: string; way?: string | undefined }
   | { type: "rename"; id: string }
   | { type: "about" };
 
@@ -51,6 +72,11 @@ export type LineKind = "event" | "calculation" | "warning" | "error";
 export type Panel = "objects" | "details" | "results" | "outline";
 
 export interface Studio {
+  /** The whole model. This is what runs and what is saved. */
+  root: Doc;
+  /** The subsystems that were opened, from outside to inside. */
+  path: Path;
+  /** The open floor: the inside of the last one, or the whole model. */
   doc: Doc;
   /** Counts opened models, to tell a new one from an edit. */
   opened: number;
@@ -60,6 +86,8 @@ export interface Studio {
   /** Edits with the same name in a row are one undo step. */
   editing: string | null;
   selected: string | null;
+  /** Other objects that are selected with it. */
+  also: string[];
   popup: Popup | null;
   /** The link tool: `from` is absent until the first object is chosen. */
   linking: { from?: string } | null;
@@ -118,8 +146,9 @@ function loadPreferences(): Preferences {
   }
 }
 
+const first = emptyDoc();
 export const useStudio = create<Studio>(() => ({
-  doc: emptyDoc(),
+  ...{ root: first, path: [], doc: first, also: [] },
   opened: 0,
   ...{ past: [], future: [], editing: null, engineHash: "" },
   ...{ selected: null, popup: null, linking: null, notice: "", clip: null },
@@ -135,52 +164,89 @@ export const useStudio = create<Studio>(() => ({
 export const get = useStudio.getState;
 export const set = useStudio.setState;
 
+// Whoever selects one object does not have to think of the others.
+useStudio.subscribe((now, before) => {
+  const isOther = now.selected !== before.selected && now.also === before.also;
+  if (isOther && now.also.length > 0) set({ also: [] });
+});
+
 const MAX_UNDO = 500;
 
 /**
- * Changes the document. This is the only way to do it, so everything can be
- * undone. Edits with the same `step` in a row, such as one drag, count as one.
+ * Changes the open floor. This and `editAll` are the only ways to change the
+ * document, so everything can be undone. Edits with the same `step` in a row,
+ * such as one drag, count as one.
  */
 export function edit(change: (doc: Draft<Doc>) => void, step?: string) {
-  set(({ doc, past, editing }) => {
-    const next = produce(doc, change);
-    if (next === doc) return {};
+  const { root, path, doc } = get();
+  const next = produce(doc, change);
+  if (next !== doc) keep(putBack(root, path, next), step);
+}
+
+/** Changes the whole model, whatever floor is open. */
+export function editAll(change: (root: Draft<Doc>) => void, step?: string) {
+  const { root } = get();
+  const next = produce(root, change);
+  if (next !== root) keep(next, step);
+}
+
+function keep(next: Doc, step?: string) {
+  set(({ root, path, past, editing }) => {
     const same = step !== undefined && step === editing;
     return {
-      doc: next,
-      past: same ? past : [...past.slice(-MAX_UNDO), doc],
+      ...onFloor(next, path),
+      past: same ? past : [...past.slice(-MAX_UNDO), root],
       future: [],
       editing: step ?? null,
     };
   });
 }
 
+/** A model with a path as far as it still exists. */
+function onFloor(root: Doc, wanted: Path) {
+  const valid = validPath(root, wanted);
+  const path = valid.length === wanted.length ? wanted : valid;
+  return { root, path, doc: viewOf(root, path) };
+}
+
 /** Ends a step: the next edit with the same name is a new one. */
 export const endStep = () => set({ editing: null });
 
 export function undo() {
-  const { past, future, doc } = get();
+  const { past, future, root } = get();
   const before = past.at(-1);
-  if (before) show(before, past.slice(0, -1), [doc, ...future]);
+  if (before) show(before, past.slice(0, -1), [root, ...future]);
 }
 
 export function redo() {
-  const { past, future, doc } = get();
+  const { past, future, root } = get();
   const [after, ...rest] = future;
-  if (after) show(after, [...past, doc], rest);
+  if (after) show(after, [...past, root], rest);
 }
 
-function show(doc: Doc, past: Doc[], future: Doc[]) {
-  set(({ selected }) => {
+function show(root: Doc, past: Doc[], future: Doc[]) {
+  set(({ selected, path }) => {
+    const floor = onFloor(root, path);
+    const { blocks, connections } = floor.doc.model;
     const exists =
+      floor.path === path &&
       selected !== null &&
-      (selected in doc.model.blocks || selected in doc.model.connections);
+      (selected in blocks || selected in connections);
     return {
-      ...{ doc, past, future, editing: null, popup: null, linking: null },
-      selected: exists ? selected : null,
+      ...floor,
+      ...{ past, future, editing: null, popup: null, linking: null },
+      ...{ selected: exists ? selected : null, also: [] },
     };
   });
 }
+
+/** Goes to another floor: into a subsystem, or out of it. */
+export const openPath = (path: Path, selected: string | null = null) =>
+  set(({ root }) => ({
+    ...onFloor(root, path),
+    ...{ selected, also: [], editing: null },
+    ...{ popup: null, linking: null, notice: "" },
+  }));
 
 export function prefer(change: Partial<Preferences>) {
   set(({ preferences }) => ({ preferences: { ...preferences, ...change } }));

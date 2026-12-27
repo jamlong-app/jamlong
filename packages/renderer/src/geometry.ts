@@ -18,6 +18,8 @@ export interface Place {
   length: number;
   inNode: Point;
   outNode: Point;
+  /** One node for each door of a subsystem. */
+  ways?: Record<"in" | "out", { id: string; at: Point }[]>;
 }
 
 export const standardWidth = (f: Footprint) =>

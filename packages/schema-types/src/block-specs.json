@@ -2780,5 +2780,175 @@
       "on_arrive",
       "on_leave"
     ]
+  },
+  {
+    "kind": "subsystem",
+    "name": "Subsystem",
+    "description": "A part of the model with a floor of its own. Use it as often as you like.",
+    "search": [
+      "group",
+      "reuse",
+      "copy",
+      "module",
+      "composite",
+      "template"
+    ],
+    "group": "subsystems",
+    "symbol": "subsystem",
+    "footprint": {
+      "incoming": 0,
+      "model": 6,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "of",
+        "section": "Settings",
+        "label": "Subsystem",
+        "help": "Which subsystem this is a copy of. A change inside changes all its copies.",
+        "type": {
+          "type": "subsystem"
+        },
+        "when": []
+      },
+      {
+        "key": "values",
+        "section": "Settings",
+        "label": "Own values",
+        "help": "What this copy sets for itself. Inside, choose which settings show here.",
+        "type": {
+          "type": "shown"
+        },
+        "when": []
+      }
+    ],
+    "defaults": {
+      "kind": "subsystem"
+    },
+    "live": [
+      "waiting",
+      "working",
+      "finished"
+    ],
+    "hooks": []
+  },
+  {
+    "kind": "wayIn",
+    "name": "Way in",
+    "description": "Where orders come into this subsystem.",
+    "search": [
+      "door",
+      "port",
+      "input",
+      "entrance"
+    ],
+    "group": "subsystems",
+    "symbol": "wayIn",
+    "footprint": {
+      "incoming": 0,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": false,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": []
+      }
+    ],
+    "defaults": {
+      "kind": "wayIn",
+      "route": "shortestQueue"
+    },
+    "live": [
+      "passed"
+    ],
+    "hooks": []
+  },
+  {
+    "kind": "wayOut",
+    "name": "Way out",
+    "description": "Where orders leave this subsystem.",
+    "search": [
+      "door",
+      "port",
+      "output",
+      "exit"
+    ],
+    "group": "subsystems",
+    "symbol": "wayOut",
+    "footprint": {
+      "incoming": 0,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": false,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": []
+      }
+    ],
+    "defaults": {
+      "kind": "wayOut",
+      "route": "shortestQueue"
+    },
+    "live": [
+      "passed"
+    ],
+    "hooks": []
   }
 ]

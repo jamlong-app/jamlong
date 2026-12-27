@@ -1,4 +1,10 @@
-import { type Doc, levelAt, settingOf } from "@jamlong/document";
+import {
+  allFloors,
+  type Doc,
+  levelAt,
+  settingOf,
+  shownOf,
+} from "@jamlong/document";
 import type { Quantity, Unit, ValueSource } from "@jamlong/schema-types";
 import type { Check, Step } from "./lesson";
 
@@ -39,7 +45,11 @@ export function numberOf(value: unknown): number | null {
 
 function holds(check: Check, situation: Situation): boolean {
   const { doc, started, finished, answer } = situation;
-  const blocks = Object.values(doc.model.blocks);
+  // Also inside subsystems.
+  const blocks = allFloors(doc).flatMap((it) => Object.values(it));
+  const copies = Object.entries(doc.model.blocks).flatMap(([id, it]) =>
+    it.settings.kind === "subsystem" ? [{ id, ...it.settings }] : [],
+  );
   const kindOf = (id: string) => doc.model.blocks[id]?.settings.kind;
   /** Any object of the kind counts, so extra ones do not get in the way. */
   const some = (kind: string, key: string, test: (value: unknown) => boolean) =>
@@ -82,6 +92,43 @@ function holds(check: Check, situation: Situation): boolean {
         const { min = -Infinity, max = Infinity } = check;
         return level >= min && level <= max;
       });
+    case "grouped":
+      return copies.some(({ of }) =>
+        Object.values(doc.model.subsystems?.[of ?? ""]?.blocks ?? {}).some(
+          ({ settings }) => settings.kind === check.kind,
+        ),
+      );
+    case "shown":
+      return copies.some(({ of }) =>
+        shownOf(doc, of).some(
+          (it) => it.kind === check.kind && it.spec.key === check.key,
+        ),
+      );
+    case "copies": {
+      const links = Object.values(doc.model.connections);
+      const linked = copies.filter(
+        ({ id }) =>
+          links.some(({ to }) => to === id) &&
+          links.some(({ from }) => from === id),
+      );
+      return linked.some(
+        ({ of }) => linked.filter((it) => it.of === of).length >= check.min,
+      );
+    }
+    case "own": {
+      const { key, min = -Infinity, max = Infinity } = check;
+      return copies.some(({ of, values = {} }) =>
+        shownOf(doc, of).some(({ id, spec }) => {
+          const number = numberOf(values[id]);
+          return (
+            spec.key === key &&
+            number !== null &&
+            number >= min &&
+            number <= max
+          );
+        }),
+      );
+    }
     case "started":
       return started;
     case "finished":

@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 2.2.** 0.4, 0.5 and 1.5 are finished but stay open for measurements on real machines, and 1.6 for three people who try lesson 1. Update this line when a milestone closes.
+**Current milestone: 2.3.** 0.4, 0.5 and 1.5 are finished but stay open for measurements on real machines, and 1.6 for three people who try lesson 1. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -163,6 +163,15 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 - Done when: availability, preemptive priority and arrivals at a varying rate match theory, random models that mix them lose no entity, and each runs in an example with fixed-seed results.
 
 **2.3** Subsystems with parameters and ports; "Group into subsystem"; reusable blocks saved to a project library.
+
+- Tasks:
+  - [x] Subsystems in the file format, with doors and settings for each copy, at any depth
+  - [x] The compiler puts the inside in the place of each copy, so the engine needs no change for them
+  - [x] Group, ungroup, open, copy between models; selecting several objects
+  - [x] Live numbers, chart, Output and motion inside each copy
+  - [x] Lesson 6, a guide, three object pages, and five examples
+- Done when: a model with subsystems gives the same results as the same model drawn out, grouping and ungrouping keep every travel time, and a subsystem inside another one runs in an example with fixed-seed results.
+
 **2.4** Advanced logic (`UX.md`, "Building logic"): presets, the logic pop-up with instant steps, the script view with completion, inline errors and conversion both ways, Validate, then timed steps. Build in that order.
 - Done when: "send rush orders to the shortest queue, otherwise the nearest" is drawn as a flowchart, saved, reopened and edited without typing code, and the script generated from it gives the same trace hash and converts back to the same diagram. A process flow that seizes a worker, waits and releases passes the same tests as the Service block.
 

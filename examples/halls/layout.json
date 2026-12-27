@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "orders": {
+      "x": 0,
+      "y": 4
+    },
+    "north": {
+      "x": 14,
+      "y": 0
+    },
+    "south": {
+      "x": 14,
+      "y": 8
+    },
+    "shipped": {
+      "x": 28,
+      "y": 4
+    }
+  },
+  "connections": {},
+  "subsystems": {
+    "table": {
+      "blocks": {
+        "packing": {
+          "x": 12,
+          "y": 0
+        },
+        "weighing": {
+          "x": 26,
+          "y": 0
+        },
+        "in": {
+          "x": 4,
+          "y": 0
+        },
+        "out": {
+          "x": 41,
+          "y": 0
+        }
+      },
+      "connections": {}
+    },
+    "hall": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 4
+        },
+        "t1": {
+          "x": 8,
+          "y": 0
+        },
+        "t2": {
+          "x": 8,
+          "y": 8
+        },
+        "out": {
+          "x": 20,
+          "y": 4
+        }
+      },
+      "connections": {}
+    }
+  }
+}

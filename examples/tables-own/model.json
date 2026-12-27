@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "name": "Two tables, one with help",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 3,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "n2": {
+      "name": "Table",
+      "settings": {
+        "kind": "subsystem",
+        "of": "n1",
+        "values": {}
+      }
+    },
+    "n8": {
+      "name": "Table 2",
+      "settings": {
+        "kind": "subsystem",
+        "of": "n1",
+        "values": {
+          "n7": 2
+        }
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "n2",
+      "distance": {
+        "mode": "typed",
+        "length": {
+          "value": 4,
+          "unit": "m"
+        }
+      },
+      "toWay": "n3"
+    },
+    "l3": {
+      "from": "n2",
+      "to": "shipped",
+      "distance": {
+        "mode": "typed",
+        "length": {
+          "value": 6,
+          "unit": "m"
+        }
+      },
+      "fromWay": "n5"
+    },
+    "n9": {
+      "from": "orders",
+      "to": "n8",
+      "distance": {
+        "mode": "typed",
+        "length": {
+          "value": 4,
+          "unit": "m"
+        }
+      },
+      "toWay": "n3",
+      "exitOrder": 1
+    },
+    "n10": {
+      "from": "n8",
+      "to": "shipped",
+      "distance": {
+        "mode": "typed",
+        "length": {
+          "value": 6,
+          "unit": "m"
+        }
+      },
+      "fromWay": "n5",
+      "entranceOrder": 1
+    }
+  },
+  "subsystems": {
+    "n1": {
+      "name": "Table",
+      "notes": "",
+      "settings": {
+        "n7": {
+          "name": "Packing, workers",
+          "block": "packing",
+          "key": "workers"
+        }
+      },
+      "blocks": {
+        "packing": {
+          "name": "Packing",
+          "settings": {
+            "kind": "service",
+            "time": {
+              "from": "exponential",
+              "mean": {
+                "value": 4,
+                "unit": "min"
+              }
+            },
+            "workers": 1,
+            "maxFinished": 3
+          }
+        },
+        "weighing": {
+          "name": "Weighing",
+          "settings": {
+            "kind": "service",
+            "time": {
+              "from": "exponential",
+              "mean": {
+                "value": 1,
+                "unit": "min"
+              }
+            },
+            "workers": 1,
+            "maxFinished": 3
+          }
+        },
+        "n3": {
+          "name": "Way in",
+          "settings": {
+            "kind": "wayIn",
+            "route": "shortestQueue"
+          }
+        },
+        "n5": {
+          "name": "Way out",
+          "settings": {
+            "kind": "wayOut",
+            "route": "shortestQueue"
+          }
+        }
+      },
+      "connections": {
+        "n4": {
+          "from": "n3",
+          "to": "packing",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "l2": {
+          "from": "packing",
+          "to": "weighing"
+        },
+        "n6": {
+          "from": "weighing",
+          "to": "n5",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        }
+      }
+    }
+  }
+}

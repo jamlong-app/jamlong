@@ -77,6 +77,8 @@ my-model/
 - `model.json` holds the start and stop time of the run. Event times count from the start; the clock on screen adds the start time.
 - `layout.json` also holds each object's size and look: model, colour, picture or `.glb` reference, how many waiting entities to draw, notes shown or not. Size reaches the engine only through link lengths; the look, including the drawn width of a link, never does. Imported files go in `assets/`.
 - A block can be turned off. The compiler then replaces it with a pass-through, so its settings and links stay in the document.
+- `subsystems` holds parts of the model that can be used many times, each with blocks and links of its own; `layout.json` has a floor for each. A block of the kind `subsystem` is a copy: `of` says of what, and `values` has what this copy sets for itself. `settings` of the subsystem says which settings of the blocks inside it shows. `wayIn` and `wayOut` blocks are its doors, and a link names one with `fromWay` or `toWay`. Attributes, types and parameters belong to the whole model.
+- **The compiler expands copies.** The block `packing` in the copy `table1` becomes `table1/packing`, with its own random streams, results and log lines, so the engine knows only plain blocks. Doors become pass-throughs. One entity can stand in a door when what follows is full, so a grouped model can hold one more there than the same model drawn out. The shortest-queue rule looks through pass-throughs at the line behind them.
 - Storage in the browser: OPFS for projects, assets and results; the File System Access API where available, otherwise import and export.
 
 `ValueSource`, used by every parameter:

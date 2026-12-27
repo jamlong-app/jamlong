@@ -13,15 +13,20 @@ import {
   addObject,
   addType,
   changeMeasure,
+  copy,
   duplicate,
   fromAttribute,
+  goOut,
+  groupChosen,
   linkProblem,
+  openCopy,
   openDoc,
   paste,
   remove,
   removeFromAll,
   renumber,
   reverse,
+  toggleShown,
 } from "./commands";
 import { pack, unpack } from "./files";
 import { edit, endStep, get, redo, set, undo } from "./store";
@@ -248,4 +253,106 @@ test("removing a type or an attribute removes what asks for it", () => {
   removeFromAll(type);
   expect(now(source)).not.toHaveProperty("entityType");
   expect(Object.keys(get().doc.model.entityTypes ?? {})).toEqual([other]);
+});
+
+/* Subsystems */
+
+const idNamed = (name: string) =>
+  Object.entries(get().doc.model.blocks).find(
+    ([, b]) => b.name === name,
+  )?.[0] ?? "";
+
+function openTable() {
+  openDoc(starterDoc());
+  set({ selected: idNamed("Packing") });
+  groupChosen();
+  openCopy(get().selected as string);
+}
+
+test("the inside of a subsystem is a floor, with one history for all", () => {
+  openTable();
+  expect(names().sort()).toEqual(["Packing", "Way in", "Way out"]);
+  const steps = get().past.length;
+  addObject("queue");
+  expect(names()).toContain("Queue");
+  expect(Object.values(get().root.model.blocks)).toHaveLength(3);
+  expect(get().past).toHaveLength(steps + 1);
+  undo();
+  expect(names()).not.toContain("Queue");
+  expect(get().path).toHaveLength(1);
+  // Without the subsystem there is nothing to be in.
+  undo();
+  expect(get().path).toHaveLength(0);
+  expect(names()).toContain("Packing");
+});
+
+test("a second copy has a setting of its own", () => {
+  openTable();
+  const packing = idNamed("Packing");
+  toggleShown(packing, "workers", "Packers");
+  goOut();
+  duplicate();
+  const id = get().selected as string;
+  const { subsystems = {} } = get().doc.model;
+  expect(Object.keys(subsystems)).toHaveLength(1);
+  const [key = ""] = Object.keys(Object.values(subsystems)[0]?.settings ?? {});
+  edit(({ model }) => {
+    const settings = model.blocks[id]?.settings;
+    if (settings?.kind === "subsystem") settings.values = { [key]: 4 };
+  });
+  // Hiding it inside takes the value away in every copy.
+  openCopy(id);
+  toggleShown(packing, "workers", "Packers");
+  goOut();
+  const settings = get().doc.model.blocks[id]?.settings;
+  expect(settings?.kind === "subsystem" && settings.values).toEqual({});
+});
+
+test("a door that goes takes its links outside with it", () => {
+  openTable();
+  const count = Object.keys(get().root.model.connections).length;
+  const steps = get().past.length;
+  remove(idNamed("Way out"));
+  expect(Object.keys(get().root.model.connections)).toHaveLength(count - 1);
+  // It is one step to undo.
+  expect(get().past).toHaveLength(steps + 1);
+});
+
+test("a subsystem cannot go into itself", () => {
+  openTable();
+  goOut();
+  const id = get().selected as string;
+  copy();
+  openCopy(id);
+  paste();
+  expect(get().notice).toContain("cannot contain itself");
+  expect(names()).toHaveLength(3);
+});
+
+test("a copy brings its subsystem into another model", () => {
+  openTable();
+  goOut();
+  copy();
+  openDoc(emptyDoc());
+  paste();
+  expect(names()).toEqual(["Subsystem"]);
+  expect(Object.keys(get().doc.model.subsystems ?? {})).toHaveLength(1);
+  // A second one uses the same.
+  paste();
+  expect(Object.keys(get().doc.model.subsystems ?? {})).toHaveLength(1);
+});
+
+test("a file keeps subsystems", () => {
+  openTable();
+  const { root } = get();
+  expect(unpack(pack(root))).toEqual(root);
+});
+
+test("a new subsystem has a way through and links to what is before it", () => {
+  openDoc(starterDoc());
+  const orders = idNamed("Orders arrive");
+  addNext(orders, "subsystem");
+  const link = links().at(-1);
+  expect(link?.from).toBe(orders);
+  expect(link?.toWay).toBeTruthy();
 });

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { itemActions, keysOf, menus, runActions } from "./actions";
 import { BottomPanel } from "./BottomPanel";
-import { move, openDoc, paste, readClipboard } from "./commands";
+import { chosen, move, openDoc, paste, readClipboard } from "./commands";
 import { DetailsPanel } from "./DetailsPanel";
 import { FloorView } from "./FloorView";
 import { loadAutosave, startAutosave } from "./files";
@@ -41,7 +41,7 @@ function onKeyDown(event: KeyboardEvent) {
   const step = arrowKeys[event.key];
   if (step && selected && !target.matches("[type=range]")) {
     event.preventDefault();
-    return move(selected, ...step, `arrows.${selected}`);
+    return move(chosen(), ...step, `arrows.${selected}`);
   }
   if (keys === "Space") {
     if (target.closest("button, input")) return;

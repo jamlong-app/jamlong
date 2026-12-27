@@ -196,7 +196,8 @@ Nothing in Visualization changes a result.
 - Undo and redo cover every document change, including layout and imports. One drag is one undo step.
 - Autosave to local storage. Closing the tab never loses work.
 - Copy and paste works between models as JSON, and remaps IDs.
-- Subsystems: select objects, "Group into subsystem", expose ports and parameters. This is also how users make reusable objects.
+- Subsystems: select objects, "Group into subsystem", choose which settings each copy has for itself. This is also how users make reusable objects: they are in the Objects panel, and copying one into another model brings its inside.
+- Shift+click and Shift+drag select several objects, to move, delete or group them together.
 - Auto-layout, alignment guides and connection suggestions: dropping a link on empty floor offers objects that fit.
 - Command palette reaches every action. Common actions have shortcuts.
 - Objects snap to a half-metre grid. Dimensions and tracing over an imported plan image come with the layout tools (3.1).

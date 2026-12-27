@@ -34,6 +34,9 @@ pub struct ModelDocument {
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     pub entity_types: BTreeMap<Id, EntityType>,
+    /// Parts of a model that can be used many times.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub subsystems: BTreeMap<Id, Subsystem>,
     #[serde(default)]
     pub blocks: BTreeMap<Id, Block>,
     #[serde(default)]
@@ -87,6 +90,34 @@ pub struct EntityType {
     /// By the ID of the attribute. One that is not here is 0.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub values: BTreeMap<Id, ValueSource>,
+}
+
+/// Blocks that belong together. Each block of the kind `subsystem` is a copy of
+/// its own. Way in and Way out are its doors.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Subsystem {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    /// What each copy can set for itself.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub settings: BTreeMap<Id, ShownSetting>,
+    #[serde(default)]
+    pub blocks: BTreeMap<Id, Block>,
+    #[serde(default)]
+    pub connections: BTreeMap<Id, Connection>,
+}
+
+/// A setting of a block inside that shows outside. The value inside is the one
+/// that a new copy begins with.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ShownSetting {
+    pub name: String,
+    pub block: Id,
+    /// The field in its settings. In a subsystem, the ID of what that one shows.
+    pub key: String,
 }
 
 /// Where a setting gets its value.
@@ -184,6 +215,9 @@ pub enum Settings {
     ZoneEnd(ZoneEnd),
     Schedule(Schedule),
     Downtime(Downtime),
+    Subsystem(SubsystemCopy),
+    WayIn(Way),
+    WayOut(Way),
 }
 
 /// Which link an entity takes when there are several.
@@ -856,6 +890,13 @@ pub struct Connection {
     pub notes: String,
     pub from: Id,
     pub to: Id,
+    /// The Way out that it leaves by, if `from` is a subsystem. Absent means the
+    /// first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_way: Option<Id>,
+    /// The Way in that it enters by, if `to` is a subsystem.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_way: Option<Id>,
     #[serde(default)]
     pub distance: Distance,
     #[serde(default = "walking")]
@@ -870,6 +911,25 @@ pub struct Connection {
     /// The same for the links into an object.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub entrance_order: u32,
+}
+
+/// A copy of a subsystem.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct SubsystemCopy {
+    /// Which one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub of: Option<Id>,
+    /// Its own values, by the ID of the shown setting. Others are as inside.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub values: BTreeMap<Id, serde_json::Value>,
+}
+
+/// A door of a subsystem.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Way {
+    pub route: Route,
 }
 
 #[allow(

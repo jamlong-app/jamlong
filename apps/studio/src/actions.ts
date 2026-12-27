@@ -1,12 +1,6 @@
 // The one list of commands behind the menus, the right-click menu and the keys.
 
-import {
-  emptyDoc,
-  specOf,
-  specs,
-  starterDoc,
-  titleOf,
-} from "@jamlong/document";
+import { emptyDoc, specOf, starterDoc, titleOf } from "@jamlong/document";
 import { lessons } from "@jamlong/learn";
 import type { Line, Point } from "@jamlong/schema-types";
 import {
@@ -14,10 +8,14 @@ import {
   addTurn,
   changeLayout,
   changeLinkLayout,
+  choose,
   copy,
   cut,
   duplicate,
+  goOut,
+  groupChosen,
   look,
+  openCopy,
   openDoc,
   openProperty,
   paste,
@@ -25,11 +23,13 @@ import {
   removeTurn,
   reverse,
   turnNear,
+  ungroupCopy,
   zoom,
   zoomToFit,
 } from "./commands";
 import { download, pickFile } from "./files";
 import { startLesson } from "./lesson";
+import { offers } from "./offers";
 import {
   edit,
   engine,
@@ -60,7 +60,7 @@ export interface Action {
 const c = text.commands;
 
 export const canRun = () => {
-  const { problems, doc } = get();
+  const { problems, root: doc } = get();
   return (
     Object.keys(doc.model.blocks).length > 0 &&
     !problems.some((p) => p.severity === "error")
@@ -101,6 +101,10 @@ export function objectActions(id: string): Action[] {
       run: () => set({ popup: { type: "rename", id } }),
     },
     { label: c.property, keys: "/", run: () => openProperty(id) },
+    block.settings.kind === "subsystem" && {
+      ...{ label: c.openCopy, keys: "I" },
+      run: () => openCopy(id),
+    },
     spec.hooks.length > 0 && {
       label: c.editLogic,
       keys: "L",
@@ -111,20 +115,26 @@ export function objectActions(id: string): Action[] {
       ...{ label: c.linkFrom, keys: "K", gap: true },
       run: () => set({ linking: { from: id }, notice: "" }),
     },
-    (spec.hasIn || spec.hasOut) && {
-      label: c.resetNodes,
-      disabled: !layout.inNode && !layout.outNode,
-      run: () =>
-        changeLayout(id, (it) => {
-          delete it.inNode;
-          delete it.outNode;
-        }),
-    },
+    (spec.hasIn || spec.hasOut) &&
+      spec.kind !== "subsystem" && {
+        label: c.resetNodes,
+        disabled: !layout.inNode && !layout.outNode,
+        run: () =>
+          changeLayout(id, (it) => {
+            delete it.inNode;
+            delete it.outNode;
+          }),
+      },
     { label: c.zoomTo, keys: "F", run: () => zoomToFit(id) },
     { label: c.showOutput, keys: "O", run: () => showOutput(id) },
     { label: c.cut, keys: "Ctrl+X", gap: true, run: cut },
     { label: c.copy, keys: "Ctrl+C", run: copy },
     { label: c.duplicate, keys: "Ctrl+D", run: duplicate },
+    { label: c.group, keys: "Ctrl+G", gap: true, run: groupChosen },
+    block.settings.kind === "subsystem" && {
+      ...{ label: c.ungroup, keys: "Ctrl+Shift+G" },
+      run: () => ungroupCopy(id),
+    },
     {
       ...{
         label: c.lock,
@@ -315,11 +325,18 @@ export function menus(): Record<MenuName, Action[]> {
       of(c.copy, "Ctrl+C"),
       { label: c.paste, keys: "Ctrl+V", disabled: !clip, run: () => paste() },
       of(c.duplicate, "Ctrl+D"),
+      {
+        ...{ label: c.selectAll, keys: "Ctrl+A" },
+        run: () => choose(Object.keys(get().doc.model.blocks)),
+      },
       { ...of(c.rename, "F2"), gap: true },
       of(c.property, "/"),
       ...(isBlock
         ? item.filter((it) =>
-            [c.linkFrom, c.resetNodes, c.lock, c.off].includes(it.label),
+            [
+              ...[c.linkFrom, c.resetNodes, c.group, c.ungroup],
+              ...[c.lock, c.off],
+            ].includes(it.label),
           )
         : []),
       of(c.delete, "Del"),
@@ -331,6 +348,11 @@ export function menus(): Record<MenuName, Action[]> {
       { label: c.zoomOut, keys: "-", run: () => zoom(0.8) },
       { label: c.fit, keys: "Shift+F", run: () => zoomToFit() },
       { ...of(c.zoomTo, "F") },
+      { ...of(c.openCopy, "I"), gap: true },
+      {
+        ...{ label: c.goOut, keys: "U", disabled: get().path.length === 0 },
+        run: () => goOut(),
+      },
       { ...panel("objects", true) },
       ...(["details", "outline"] as const).map((name) => panel(name)),
       ...tabs(),
@@ -341,9 +363,9 @@ export function menus(): Record<MenuName, Action[]> {
       },
     ],
     insert: [
-      ...specs.map((spec) => ({
-        label: spec.name,
-        run: () => addObject(spec.kind),
+      ...offers().map(({ kind, name }) => ({
+        label: name,
+        run: () => addObject(kind),
       })),
       { label: c.link, gap: true, run: () => set({ linking: {}, notice: "" }) },
     ],

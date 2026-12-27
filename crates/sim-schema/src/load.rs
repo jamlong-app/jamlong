@@ -7,10 +7,11 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 /// Elements stored by ID, which are checked one by one.
-const COLLECTIONS: [&str; 5] = [
+const COLLECTIONS: [&str; 6] = [
     "parameters",
     "attributes",
     "entityTypes",
+    "subsystems",
     "blocks",
     "connections",
 ];

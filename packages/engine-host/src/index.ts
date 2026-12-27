@@ -119,7 +119,7 @@ export type LogKind = (typeof logKinds)[number];
 
 export interface LogQuery {
   kinds: LogKind[];
-  /** Only this block. */
+  /** Only this block, or everything inside this subsystem. */
   element: string | null;
   /** Only lines with this text, or the name of their object. */
   find: string;

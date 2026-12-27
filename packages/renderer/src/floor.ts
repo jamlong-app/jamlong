@@ -8,6 +8,8 @@ export interface Floor {
   /** Colours of the types of entities, by their ID. */
   colors: Record<string, string>;
   selected: string | null;
+  /** Others that are selected with it. */
+  also: string[];
   /** A link that is being pulled out. */
   pulling: [Point, Point] | null;
   dark: boolean;

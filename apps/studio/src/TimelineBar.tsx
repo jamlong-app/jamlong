@@ -259,7 +259,7 @@ function SpeedControl() {
 
 export function StatusBar() {
   const state = useStudio();
-  const { doc, frame, problems, current, runs } = state;
+  const { root: doc, frame, problems, current, runs } = state;
   const s = text.status;
   const known = runs.findLast((run) => keyOf(run.doc) === keyOf(doc));
   const id = current?.id ?? known?.id;
