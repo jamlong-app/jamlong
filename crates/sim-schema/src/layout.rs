@@ -1,0 +1,94 @@
+//! `layout.json`: where things are on the floor and what they look like.
+//!
+//! Places are in metres: `x` to the right, `y` to the front. Only the length of
+//! links reaches the engine; looks never do.
+
+use crate::model::{Id, SCHEMA_VERSION};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// The contents of `layout.json`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LayoutDocument {
+    /// Same number as in `model.json`.
+    pub schema_version: u32,
+    #[serde(default)]
+    pub blocks: BTreeMap<Id, BlockLayout>,
+    #[serde(default)]
+    pub connections: BTreeMap<Id, ConnectionLayout>,
+}
+
+impl Default for LayoutDocument {
+    fn default() -> Self {
+        Self {
+            schema_version: SCHEMA_VERSION,
+            blocks: BTreeMap::new(),
+            connections: BTreeMap::new(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BlockLayout {
+    /// The back left corner of the block.
+    pub x: f64,
+    pub y: f64,
+    /// Left to right. Absent means the standard size of its kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<f64>,
+    /// Front to back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<f64>,
+    /// Where entities enter, from the back left corner. Absent means the middle
+    /// of the left edge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_node: Option<Point>,
+    /// Where entities leave. Absent means the middle of the right edge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub out_node: Option<Point>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub show_notes: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
+}
+
+/// How a link runs between its nodes and turning points.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Line {
+    #[default]
+    Straight,
+    /// Right angles.
+    Grid,
+    Curve,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct ConnectionLayout {
+    pub line: Line,
+    /// Places on the floor where the link bends, in order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub turns: Vec<Point>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// In metres. Absent draws a thin line.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lane_width: Option<f64>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub show_notes: bool,
+}

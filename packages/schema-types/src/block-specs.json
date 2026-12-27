@@ -1,0 +1,619 @@
+[
+  {
+    "kind": "source",
+    "name": "Source",
+    "description": "Where orders come from.",
+    "search": [
+      "arrive",
+      "start",
+      "create",
+      "customer",
+      "order",
+      "in"
+    ],
+    "group": "flow",
+    "symbol": "source",
+    "footprint": {
+      "incoming": 0,
+      "model": 5,
+      "outgoing": 3,
+      "length": 3
+    },
+    "hasIn": false,
+    "hasOut": true,
+    "settings": [
+      {
+        "key": "every",
+        "section": "Arrivals",
+        "label": "One every",
+        "help": "Time between arrivals. Use any unit: 90 s, 1.5 min or 1 h.",
+        "type": {
+          "type": "value",
+          "dimension": "time"
+        },
+        "when": null
+      },
+      {
+        "key": "atATime",
+        "section": "Arrivals",
+        "label": "At a time",
+        "help": "Orders in each arrival.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "rushShare",
+        "section": "Arrivals",
+        "label": "Rush share",
+        "help": "Rush orders are red. Objects can serve them first.",
+        "type": {
+          "type": "percent"
+        },
+        "when": null
+      },
+      {
+        "key": "startAfter",
+        "section": "Arrivals",
+        "label": "Start after",
+        "help": "Time before the first arrival.",
+        "type": {
+          "type": "quantity",
+          "dimension": "time"
+        },
+        "when": null
+      },
+      {
+        "key": "stopAfter",
+        "section": "Arrivals",
+        "label": "Stop after",
+        "help": "Total orders to create.",
+        "type": {
+          "type": "limit",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "atATime": 1,
+      "every": {
+        "from": "exponential",
+        "mean": {
+          "unit": "min",
+          "value": 5
+        }
+      },
+      "kind": "source",
+      "route": "shortestQueue",
+      "rushShare": 0,
+      "startAfter": {
+        "unit": "min",
+        "value": 0
+      }
+    },
+    "live": [
+      "finished",
+      "passed"
+    ],
+    "hooks": [
+      "on_create",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "sink",
+    "name": "Sink",
+    "description": "Where orders leave the model.",
+    "search": [
+      "end",
+      "exit",
+      "done",
+      "leave",
+      "out",
+      "ship"
+    ],
+    "group": "flow",
+    "symbol": "sink",
+    "footprint": {
+      "incoming": 0,
+      "model": 5,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": false,
+    "settings": [],
+    "defaults": {
+      "kind": "sink"
+    },
+    "live": [
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive"
+    ]
+  },
+  {
+    "kind": "queue",
+    "name": "Queue",
+    "description": "Orders wait here until the next object has space.",
+    "search": [
+      "wait",
+      "line",
+      "buffer",
+      "store"
+    ],
+    "group": "flow",
+    "symbol": "queue",
+    "footprint": {
+      "incoming": 0,
+      "model": 6,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "settings": [
+      {
+        "key": "maxWaiting",
+        "section": "Waiting",
+        "label": "Max waiting",
+        "help": "When it is full, orders wait at the object before.",
+        "type": {
+          "type": "limit",
+          "min": 0
+        },
+        "when": null
+      },
+      {
+        "key": "order",
+        "section": "Waiting",
+        "label": "Goes first",
+        "help": "Who goes next.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "firstCome",
+              "label": "First come"
+            },
+            {
+              "value": "newestFirst",
+              "label": "Newest first"
+            },
+            {
+              "value": "rushFirst",
+              "label": "Rush first"
+            }
+          ]
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "queue",
+      "order": "firstCome",
+      "route": "shortestQueue"
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "service",
+    "name": "Service",
+    "description": "Workers or machines work on each order.",
+    "search": [
+      "work",
+      "worker",
+      "machine",
+      "process",
+      "pack",
+      "pick"
+    ],
+    "group": "flow",
+    "symbol": "service",
+    "footprint": {
+      "incoming": 3,
+      "model": 4,
+      "outgoing": 3,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "settings": [
+      {
+        "key": "maxWaiting",
+        "section": "Incoming",
+        "label": "Max waiting",
+        "help": "When it is full, orders wait at the object before.",
+        "type": {
+          "type": "limit",
+          "min": 0
+        },
+        "when": null
+      },
+      {
+        "key": "order",
+        "section": "Incoming",
+        "label": "Goes first",
+        "help": "Who goes next.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "firstCome",
+              "label": "First come"
+            },
+            {
+              "value": "newestFirst",
+              "label": "Newest first"
+            },
+            {
+              "value": "rushFirst",
+              "label": "Rush first"
+            }
+          ]
+        },
+        "when": null
+      },
+      {
+        "key": "time",
+        "section": "Work",
+        "label": "Time each",
+        "help": "Use any unit: 90 s, 1.5 min or 1 h.",
+        "type": {
+          "type": "value",
+          "dimension": "time"
+        },
+        "when": null
+      },
+      {
+        "key": "setup",
+        "section": "Work",
+        "label": "Setup",
+        "help": "Extra time before each order.",
+        "type": {
+          "type": "quantity",
+          "dimension": "time"
+        },
+        "when": null
+      },
+      {
+        "key": "pool",
+        "section": "Work",
+        "label": "From",
+        "help": "The pool that its workers come from. Empty means that it has its own.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "resourcePool"
+          ]
+        },
+        "when": null
+      },
+      {
+        "key": "workers",
+        "section": "Work",
+        "label": "Workers",
+        "help": "Each worker handles one order at a time.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": {
+          "key": "pool",
+          "filled": false
+        }
+      },
+      {
+        "key": "perOrder",
+        "section": "Work",
+        "label": "Per order",
+        "help": "Workers from the pool needed for each order.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": {
+          "key": "pool",
+          "filled": true
+        }
+      },
+      {
+        "key": "maxFinished",
+        "section": "Outgoing",
+        "label": "Max waiting",
+        "help": "When it is full, workers are blocked and the light turns red.",
+        "type": {
+          "type": "limit",
+          "min": 0
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "service",
+      "maxFinished": 3,
+      "order": "firstCome",
+      "perOrder": 1,
+      "route": "shortestQueue",
+      "setup": {
+        "unit": "min",
+        "value": 0
+      },
+      "time": {
+        "from": "exponential",
+        "mean": {
+          "unit": "min",
+          "value": 4
+        }
+      },
+      "workers": 1
+    },
+    "live": [
+      "waiting",
+      "working",
+      "finished",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_start",
+      "on_finish",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "delay",
+    "name": "Delay",
+    "description": "Orders stay here for a time, without a worker.",
+    "search": [
+      "time",
+      "dry",
+      "cool",
+      "travel",
+      "pause"
+    ],
+    "group": "flow",
+    "symbol": "delay",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "settings": [
+      {
+        "key": "maxWaiting",
+        "section": "Incoming",
+        "label": "Max waiting",
+        "help": "When it is full, orders wait at the object before.",
+        "type": {
+          "type": "limit",
+          "min": 0
+        },
+        "when": null
+      },
+      {
+        "key": "order",
+        "section": "Incoming",
+        "label": "Goes first",
+        "help": "Who goes next.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "firstCome",
+              "label": "First come"
+            },
+            {
+              "value": "newestFirst",
+              "label": "Newest first"
+            },
+            {
+              "value": "rushFirst",
+              "label": "Rush first"
+            }
+          ]
+        },
+        "when": null
+      },
+      {
+        "key": "time",
+        "section": "Delay",
+        "label": "Time each",
+        "help": "Use any unit: 90 s, 1.5 min or 1 h.",
+        "type": {
+          "type": "value",
+          "dimension": "time"
+        },
+        "when": null
+      },
+      {
+        "key": "atOnce",
+        "section": "Delay",
+        "label": "At once",
+        "help": "How many orders it can keep at the same time.",
+        "type": {
+          "type": "limit",
+          "min": 1
+        },
+        "when": null
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "delay",
+      "order": "firstCome",
+      "route": "shortestQueue",
+      "time": {
+        "from": "constant",
+        "value": {
+          "unit": "min",
+          "value": 10
+        }
+      }
+    },
+    "live": [
+      "waiting",
+      "working",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_start",
+      "on_finish",
+      "on_leave"
+    ]
+  },
+  {
+    "kind": "resourcePool",
+    "name": "Resource pool",
+    "description": "Workers or machines that several objects share.",
+    "search": [
+      "worker",
+      "staff",
+      "team",
+      "people",
+      "machine",
+      "shared"
+    ],
+    "group": "resources",
+    "symbol": "resourcePool",
+    "footprint": {
+      "incoming": 0,
+      "model": 5,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": false,
+    "hasOut": false,
+    "settings": [
+      {
+        "key": "size",
+        "section": "Team",
+        "label": "How many",
+        "help": "Workers or machines in this pool.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": null
+      }
+    ],
+    "defaults": {
+      "kind": "resourcePool",
+      "size": 2
+    },
+    "live": [
+      "inUse"
+    ],
+    "hooks": []
+  }
+]

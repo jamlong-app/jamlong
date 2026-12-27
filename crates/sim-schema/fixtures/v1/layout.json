@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "buffer": {
+      "x": 12.0,
+      "y": 0.0
+    },
+    "crew": {
+      "x": 22.0,
+      "y": 8.0
+    },
+    "dock": {
+      "x": 50.0,
+      "y": 10.0
+    },
+    "drying": {
+      "x": 40.0,
+      "y": 0.0,
+      "width": 6.0
+    },
+    "orders": {
+      "x": 0.0,
+      "y": 0.0,
+      "color": "#3d6fa3"
+    },
+    "packing": {
+      "x": 22.0,
+      "y": 0.0,
+      "inNode": {
+        "x": 1.0,
+        "y": 3.0
+      }
+    }
+  },
+  "connections": {
+    "l2": {
+      "line": "curve",
+      "turns": [
+        {
+          "x": 20.0,
+          "y": 4.0
+        }
+      ]
+    },
+    "l4": {
+      "line": "grid",
+      "laneWidth": 1.5
+    }
+  }
+}

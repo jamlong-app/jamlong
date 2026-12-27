@@ -1,23 +1,1197 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ModelDocument",
-  "description": "The contents of `model.json`.",
+  "title": "Documents",
+  "description": "Everything that the studio exchanges with the engine, in one schema, so\nshared types are generated once.",
   "type": "object",
   "properties": {
-    "name": {
-      "description": "Name shown to the user.",
-      "type": "string"
+    "blockSpecs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/BlockSpec"
+      }
     },
-    "schemaVersion": {
-      "description": "Version of the document format. Older versions are migrated on load.",
-      "type": "integer",
-      "format": "uint32",
-      "minimum": 0
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      }
+    },
+    "layout": {
+      "$ref": "#/$defs/LayoutDocument"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelDocument"
     }
   },
-  "additionalProperties": false,
   "required": [
-    "schemaVersion",
-    "name"
-  ]
+    "model",
+    "layout",
+    "diagnostics",
+    "blockSpecs"
+  ],
+  "$defs": {
+    "Block": {
+      "description": "Something that entities pass through, or that serves those which do.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
+          "type": "string"
+        },
+        "off": {
+          "description": "Entities pass straight through. Its settings and links are kept.",
+          "type": "boolean"
+        },
+        "settings": {
+          "$ref": "#/$defs/Settings"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "settings"
+      ]
+    },
+    "BlockLayout": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "height": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "inNode": {
+          "description": "Where entities enter, from the back left corner. Absent means the middle\nof the left edge.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "length": {
+          "description": "Front to back.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "outNode": {
+          "description": "Where entities leave. Absent means the middle of the right edge.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "showNotes": {
+          "type": "boolean"
+        },
+        "width": {
+          "description": "Left to right. Absent means the standard size of its kind.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "x": {
+          "description": "The back left corner of the block.",
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "BlockSpec": {
+      "type": "object",
+      "properties": {
+        "defaults": {
+          "description": "Settings of a new block.",
+          "type": "object",
+          "additionalProperties": true
+        },
+        "description": {
+          "type": "string"
+        },
+        "footprint": {
+          "$ref": "#/$defs/Footprint"
+        },
+        "group": {
+          "$ref": "#/$defs/Group"
+        },
+        "hasIn": {
+          "type": "boolean"
+        },
+        "hasOut": {
+          "type": "boolean"
+        },
+        "hooks": {
+          "description": "Places where a user's own logic can go.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Hook"
+          }
+        },
+        "kind": {
+          "description": "As in the `kind` field of a document.",
+          "type": "string"
+        },
+        "live": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LiveValue"
+          }
+        },
+        "name": {
+          "type": "string"
+        },
+        "search": {
+          "description": "Everyday words that find it in the Objects panel.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "settings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SettingSpec"
+          }
+        },
+        "symbol": {
+          "description": "Name of its drawing in the renderer.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "description",
+        "search",
+        "group",
+        "symbol",
+        "footprint",
+        "hasIn",
+        "hasOut",
+        "settings",
+        "defaults",
+        "live",
+        "hooks"
+      ]
+    },
+    "ChoiceOption": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ]
+    },
+    "Condition": {
+      "type": "object",
+      "properties": {
+        "filled": {
+          "type": "boolean"
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "filled"
+      ]
+    },
+    "Connection": {
+      "description": "A link from the OUT node of one block to the IN node of another.",
+      "type": "object",
+      "properties": {
+        "distance": {
+          "$ref": "#/$defs/Distance",
+          "default": {
+            "mode": "drawn"
+          }
+        },
+        "from": {
+          "type": "string"
+        },
+        "maxMoving": {
+          "description": "How many can be on their way at once. Absent means no limit.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "speed": {
+          "$ref": "#/$defs/Quantity",
+          "default": {
+            "unit": "m/s",
+            "value": 1.2
+          }
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "ConnectionLayout": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "laneWidth": {
+          "description": "In metres. Absent draws a thin line.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "line": {
+          "$ref": "#/$defs/Line",
+          "default": "straight"
+        },
+        "showNotes": {
+          "type": "boolean"
+        },
+        "turns": {
+          "description": "Places on the floor where the link bends, in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Diagnostic": {
+      "type": "object",
+      "properties": {
+        "element": {
+          "description": "The block, connection or parameter. Absent for the model as a whole.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "For the user: what is wrong and what to do.",
+          "type": "string"
+        },
+        "setting": {
+          "description": "Name of the setting in the document, if one is to blame.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        }
+      },
+      "required": [
+        "severity",
+        "message"
+      ]
+    },
+    "Dimension": {
+      "type": "string",
+      "enum": [
+        "time",
+        "length",
+        "speed"
+      ]
+    },
+    "Distance": {
+      "oneOf": [
+        {
+          "description": "The length of the line in `layout.json`.",
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "const": "drawn"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "mode"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "length": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "mode": {
+              "type": "string",
+              "const": "typed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "length"
+          ]
+        }
+      ]
+    },
+    "Footprint": {
+      "description": "Standard size in metres. The width is the sum of the three parts.",
+      "type": "object",
+      "properties": {
+        "incoming": {
+          "description": "Taped zone for waiting entities.",
+          "type": "number",
+          "format": "double"
+        },
+        "length": {
+          "type": "number",
+          "format": "double"
+        },
+        "model": {
+          "type": "number",
+          "format": "double"
+        },
+        "outgoing": {
+          "description": "Taped zone for finished entities.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "incoming",
+        "model",
+        "outgoing",
+        "length"
+      ]
+    },
+    "Group": {
+      "description": "Decides the shape and colour of the tile.",
+      "type": "string",
+      "enum": [
+        "flow",
+        "resources"
+      ]
+    },
+    "Hook": {
+      "type": "string",
+      "enum": [
+        "on_create",
+        "on_arrive",
+        "on_start",
+        "on_finish",
+        "on_leave"
+      ]
+    },
+    "LayoutDocument": {
+      "description": "The contents of `layout.json`.",
+      "type": "object",
+      "properties": {
+        "blocks": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/BlockLayout"
+          },
+          "default": {}
+        },
+        "connections": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ConnectionLayout"
+          },
+          "default": {}
+        },
+        "schemaVersion": {
+          "description": "Same number as in `model.json`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion"
+      ]
+    },
+    "Line": {
+      "description": "How a link runs between its nodes and turning points.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "straight",
+            "curve"
+          ]
+        },
+        {
+          "description": "Right angles.",
+          "type": "string",
+          "const": "grid"
+        }
+      ]
+    },
+    "LiveValue": {
+      "type": "string",
+      "enum": [
+        "waiting",
+        "working",
+        "finished",
+        "passed",
+        "inUse"
+      ]
+    },
+    "ModelDocument": {
+      "description": "The contents of `model.json`.\n\nElements are stored by ID in sorted order, so a small change is a small diff.",
+      "type": "object",
+      "properties": {
+        "blocks": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Block"
+          },
+          "default": {}
+        },
+        "connections": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Connection"
+          },
+          "default": {}
+        },
+        "name": {
+          "description": "Name shown to the user.",
+          "type": "string"
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Parameter"
+          },
+          "default": {}
+        },
+        "run": {
+          "$ref": "#/$defs/RunPeriod",
+          "default": {
+            "start": "08:00",
+            "stop": "16:00"
+          }
+        },
+        "schemaVersion": {
+          "description": "Version of the document format. Older versions are migrated on load.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "name"
+      ]
+    },
+    "Parameter": {
+      "description": "A named value that several settings can use.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value"
+      ]
+    },
+    "Point": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "Quantity": {
+      "description": "A number with its unit, such as `{ \"value\": 90, \"unit\": \"s\" }`.",
+      "type": "object",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "unit"
+      ]
+    },
+    "QueueOrder": {
+      "description": "Which waiting entity goes next.",
+      "type": "string",
+      "enum": [
+        "firstCome",
+        "newestFirst",
+        "rushFirst"
+      ]
+    },
+    "Route": {
+      "description": "Which link an entity takes when there are several.",
+      "type": "string",
+      "enum": [
+        "shortestQueue",
+        "takeTurns",
+        "firstWithSpace"
+      ]
+    },
+    "RunPeriod": {
+      "description": "The simulated period, in time of day.",
+      "type": "object",
+      "properties": {
+        "start": {
+          "description": "`hh:mm`, `hh:mm:ss` or `hh:mm:ss.mmm`.",
+          "type": "string"
+        },
+        "stop": {
+          "description": "A stop time at or before the start is on the next day.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "stop"
+      ]
+    },
+    "SettingKind": {
+      "oneOf": [
+        {
+          "description": "A `ValueSource`.",
+          "type": "object",
+          "properties": {
+            "dimension": {
+              "$ref": "#/$defs/Dimension"
+            },
+            "type": {
+              "type": "string",
+              "const": "value"
+            }
+          },
+          "required": [
+            "type",
+            "dimension"
+          ]
+        },
+        {
+          "description": "A plain `Quantity`.",
+          "type": "object",
+          "properties": {
+            "dimension": {
+              "$ref": "#/$defs/Dimension"
+            },
+            "type": {
+              "type": "string",
+              "const": "quantity"
+            }
+          },
+          "required": [
+            "type",
+            "dimension"
+          ]
+        },
+        {
+          "description": "A whole number.",
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "count"
+            }
+          },
+          "required": [
+            "type",
+            "min"
+          ]
+        },
+        {
+          "description": "A whole number, or empty for no limit.",
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "limit"
+            }
+          },
+          "required": [
+            "type",
+            "min"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "percent"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "options": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ChoiceOption"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "choice"
+            }
+          },
+          "required": [
+            "type",
+            "options"
+          ]
+        },
+        {
+          "description": "Another block, or empty.",
+          "type": "object",
+          "properties": {
+            "kinds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "reference"
+            }
+          },
+          "required": [
+            "type",
+            "kinds"
+          ]
+        }
+      ]
+    },
+    "SettingSpec": {
+      "type": "object",
+      "properties": {
+        "help": {
+          "type": "string"
+        },
+        "key": {
+          "description": "Name of the field in the document.",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "section": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/SettingKind"
+        },
+        "when": {
+          "description": "Show it only while another setting is empty, or only while it is filled in.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Condition"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "section",
+        "label",
+        "help",
+        "type"
+      ]
+    },
+    "Settings": {
+      "description": "The kind of a block and its own settings.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "atATime": {
+              "description": "Entities in each arrival.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 1,
+              "minimum": 0
+            },
+            "every": {
+              "description": "Time between arrivals.",
+              "$ref": "#/$defs/ValueSource",
+              "default": {
+                "from": "exponential",
+                "mean": {
+                  "unit": "min",
+                  "value": 5
+                }
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "source"
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            },
+            "rushShare": {
+              "description": "Percentage of entities that are in a hurry.",
+              "type": "number",
+              "format": "double",
+              "default": 0
+            },
+            "startAfter": {
+              "description": "Time before the first arrival.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "min",
+                "value": 0
+              }
+            },
+            "stopAfter": {
+              "description": "Total to create. Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "queue"
+            },
+            "maxWaiting": {
+              "description": "Absent means no limit. When full, entities wait at the block before.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "order": {
+              "$ref": "#/$defs/QueueOrder",
+              "default": "firstCome"
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "atOnce": {
+              "description": "How many can stay at the same time. Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "kind": {
+              "type": "string",
+              "const": "delay"
+            },
+            "maxWaiting": {
+              "description": "Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "order": {
+              "$ref": "#/$defs/QueueOrder",
+              "default": "firstCome"
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            },
+            "time": {
+              "description": "How long each entity stays.",
+              "$ref": "#/$defs/ValueSource",
+              "default": {
+                "from": "constant",
+                "value": {
+                  "unit": "min",
+                  "value": 10
+                }
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "service"
+            },
+            "maxFinished": {
+              "description": "Finished entities that can wait to leave. With 0 they stay with their\nworker. Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "maxWaiting": {
+              "description": "Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "order": {
+              "$ref": "#/$defs/QueueOrder",
+              "default": "firstCome"
+            },
+            "perOrder": {
+              "description": "Workers from the pool needed for each entity.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 1,
+              "minimum": 0
+            },
+            "pool": {
+              "description": "Take workers from this pool. Absent means that it has its own.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            },
+            "setup": {
+              "description": "Extra time before each entity.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "min",
+                "value": 0
+              }
+            },
+            "time": {
+              "description": "Time to work on one entity.",
+              "$ref": "#/$defs/ValueSource",
+              "default": {
+                "from": "exponential",
+                "mean": {
+                  "unit": "min",
+                  "value": 4
+                }
+              }
+            },
+            "workers": {
+              "description": "Its own workers, each for one entity at a time. Not used with a pool.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 1,
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "resourcePool"
+            },
+            "size": {
+              "description": "Workers or machines in the pool.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 2,
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "sink"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "Severity": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "warning"
+          ]
+        },
+        {
+          "description": "The model cannot run.",
+          "type": "string",
+          "const": "error"
+        }
+      ]
+    },
+    "Unit": {
+      "type": "string",
+      "enum": [
+        "ms",
+        "s",
+        "min",
+        "h",
+        "d",
+        "cm",
+        "m",
+        "km",
+        "ft",
+        "m/s",
+        "km/h"
+      ]
+    },
+    "ValueSource": {
+      "description": "Where a setting gets its value.",
+      "oneOf": [
+        {
+          "description": "Always the same.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "const": "constant"
+            },
+            "value": {
+              "$ref": "#/$defs/Quantity"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "value"
+          ]
+        },
+        {
+          "description": "Often short, with a few long ones. Random arrivals follow it.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "const": "exponential"
+            },
+            "mean": {
+              "$ref": "#/$defs/Quantity"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "mean"
+          ]
+        },
+        {
+          "description": "Every value between the two is equally likely.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "const": "uniform"
+            },
+            "max": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "min": {
+              "$ref": "#/$defs/Quantity"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "min",
+            "max"
+          ]
+        },
+        {
+          "description": "Between the two, and mostly near `mode`.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "const": "triangular"
+            },
+            "max": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "min": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "mode": {
+              "$ref": "#/$defs/Quantity"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "min",
+            "mode",
+            "max"
+          ]
+        },
+        {
+          "description": "The value of a model parameter.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "const": "parameter"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "id"
+          ]
+        }
+      ]
+    }
+  }
 }

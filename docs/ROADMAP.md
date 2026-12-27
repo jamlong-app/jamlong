@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestones: 0.4 and 0.5**, on one branch. Update this line when a milestone closes.
+**Current milestone: 1.2.** 0.4 and 0.5 are merged but stay open for measurements on real machines. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -83,6 +83,13 @@ The UI is designed in Claude Design before it is built (`design/README.md`, "Cha
 
 **1.1 Schema and compiler.** Document types for Source, Queue, Delay, Service, ResourcePool, Sink; units; `ValueSource`; diagnostics; migrations; type generation. `BlockSpec` as described in `ARCHITECTURE.md` section 3, for these six blocks. Connections with drawn or typed distance, nodes and turning points. Start and stop time of the run.
 - Done when: a hand-written `model.json` compiles, ten broken variants each give an error naming the right element, and moving a block, a node or a turning point changes the compiled link length.
+- Tasks:
+  - [x] Documents: units, `ValueSource`, six blocks, connections, layout, run period (`sim-schema`)
+  - [x] `BlockSpec` for the six blocks, tested against the document types
+  - [x] Loading with migrations; every problem names its element
+  - [x] `sim-compiler`: checks, link lengths, flat program for the engine
+  - [x] Generated TypeScript types and `block-specs.json`
+- Not in the format yet, although the prototype shows them: "by chance" routes and "highest priority" order (2.1), and tables, schedules, logic and scripts as a value (from 2.1).
 
 **1.2 Engine.** Offer/accept protocol, incoming and outgoing capacity, travel time on connections, state times, resource requests, distributions, `sim-stats` basics.
 - Done when: M/M/1 and M/M/3 match theory inside a 95% interval over 30 replications, and conservation holds on 1,000 random models.

@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./model.schema.json": "./src/model.schema.json"
+    "./model.schema.json": "./src/model.schema.json",
+    "./block-specs.json": "./src/block-specs.json"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
