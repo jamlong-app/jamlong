@@ -14,6 +14,8 @@ export const titles: Record<Kind, string> = {
 
 export interface Candidate {
   canvas: HTMLCanvasElement;
+  /** Absent with WebGPU. */
+  gl: WebGL2RenderingContext | null;
   device: string;
   render(scene: Scene, camera: Camera): void;
   /** Resolves when the GPU has finished all work so far. */
@@ -52,6 +54,7 @@ export async function makeCandidate(kind: Kind): Promise<Candidate> {
     const gl = renderer.getContext() as WebGL2RenderingContext;
     return {
       canvas: renderer.domElement,
+      gl,
       device: describe(gl),
       render: (scene, camera) => renderer.render(scene, camera),
       finish: waitForGl(gl),
@@ -101,6 +104,7 @@ export async function makeCandidate(kind: Kind): Promise<Candidate> {
   const { gl, device: gpu } = backend;
   return {
     canvas: renderer.domElement,
+    gl: gl ?? null,
     device: gl ? describe(gl) : device,
     render: (scene, camera) => renderer.render(scene, camera),
     finish: gl

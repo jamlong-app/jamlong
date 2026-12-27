@@ -60,12 +60,12 @@ An earlier run of the same loads gave 1.1 to 1.4 ms for the main thread while tu
 | Chrome, Windows | Yes, on software: WebGPU and WebGL 2 | Edge only |
 | Firefox, Windows | Not yet: the runner offered no WebGL | Not measured |
 | Chrome, macOS | Yes: WebGPU and WebGL 2, on the virtual GPU of the runner | Not measured. The runner shows 7 to 30 frames per second with every renderer, at 1 to 10 ms on the main thread |
-| Safari 27.2, macOS | See below | Not measured |
+| Safari 27.2, macOS | Yes: WebGL 2, on the virtual GPU of the runner, see below | Not measured |
 | Tauri, Linux (WebKitGTK) and Windows (WebView2) | Yes, on software: WebGL 2. The runners offered no WebGPU there | Not measured |
 | Tauri, macOS | Yes: WebGL 2, on the virtual GPU of the runner, which offered no WebGPU | Not measured. The runner shows 18 to 60 frames per second, at 1 to 5 ms on the main thread |
 | The reference laptop with an integrated GPU | Not run yet | Not measured |
 
-**Safari on the runner.** In every run so far, the first frame took about 16 seconds and came back empty, because Safari had lost its WebGL context. It reports that loss only a moment later. Tauri uses the same WebKit and drew everything a minute later. The test, like the studio, starts again after such a loss, and fails if it happens three times.
+**Safari on the runner.** The test first copied the WebGL canvas to a 2D canvas, to look at its pixels. On the virtual Mac, that made Safari hang for about 16 seconds and lose the WebGL context. A page with one triangle showed the same: it kept its context while it read pixels with `readPixels`, and lost it after `drawImage` to a 2D canvas. The test now uses `readPixels`. The studio never copies its canvas, and starts its scene again if a browser takes the graphics away. Whether a real Mac also loses the context is not known, so do not add such a copy to the app.
 
 ## Decision
 

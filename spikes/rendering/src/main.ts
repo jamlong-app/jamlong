@@ -1,13 +1,7 @@
 // Runs every candidate through every view and load, and reports frame times.
 
-import { attempt, height, only, seconds, smoke, width } from "./options";
-import {
-  type Candidate,
-  type Kind,
-  kinds,
-  makeCandidate,
-  titles,
-} from "./renderers";
+import { height, only, seconds, smoke, width } from "./options";
+import { type Candidate, kinds, makeCandidate, titles } from "./renderers";
 import { entityCount, type Load, makeWorld, type View } from "./scene";
 import "./style.css";
 
@@ -43,24 +37,6 @@ function print(line: string) {
   }
 }
 
-const attempts = 3;
-/**
- * A browser may take the graphics away from a page, such as when its GPU
- * process hangs. The app then starts its scene again, so do the same here: it
- * only fails when it keeps happening. The log shows each time.
- */
-async function startAgain(kind: Kind) {
-  print(`LOST ${kind}: the browser took the graphics away, try ${attempt}`);
-  if (window.__TAURI__ || attempt >= attempts) return false;
-  await new Promise((resolve) => setTimeout(resolve, 5000));
-  const rest = kinds.slice(kinds.indexOf(kind));
-  const next = new URLSearchParams(location.search);
-  next.set("only", rest.filter((it) => !only || only.includes(it)).join(","));
-  next.set("attempt", `${attempt + 1}`);
-  location.search = next.toString();
-  return true;
-}
-
 /** The next displayed frame. A hidden window gets none, so say so. */
 const frame = () =>
   new Promise<number>((resolve, reject) => {
@@ -85,11 +61,39 @@ const copyContext = copy.getContext("2d", {
   willReadFrequently: true,
 }) as CanvasRenderingContext2D;
 
+/**
+ * Every second pixel of the picture. WebGL reads its own pixels: copying its
+ * canvas to a 2D canvas makes Safari on a virtual Mac hang and lose the WebGL
+ * context (ADR 0005).
+ */
+function halfSize(
+  canvas: HTMLCanvasElement,
+  gl: WebGL2RenderingContext | null,
+) {
+  if (!gl) {
+    copyContext.imageSmoothingEnabled = false;
+    copyContext.drawImage(canvas, 0, 0, copy.width, copy.height);
+    return copyContext.getImageData(0, 0, copy.width, copy.height).data;
+  }
+  const { drawingBufferWidth: w, drawingBufferHeight: h } = gl;
+  const all = new Uint8Array(w * h * 4);
+  const bound = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, all);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bound);
+  const half = new Uint8Array(copy.width * copy.height * 4);
+  for (let y = 0; y < copy.height; y++) {
+    for (let x = 0; x < copy.width; x++) {
+      const from = (y * 2 * w + x * 2) * 4;
+      half.set(all.subarray(from, from + 4), (y * copy.width + x) * 4);
+    }
+  }
+  return half;
+}
+
 /** Entity-coloured pixels. Call in the same task as the render. */
-function entityPixels(canvas: HTMLCanvasElement) {
-  copyContext.imageSmoothingEnabled = false;
-  copyContext.drawImage(canvas, 0, 0, copy.width, copy.height);
-  const { data } = copyContext.getImageData(0, 0, copy.width, copy.height);
+function entityPixels({ canvas, gl }: Candidate) {
+  const data = halfSize(canvas, gl);
   const found = new Set<number>();
   for (let i = 0; i < data.length; i += 4) {
     const [r = 0, g = 0, b = 0] = data.subarray(i, i + 3);
@@ -114,9 +118,9 @@ async function measure(candidate: Candidate, view: View, load: Load) {
       throw new Error(`lost in the first frame, after ${first.toFixed(0)} ms`);
     }
     draw(0.1);
-    const before = entityPixels(candidate.canvas);
+    const before = entityPixels(candidate);
     draw(2);
-    const after = entityPixels(candidate.canvas);
+    const after = entityPixels(candidate);
     const moved = [...after].filter((pixel) => !before.has(pixel)).length;
     if (before.size < (smoke ? 500 : 2000) || moved < (smoke ? 100 : 500)) {
       throw new Error(`picture: ${before.size} entity pixels, ${moved} moved`);
@@ -180,7 +184,6 @@ async function measure(candidate: Candidate, view: View, load: Load) {
 }
 
 async function run() {
-  if (attempt > 1) print(`Try ${attempt}`);
   print(navigator.userAgent);
   if (smoke) print("Short run: frame times do not count");
   print(
@@ -196,11 +199,7 @@ async function run() {
     } catch (error) {
       // WebGPU may be missing. WebGL 2 may not.
       print(`-- ${titles[kind]}: not available: ${error}`);
-      // Right after a loss, a browser may refuse new graphics for a while.
-      if (kind !== "webgpu") {
-        if (await startAgain(kind)) return new Promise<never>(() => {});
-        passed = false;
-      }
+      if (kind !== "webgpu") passed = false;
       continue;
     }
     print(`-- ${titles[kind]} on ${candidate.device}`);
@@ -214,11 +213,7 @@ async function run() {
         error instanceof Error ? `${error.message}\n${error.stack}` : error;
       // Safari gives back empty pictures first, and tells of the loss later.
       await new Promise((resolve) => setTimeout(resolve, 1000));
-      if (candidate.isLost()) {
-        print(`${detail}`);
-        // The new page goes on from here, and sends the report.
-        if (await startAgain(kind)) return new Promise<never>(() => {});
-      }
+      if (candidate.isLost()) print(`LOST ${kind}: its graphics are gone`);
       if (!optional) passed = false;
       print(`${optional ? "WARN" : "FAIL"} ${kind}: ${detail}`);
     }
