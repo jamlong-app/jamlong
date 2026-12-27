@@ -12,6 +12,15 @@ Throwaway code is fine here; the findings are the output. Record each result in 
 
 **0.1 Repository.** Cargo and pnpm workspaces, the commands listed in `CLAUDE.md`, CI on Linux, Windows and macOS, licence checks (`cargo-deny` plus an npm checker), clippy `disallowed-methods`. Set package names as described in `CLAUDE.md`.
 - Done when: `pnpm check && pnpm test` passes on all three systems from a clean clone.
+- Tasks:
+  - [x] Repository basics: pinned versions, licences, README, line endings
+  - [x] Rust workspace: `sim-schema`, `sim-core`, `sim-wasm`, ban on platform maths
+  - [x] pnpm workspace: studio page that loads the WASM module, `schema-types`
+  - [x] Tool scripts: `pnpm bootstrap`, `pnpm fetch:wasi-sdk`
+  - [x] Type generation with a stale-file check
+  - [x] `check`, `test`, `test:golden`, `test:e2e`, `bench`
+  - [x] CI workflow
+  - [ ] CI passes on Linux, Windows and macOS
 
 **0.2 Luau in the browser.** The riskiest dependency, so it goes first. Build a small Rust crate with `mlua` (`luau`, `vendored`) for `wasm32-unknown-unknown` and call it from a page. Start from `docs/wasm32.md` and `tests/wasm/` in the `mlua` repository. Details and known problems: `ARCHITECTURE.md` section 6.
 - Done when, with a release build in a Web Worker:

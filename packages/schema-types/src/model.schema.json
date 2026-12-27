@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ModelDocument",
+  "description": "The contents of `model.json`.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "Name shown to the user.",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "description": "Version of the document format. Older versions are migrated on load.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "name"
+  ]
+}
