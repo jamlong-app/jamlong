@@ -81,6 +81,7 @@ lesson: id, title, minutes, goal, starting model
 
 ## Writing style
 
+- Use the words on screen: *object*, *link*, *Details* (`UX.md`, "Workspace"). *Block* is for developer pages.
 - Address the reader as "you". Short sentences, one idea each. Define a term the first time it appears and link it to the glossary.
 - Lead with what the reader can do, then explain why it works.
 - Use realistic warehouse, factory and service examples with numbers.

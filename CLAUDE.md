@@ -12,7 +12,7 @@ First target user: a logistics or manufacturing analyst who can build a warehous
 | :-- | :-- |
 | Start any session, or pick the next task | `docs/ROADMAP.md`: work only on the current milestone |
 | Touch a crate, the schema, workers, rendering or results | `docs/ARCHITECTURE.md`: the matching section |
-| Add or change anything the user sees | `docs/UX.md` |
+| Add or change anything the user sees | `docs/UX.md`, the agreed design in `docs/design/`, and the part's entry and name in `docs/design/COMPONENTS.md` |
 | Install tools, or fix a missing-tool or PATH problem | `docs/SETUP.md` |
 | Finish any user-visible feature, or write a lesson, guide or reference page | `docs/DOCUMENTATION.md` |
 | Decide whether a feature is in scope, or where it lands | `docs/FEATURES.md` |
@@ -60,7 +60,7 @@ Dependencies point one way. `sim-core` uses `sim-script` and `sim-stats`, and ne
    - Compare exact values, not only event times: rounding to nanoseconds hides most differences.
    - Random integers and hashes use explicit `u32`/`u64`, since `usize` is 32-bit in WASM.
 3. **The schema is defined once, in Rust.** Run `pnpm gen` after changing `sim-schema`; CI fails if `packages/schema-types` is stale.
-4. **A block is defined once.** Its `BlockSpec` in Rust drives the palette, inspector form, validation and reference docs. Adding a block needs no hand-written React.
+4. **A block is defined once.** Its `BlockSpec` in Rust drives the Objects panel, Details form, validation and reference docs. Adding a block needs no hand-written React.
 5. **Entity motion never enters React.** Motion buffers go from `engine-host` to `renderer`.
 6. **The UI thread stays free.** Simulation, compilation, imports and SQL run in workers (web) or dedicated threads (desktop).
 7. **Statistics are computed in `sim-stats` only.** Web, desktop and CLI print the same numbers.

@@ -1,0 +1,495 @@
+# Components
+
+The names to use for the parts of the studio, in code, documents, issues and requests to an agent. The rules behind them are in [UX.md](../UX.md); where the two differ, `UX.md` wins.
+
+The seven parts that are always on screen, and what they hold:
+
+```text
+AppHeader
+MenuBar            Menu
+ObjectsPanel       ObjectGroup > ObjectTile, LinkTool
+FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
+                   AddButton, QuickAdd, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote
+BottomPanel        ResultsTab, OutputTab
+DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip,
+                   NodeFields, TurningPointList, VisualizationSection, LogicSection
+TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
+On top             ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
+```
+
+![The workspace with its seven parts named](component-map.jpg)
+
+- Use these names for React components in `apps/studio`. Parts marked `packages/renderer` are drawn in the scene and have no React component.
+- Create a component when its milestone needs it. A new part gets an entry here first.
+- *Object* and *link* are the words on screen; the file format says `Block` and `connection` (`UX.md`, "Workspace").
+- To see a part on its own, open the "Components" page of the design. Its source is `prototype/Parts*.dc.html`, cut out of the same code as the workspace.
+
+## Frame and object library
+
+The top of the window and the panel on the left.
+
+### AppHeader
+
+Says which app and which model is open. Code: `apps/studio`.
+
+- **On screen:** Jamlong, model name.
+- **Contains:** App name, model name.
+- **States:** One.
+- **Behaviour:** Nothing to click yet. Saving state will show here.
+- **Data:** Model name.
+
+### MenuBar
+
+Holds every command of the app, so nothing is reachable only by a shortcut. Code: `apps/studio`.
+
+- **On screen:** File, Edit, View, Insert, Run, Help.
+- **Contains:** Six Menus, Undo, Redo.
+- **States:** Closed; one menu open; Undo or Redo greyed when there is nothing to undo.
+- **Behaviour:** Click opens a menu. While one is open, moving to a neighbour switches to it. Arrow keys move, Escape closes.
+- **Data:** The command list shared with ContextMenu and the shortcuts.
+
+### Menu
+
+One drop-down list of commands. Code: `apps/studio`.
+
+- **On screen:** The open list.
+- **Contains:** Items with a tick, a name and a shortcut, in groups set apart by a gap.
+- **States:** Item normal, greyed (cannot run now), ticked (a setting that is on).
+- **Behaviour:** Running an item closes the menu. A greyed item stays visible, so people learn that it exists.
+- **Data:** Name, shortcut, enabled, ticked, action.
+
+### ObjectsPanel
+
+The library of everything that can be placed on the floor. Code: `apps/studio`.
+
+- **On screen:** Objects.
+- **Contains:** Search, expand or collapse all, six ObjectGroups, LinkTool, collapse to a strip.
+- **States:** Open (184 px wide), collapsed strip, searching, nothing found.
+- **Behaviour:** Search looks at names, descriptions and other words people use (wait, worker, split) and opens every group with a match.
+- **Data:** All BlockSpecs, grouped.
+
+### ObjectGroup
+
+One family of object types, with its own colour and tile shape. Code: `apps/studio`.
+
+- **On screen:** Flow, Routing, Grouping, Resources, Timing and limits, Storage.
+- **Contains:** Header with colour, name, count and arrow; three ObjectTiles in a row.
+- **States:** Open or collapsed, remembered per person. Search opens it.
+- **Behaviour:** Click the header to collapse or expand.
+- **Data:** Group name, colour, list of BlockSpecs.
+
+### ObjectTile
+
+One object type, small enough for three in a row. Code: `apps/studio`.
+
+- **On screen:** Source, Sink, Queue…
+- **Contains:** Picture of the default model (50 x 30 px) and the name, on two lines at most.
+- **States:** Normal, pointed at (shows what it does), being dragged.
+- **Behaviour:** Drag to the floor to place it there. Click to place it in the nearest free spot of the view.
+- **Data:** BlockSpec: name, one-line description, default model.
+
+### LinkTool
+
+Joins two objects by clicking them one after the other. Code: `apps/studio`.
+
+- **On screen:** Link.
+- **Contains:** A small picture of a link with its two nodes, and the name.
+- **States:** Off, on (waiting for the first object), on (waiting for the second).
+- **Behaviour:** MessageBar says what to click next. Escape leaves the tool. AddButton is the faster way.
+- **Data:** None.
+
+## Floor
+
+Everything on the floor. The renderer draws objects, links and orders; the studio draws labels, buttons and boxes on top.
+
+### FloorView
+
+The place where the model is built and where it runs, in 3D or plan. Code: `packages/renderer`.
+
+- **On screen:** The floor.
+- **Contains:** Grid in metres, ObjectModels, Links, Nodes, moving orders, and the labels and buttons on top.
+- **States:** 3D, plan, empty, running, dragging, linking.
+- **Behaviour:** Drag empty floor to pan, zoom with ViewControls, double-click to add an object, right-click for ContextMenu. Dropping an object from ObjectsPanel places it. Positions snap to 0.5 m.
+- **Data:** Positions and looks from the model; motion straight from the engine, never through React.
+
+### ObjectModel
+
+Shows an object, and how full and how busy it is. Code: `packages/renderer`.
+
+- **On screen:** The tile, picture or 3D model.
+- **Contains:** Default tile (shape shows the group, symbol shows the job), a supplied model, a picture or a .glb model; places for waiting, being worked on and leaving.
+- **States:** Normal, selected, turned off, blocked, locked.
+- **Behaviour:** Drag to move. Orders wait on the left, are worked on in the middle and leave on the right. Beyond the display limit, a number shows the rest.
+- **Data:** BlockSpec zones, size, colour, model, display limits, live counts.
+
+### Link
+
+The path orders travel from one object to the next. Its length sets the travel time. Code: `packages/renderer`.
+
+- **On screen:** The line between two objects.
+- **Contains:** A thin line with arrowheads, from an OUT node to an IN node. With a lane width it is painted as a lane.
+- **States:** Normal, selected (yellow edge), coloured, painted lane.
+- **Behaviour:** Click to select. Runs straight, at right angles or curved, always through its turning points.
+- **Data:** from, to, line type, turning points, distance (drawn or typed), speed, limit, lane width, colour.
+
+### Node
+
+Marks where orders enter and leave an object. Links always end here. Code: `packages/renderer`.
+
+- **On screen:** Blue IN dot, green OUT dot.
+- **Contains:** IN (blue) at the left edge and OUT (green) at the right edge. A Source and an Enter have only OUT, a Sink and an Exit only IN. Objects that work from where they stand have none.
+- **States:** Standard place, moved (a dotted line shows its object), object selected (filled).
+- **Behaviour:** Drag it to move it alone; it keeps its place when the object moves or is resized. Double-click puts it back. Moving it changes the length of its links.
+- **Data:** Offset in metres from the back left corner of the object. Empty means standard.
+
+### TurningPoint
+
+A place on the floor that a link has to pass. Code: `packages/renderer`.
+
+- **On screen:** Dark dot on a selected link.
+- **Contains:** A dot. Between dots, a small ring to pull out a new one.
+- **States:** Shown small, link selected (large, with rings).
+- **Behaviour:** Drag a selected link anywhere, or by a ring, to bend it there. Drag a dot to move it, double-click it to remove it. Also in ContextMenu and TurningPointList.
+- **Data:** Position in metres on the floor, in order from start to end.
+
+### NamePlate
+
+Names an object and shows its live counts. Code: `apps/studio`.
+
+- **On screen:** Name with three numbers.
+- **Contains:** Name, problem word (Full, Starved…), orders waiting, being worked on and leaving.
+- **States:** Normal, selected, problem.
+- **Behaviour:** Click selects, drag moves the object, double-click opens Property.
+- **Data:** Name, live counts.
+
+### LinkTag
+
+Shows the length of a link and, with a limit, how many orders are on it. Code: `apps/studio`.
+
+- **On screen:** 7.4 m.
+- **Contains:** Exit or input number where the order matters, distance, orders / limit.
+- **States:** Normal, selected.
+- **Behaviour:** Click selects the link. It moves along the line to stay clear of objects.
+- **Data:** Distance, limit, live count.
+
+### ResizeHandles
+
+Changes width and length on the floor. Code: `apps/studio`.
+
+- **On screen:** Four corners of the selected object.
+- **Contains:** One grip per corner.
+- **States:** Hidden when nothing is selected or the object is locked.
+- **Behaviour:** The opposite corner stays in place. Snaps to 0.5 m and stops at the smallest size that fits the places inside. Height is set in Details.
+- **Data:** width, length.
+
+### AddButton
+
+Adds the next object, already linked. The fastest way to build a model. Code: `apps/studio`.
+
+- **On screen:** Yellow +.
+- **Contains:** A round button beside the OUT node of the selected object, and a short list.
+- **States:** Shown for the selected object, and for one with no way out.
+- **Behaviour:** Click opens the list (Service, Queue, Select, Sink). Drag to another object to link the two; drop on empty floor to choose what to add there.
+- **Data:** Selected object.
+
+### QuickAdd
+
+Adds an object without leaving the floor. Code: `apps/studio`.
+
+- **On screen:** Last used.
+- **Contains:** Search, the three object types used last, a way to the full library.
+- **States:** Last used, matching a search, nothing found.
+- **Behaviour:** Double-click empty floor to open it. Type to search all types, Enter adds the first one. Opened from a link, it puts the object into that link.
+- **Data:** Last three types (kept per person), all BlockSpecs.
+
+### MessageBar
+
+Says what stops the model from running, one problem at a time, or what to do next. Code: `apps/studio`.
+
+- **On screen:** Strip at the top left of the floor.
+- **Contains:** Text, a button that fixes it, a button that shows where.
+- **States:** Problem (red), advice, instruction, hidden.
+- **Behaviour:** Never blocks work. The first problem shows with a count of the rest. The full list is in OutputTab.
+- **Data:** Problems from the compiler, each with the ID of its object.
+
+### ViewControls
+
+Changes how the floor is seen. Code: `apps/studio`.
+
+- **On screen:** 3D, Plan, turn, zoom, fit.
+- **Contains:** 3D or Plan switch (top right); turn left, turn right, zoom out, zoom in, fit (bottom right).
+- **States:** 3D; plan (no turn buttons).
+- **Behaviour:** Switching keeps the selection and fits the model.
+- **Data:** Camera. Saved with the layout, not with the model.
+
+### RenameField
+
+Renames an object or link where it stands. Code: `apps/studio`.
+
+- **On screen:** New name.
+- **Contains:** One text field over the name.
+- **States:** Editing.
+- **Behaviour:** F2 opens it. Enter or clicking elsewhere keeps the name, Escape drops it, empty changes nothing.
+- **Data:** name.
+
+### EmptyFloor
+
+Helps someone who opens a new model. Code: `apps/studio`.
+
+- **On screen:** First steps on an empty floor.
+- **Contains:** A sentence on how to begin and buttons to start.
+- **States:** Shown only while the model has no objects.
+- **Behaviour:** Disappears with the first object.
+- **Data:** Number of objects.
+
+### StickyNote
+
+Shows the notes of an object or link on the floor. Code: `apps/studio`.
+
+- **On screen:** Yellow note above an object.
+- **Contains:** The text, at most three lines.
+- **States:** Off (standard), on.
+- **Behaviour:** Turned on in the Visualization section. Never changes results.
+- **Data:** notes, show on floor.
+
+## Details panel
+
+The panel on the right. It is generated from the BlockSpec of the selected object, so a new object type needs no new screen.
+
+### DetailsPanel
+
+Shows and changes everything about the selected object or link. Code: `apps/studio`.
+
+- **On screen:** Details, or the name of the selection.
+- **Contains:** Header (name, type, duplicate, delete, collapse), LiveFacts, SettingsSections, LogicSection.
+- **States:** Object, link, nothing selected, collapsed strip.
+- **Behaviour:** An edit takes effect at once and is one undo step. During a run, the same day is replayed with the new setting.
+- **Data:** BlockSpec, settings of the selection, live values.
+
+### LiveFacts
+
+The numbers of the selection at this moment. Code: `apps/studio`.
+
+- **On screen:** Busy, Wait in, Blocked…
+- **Contains:** Two columns of name and value.
+- **States:** Hidden when there is no run.
+- **Behaviour:** Follows the clock.
+- **Data:** Live values from sim-stats.
+
+### SettingsSection
+
+One group of settings that can be folded away. Code: `apps/studio`.
+
+- **On screen:** Property, Incoming, Work, Outgoing, Nodes…
+- **Contains:** Header with colour, name, summary and arrow; SettingRows.
+- **States:** Open, closed (the summary shows the main values).
+- **Behaviour:** Property comes first, then what the object does, then Nodes, Visualization and Advanced logic. Open or closed is remembered.
+- **Data:** One group of a BlockSpec.
+
+### SettingRow
+
+One setting. Code: `apps/studio`.
+
+- **On screen:** Label and field.
+- **Contains:** Label, field that fits the type (text with unit, choice, tick, colour, object picker), help on the label, message below.
+- **States:** Standard value, changed (blue dot), wrong (red edge and a message that says what to enter), greyed.
+- **Behaviour:** Accepts 5 min, 90 s, 1.5 m or 10%. A number without a unit is refused with an example. Empty means standard.
+- **Data:** Name, type, unit, standard, limits, help text.
+
+### FieldTip
+
+Explains a setting without filling the panel with text. Code: `apps/studio`.
+
+- **On screen:** Dark box beside a field.
+- **Contains:** One or two sentences, and the standard value when it was changed.
+- **States:** Shown while the label is pointed at or the field is in use.
+- **Behaviour:** Appears to the left of the panel, so it never covers the fields.
+- **Data:** Help text of the setting.
+
+### NodeFields
+
+Places the IN and OUT nodes by typing. Code: `apps/studio`.
+
+- **On screen:** Nodes.
+- **Contains:** Across and down for each node, in metres from the back left corner of the object.
+- **States:** Standard (grey numbers), moved.
+- **Behaviour:** Same values as dragging the dots. Empty puts the node back.
+- **Data:** Node offsets.
+
+### TurningPointList
+
+Lists the turning points of a link, from start to end. Code: `apps/studio`.
+
+- **On screen:** Turning points.
+- **Contains:** x and y of each point, remove, Add a turning point.
+- **States:** None, some, wrong number.
+- **Behaviour:** Add puts a point in the middle of the longest part. Drag it on the floor from there.
+- **Data:** Turning points of the link.
+
+### VisualizationSection
+
+Changes how something looks. Nothing here changes a result. Code: `apps/studio`.
+
+- **On screen:** Visualization.
+- **Contains:** Colour swatches and own colour, model picker (standard, supplied, own picture, own .glb), display limits per queue, show notes on floor.
+- **States:** Standard, changed.
+- **Behaviour:** Import keeps the file inside the model, so it works offline.
+- **Data:** Kept in the layout, apart from the model settings.
+
+### LogicSection
+
+The way into LogicEditor. Code: `apps/studio`.
+
+- **On screen:** Advanced logic.
+- **Contains:** What is in use now (Standard, added steps, Script) and Edit logic.
+- **States:** Standard, changed.
+- **Behaviour:** Opens the pop-up. Objects without orders, such as a Resource pool, do not have it.
+- **Data:** Hooks of the object.
+
+## Run and results
+
+The bottom of the window: what happened, and when.
+
+### BottomPanel
+
+Holds the two views of a run, above the timeline. Code: `apps/studio`.
+
+- **On screen:** Results, Output.
+- **Contains:** Two tabs, the controls of the open tab, collapse.
+- **States:** Results, Output, collapsed. A red number on Output counts errors.
+- **Behaviour:** Clicking a tab opens the panel. The floor gives up the space and refits.
+- **Data:** None of its own.
+
+### ResultsTab
+
+Answers "is this better than before?" for the last two runs. Code: `apps/studio`.
+
+- **On screen:** Results.
+- **Contains:** Chart of orders waiting, being worked on and leaving; table of this run and the run before; what changed between them.
+- **States:** No run yet, one run, two runs (the earlier one dashed).
+- **Behaviour:** Follows the selection: nothing selected shows the whole model.
+- **Data:** KPIs and time series from sim-stats.
+
+### OutputTab
+
+Lists everything the engine did up to the current time. For finding out why. Code: `apps/studio`.
+
+- **On screen:** Output.
+- **Contains:** Time, kind, object, text. Filters for six kinds, Only selected, search.
+- **States:** No run, lines, nothing matches.
+- **Behaviour:** Newest at the bottom. Click a line to jump to that time and select the object. Problems found before the run come first.
+- **Data:** Trace of the run, compiler problems, print from scripts.
+
+### TimelineBar
+
+Runs the model and moves through time. Code: `apps/studio`.
+
+- **On screen:** The bottom bar.
+- **Contains:** RunControls, ClockField, RunPeriod, a short status, SpeedControl.
+- **States:** Ready, running, paused, stopped, finished, blocked (the model has a problem).
+- **Behaviour:** Always visible, at the same place.
+- **Data:** Simulation clock, start and stop time, speed.
+
+### RunControls
+
+Starts and ends a run. Code: `apps/studio`.
+
+- **On screen:** Run, Pause, Stop, Fast-forward, Step.
+- **Contains:** Five buttons.
+- **States:** Run reads Continue after a pause. Pause works only while running; Stop only after a run has begun.
+- **Behaviour:** Run plays at the chosen speed. Pause holds; edits stay possible. Stop ends the run where it is, and the next Run begins at the start time. Fast-forward computes to the stop time as fast as the computer can, without animation, and reports how long that took. Step goes to the next event. Space runs and pauses.
+- **Data:** Run state.
+
+### ClockField
+
+Shows the simulation time to the millisecond, and jumps to a typed time. Code: `apps/studio`.
+
+- **On screen:** 11:34:00.000.
+- **Contains:** One field, hh:mm:ss.mmm.
+- **States:** Showing, typing, wrong (outside the run).
+- **Behaviour:** Click, type 9:15, 9:15:30 or 9:15:30.250 and press Enter. Escape drops it. The state at that time is computed exactly; it is not an animation frame.
+- **Data:** Simulation clock (whole nanoseconds in the engine, milliseconds on screen).
+
+### RunPeriod
+
+Sets when the simulated period begins and ends, and moves within it. Code: `apps/studio`.
+
+- **On screen:** Start, timeline, Stop.
+- **Contains:** Start time, slider, stop time.
+- **States:** Normal; a wrong time is refused with a message.
+- **Behaviour:** Drag the slider to any time, also during a run. A stop time earlier than the start is on the next day. Changing either clears the run and is one undo step.
+- **Data:** Start and stop time, saved with the model because they change the results.
+
+### SpeedControl
+
+Sets how fast a run plays. Code: `apps/studio`.
+
+- **On screen:** Speed x1.
+- **Contains:** Button with the speed; list of x0.1, x0.25, x0.5, x1, x1.5, x2 and x5; field for any other speed.
+- **States:** Closed, open, wrong number.
+- **Behaviour:** x1 is real time: one simulated second each second. For a long period, type a higher speed such as 60, or use Fast-forward. Can be changed during a run and never changes the results.
+- **Data:** Kept per person, not in the model.
+
+## Menus and logic editor
+
+What opens on top of the workspace.
+
+### ContextMenu
+
+The commands that fit what was clicked. Code: `apps/studio`.
+
+- **On screen:** Right-click menu.
+- **Contains:** Items as in Menu. Three versions: object, link, floor.
+- **States:** Object, link, floor.
+- **Behaviour:** Selects what was clicked, stays inside the window. Object: rename, property, logic, link, reset nodes, copy, lock, turn off, delete. Link: line type, turning points, insert an object, reverse. Floor: add, paste, fit, labels.
+- **Data:** Command list, selection.
+
+### LogicEditor
+
+Changes what an object does at certain moments, as a diagram or as a script. Code: `apps/studio`.
+
+- **On screen:** Logic of Picking.
+- **Contains:** Title, Process diagram or Lua script switch, ProcessDiagram or ScriptView, StepDetails, CheckList, Validate, Cancel, Apply.
+- **States:** Diagram, script, checked (good or with problems).
+- **Behaviour:** Nothing changes until Apply, which is one undo step. Apply is refused while there are errors. Switching converts one into the other; a script that has no diagram stays a script and says why.
+- **Data:** Hooks: on create, arrive, start, finish, leave.
+
+### ProcessDiagram
+
+The logic as a flowchart, from top to bottom. Code: `apps/studio`.
+
+- **On screen:** Process diagram.
+- **Contains:** Built-in steps (no colour), added steps (coloured by kind), decisions with a Yes and a No side, + between steps, order counts from the last run.
+- **States:** Step normal, selected, wrong.
+- **Behaviour:** Click + to add a step there, click a step to change it.
+- **Data:** Steps of each hook.
+
+### StepDetails
+
+The settings of the selected step. Code: `apps/studio`.
+
+- **On screen:** Panel on the right of the diagram.
+- **Contains:** Name of the step, when it runs, its fields, move up, move down, delete. In script view: the words that can be used.
+- **States:** Nothing selected, built-in step (explained, not editable), own step.
+- **Behaviour:** Changes show in the diagram at once.
+- **Data:** Settings of one step.
+
+### ScriptView
+
+The same logic as text. Code: `apps/studio`.
+
+- **On screen:** Lua script.
+- **Contains:** Line numbers, code field, marks on lines with a problem.
+- **States:** Good, with problems.
+- **Behaviour:** One function per moment. The tools and limits of the language are in the UX and architecture documents.
+- **Data:** Luau source of the object.
+
+### CheckList
+
+The outcome of Validate. Code: `apps/studio`.
+
+- **On screen:** Lines above Validate.
+- **Contains:** One line per problem with its place; a sentence when all is good; the three buttons.
+- **States:** Not checked, good, problems.
+- **Behaviour:** Click a line to go to the step or the line of code.
+- **Data:** Compiler problems of this logic, plus a trial run.
