@@ -1,6 +1,6 @@
 # Feature coverage
 
-What "covers what simulation software does" means here, and when each part lands. Phases refer to `ROADMAP.md`. **v1.0 is the end of Phase 5.** Phases 6 and 7 come after it.
+What "covers what simulation software does" means here, and when each part lands. Phases refer to `ROADMAP.md`. The studio's own features, one by one, are in `STUDIO_FEATURES.md`. **v1.0 is the end of Phase 5.** Phases 6 and 7 come after it.
 
 Engine column: **core** = general engine; **kernel** = native Rust module with its own algorithm; **pack** = data built from existing blocks; **app** = UI or host.
 
@@ -43,7 +43,7 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 | :-- | :-: |
 | Interactive run: pause, stop, step, fast-forward, speed control, timeline, live parameters | 1 |
 | Start and stop time; clock to the millisecond; jump to a typed time | 1 |
-| Compare a run with the last one, with what changed | 1 |
+| List of all runs, with ID, scenario name and what changed since the run before; replay of any of them | 1 |
 | Replications with confidence intervals; warm-up detection | 2 |
 | Compare scenarios with common random numbers | 2 |
 | Parameter sweep; Monte Carlo output distributions | 2 |

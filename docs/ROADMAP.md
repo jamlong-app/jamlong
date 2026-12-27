@@ -62,6 +62,10 @@ Throwaway code is fine here; the findings are the output. Record each result in 
 
 ## Phase 1: One queue, end to end
 
+The features agreed for the studio are listed in [STUDIO_FEATURES.md](STUDIO_FEATURES.md), each with its milestone. Read the rows of a milestone before starting it, and tick them as they work in the studio.
+
+The UI is designed in Claude Design before it is built (`design/README.md`, "Changing the design"). A UI task starts when its design is agreed.
+
 **1.1 Schema and compiler.** Document types for Source, Queue, Delay, Service, ResourcePool, Sink; units; `ValueSource`; diagnostics; migrations; type generation. `BlockSpec` as described in `ARCHITECTURE.md` section 3, for these six blocks. Connections with drawn or typed distance, nodes and turning points. Start and stop time of the run.
 - Done when: a hand-written `model.json` compiles, ten broken variants each give an error naming the right element, and moving a block, a node or a turning point changes the compiled link length.
 
@@ -71,11 +75,11 @@ Throwaway code is fine here; the findings are the output. Record each result in 
 **1.3 CLI.** `jamlong run model.json --replications 30 --seed 42 --json`.
 - Done when: the CLI and a WASM test print identical KPIs.
 
-**1.4 Studio.** The workspace in `UX.md`, in Plan view: floor with default tiles and links, movable nodes and turning points, Objects and Details panels generated from `BlockSpec`, collapsible panels, menu bar, right-click menu and shortcuts, quick add, resizing, the three line types, undo/redo, autosave, problem strip, outline, run controls (run, pause, stop, fast-forward, step), start and stop time. Parts are named as in `docs/design/COMPONENTS.md`. All colours, sizes and type from one token file.
-- Done when: a Playwright test builds M/M/1 from an empty floor, runs it, undoes every step and redoes them.
+**1.4 Studio.** The workspace in `UX.md`, in Plan view: floor with default tiles and links, movable nodes and turning points, Objects and Details panels generated from `BlockSpec`, collapsible panels, menu bar, right-click menu and shortcuts, quick add, resizing, the three line types, undo/redo, autosave, problem strip, outline, run controls (run, pause, stop, fast-forward, step), start and stop time, status bar, logo. Parts are named as in `docs/design/COMPONENTS.md`. All colours, sizes and type from one token file.
+- Done when: a Playwright test builds M/M/1 from an empty floor, runs it, undoes every step and redoes them, and every row for 1.4 in `STUDIO_FEATURES.md` is ticked.
 
-**1.5 Live view.** Moving orders, workers, zones and status lights; the 3D camera with default tiles; live charts; the Output tab; timeline; clock to the millisecond with jump to a typed time; comparison with the last run; speed control; offline PWA.
-- Done when: the single-server template runs with the network off in Plan and 3D, and the UI budget holds.
+**1.5 Live view.** Moving orders, workers, zones and status lights; the 3D camera with default tiles; live charts; the Output tab; timeline; clock to the millisecond with jump to a typed time; the Runs tab with scenario names and replay; speed control; offline PWA.
+- Done when: the single-server template runs with the network off in Plan and 3D, the UI budget holds, and every row for 1.5 in `STUDIO_FEATURES.md` is ticked.
 
 **1.6 Interactive documentation.** `packages/learn` with `<LiveModel>`, `<Predict>` and the lesson runner; the website; generated block reference; lessons 1 and 2; deployment to GitHub Pages.
 - Done when: an automated run completes both lessons, `pnpm docs:check` passes, and three people who have never used the app finish lesson 1 without help.

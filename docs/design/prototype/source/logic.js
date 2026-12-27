@@ -1,0 +1,90 @@
+// A small Lua subset: enough to check, run and turn back into a diagram. The real app uses Luau.
+const HOOKS = { on_create: 'After an order is created', on_arrive: 'When an order arrives', on_start: 'Before work starts', on_finish: 'After work is done', on_leave: 'Before the order leaves' };
+const hooksOf = (kind) => (HUBS.includes(kind) ? [] : kind === 'source' ? ['on_create'] : ['sink', 'queue', 'exit', 'enter'].includes(kind) ? ['on_arrive'] : [...STAFFED, 'delay'].includes(kind) ? ['on_arrive', 'on_start', 'on_finish'] : ['on_arrive', 'on_leave']);
+const CALLS = { print: 1, count: 1, send_to: 1 }, FUNCS = { random: 0, 'math.min': 2, 'math.max': 2, 'math.floor': 1 }, NOT_YET = ['for', 'while', 'repeat', 'return', 'goto', 'break', 'do', 'until', 'in'];
+const oops = (line, text) => { const e = new Error(text); e.line = line; throw e; };
+function words(src) {
+  const out = [], re = /(--[^\n]*)|(\n)|([ \t\r]+)|(\d+\.?\d*|\.\d+)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|([A-Za-z_]\w*)|(==|~=|<=|>=|\.\.|[-+*/%<>=().,])/y; let line = 1, at = 0;
+  while (at < src.length) { re.lastIndex = at; const m = re.exec(src); if (!m) oops(line, /["']/.test(src[at]) ? 'This text has no closing quote.' : 'Unexpected "' + src[at] + '".'); at = re.lastIndex; if (m[2]) line++; else if (m[4]) out.push({ k: 'num', v: +m[4], line }); else if (m[5]) out.push({ k: 'str', v: m[5].slice(1, -1), line }); else if (m[6]) out.push({ k: 'name', v: m[6], line }); else if (m[7]) out.push({ k: 'op', v: m[7], line }); }
+  out.push({ k: 'end of script', v: '', line }); return out;
+}
+function parse(src) {
+  const ts = words(src); let i = 0, ifs = 0; const peek = () => ts[i], is = (v) => ts[i].v === v && ts[i].k !== 'str', eat = (v) => is(v) && ts[i++], show = (t) => (t.v === '' ? t.k : '"' + t.v + '"'), need = (v, why) => eat(v) || oops(peek().line, 'Expected "' + v + '"' + (why || '') + ' but found ' + show(peek()) + '.');
+  const LEVEL = [['or'], ['and'], ['<', '>', '<=', '>=', '==', '~='], ['..'], ['+', '-'], ['*', '/', '%']];
+  const path = () => { let v = ts[i++].v; while (is('.')) { i++; if (peek().k !== 'name') oops(peek().line, 'Expected a name after the dot.'); v += '.' + ts[i++].v; } return v; };
+  const args = () => { need('('); const a = []; if (!is(')')) do a.push(expr(0)); while (eat(',')); need(')'); return a; };
+  const expr = (n) => { if (n === LEVEL.length) return unary(); let a = expr(n + 1); while (ts[i].k !== 'str' && LEVEL[n].includes(ts[i].v)) { const t = ts[i++]; a = { k: 'bin', op: t.v, a, b: expr(n + 1), line: t.line }; } return a; };
+  const unary = () => { const t = peek(); if (eat('not')) return { k: 'not', a: unary(), line: t.line }; if (eat('-')) return { k: 'neg', a: unary(), line: t.line }; if (eat('(')) { const e = expr(0); need(')'); return e; } if (t.k === 'num' || t.k === 'str') { i++; return { k: 'val', v: t.v, line: t.line }; } if (['true', 'false', 'nil'].includes(t.v) && t.k === 'name') { i++; return { k: 'val', v: { true: true, false: false, nil: null }[t.v], line: t.line }; } if (t.k !== 'name' || ['then', 'end', 'else', 'elseif', 'and', 'or'].includes(t.v)) oops(t.line, 'Expected a value but found ' + show(t) + '.'); const name = path(); return is('(') ? { k: 'call', name, args: args(), line: t.line } : { k: 'get', name, line: t.line }; };
+  const block = (ends) => { const out = []; while (!(peek().k === 'name' && ends.includes(peek().v))) { const t = peek(); if (t.v === '' && t.k !== 'str') oops(t.line, 'An "end" is missing.');
+    if (NOT_YET.includes(t.v)) oops(t.line, '"' + t.v + '" isn\'t supported in this prototype yet.'); if (t.v === 'function') oops(t.line, 'A function can\'t start inside another one. Is an "end" missing?');
+    if (eat('if')) { const s = { k: 'if', no: ifs++, arms: [], els: [], line: t.line }; do { const c = expr(0); need('then', ' after the condition'); s.arms.push([c, block(['elseif', 'else', 'end'])]); } while (eat('elseif')); if (eat('else')) s.els = block(['end']); need('end'); out.push(s); continue; }
+    if (t.k !== 'name') oops(t.line, 'Unexpected ' + show(t) + '.'); const local = !!eat('local'), name = path(); if (is('(') && !local) { out.push({ k: 'call', name, args: args(), line: t.line }); continue; } need('=', ' after ' + name); out.push({ k: 'set', name, local, e: expr(0), line: t.line }); } return out; };
+  const hooks = {}; while (peek().k !== 'end of script') { const t = peek(); need('function', ' to start a function'); const name = ts[i++].v; if (hooks[name]) oops(t.line, name + ' is written twice.'); need('('); need('order'); need(')'); hooks[name] = { body: block(['end']), line: t.line }; need('end'); } return hooks;
+}
+const eachStep = (list, f) => list.forEach((s) => { f(s); if (s.k === 'if') { s.arms.forEach((a) => eachStep(a[1], f)); eachStep(s.els, f); } });
+const eachExpr = (e, f) => { f(e); [e.a, e.b, ...(e.args || [])].filter(Boolean).forEach((x) => eachExpr(x, f)); };
+const KNOWN = ['order.rush', 'order.age', 'order.priority', 'order.number', 'now'];
+// Errors stop Apply. Notes do not.
+function check(src, kind, exits) {
+  const errors = [], notes = []; let hooks = null; const bad = (line, text) => errors.push({ line, text }); try { hooks = parse(src); } catch (e) { if (!e.line) throw e; bad(e.line, e.message); return { errors, notes, hooks: null }; }
+  const written = new Set(), own = hooksOf(kind); Object.values(hooks).forEach((h) => eachStep(h.body, (s) => s.k === 'set' && written.add(s.name)));
+  Object.entries(hooks).forEach(([name, h]) => { if (!own.includes(name)) return bad(h.line, HOOKS[name] ? 'A ' + SPEC[kind].type + ' has no ' + name + ' step.' : 'Unknown function ' + name + '. Use ' + own.join(', ') + '.');
+    const reads = (e) => eachExpr(e, (x) => { if (x.k === 'call') { if (!(x.name in FUNCS)) bad(x.line, 'Unknown function ' + x.name + '.'); else if (x.args.length !== FUNCS[x.name]) bad(x.line, x.name + ' takes ' + FUNCS[x.name] + ' values.'); } if (x.k !== 'get' || KNOWN.includes(x.name) || written.has(x.name)) return; if (x.name === 'work_time' && name === 'on_start') return; if (x.name === 'work_time') bad(x.line, 'work_time is only known in on_start.'); else if (/^order\.\w+$/.test(x.name)) notes.push({ line: x.line, text: x.name + ' is never set in this object. It is empty unless an earlier object sets it.' }); else bad(x.line, 'Unknown name ' + x.name + '.'); });
+    eachStep(h.body, (s) => { if (s.k === 'if') { s.arms.forEach((a) => reads(a[0])); if (!s.els.length && s.arms.every((a) => !a[1].length)) notes.push({ line: s.line, text: 'This decision does nothing: every branch is empty.' }); }
+      if (s.k === 'call') { if (!(s.name in CALLS)) bad(s.line, 'Unknown function ' + s.name + '.'); else if (s.args.length !== 1) bad(s.line, s.name + ' takes one value.'); s.args.forEach(reads); if (s.name === 'send_to' && s.args[0] && s.args[0].k === 'val' && !(s.args[0].v >= 1 && s.args[0].v <= exits)) bad(s.line, 'There is no exit ' + s.args[0].v + '. This object has ' + exits + (exits === 1 ? ' link' : ' links') + ' going out.'); }
+      if (s.k === 'set') { reads(s.e); if (['order.age', 'order.number', 'now'].includes(s.name)) bad(s.line, s.name + " can be read but not changed."); else if (s.name === 'work_time') { if (name !== 'on_start') bad(s.line, 'work_time can only be changed in on_start.'); } else if (!s.local && !/^order\.\w+$/.test(s.name)) bad(s.line, 'Write "local ' + s.name + '" for a value used only here, or "order.' + s.name + '" to keep it with the order.'); } }); });
+  return { errors, notes, hooks };
+}
+const kindOf = (v) => (v === null || v === undefined ? 'empty' : typeof v === 'boolean' ? 'yes/no' : typeof v === 'number' ? 'a number' : 'text'), say = (v) => (v === null || v === undefined ? 'nil' : typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v)), yes = (v) => v !== null && v !== undefined && v !== false;
+// env: { get(name), set(name, value), call(name, value), decide(step, arm, text), random() }
+function perform(body, env) {
+  const vars = {}, num = (v, x) => (typeof v === 'number' ? v : oops(x.line, 'Expected a number but got ' + kindOf(v) + '.'));
+  const ev = (x) => { if (x.k === 'val') return x.v; if (x.k === 'get') return x.name in vars ? vars[x.name] : env.get(x.name); if (x.k === 'not') return !yes(ev(x.a)); if (x.k === 'neg') return -num(ev(x.a), x); if (x.k === 'call') { const a = x.args.map((q) => num(ev(q), x)); return x.name === 'random' ? env.random() : Math[x.name.slice(5)](...a); }
+    if (x.op === 'and') { const a = ev(x.a); return yes(a) ? ev(x.b) : a; } if (x.op === 'or') { const a = ev(x.a); return yes(a) ? a : ev(x.b); } const a = ev(x.a), b = ev(x.b); if (x.op === '==') return (a ?? null) === (b ?? null); if (x.op === '~=') return (a ?? null) !== (b ?? null); if (x.op === '..') return say(a) + say(b); const m = num(a, x), n = num(b, x);
+    return { '+': m + n, '-': m - n, '*': m * n, '/': m / n, '%': m - Math.floor(m / n) * n, '<': m < n, '>': m > n, '<=': m <= n, '>=': m >= n }[x.op]; };
+  const go = (list) => list.forEach((s) => { if (s.k === 'if') { const i = s.arms.findIndex((a) => yes(ev(a[0]))); env.decide(s, i, lua(s.arms[Math.max(0, i)][0])); go(i < 0 ? s.els : s.arms[i][1]); } else if (s.k === 'call') env.call(s.name, ev(s.args[0]), s); else { const v = ev(s.e); if (s.local || s.name in vars) vars[s.name] = v; else env.set(s.name, v, s); } });
+  go(body);
+}
+const lua = (x) => (x.k === 'val' ? (typeof x.v === 'string' ? JSON.stringify(x.v) : x.v === null ? 'nil' : String(x.v)) : x.k === 'get' ? x.name : x.k === 'not' ? 'not ' + lua(x.a) : x.k === 'neg' ? '-' + lua(x.a) : x.k === 'call' ? x.name + '(' + x.args.map(lua).join(', ') + ')' : lua(x.a) + ' ' + x.op + ' ' + lua(x.b));
+// Diagram steps to script, and back when the script uses nothing a diagram can't show.
+const quote = (s) => '"' + String(s).replace(/["\\]/g, '') + '"', given = (v) => (String(v).trim() === '' ? '?' : String(v).trim());
+const fieldName = (s) => (s.on === 'work_time' ? 'work_time' : 'order.' + (s.on === 'own' ? given(s.name) : s.on));
+const testOf = (s) => (s.on === 'rush' ? (s.value === 'no' ? 'not ' : '') + 'order.rush' : s.on === 'chance' ? 'random() < ' + (isNaN(parseFloat(s.value)) ? '?' : parseFloat(s.value) / 100) : fieldName(s) + ' ' + s.op + ' ' + given(s.value));
+const stepLines = (s, pad) => (s.type === 'if' ? [pad + 'if ' + testOf(s) + ' then', ...s.yes.flatMap((q) => stepLines(q, pad + '  ')), ...(s.no.length ? [pad + 'else', ...s.no.flatMap((q) => stepLines(q, pad + '  '))] : []), pad + 'end'] : [pad + (s.type === 'set' ? fieldName(s) + ' = ' + (s.on === 'rush' ? s.value !== 'no' : (s.op === '=' ? '' : fieldName(s) + ' ' + s.op + ' ') + given(s.value)) : s.type === 'count' ? 'count(' + quote(s.value) + ')' : s.type === 'print' ? 'print(' + quote(s.value) + ')' : 'send_to(' + given(s.value) + ')')]);
+const script = (kind, steps) => hooksOf(kind).map((h) => ['-- ' + HOOKS[h], 'function ' + h + '(order)', ...((steps || {})[h] || []).flatMap((s) => stepLines(s, '  ')), 'end'].join('\n')).join('\n\n') + '\n';
+let stepNo = 0; const newStep = (type, more) => ({ id: 's' + ++stepNo, type, ...(type === 'if' ? { on: 'rush', op: '>', value: 'yes', name: '', yes: [], no: [] } : type === 'set' ? { on: 'priority', op: '=', value: '10', name: '' } : { value: { count: 'Rush orders', print: 'Something happened', exit: '1' }[type] }), ...more });
+const split_ = (name) => (name === 'work_time' ? { on: 'work_time' } : /^order\.\w+$/.test(name) ? (['priority', 'rush', 'age', 'number'].includes(name.slice(6)) ? { on: name.slice(6) } : { on: 'own', name: name.slice(6) }) : null);
+function toSteps(hooks) {
+  const no = () => { throw new Error('no diagram'); }, value = (e) => (e.k === 'val' && typeof e.v === 'number' ? String(e.v) : no());
+  const test = (e) => { if (e.k === 'get' && e.name === 'order.rush') return { on: 'rush', value: 'yes' }; if (e.k === 'not' && e.a.name === 'order.rush') return { on: 'rush', value: 'no' }; if (e.k === 'bin' && e.op === '<' && e.a.k === 'call' && e.a.name === 'random') return { on: 'chance', value: Math.round(+value(e.b) * 1000) / 10 + '%' }; if (e.k === 'bin' && ['<', '>', '>=', '<=', '=='].includes(e.op) && e.a.k === 'get') return { ...(split_(e.a.name) || no()), op: e.op, value: value(e.b) }; return no(); };
+  const many = (list) => list.map((s) => { if (s.k === 'if') { const rest = s.arms.slice(1), els = rest.length ? [{ ...s, arms: rest }] : s.els; return newStep('if', { ...test(s.arms[0][0]), yes: many(s.arms[0][1]), no: many(els) }); }
+    if (s.k === 'call') { const a = s.args[0]; if (s.name === 'send_to') return newStep('exit', { value: value(a) }); return a.k === 'val' && typeof a.v === 'string' ? newStep(s.name, { value: a.v }) : no(); }
+    const f = !s.local && split_(s.name); if (!f) no(); if (f.on === 'rush') return s.e.k === 'val' && typeof s.e.v === 'boolean' ? newStep('set', { on: 'rush', value: s.e.v ? 'yes' : 'no' }) : no(); if (s.e.k === 'bin' && ['+', '*'].includes(s.e.op) && s.e.a.name === s.name) return newStep('set', { ...f, op: s.e.op, value: value(s.e.b) }); return newStep('set', { ...f, op: '=', value: value(s.e) }); });
+  try { return Object.fromEntries(Object.entries(hooks).map(([k, h]) => [k, many(h.body)])); } catch (e) { return null; }
+}
+// Logic kept with an object: { steps } from the diagram, or { text } once the script holds more than a diagram can show.
+const sourceOf = (kind, logic) => (!logic ? script(kind, {}) : logic.text !== undefined ? logic.text : script(kind, logic.steps));
+const ready = new WeakMap(), compile = (kind, logic) => { if (!logic) return {}; if (!ready.has(logic)) { let h = {}; try { h = parse(sourceOf(kind, logic)); } catch (e) { if (!e.line) throw e; } ready.set(logic, h); } return ready.get(logic); };
+const OPS = { '>': 'more than', '>=': 'at least', '<': 'less than', '<=': 'at most', '==': 'exactly' }, FIELDS = { rush: 'Rush order', age: 'Age', priority: 'Priority', number: 'Order number', work_time: 'Work time' };
+const stepText = (s) => { const f = s.on === 'own' ? s.name || 'Own value' : FIELDS[s.on]; if (s.type === 'if') return s.on === 'rush' ? (s.value === 'no' ? 'Not a rush order?' : 'Rush order?') : s.on === 'chance' ? 'Chance of ' + given(s.value) : f + ' ' + OPS[s.op] + ' ' + given(s.value) + (s.on === 'age' ? ' min?' : '?'); if (s.type === 'set') return s.on === 'rush' ? (s.value === 'no' ? 'Make it a normal order' : 'Make it a rush order') : f + (s.op === '=' ? ' = ' : s.op === '+' ? ' + ' : ' × ') + given(s.value) + (s.on === 'work_time' && s.op !== '*' ? ' min' : ''); return s.type === 'count' ? 'Count "' + s.value + '"' : s.type === 'print' ? 'Write "' + s.value + '"' : 'Send to exit ' + given(s.value); };
+// The object's own steps, with the places where a user can add theirs.
+function backbone(n) {
+  const v = n.v, k = n.kind, room = (c) => (c && c.trim() ? 'up to ' + c : 'no limit'), F = (text, note, tab) => ({ text, note, tab }), H = (hook) => ({ hook }), go = F('Send it on', v.route ? SAY[v.route] : k === 'exit' ? 'to its Enter' : 'by its link number', 'Outgoing'), come = F('Order arrives', '', 'Incoming');
+  if (k === 'source') return [F('Create an order', 'every ' + v.gap, 'Arrivals'), H('on_create'), F('Wait in OUT', 'no limit', 'Outgoing'), go];
+  if (k === 'sink') return [come, H('on_arrive'), F('Count it and remove it', '', '')];
+  if (k === 'queue') return [come, H('on_arrive'), F('Wait for space ahead', room(v.cap), 'Waiting'), go];
+  if (k === 'exit' || k === 'enter') return [come, H('on_arrive'), go];
+  if (STAFFED.includes(k)) return [come, H('on_arrive'), F('Wait in IN', k === 'service' ? room(v.cap) + ', ' + SAY[v.order] : 'for all its parts', 'Incoming'), F('Take a free worker', v.staff + ' in total', 'Work'), H('on_start'), F('Work', v.work + ', ' + SAY[v.spread], 'Work'), H('on_finish'), F('Wait in OUT', room(v.outCap), 'Outgoing'), go];
+  if (k === 'delay') return [come, H('on_arrive'), F('Wait in IN', room(v.cap), 'Incoming'), H('on_start'), F('Stay here', v.work + ', ' + SAY[v.spread], 'Delay'), H('on_finish'), go];
+  return [come, H('on_arrive'), F(SPEC[k].type, SPEC[k].about, SPEC[k].groups.map((q) => q[0]).find((q) => !['Property', 'Nodes', 'Visualization'].includes(q))), H('on_leave'), go];
+}
+const SW = 178, SH = 40, LINK = 36, COL = 26;
+const wide = (list) => Math.max(SW, ...list.map((s) => (s.type === 'if' ? wide(s.yes) + wide(s.no) + COL : SW)));
+function chart(n, steps) {
+  const list = backbone(n), W = Math.max(...list.map((q) => (q.hook ? wide(steps[q.hook] || []) : SW))) + 40, cx = W / 2, boxes = [], adds = [], tags = []; let wire = '', tips = '', ifs = 0;
+  const down = (x, y, to, tip) => { wire += 'M' + x + ' ' + y + 'V' + to; if (tip) tips += 'M' + (x - 4) + ' ' + (to - 7) + 'h8l-4 7z'; }, add = (x, y, hook, at, i) => adds.push({ x, y: y + LINK / 2, hook, at, i });
+  const run = (items, x, y, hook, at) => { items.forEach((s, i) => { add(x, y, hook, at, i); down(x, y, y + LINK, true); y += LINK; boxes.push({ x: x - SW / 2, y, step: s, hook }); y += SH;
+    if (s.type === 'if') { const no = ifs++, a = wide(s.yes), b = wide(s.no), xs = [x - (b + COL) / 2, x + (a + COL) / 2], top = y - SH / 2, ends = [s.yes, s.no].map((q, j) => { wire += 'M' + (x + (j ? SW / 2 : -SW / 2)) + ' ' + top + 'H' + xs[j] + 'V' + y; tags.push({ x: xs[j], y: top - 9, text: j ? 'No' : 'Yes', no, j }); return run(q, xs[j], y, hook, [s.id, j ? 'no' : 'yes']); }), end = Math.max(...ends) + LINK; ends.forEach((e, j) => { add(xs[j], e, hook, [s.id, j ? 'no' : 'yes'], (j ? s.no : s.yes).length); wire += 'M' + xs[j] + ' ' + e + 'V' + end + 'H' + x; }); y = end; } }); return y; };
+  let y = 14, open = null; list.forEach((q, i) => { if (q.hook) { y = run(steps[q.hook] || [], cx, y, q.hook, null); open = q.hook; return; } if (i) { if (open) add(cx, y, open, null, (steps[open] || []).length); down(cx, y, y + LINK, true); y += LINK; } open = null; boxes.push({ x: cx - SW / 2, y, fixed: q, end: !i || i === list.length - 1 }); y += SH; });
+  return { w: W, h: y + 16, boxes, adds, tags, wire, tips };
+}

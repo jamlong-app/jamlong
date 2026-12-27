@@ -1,0 +1,79 @@
+function simulate(doc) {
+  setDay(doc);
+  const pos = places(doc), segs = [], ends_ = [], ev = [], N = {};
+  const links = doc.links.map((l) => ({ id: l.id, from: l.from, to: l.to, cap: limit(l.v.cap), time: span(l, pos) / perMin(l.v.speed), moving: 0 }));
+  const uses = {}, levels = {}, stops = {}, times = {}, gone = [], made_ = [], nodes = doc.nodes.map((n) => (N[n.id] = { id: n.id, kind: n.v.off && !['source', ...HUBS].includes(n.kind) ? 'send' : n.kind, off: !!n.v.off, name: n.v.name || 'Unnamed', run: n.v.off ? {} : compile(n.kind, n.v.logic), luck: rng(seed(n.id + 'logic')), v: n.v, cap: n.kind === 'sink' ? Infinity : limit(n.v.cap || ''), outCap: n.kind === 'delay' ? 1 : limit(n.v.outCap || ''), staff: n.kind === 'delay' ? limit(n.v.room) : +n.v.staff, size: +n.v.size, used: 0, down: 0, open: 0, ins: links.filter((l) => l.to === n.id).map((l) => l.id), inQ: [], done: [], outQ: [], busy: 0, coming: 0, turn: 0, r: rng(seed(n.id)), rush: rng(seed(n.id + 'rush')), out: links.filter((l) => l.from === n.id) }));
+  const log = [], hits = {}, tally = {}, MOST = 9000; let numbers = 0, muted = false;
+  const note = (t, n, k, text, o) => { if (log.length < MOST || k === 'error') log.push({ t, id: n.id, k, text: (o ? (o.box ? 'Load ' : 'Order ') + o.no + ': ' : '') + text }); else if (!muted) { muted = true; log.push({ t, id: '', k: 'error', text: 'Output stopped after ' + MOST.toLocaleString('en') + ' lines. Errors still appear.' }); } }, f1 = (x) => (x < 1 ? Math.round(x * 600) / 10 + ' s' : Math.round(x * 10) / 10 + ' min');
+  const hook = (n, name, o, t, w) => { const h = n.run[name]; if (!h || !h.body.length) return; try { perform(h.body, {
+    random: () => n.luck(), get: (k) => (k === 'now' ? t : k === 'work_time' ? w.time : k === 'order.rush' ? !!o.rush : k === 'order.age' ? t - o.born : k === 'order.priority' ? o.priority || 0 : k === 'order.number' ? o.no : (o.data || {})[k.slice(6)]),
+    set: (k, v, s) => { if (k === 'work_time') { if (!(v >= 0 && v < 1e6)) oops(s.line, 'work_time must be 0 or more.'); w.time = v; } else if (k === 'order.rush') o.rush = yes(v); else if (k === 'order.priority') { if (typeof v !== 'number') oops(s.line, 'order.priority must be a number.'); o.priority = v; } else (o.data = o.data || {})[k.slice(6)] = v; note(t, n, 'logic', k + ' is now ' + say(v), o); },
+    call: (k, v, s) => { if (k === 'print') note(t, n, 'print', say(v), o); else if (k === 'count') { const q = n.id + say(v); tally[q] = (tally[q] || 0) + 1; note(t, n, 'print', say(v) + ' = ' + tally[q], o); } else { if (!(v >= 1 && v <= n.out.length)) oops(s.line, 'There is no exit ' + say(v) + '.'); o.exit = v - 1; note(t, n, 'logic', 'Send to exit ' + v, o); } },
+    decide: (s, i, text) => { const q = (hits[n.id] = hits[n.id] || {})[s.no] || (hits[n.id][s.no] = [0, 0]); q[i < 0 ? 1 : 0]++; note(t, n, 'logic', text + ' → ' + (i < 0 ? 'no' : 'yes'), o); } }); } catch (e) { if (!e.line) throw e; note(t, n, 'error', 'Line ' + e.line + ' of its logic: ' + e.message, o); } };
+  const later = (t, f) => { let lo = 0, hi = ev.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ev[m].t <= t) hi = m; else lo = m + 1; } ev.splice(lo, 0, { t, f }); };
+  const go = (o, id, k, t) => { if (o.cur) o.cur.t1 = t; o.cur = id ? { o, id, k, t0: t, t1: DAY + 1 } : null; if (id) segs.push(o.cur); };
+  const next = (list, how) => { let i = 0; if (how === 'lifo') i = list.length - 1; if (how === 'rush') i = Math.max(0, list.findIndex((o) => o.rush)); if (how === 'prio') list.forEach((o, j) => { if ((o.priority || 0) > (list[i].priority || 0)) i = j; }); return i; };
+  const leaves = (o) => [...(o.box ? [] : [o]), ...(o.parts || []).flatMap(leaves)], drop = (o, t) => { go(o, null, '', t); }, lose = (o, t) => { drop(o, t); gone.push({ o, t }); };
+  const send = (n, list, how, t) => {
+    if (!list.length) return false;
+    const load = (l) => N[l.to].inQ.length + N[l.to].coming + N[l.to].busy, free = n.out.filter((l) => l.moving < l.cap && N[l.to].inQ.length + N[l.to].coming < N[l.to].cap);
+    let i = next(list, how), ok = free; const lane_ = (o) => n.out[Math.min(o.exit, n.out.length - 1)];
+    if (list.some((o) => o.exit !== undefined)) { i = list.findIndex((o) => (o.exit === undefined ? free.length : free.includes(lane_(o)))); if (i < 0) return false; if (list[i].exit !== undefined) ok = [lane_(list[i])]; }
+    if (!ok.length) return false;
+    let l = ok[0];
+    if (n.v.route === 'short') ok.forEach((x) => { if (load(x) < load(l)) l = x; });
+    if (n.v.route === 'turns') { for (let k = 0; k < n.out.length; k++) { const x = n.out[(n.turn + k) % n.out.length]; if (ok.includes(x)) { l = x; n.turn = n.out.indexOf(x) + 1; break; } } }
+    const o = list.splice(i, 1)[0], to = N[l.to]; if (n.out.length > 1) note(t, n, 'calc', o.exit !== undefined ? 'Its exit leads to ' + to.name : (SAY[n.v.route] || 'first with space') + ' → ' + to.name + (n.v.route === 'short' ? ' (' + n.out.map((x) => N[x.to].name + ' has ' + load(x)).join(', ') + ')' : ''), o); note(t, n, 'event', 'Leaves for ' + to.name + ', ' + f1(l.time) + ' away', o); delete o.exit; l.moving++; to.coming++; go(o, l.id, 'move', t);
+    later(t + l.time, (now) => { l.moving--; to.coming--; note(now, to, 'event', 'Arrives', o); hook(to, 'on_arrive', o, now); if (to.kind === 'sink') { note(now, to, 'event', 'Finished after ' + f1(now - o.born), o); drop(o, now); leaves(o).forEach((q) => { ends_.push({ o: q, id: to.id, t: now }); giveAll(q, now); }); if (o.box) giveAll(o, now); } else { o.via = to.ins.indexOf(l.id); to.inQ.push(o); go(o, to.id, 'in', now); } });
+    return true;
+  };
+  // Pools, storage and zones all count units in use.
+  const take = (o, p, k, t) => { p.used += k; const u = { n: k, t0: t, t1: DAY + 1, p }; (uses[p.id] = uses[p.id] || []).push(u); (o.has = o.has || []).push(u); }, give = (o, p, t) => { o.has = (o.has || []).filter((u) => { if (u.p !== p) return true; u.t1 = t; p.used -= u.n; return false; }); }, giveAll = (o, t) => [...new Set((o.has || []).map((u) => u.p))].forEach((p) => give(o, p, t));
+  const part = (n, via) => { const i = n.inQ.findIndex((o) => o.via === via); return i < 0 ? null : n.inQ.splice(i, 1)[0]; }, count = (n, via) => n.inQ.filter((o) => o.via === via).length;
+  // One step of an object that takes no time itself. Returns whether anything happened.
+  const pass = (n, t) => {
+    const q = n.inQ, v = n.v, first = () => q.splice(next(q, v.order), 1)[0], out = (o, exit) => { if (exit !== undefined) o.exit = exit; if (o.no === undefined) o.no = ++numbers; hook(n, 'on_leave', o, t); n.outQ.push(o); go(o, n.id, 'out', t); };
+    if (n.kind === 'exit') { if (!q.length || !N[v.to]) return false; const o = q.shift(), to = N[v.to]; later(t + 0.05, (now) => { o.via = 0; note(now, to, 'event', 'Arrives from ' + n.name, o); hook(to, 'on_arrive', o, now); to.inQ.push(o); go(o, to.id, 'in', now); }); return true; }
+    if (!q.length || n.outQ.length) return false;
+    if (n.kind === 'select') { const o = q.shift(), last = n.out.length - 1, load = (l) => N[l.to].inQ.length + N[l.to].coming + N[l.to].busy; let e = 0; if (v.rule === 'rush') e = o.rush ? 0 : Math.min(1, last); if (v.rule === 'turns') e = n.turn++ % (last + 1); if (v.rule === 'short') n.out.forEach((l, i) => { if (load(l) < load(n.out[e])) e = i; }); if (v.rule === 'chance') e = n.r() * 100 < parseFloat(v.share) || !last ? 0 : 1 + Math.floor(n.r() * last); out(o, e); return true; }
+    if (n.kind === 'hold') { if (!n.open && q.length >= +v.need) n.open = q.length; if (!n.open) return false; n.open--; out(q.shift()); return true; }
+    if (n.kind === 'gate') { if (t % mins(v.every) >= mins(v.open) - 1e-9) return false; out(q.shift()); return true; }
+    if (n.kind === 'batch') { if (q.length < +v.need) return false; const parts = q.splice(0, +v.need); parts.forEach((o) => drop(o, t)); out({ box: true, born: t, rush: parts.some((o) => o.rush), parts }); return true; }
+    if (n.kind === 'unbatch') { const o = q.shift(); if (!o.box) { out(o); return true; } drop(o, t); giveAll(o, t); o.parts.forEach((x) => out(x)); return true; }
+    if (n.kind === 'split') { const o = q.shift(); out(o, 0); for (let i = 0; i < +v.copies; i++) { const c = { born: t, rush: o.rush }; made_.push(c); out(c, 1); } return true; }
+    if (n.kind === 'combine') { if (!count(n, 0) || !count(n, 1)) return false; const o = part(n, 0), b = part(n, 1); lose(b, t); giveAll(b, t); out(o); return true; }
+    if (n.kind === 'match') { if (!count(n, 0) || !count(n, 1)) return false; out(part(n, 0), 0); out(part(n, 1), 1); return true; }
+    if (n.kind === 'pickup') { if (!count(n, 0)) return false; const o = part(n, 0); for (let i = 0; i < +v.need && count(n, 1); i++) { const b = part(n, 1); drop(b, t); (o.parts = o.parts || []).push(b); } out(o); return true; }
+    if (n.kind === 'dropoff') { const o = q.shift(); if (!o.box) { (o.parts || []).forEach((x) => out(x, 1)); o.parts = []; } out(o, 0); return true; }
+    if (n.kind === 'seize' || n.kind === 'store') { const p = N[v.pool], k = n.kind === 'store' ? 1 : +v.need; if (!p || p.used + k > p.size) return false; const o = first(); take(o, p, k, t); out(o); return true; }
+    if (n.kind === 'release' || n.kind === 'retrieve') { const o = q.shift(); give(o, N[v.pool], t); out(o); return true; }
+    if (n.kind === 'zoneStart') { if (n.used >= +v.need) return false; const o = q.shift(); take(o, n, 1, t); out(o); return true; }
+    if (n.kind === 'zoneEnd') { const o = q.shift(); give(o, N[v.pair], t); out(o); return true; }
+    if (n.kind === 'measureStart') { const o = q.shift(); (o.mark = o.mark || {})[n.id] = t; out(o); return true; }
+    if (n.kind === 'measureEnd') { const o = q.shift(), a = o.mark && o.mark[v.pair]; if (a !== undefined) (times[n.id] = times[n.id] || []).push({ t, d: t - a }); out(o); return true; }
+    out(q.shift()); return true;
+  };
+  // What a worker starts next: one order, or an order with all its parts.
+  const job = (n, t) => { if (n.kind !== 'assemble') return n.inQ.splice(next(n.inQ, n.v.order), 1)[0]; if (!count(n, 0) || count(n, 1) < +n.v.need) return null; const o = part(n, 0); for (let i = 0; i < +n.v.need; i++) { const b = part(n, 1); lose(b, t); giveAll(b, t); } return o; };
+  const pump = (t) => { let again = true; while (again) { again = false; for (const n of nodes) {
+    if (n.kind === 'source') while (send(n, n.outQ, 'fifo', t)) again = true;
+    if (n.kind === 'queue') while (send(n, n.inQ, n.v.order, t)) again = true;
+    if (!['source', 'queue', 'sink', 'service', 'delay', 'assemble', ...HUBS].includes(n.kind)) { while (send(n, n.outQ, 'fifo', t)) again = true; while (pass(n, t)) { again = true; while (send(n, n.outQ, 'fifo', t)); } }
+    if (['service', 'delay', 'assemble'].includes(n.kind)) {
+      while (send(n, n.outQ, 'fifo', t)) again = true;
+      while (n.done.length && n.outQ.length < n.outCap) { const o = n.done.shift(); delete o.stuck; n.busy--; n.outQ.push(o); go(o, n.id, 'out', t); again = true; }
+      if (n.done.length && !n.done[0].stuck) { n.done[0].stuck = true; note(t, n, 'warn', 'Blocked, because OUT is full', n.done[0]); }
+      while (n.inQ.length && n.busy < n.staff && !n.down) { const o = job(n, t); if (!o) break; n.busy++; again = true; go(o, n.id, 'busy', t); const w = { time: draw(n.r, mins(n.v.work), n.v.spread) }, setup = mins(n.v.setup); note(t, n, 'calc', 'Work time ' + f1(w.time) + ' (average ' + n.v.work + ', ' + SAY[n.v.spread] + ')', o); hook(n, 'on_start', o, t, w); const d = setup + w.time; o.cur.due = t + d; note(t, n, 'event', 'Starts, ' + n.busy + ' of ' + (n.staff === Infinity ? 'any number' : n.staff) + ' busy', o); later(t + d, (now) => { note(now, n, 'event', 'Done', o); hook(n, 'on_finish', o, now, w); go(o, n.id, 'held', now); n.done.push(o); }); }
+    } } } };
+  nodes.filter((n) => n.kind === 'source' && !n.off).forEach((n) => { let made = 0; const most = limit(n.v.stop), arrive = (t) => { for (let i = 0; i < +n.v.batch && made < most; i++) { made++; const o = { born: t, rush: n.rush() * 100 < parseFloat(n.v.rush) }; made_.push(o); o.no = ++numbers; note(t, n, 'event', 'Created' + (o.rush ? ', rush' : ''), o); hook(n, 'on_create', o, t); n.outQ.push(o); go(o, n.id, 'out', t); } if (made < most) { const gap = draw(n.r, mins(n.v.gap), n.v.spread); note(t, n, 'calc', 'Next arrival in ' + f1(gap)); later(t + gap, arrive); } }; later(mins(n.v.first) + draw(n.r, mins(n.v.gap), n.v.spread), arrive); });
+  nodes.forEach((n) => { if (n.off) return; const v = n.v, x = N[v.target];
+    if (n.kind === 'gate') for (let t = 0; t < DAY; t += mins(v.every)) later(t, () => {});
+    if (n.kind === 'downtime' && x) for (let t = mins(v.every); t < DAY; t += Math.max(mins(v.every), mins(v.lasts))) { const end = t + mins(v.lasts); (stops[x.id] = stops[x.id] || []).push([t, end]); later(t, () => { x.down++; }); later(end, () => { x.down--; }); }
+    if (n.kind === 'schedule' && x) { const f = x.kind === 'pool' ? 'size' : 'staff', a = clock(v.from), b = clock(v.until), was = x[f]; if (b > a) { (levels[x.id] = levels[x.id] || []).push([a, b, +v.level]); later(a, () => { x[f] = +v.level; }); later(b, () => { x[f] = was; }); } } });
+  while (ev.length) { const e = ev.pop(); if (e.t >= DAY) break; e.f(e.t); pump(e.t); }
+  const by = {}, series = {}, blank = () => ({ in: Array(241).fill(0), busy: Array(241).fill(0), out: Array(241).fill(0) }), all = series.all = blank();
+  segs.forEach((s) => { (by[s.id] = by[s.id] || []).push(s); const own = series[s.id] = series[s.id] || blank(), k = s.k === 'in' || s.k === 'out' ? s.k : 'busy'; if (s.k === 'move') { for (let i = Math.floor(s.t0 / STEP); i <= 240 && i * STEP < s.t1; i++) own.busy[i]++; return; } for (let i = Math.ceil(s.t0 / STEP); i <= 240 && i * STEP < s.t1; i++) { own[k][i]++; all[k][i]++; } });
+  const staffed = nodes.filter((n) => STAFFED.includes(n.kind)).map((n) => n.id), pools = nodes.filter((n) => n.kind === 'pool'), over = (l) => l.reduce((a, u) => a + (Math.min(u.t1, DAY) - u.t0) * (u.n || 1), 0), shift = (n, k) => k * DAY + (levels[n.id] || []).reduce((a, [f, u, m]) => a + (u - f) * (m - k), 0);
+  const staff = staffed.reduce((a, id) => a + shift(N[id], +N[id].v.staff), 0) + pools.reduce((a, n) => a + shift(n, +n.v.size), 0), busy = over(segs.filter((q) => q.k === 'busy' && staffed.includes(q.id))) + pools.reduce((a, n) => a + over(uses[n.id] || []), 0);
+  return { log, hits, by, series, uses, levels, stops, times, gone, made: made_, ends: ends_, kpi: [ends_.length ? ends_.reduce((n, e) => n + e.t - e.o.born, 0) / ends_.length : 0, Math.max(...all.in.map((x, i) => x + all.out[i])), staff ? Math.min(100, 100 * busy / staff) : 0, ends_.length] };
+}

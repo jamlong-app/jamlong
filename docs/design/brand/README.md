@@ -45,4 +45,4 @@ node docs/design/brand/source/files.mjs
 
 - The boards load Barlow and IBM Plex Sans Thai Looped from Google. Their licence needs the font decision in [ROADMAP.md](../../ROADMAP.md).
 - Nobody has searched for similar logos or trademarks yet.
-- The studio does not use the logo yet.
+- The prototype uses the logo in its header and in About. The studio does not use it yet.

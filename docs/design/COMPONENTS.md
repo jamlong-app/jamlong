@@ -2,7 +2,7 @@
 
 The names to use for the parts of the studio, in code, documents, issues and requests to an agent. The rules behind them are in [UX.md](../UX.md); where the two differ, `UX.md` wins.
 
-The seven parts that are always on screen, and what they hold:
+The eight parts that are always on screen, and what they hold:
 
 ```text
 AppHeader
@@ -10,17 +10,18 @@ MenuBar            Menu
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool
 FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
                    AddButton, QuickAdd, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote
-BottomPanel        ResultsTab, OutputTab
+BottomPanel        ResultsTab, OutputTab, RunsTab
 DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip,
                    NodeFields, TurningPointList, VisualizationSection, LogicSection
 TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
-On top             ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
+StatusBar
+On top             AboutWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
 ```
 
-![The workspace with its seven parts named](component-map.jpg)
+![The workspace with its eight parts named](component-map.jpg)
 
 - Use these names for React components in `apps/studio`. Parts marked `packages/renderer` are drawn in the scene and have no React component.
-- Create a component when its milestone needs it. A new part gets an entry here first.
+- Create a component when its milestone needs it. A new or changed part is designed in Claude Design and described here first ([README.md](README.md), "Changing the design").
 - *Object* and *link* are the words on screen; the file format says `Block` and `connection` (`UX.md`, "Workspace").
 - To see a part on its own, open the "Components" page of the design. Its source is `prototype/Parts*.dc.html`, cut out of the same code as the workspace.
 
@@ -33,9 +34,9 @@ The top of the window and the panel on the left.
 Says which app and which model is open. Code: `apps/studio`.
 
 - **On screen:** Jamlong, model name.
-- **Contains:** App name, model name.
-- **States:** One.
-- **Behaviour:** Nothing to click yet. Saving state will show here.
+- **Contains:** The Jamlong name from the brand guideline, 22 px high, and the model name.
+- **States:** Still; once after opening, the dot travels along the J.
+- **Behaviour:** Nothing to click yet. Saving state will show here. The dot stays still when the system asks for less motion.
 - **Data:** Model name.
 
 ### MenuBar
@@ -128,7 +129,7 @@ The path orders travel from one object to the next. Its length sets the travel t
 
 - **On screen:** The line between two objects.
 - **Contains:** A thin line with arrowheads, from an OUT node to an IN node. With a lane width it is painted as a lane.
-- **States:** Normal, selected (yellow edge), coloured, painted lane.
+- **States:** Normal, selected (yellow edge, yellow LinkTag), coloured, painted lane.
 - **Behaviour:** Click to select. Runs straight, at right angles or curved, always through its turning points.
 - **Data:** from, to, line type, turning points, distance (drawn or typed), speed, limit, lane width, colour.
 
@@ -158,7 +159,7 @@ Names an object and shows its live counts. Code: `apps/studio`.
 
 - **On screen:** Name with three numbers.
 - **Contains:** Name, problem word (Full, Starved…), orders waiting, being worked on and leaving.
-- **States:** Normal, selected, problem.
+- **States:** Normal, selected (yellow), problem.
 - **Behaviour:** Click selects, drag moves the object, double-click opens Property.
 - **Data:** Name, live counts.
 
@@ -168,7 +169,7 @@ Shows the length of a link and, with a limit, how many orders are on it. Code: `
 
 - **On screen:** 7.4 m.
 - **Contains:** Exit or input number where the order matters, distance, orders / limit.
-- **States:** Normal, selected.
+- **States:** Normal, selected (yellow).
 - **Behaviour:** Click selects the link. It moves along the line to stay clear of objects.
 - **Data:** Distance, limit, live count.
 
@@ -352,22 +353,22 @@ The bottom of the window: what happened, and when.
 
 ### BottomPanel
 
-Holds the two views of a run, above the timeline. Code: `apps/studio`.
+Holds the results, the output and the list of runs, above the timeline. Code: `apps/studio`.
 
-- **On screen:** Results, Output.
-- **Contains:** Two tabs, the controls of the open tab, collapse.
-- **States:** Results, Output, collapsed. A red number on Output counts errors.
+- **On screen:** Results, Output, Runs.
+- **Contains:** Three tabs, the controls of the open tab, collapse.
+- **States:** Results, Output, Runs, collapsed. A red number on Output counts errors.
 - **Behaviour:** Clicking a tab opens the panel. The floor gives up the space and refits.
 - **Data:** None of its own.
 
 ### ResultsTab
 
-Answers "is this better than before?" for the last two runs. Code: `apps/studio`.
+Shows how the most recent run went. Code: `apps/studio`.
 
 - **On screen:** Results.
-- **Contains:** Chart of orders waiting, being worked on and leaving; table of this run and the run before; what changed between them.
-- **States:** No run yet, one run, two runs (the earlier one dashed).
-- **Behaviour:** Follows the selection: nothing selected shows the whole model.
+- **Contains:** Chart of orders waiting, being worked on and leaving; the four totals, under the scenario name and the ID of the run.
+- **States:** No run yet, running (the chart grows, no totals yet), finished.
+- **Behaviour:** Follows the selection: nothing selected shows the whole model. One run only; earlier runs are in RunsTab.
 - **Data:** KPIs and time series from sim-stats.
 
 ### OutputTab
@@ -379,6 +380,16 @@ Lists everything the engine did up to the current time. For finding out why. Cod
 - **States:** No run, lines, nothing matches.
 - **Behaviour:** Newest at the bottom. Click a line to jump to that time and select the object. Problems found before the run come first.
 - **Data:** Trace of the run, compiler problems, print from scripts.
+
+### RunsTab
+
+Lists every run, so an earlier one can be replayed. Code: `apps/studio`.
+
+- **On screen:** Runs.
+- **Contains:** One row per run, newest first: when it started (real date and time), ID, scenario, what changed since the run before, orders finished, average time, status. Rename and Replay act on the chosen row.
+- **States:** No run yet, rows, renaming. A row reads Running, Paused, Stopped at a time, Finished or Replaying.
+- **Behaviour:** Click chooses a row; double-click or Rename changes the name of its scenario, in every run of it. Replay brings back the model and settings of that run and plays it from the start: same results, same ID, no new row. Undo returns to the model that was open.
+- **Data:** Per run: ID (seven random hex digits), start time, a copy of the model with its settings and seed, results.
 
 ### TimelineBar
 
@@ -415,7 +426,7 @@ Shows the simulation time to the millisecond, and jumps to a typed time. Code: `
 Sets when the simulated period begins and ends, and moves within it. Code: `apps/studio`.
 
 - **On screen:** Start, timeline, Stop.
-- **Contains:** Start time, slider, stop time.
+- **Contains:** Start time, stop time, and between them a line with a yellow dot at the current time.
 - **States:** Normal; a wrong time is refused with a message.
 - **Behaviour:** Drag the slider to any time, also during a run. A stop time earlier than the start is on the next day. Changing either clears the run and is one undo step.
 - **Data:** Start and stop time, saved with the model because they change the results.
@@ -430,9 +441,29 @@ Sets how fast a run plays. Code: `apps/studio`.
 - **Behaviour:** x1 is real time: one simulated second each second. For a long period, type a higher speed such as 60, or use Fast-forward. Can be changed during a run and never changes the results.
 - **Data:** Kept per person, not in the model.
 
+### StatusBar
+
+Says what is open, what is being run, and whether the model can run. Code: `apps/studio`.
+
+- **On screen:** The line under the timeline.
+- **Contains:** Left: model name; scenario name and run ID. Right: status with a symbol.
+- **States:** Ready, Running, Paused, Stopped, Finished, No objects yet; or the number of errors and warnings, which comes first.
+- **Behaviour:** Clicking the scenario opens RunsTab; clicking the status opens OutputTab, where the problems are listed. A changed model that has not run yet reads "not run yet" in place of an ID.
+- **Data:** Model name, current run, problems from the compiler and errors from scripts.
+
 ## Menus and logic editor
 
 What opens on top of the workspace.
+
+### AboutWindow
+
+Says what the app is and under which licence it is shared. Code: `apps/studio`.
+
+- **On screen:** About Jamlong.
+- **Contains:** The moving J, name, where the name comes from, licence, website.
+- **States:** Open. The dot travels once, then rests.
+- **Behaviour:** Opens from Help. Escape, Close or a click outside closes it.
+- **Data:** App version, once there is one.
 
 ### ContextMenu
 

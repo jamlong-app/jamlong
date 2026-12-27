@@ -12,7 +12,7 @@ First target user: a logistics or manufacturing analyst who can build a warehous
 | :-- | :-- |
 | Start any session, or pick the next task | `docs/ROADMAP.md`: work only on the current milestone |
 | Touch a crate, the schema, workers, rendering or results | `docs/ARCHITECTURE.md`: the matching section |
-| Add or change anything the user sees | `docs/UX.md`, the agreed design in `docs/design/`, and the part's entry and name in `docs/design/COMPONENTS.md` |
+| Add or change anything the user sees | `docs/STUDIO_FEATURES.md`, `docs/UX.md`, the agreed design in `docs/design/`, and the part's entry and name in `docs/design/COMPONENTS.md` |
 | Install tools, or fix a missing-tool or PATH problem | `docs/SETUP.md` |
 | Finish any user-visible feature, or write a lesson, guide or reference page | `docs/DOCUMENTATION.md` |
 | Decide whether a feature is in scope, or where it lands | `docs/FEATURES.md` |
@@ -73,6 +73,7 @@ Dependencies point one way. `sim-core` uses `sim-script` and `sim-stats`, and ne
 ## Working rules
 
 - Work in vertical slices: a feature is finished when it runs from the UI, has engine tests, appears in an example model and is documented.
+- **Design the UI before building it.** Every new or changed part of the UI is designed in Claude Design first and agreed with the user; only then is it implemented. In the same change, update the component breakdown (the "Components" page of the design and `docs/design/COMPONENTS.md`) and `docs/STUDIO_FEATURES.md`. How: `docs/design/README.md`, "Changing the design".
 - Every sampler, block and kernel gets (a) a fixed-seed golden test and (b) a check against a known result: a closed-form answer, a conservation law, or a hand-worked trace.
 - When a golden hash changes, explain why in the commit message. Never regenerate goldens just to make CI pass.
 - Performance claims need a benchmark run. Budgets are in `docs/ARCHITECTURE.md` section 10.

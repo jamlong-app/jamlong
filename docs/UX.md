@@ -81,9 +81,10 @@ The agreed design is in `docs/design/`: pictures, the name and purpose of every 
 |  groups  |   objects, links, orders, labels          |  live facts,|
 |          |                          turn, zoom, fit  |  settings  |
 |  Link    +-------------------------------------------+            |
-|          | Results | Output                          |            |
+|          | Results | Output | Runs                   |            |
 +----------+-------------------------------------------+------------+
 | Run Pause Stop Fast-forward Step  11:34:00.000  08:00 ==o-- 16:00  x1 |
+| Model  Scenario  run ID                                    status |
 +-------------------------------------------------------------------+
 ```
 
@@ -184,7 +185,11 @@ Nothing in Visualization changes a result.
 - **Speed.** x0.1, x0.25, x0.5, x1, x1.5, x2, x5, or any typed value. **x1 is real time**: one simulated second each second, so an 8-hour day takes 8 hours. The speed list says that x60 shows a minute each second. Speed belongs to the person, not the model, and never changes a result.
 - Changing a setting during a run shows its effect without a manual reset. How: see the open decision in `ROADMAP.md`.
 - **Output**, a tab beside Results just above the timeline, lists what the model did up to the current time, newest at the bottom: events, calculations (a drawn work time, a chosen exit), logic, text written by logic, warnings and errors. Each kind can be hidden, and the list can be searched or limited to the selected object. Clicking a line goes to that moment and selects the object. Problems that stop the model from running are listed first, and the tab shows how many errors there are.
-- Results compare this run with the last one and list what changed between them. A single run is always labelled as one simulated run, not a forecast.
+- **Results** shows the most recent run only. A single run is always labelled as one simulated run, not a forecast.
+- **Runs**, a tab beside Output, lists every run, newest first: when it started (real date and time), its ID, its scenario, what changed since the run before, the main totals and how it ended. The ID is seven random hex digits, like a short git commit hash.
+- **A scenario is a model with its settings.** Runs of the same model share one scenario name; a changed model gets a new one. Renaming a scenario renames it in every run.
+- **Replay** brings back the model, settings and seed of a chosen run and plays it from the start. The results and the ID are the same, and no new run is listed. Undo returns to the model that was open.
+- **Status bar**, a thin line under the bottom bar. Left: the model, and the scenario and ID of the current run. Right: whether the model can run, as "Ready" or the number of errors and warnings, or what the run is doing. Clicking the status opens Output, where the problems are listed. An order that has to wait is normal behaviour and is not counted as a warning.
 
 ## Interaction requirements
 
@@ -202,12 +207,13 @@ Nothing in Visualization changes a result.
 
 The floor is the product, so panels stay quiet and the model carries the colour. The look comes from real warehouse floors: painted markings, taped zones, status lights.
 
-- Neutral surfaces, one accent (safety yellow, used for Run, selection and link labels), light and dark themes of equal quality. All colour, spacing, radius and type values come from tokens in one file.
+- Neutral surfaces, one accent (safety yellow, used for Run, the next step and whatever is selected), light and dark themes of equal quality. All colour, spacing, radius and type values come from tokens in one file.
 - Object groups are told apart by shape and symbol as well as hue.
 - State colours are the same everywhere (floor, labels, charts): idle, busy, blocked, starved, failed, in setup. They are checked for colour-blind safety and always paired with a label or pattern.
+- The logo, its colours and its type follow the guideline in `docs/design/brand/`. Text on screen is at least 13 px.
 - Tabular numerals for clocks, counters and tables.
 - Default 3D look: soft key light, ambient occlusion baked into assets, a subtle floor grid, clean low-poly models. It should look good with no user effort.
-- Motion in the UI is 120-200 ms, only to explain a change of state, and off under `prefers-reduced-motion`.
+- Motion in the UI is 120-200 ms, only to explain a change of state, and off under `prefers-reduced-motion`. The logo is the exception: its dot travels once when the app or About opens, and repeats while something loads.
 
 Components: shadcn/ui on Tailwind, copied into the repo and themed through the tokens. Build custom components only for the floor, timeline and unit-aware inputs.
 
