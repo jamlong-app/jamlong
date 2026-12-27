@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 1.2.** 0.4 and 0.5 are merged but stay open for measurements on real machines. Update this line when a milestone closes.
+**Current milestone: 1.4.** 0.4 and 0.5 are merged but stay open for measurements on real machines. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -101,6 +101,10 @@ The UI is designed in Claude Design before it is built (`design/README.md`, "Cha
 
 **1.3 CLI.** `jamlong run model.json --replications 30 --seed 42 --json`.
 - Done when: the CLI and a WASM test print identical KPIs.
+- Tasks:
+  - [x] `sim-experiments`: replications and their summary with confidence intervals
+  - [x] `jamlong run`, on all processor cores, as a table or JSON
+  - [x] `pnpm test:golden` compares the CLI, WASM and the stored results of every example
 
 **1.4 Studio.** The workspace in `UX.md`, in Plan view: floor with default tiles and links, movable nodes and turning points, Objects and Details panels generated from `BlockSpec`, collapsible panels, menu bar, right-click menu and shortcuts, quick add, resizing, the three line types, undo/redo, autosave, problem strip, outline, run controls (run, pause, stop, fast-forward, step), start and stop time, status bar, logo. Parts are named as in `docs/design/COMPONENTS.md`. All colours, sizes and type from one token file.
 - Done when: a Playwright test builds M/M/1 from an empty floor, runs it, undoes every step and redoes them, and every row for 1.4 in `STUDIO_FEATURES.md` is ticked.

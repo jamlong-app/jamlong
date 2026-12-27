@@ -1,10 +1,12 @@
-// Runs the determinism model natively and as WASM, and compares both with the
-// golden file. With --update, writes the golden file from the native run.
-import { readFileSync, writeFileSync } from "node:fs";
+// Runs the determinism model and every example natively and as WASM, and compares
+// both with golden files. With --update, writes those from the native run.
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { must, root } from "./lib.mjs";
 
 const EVENTS = 10_000_000;
+const REPLICATIONS = 30;
+const update = process.argv.includes("--update");
 const golden = join(root, "crates/sim-core/goldens/determinism.txt");
 const quiet = { echo: false };
 
@@ -37,6 +39,7 @@ await must(
   ["build", "--release", "--package", "sim-core", "--example", "determinism"],
   quiet,
 );
+await must("cargo", ["build", "--release", "--package", "sim-cli"], quiet);
 const [nativeHashes, wasmHashes] = await Promise.all([
   native(`${EVENTS}`),
   wasm(`${EVENTS}`),
@@ -52,7 +55,7 @@ if (between >= 0) {
   console.error(`  native: ${a.split("\n")[line]}`);
   console.error(`  WASM:   ${b.split("\n")[line]}`);
   process.exitCode = 1;
-} else if (process.argv.includes("--update")) {
+} else if (update) {
   writeFileSync(golden, nativeHashes);
   console.log("Updated the golden file. Explain why in the commit message.");
 } else {
@@ -69,5 +72,33 @@ if (between >= 0) {
     console.log(
       `ok   ${EVENTS.toLocaleString("en")} events, native and WASM: ${last}`,
     );
+  }
+}
+
+const jamlong = join(root, "target/release/jamlong");
+for (const name of readdirSync(join(root, "examples")).sort()) {
+  const folder = join(root, "examples", name);
+  const model = ["run", join(folder, "model.json"), "--json", "--seed", "42"];
+  const [{ stdout: cli }, wasmResults] = await Promise.all([
+    must(jamlong, [...model, "--replications", `${REPLICATIONS}`], quiet),
+    wasm("--model", folder, `${REPLICATIONS}`),
+  ]);
+  const file = join(folder, "results.json");
+  if (update && cli === wasmResults) writeFileSync(file, cli);
+  const expected = readFileSync(file, "utf8");
+  const problem =
+    cli !== wasmResults
+      ? ["the CLI and WASM", cli, wasmResults]
+      : cli !== expected && ["this run and results.json", cli, expected];
+  if (problem) {
+    const [what, a, b] = problem;
+    const line = firstDifference(a, b);
+    console.error(
+      `examples/${name}: ${what} differ at line ${line + 1}:\n` +
+        `  ${a.split("\n")[line]}\n  ${b.split("\n")[line]}`,
+    );
+    process.exitCode = 1;
+  } else {
+    console.log(`ok   examples/${name}: ${REPLICATIONS} runs, CLI and WASM`);
   }
 }

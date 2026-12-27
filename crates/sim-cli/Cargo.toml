@@ -1,0 +1,18 @@
+[package]
+name = "sim-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "jamlong"
+path = "src/main.rs"
+bench = false
+
+[dependencies]
+sim-experiments.workspace = true

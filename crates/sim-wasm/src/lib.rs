@@ -1,5 +1,6 @@
 //! WASM bridge. Keep it thin: logic belongs in the engine crates.
 
+pub mod experiments;
 pub mod script_probe;
 pub mod throughput;
 
