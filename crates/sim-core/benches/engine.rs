@@ -1,6 +1,7 @@
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use sim_core::clock::{Clock, Event};
-use sim_core::determinism::Model;
+use sim_core::determinism;
+use sim_core::throughput;
 use sim_core::time::SimTime;
 use sim_core::trace::{TraceEvent, TraceHash};
 use std::hint::black_box;
@@ -45,12 +46,34 @@ fn clock(c: &mut Criterion) {
 }
 
 fn determinism_model(c: &mut Criterion) {
-    let mut model = Model::new();
+    let mut model = determinism::Model::new();
     let mut group = c.benchmark_group("determinism model");
     group.throughput(Throughput::Elements(1));
     group.bench_function("event", |b| b.iter(|| model.step()));
     group.finish();
 }
 
-criterion_group!(benches, trace_hash, clock, determinism_model);
+/// The budget row "process-block events per second", with 10,000 entities inside.
+fn throughput_model(c: &mut Criterion) {
+    const EVENTS: u64 = 10_000;
+    let mut group = c.benchmark_group("throughput model");
+    group.throughput(Throughput::Elements(EVENTS));
+    for (name, script) in [
+        ("native delays", None),
+        ("scripted delays", Some(throughput::DELAY_SCRIPT)),
+    ] {
+        let mut model = throughput::Model::new(script);
+        model.run(throughput::WARM_UP);
+        group.bench_function(name, |b| b.iter(|| model.run(EVENTS)));
+    }
+    group.finish();
+}
+
+criterion_group!(
+    benches,
+    trace_hash,
+    clock,
+    determinism_model,
+    throughput_model
+);
 criterion_main!(benches);

@@ -263,6 +263,15 @@ importers:
         specifier: 8.4.6
         version: 8.4.6(@types/node@26.6.12)
 
+  spikes/throughput:
+    devDependencies:
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vite:
+        specifier: 8.4.6
+        version: 8.4.6(@types/node@26.6.12)
+
 packages:
 
   '@apidevtools/json-schema-ref-parser@16.1.8':

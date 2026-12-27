@@ -86,6 +86,24 @@ jobs:
         if: always() && runner.os != 'Linux'
         run: pnpm --filter @jamlong/spike-luau tauri
 
+      # Milestone 0.5: events per second and pause, native and in a worker
+      # (spikes/throughput).
+      - name: Native throughput
+        if: always()
+        run: cargo bench --package sim-core --bench engine -- "throughput model"
+      - name: Build the throughput test page
+        if: always()
+        run: pnpm --filter @jamlong/spike-throughput build
+      - name: Throughput in Chrome
+        if: always()
+        run: pnpm --filter @jamlong/spike-throughput browser chrome
+      - name: Throughput in Firefox
+        if: always() && runner.os != 'macOS'
+        run: pnpm --filter @jamlong/spike-throughput browser firefox
+      - name: Throughput in Safari
+        if: always() && runner.os == 'macOS'
+        run: pnpm --filter @jamlong/spike-throughput browser safari
+
       # Milestone 0.4: the renderer in the same hosts (spikes/rendering). Linux
       # and Windows runners have no GPU, so there it only shows that it draws.
       - name: Build the rendering test page

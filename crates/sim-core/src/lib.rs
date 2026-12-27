@@ -5,5 +5,6 @@ pub mod determinism;
 pub mod math;
 pub mod queue;
 pub mod random;
+pub mod throughput;
 pub mod time;
 pub mod trace;

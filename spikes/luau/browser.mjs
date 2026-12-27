@@ -42,7 +42,8 @@ const types = {
   ".js": "text/javascript",
   ".wasm": "application/wasm",
 };
-const dist = join(import.meta.dirname, "dist");
+// pnpm starts this in the folder of the package, and spikes/throughput uses it too.
+const dist = join(process.cwd(), "dist");
 const server = createServer((request, response) => {
   const path = request.url === "/" ? "/index.html" : request.url;
   try {

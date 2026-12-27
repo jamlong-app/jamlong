@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 0.4.** Update this line when a milestone closes.
+**Current milestones: 0.4 and 0.5**, on one branch. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -67,6 +67,13 @@ Throwaway code is fine here; the findings are the output. Record each result in 
 **0.5 Throughput.** Source, Queue, Delay and Sink with 10,000 entities inside, in a worker, once with native values and once with a Luau script in every Delay.
 - Done when: events per second are recorded for WASM and native, and pause answers within 100 ms.
 - If scripts still exceed half the run time in the scripted case: schedule native compilation of the arithmetic subset (`ARCHITECTURE.md`, end of section 6) for Phase 4.
+- Tasks:
+  - [x] Model with blocks that refuse and wake, checked against theory (`sim_core::throughput`)
+  - [x] Same trace with native values and with a script, native and WASM
+  - [x] Worker page with run and pause (`spikes/throughput`), measured in Chrome and Firefox
+  - [x] Native benchmark in `pnpm bench`
+  - [x] Scripts exceed half the run time in the browser: milestone 4.6 added
+  - [ ] CI passes on Linux, Windows and macOS, and its numbers are in `docs/adr/0007-throughput.md`
 
 ## Phase 1: One queue, end to end
 
@@ -128,6 +135,7 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 **4.3** Populations, messages, networks, space, neighbour queries.
 **4.4** System dynamics: stock-and-flow editor, solver, table functions.
 **4.5** Hybrid links: agents as entities, events that change stocks, thresholds that raise events.
+**4.6** Native compilation of the arithmetic subset of scripts, sharing the instruction list of logic flows (`docs/adr/0007-throughput.md`).
 - Phase done when: the epidemic, stock-and-flow and hybrid supply-chain templates pass the checks in `ARCHITECTURE.md` section 13, and 10,000 agents meet the budget.
 
 ## Phase 5: Version 1.0
