@@ -2,7 +2,9 @@ use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use sim_core::clock::{Clock, Event};
 use sim_core::determinism;
 use sim_core::engine::{RunKey, Simulation};
-use sim_core::program::{Block, Kind, Link, Program, Route, Sampler, Source, Waiting, Workers};
+use sim_core::program::{
+    Block, Kind, Link, Program, Route, Rules, Sampler, Source, Waiting, Workers,
+};
 use sim_core::throughput;
 use sim_core::time::SimTime;
 use sim_core::trace::{TraceEvent, TraceHash};
@@ -90,6 +92,8 @@ fn block_engine(c: &mut Criterion) {
                 rush_share: 0.1,
                 start_after: 0.0,
                 stop_after: None,
+                of: None,
+                schedule: None,
             }),
             Kind::Queue(waiting),
             Kind::Service {
@@ -98,6 +102,8 @@ fn block_engine(c: &mut Criterion) {
                 setup: 0.0,
                 workers: Workers::Own(90),
                 max_finished: Some(3),
+                parts: 0,
+                rules: Rules::default(),
             },
             Kind::Sink,
         ];
@@ -109,6 +115,7 @@ fn block_engine(c: &mut Criterion) {
                 kind,
                 exits: if at < 3 { vec![link] } else { vec![] },
                 route: Route::ShortestQueue,
+                logic: None,
             });
             if at < 3 {
                 program.links.push(Link {
@@ -118,6 +125,7 @@ fn block_engine(c: &mut Criterion) {
                     length: 0.0,
                     travel: SimTime(0),
                     max_moving: None,
+                    entrance: 0,
                 });
             }
         }

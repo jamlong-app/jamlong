@@ -12,4 +12,4 @@ So the same model with the same seed gives exactly the same day, on every comput
 - You can replay a day and look closer.
 - When you change the number of workers, the same orders still arrive at the same times. The difference you see comes from your change, and not from other customers.
 
-It also means that you look at one possible day. Another seed gives another day, and it can be much better or worse. A result that you want to rely on is an average over many days, with a range that says how sure it is. The command line does this with `--replications`.
+It also means that you look at one possible day. Another seed gives another day, and it can be much better or worse. A result that you want to rely on is an average over many days, with a range that says how sure it is. An [experiment](../../guides/compare-two-ideas/) does this for you.

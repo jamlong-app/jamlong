@@ -43,9 +43,29 @@ fn prints_a_table_with_intervals() {
 }
 
 #[test]
+fn compares_the_scenarios_of_an_experiment() {
+    const COMPARED: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/steady-machine/model.json"
+    );
+    let table = |runs| {
+        let output = jamlong(&["experiment", COMPARED, "--replications", runs]);
+        assert!(output.status.success(), "{}", text(&output.stderr));
+        text(&output.stdout)
+    };
+    let few = table("10");
+    assert!(
+        few.contains("Steady machine") && few.contains("not clear"),
+        "{few}"
+    );
+    let many = table("200");
+    assert!(many.contains(", clear"), "{many}");
+}
+
+#[test]
 fn explains_what_is_wrong() {
     for (args, expected) in [
-        (&["walk"][..], "jamlong run"),
+        (&["walk"][..], "\"experiment\""),
         (&["run"], "model.json"),
         (&["run", "missing.json"], "missing.json"),
         (&["run", MODEL, "--seed", "x"], "--seed"),

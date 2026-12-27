@@ -1,0 +1,21 @@
+## When to use it
+
+Use a Select where orders part ways: rush orders to their own table, one in ten to a check, or each to the shorter line.
+
+**Choose by** says how. The links that leave a Select show their numbers, and **Exit 1** is the first. To change a number, select the link and open **Exit** in Details.
+
+If every order can take any link, you may not need a Select. Most objects have **Send to**, which does the same after their own work.
+
+In this model, some orders are not packed right. They take exit 1, back to the table.
+
+<Live
+  example="rework"
+  description="Orders are packed and checked. Some are not right and go back to be packed again."
+  controls={[
+    { block: "packing", setting: "workers", label: "Packers", min: 1, max: 3 },
+  ]}
+/>
+
+With **Chance**, exit 1 gets its share and the other exits divide the rest evenly. An order never changes its mind: if its exit is full, it waits for that one.
+
+**Type of order** and **Attribute** look at the order itself. See [Tell kinds of orders apart](../../../guides/kinds-of-orders/).

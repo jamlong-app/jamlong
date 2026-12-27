@@ -1,9 +1,13 @@
 import {
   type Doc,
+  findIn,
   periodOf,
+  prefixOf,
+  round,
   showClock,
   showDuration,
   titleOf,
+  viewOf,
 } from "@jamlong/document";
 import {
   describe,
@@ -11,8 +15,10 @@ import {
   type LogLine,
   logKinds,
 } from "@jamlong/engine-host";
+import type { Diagnostic } from "@jamlong/schema-types";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { openProperty } from "./commands";
+import { recordsTime } from "./logic";
 import { Arrow, arrows } from "./ObjectsPanel";
 import {
   type History,
@@ -22,6 +28,7 @@ import {
   SAMPLES,
   scenarioOf,
 } from "./runs";
+import { fullId, goTo, nameOf } from "./scope";
 import {
   engine,
   get,
@@ -99,7 +106,7 @@ function ResultsTab() {
     : (runs.find((it) => it.id === current?.id) ??
       runs.find((it) => it.id === last?.run));
   const history = isGoing || run === undefined ? state.history : last;
-  const doc = run?.doc ?? state.doc;
+  const doc = run?.doc ?? state.root;
   const results = run?.results;
   const number = (value: number | null) => `${Math.round(value ?? 0)}`;
   const totals: [string, ReactNode][] = results
@@ -113,6 +120,34 @@ function ResultsTab() {
             : `${Math.round(results.utilisation.mean * 100)}%`,
         ],
         [r.left, number(results.left.mean)],
+        ...(results.used
+          ? [[r.used, number(results.used.mean)] as [string, string]]
+          : []),
+        ...(results.lost
+          ? [[r.lost, number(results.lost.mean)] as [string, string]]
+          : []),
+        ...(results.outages ?? []).map((it): [string, string] => [
+          titleOf(run?.doc ?? doc, it.id),
+          r.outage(number(it.count.mean), number((it.down.mean ?? 0) * 100)),
+        ]),
+        ...(results.tallies ?? []).map((it): [string, string] => {
+          const { name, block, count, value } = it;
+          // The same name in two objects needs both.
+          const same = results.tallies?.filter((other) => other.name === name);
+          const where = titleOf(run?.doc ?? doc, block);
+          const title = same?.length === 1 ? name : `${name}, ${where}`;
+          if (!value) return [title, number(count.mean)];
+          const from = findIn(run?.doc ?? doc, block);
+          const floor = viewOf(run?.doc ?? doc, from.path);
+          const average = recordsTime(floor, from.id, name)
+            ? showDuration(value.mean)
+            : `${round(Number((value.mean ?? 0).toPrecision(3)))}`;
+          return [title, r.tally(number(count.mean), average)];
+        }),
+        ...(results.types ?? []).map((it): [string, string] => [
+          titleOf(run?.doc ?? doc, it.id),
+          r.typed(number(it.left.mean), showDuration(it.timeInSystem.mean)),
+        ]),
       ]
     : [];
   const { start } = periodOf(doc.model.run);
@@ -163,17 +198,32 @@ function Chart(props: {
   time: boolean;
 }) {
   const { history, doc, selected } = props;
-  const { frame } = useStudio();
+  const { frame, path } = useStudio();
   const r = text.results;
   const { blocks, links, pools, rows, count } = history;
   const size = blocks.length * 3 + links.length + pools.length;
-  // Nothing ever stays in a sink, so show the whole model there.
-  const isSink =
-    selected !== null && doc.model.blocks[selected]?.settings.kind === "sink";
+  // Nothing ever stays in these, so show the whole model there.
+  const floor = viewOf(doc, path);
+  const settings = floor.model.blocks[selected ?? ""]?.settings;
+  const isEmpty = ["sink", "schedule", "downtime"].includes(
+    settings?.kind ?? "",
+  );
+  const full = prefixOf(path) + (selected ?? "");
+  // A subsystem has the sum of its inside. So has the open one, while nothing
+  // in it is selected.
+  const inside =
+    settings?.kind === "subsystem"
+      ? `${full}/`
+      : selected === null || isEmpty
+        ? prefixOf(path)
+        : null;
+  const summed = blocks.flatMap((id, i) =>
+    inside !== null && id.startsWith(inside) ? [i] : [],
+  );
   const [block, link, pool] = [blocks, links, pools].map((ids) =>
-    selected === null || isSink ? -1 : ids.indexOf(selected),
+    inside !== null ? -1 : ids.indexOf(full),
   ) as [number, number, number];
-  const name = selected ? titleOf(doc, selected) : "";
+  const name = titleOf(doc, inside ? inside.slice(0, -1) : full);
   const single =
     link >= 0
       ? blocks.length * 3 + link
@@ -184,8 +234,8 @@ function Chart(props: {
     link >= 0
       ? r.chartLink(name)
       : pool >= 0
-        ? r.chartPool(name)
-        : block >= 0
+        ? (block >= 0 ? r.chartZone : r.chartPool)(name)
+        : block >= 0 || inside
           ? r.chartOf(name)
           : r.chart;
 
@@ -196,7 +246,7 @@ function Chart(props: {
   const sum = (sample: number, part: number) => {
     if (block >= 0) return at(sample, block * 3 + part);
     let all = 0;
-    for (let i = 0; i < blocks.length; i++) all += at(sample, i * 3 + part);
+    for (const i of summed) all += at(sample, i * 3 + part);
     return all;
   };
   const samples = Array.from({ length: count }, (_, i) => i);
@@ -275,22 +325,38 @@ function Chart(props: {
 
 /* Output */
 
-const kinds: LineKind[] = ["event", "calculation", "warning", "error"];
+/** With the step or line, if it is about logic. */
+const sayProblem = ({ element, line, message }: Diagnostic) => {
+  if (!line || !element) return message;
+  const { path, id } = findIn(get().root, element);
+  const { logic } = viewOf(get().root, path).model.blocks[id] ?? {};
+  const l = text.logic;
+  const isScript = logic && "script" in logic;
+  return `${(isScript ? l.atLine : l.atStep)(line)}: ${message}`;
+};
+
+const kinds: LineKind[] = ["event", "calculation", "logic", "warning", "error"];
 const kindColors: Record<LineKind, string> = {
   event: "--mute",
   calculation: "--in",
+  logic: "--plum",
   warning: "--warn",
   error: "--err",
 };
 const calculations: LogKind[] = ["nextArrival", "workTime"];
+const fromLogic: LogKind[] = ["writes", "yes", "no"];
 const kindOf = (kind: LogKind): LineKind =>
-  calculations.includes(kind) ? "calculation" : "event";
+  calculations.includes(kind)
+    ? "calculation"
+    : fromLogic.includes(kind)
+      ? "logic"
+      : "event";
 const MOST_LINES = 150;
 
 const onlyOf = () => {
   const { output, selected, doc } = get();
   return output.only && selected && selected in doc.model.blocks
-    ? selected
+    ? fullId(selected)
     : null;
 };
 
@@ -380,7 +446,7 @@ function OutputTab() {
   const found = [...problems, ...frame.problems].filter(
     (p) =>
       shows(p.severity) &&
-      (!only || p.element === only) &&
+      (!only || p.element === only || p.element?.startsWith(`${only}/`)) &&
       p.message.toLowerCase().includes(word),
   );
   const { start } = periodOf(doc.model.run);
@@ -421,10 +487,10 @@ function OutputTab() {
           `${line.line}`,
           showClock(start + line.time),
           kindOf(line.kind),
-          titleOf(doc, line.element),
+          nameOf(line.element),
           describe(line),
           () => {
-            set({ selected: line.element });
+            set({ selected: goTo(line.element) });
             engine.send({ do: "pause" });
             // Just after it, so the line itself has happened.
             engine.send({ do: "jump", time: line.time + 1e-6 });
@@ -436,10 +502,11 @@ function OutputTab() {
           `${i} ${p.message}`,
           o.model,
           p.severity,
-          p.element ? titleOf(doc, p.element) : "",
-          p.message,
+          p.element ? nameOf(p.element) : "",
+          sayProblem(p),
           () => {
-            if (p.element) openProperty(p.element, p.setting ?? "name");
+            if (!p.element) return;
+            openProperty(p.element, p.setting ?? "name", p.line ?? undefined);
           },
         ),
       )}

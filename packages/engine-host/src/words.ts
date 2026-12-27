@@ -2,18 +2,44 @@
 import { showDuration } from "@jamlong/document";
 import type { LogKind, LogLine } from "./index";
 
-const lines: Record<LogKind, (order: number, time: string) => string> = {
-  arrives: (n: number) => `Order ${n} arrives`,
-  nextArrival: (_: number, time: string) => `The next order in ${time}`,
-  enters: (n: number) => `Order ${n} comes in`,
-  starts: (n: number, time: string) =>
-    `Starts on order ${n} after ${time} of waiting`,
-  workTime: (n: number, time: string) => `Order ${n} takes ${time}`,
-  done: (n: number) => `Order ${n} is done`,
-  blocked: (n: number) => `Order ${n} is done, but cannot leave yet`,
-  leaves: (n: number, time: string) =>
-    `Order ${n} leaves the model after ${time}`,
+/** `it` is "order 5" or "load 5". */
+const lines: Record<
+  LogKind,
+  (it: string, time: string, n: number, order: number) => string
+> = {
+  arrives: (it) => `${it} arrives`,
+  nextArrival: (_, time) => `The next order in ${time}`,
+  enters: (it) => `${it} comes in`,
+  starts: (it, time) => `Starts on ${it} after ${time} of waiting`,
+  workTime: (it, time, _, order) =>
+    order > 0 ? `${it} takes ${time}` : `The repair takes ${time}`,
+  done: (it) => `${it} is done`,
+  blocked: (it) => `${it} is done, but cannot leave yet`,
+  leaves: (it, time) => `${it} leaves the model after ${time}`,
+  copied: (it) => `${it} is made as a copy`,
+  packed: (it, _, n) => `${it} is packed with ${n} orders`,
+  unpacked: (it) => `${it} is unpacked`,
+  usedUp: (it) => `${it} becomes part of another`,
+  pickedUp: (it) => `${it} is picked up`,
+  putDown: (it) => `${it} is dropped off`,
+  timed: (it, time) => `${it} took ${time}`,
+  opens: () => "Opens",
+  closes: () => "Closes",
+  givesUp: (it, time) => `${it} gives up after ${time} of waiting`,
+  stops: (it, time) => `Work on ${it} stops, with ${time} to go`,
+  goesOn: (it, time) => `Work on ${it} goes on for ${time}`,
+  changes: (_, __, n) => `The number is now ${n}`,
+  breaks: () => "Breaks down",
+  repaired: () => "Works again",
+  writes: (it) => it,
+  yes: (it, _, n) => `${it}: yes at step ${n}`,
+  no: (it, _, n) => `${it}: no at step ${n}`,
 };
 
-export const describe = ({ kind, number, seconds }: LogLine): string =>
-  lines[kind](number, showDuration(seconds));
+export function describe(line: LogLine): string {
+  const { kind, number, load, seconds } = line;
+  if (line.text !== undefined) return line.text;
+  const it = `${load ? "load" : "order"} ${number}`;
+  const say = lines[kind](it, showDuration(seconds), seconds, number);
+  return say.charAt(0).toUpperCase() + say.slice(1);
+}

@@ -1,0 +1,56 @@
+---
+title: Add rules of your own
+description: Change what an object does with a flowchart or a script.
+---
+import Live from "../../../components/Live.astro";
+
+Look for a setting first. **Goes first**, **Send to** and **Give up after** cover most rules. For the others, every object that orders pass through has **Advanced logic**.
+
+## Draw a rule
+
+This rule sends rush orders to the shortest line, and all others to the nearest table.
+
+1. Select the object where orders decide, and press L, or choose **Edit logic** in Details.
+2. The diagram shows what the object does by itself. Click the **+** above **Send it on**, and choose **Decision**. It asks for rush orders by itself.
+3. Click the **+** on the Yes side, and choose **Send to an exit**. It takes the shortest line.
+4. Do the same on the No side, and choose **Nearest object**.
+5. Press **Validate** to try the rule on one simulated day. The diagram then shows how many orders took each side.
+6. Press **Apply**.
+
+<Live
+  example="rush-orders"
+  description="Rush orders go to the table with the shortest line, and all others to the nearest one."
+  controls={[
+    { block: "near", setting: "time", label: "Time at the near table", min: 2, max: 9, step: 0.5, unit: "min" },
+  ]}
+/>
+
+## Keep a number of your own
+
+**Count** and **Record a value** add a line to Results. To see how long rush orders take, add a Decision at the Sink, and on its Yes side record the **Age**.
+
+## Let time pass
+
+Steps below **Order arrives** can take time at every object with a waiting line. There you also find **Wait**, **Take workers** and **Give workers back**. While an order goes through these steps, it counts as waiting.
+
+<Live
+  example="packers-flow"
+  description="Each order takes a packer, is packed, and sometimes is packed again before the packer is free."
+  controls={[
+    { block: "packers", setting: "size", label: "Packers", min: 1, max: 4 },
+  ]}
+/>
+
+## Write it instead
+
+Click **Lua script** at the top of the window. The diagram becomes text that does exactly the same. You can go on in either view. Three things to know:
+
+- A script can do more than a diagram, such as loops. Then it stays a script, and the window says which line is the reason.
+- A diagram does not keep your comments. The window asks before it drops them.
+- Scripts take no time. A diagram with **Wait** or **Take workers** has no script.
+
+All values and functions are in [Logic](../../reference/logic/).
+
+## Find out what it did
+
+The Output tab lists every decision under **Logic**, with the lines that you let it write. During a run, the diagram counts how many orders took each side.

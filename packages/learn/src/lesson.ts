@@ -1,5 +1,5 @@
 // What a lesson is made of. Writing one needs no code: see lessons.ts.
-import type { ValueSource } from "@jamlong/schema-types";
+import type { Logic, ValueSource } from "@jamlong/schema-types";
 
 export interface Lesson {
   id: string;
@@ -46,6 +46,33 @@ export type Check =
       key: string;
       from: ValueSource["from"];
     }
+  /** A setting that names an object of this kind. */
+  | { check: "names"; kind: string; key: string; of: string }
+  /** A setting that is one of a list. */
+  | { check: "choice"; kind: string; key: string; is: string }
+  /** The number of a Schedule at a time of day. */
+  | { check: "level"; at: string; min?: number; max?: number }
+  /** An object of this kind is inside a subsystem that is on the floor. */
+  | { check: "grouped"; kind: string }
+  /** Copies of that subsystem can set this for themselves. */
+  | { check: "shown"; kind: string; key: string }
+  /** Copies of one subsystem, each with a link in and a link out. */
+  | { check: "copies"; min: number }
+  /** A copy has its own value for a setting of the objects inside. */
+  | { check: "own"; key: string; min?: number; max?: number }
+  /** The logic of an object has all these texts in it. */
+  | { check: "logic"; kind: string; uses: string[]; as?: "steps" | "script" }
+  /** A scenario of the experiment changes this. Numbers as in "setting". */
+  | {
+      check: "scenario";
+      kind: string;
+      key: string;
+      from?: ValueSource["from"];
+      min?: number;
+      max?: number;
+    }
+  /** The experiment as it is now is done, with so many runs of each scenario. */
+  | { check: "compared"; min: number; max?: number }
   /** The run has begun, or is over. */
   | { check: "started" }
   /** The model as it is now has run to its stop time. */
@@ -56,6 +83,22 @@ export type Action =
   | { do: "add"; kind: string; after?: string }
   | { do: "link"; from: string; to: string }
   | { do: "set"; kind: string; key: string; value: unknown }
+  /** Names the object of a kind in a setting. */
+  | { do: "name"; kind: string; key: string; of: string }
+  /** Puts all objects of a kind into one subsystem. */
+  | { do: "group"; kind: string }
+  /** Lets each copy set this for itself. */
+  | { do: "show"; kind: string; key: string }
+  /** Makes a second copy of the subsystem, with the same links. */
+  | { do: "copy" }
+  /** Sets that in the last copy only. */
+  | { do: "own"; key: string; value: unknown }
+  /** Gives an object this logic. */
+  | { do: "logic"; kind: string; logic: Logic }
+  /** Adds a scenario that changes one setting. */
+  | { do: "scenario"; name: string; kind: string; key: string; value: unknown }
+  /** Opens the experiment and runs it, with so many runs of each scenario. */
+  | { do: "experiment"; runs: number }
   | { do: "run" }
   | { do: "fastForward" }
   | { do: "answer" };

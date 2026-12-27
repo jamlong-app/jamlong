@@ -1,0 +1,22 @@
+---
+title: Staff and shifts
+description: Give workers their hours, and see what lunch breaks and breakdowns do to the wait.
+sidebar:
+  order: 3
+---
+
+import Guess from "../../../components/Guess.astro";
+import LessonText from "../../../components/LessonText.astro";
+
+<LessonText id="staff-and-shifts" />
+
+## Test yourself
+
+<Guess
+  example="shifts-breakdown"
+  of="timeInSystem"
+  question="Two packers have lunch one after the other. About every 2 hours the label printer breaks for about 20 minutes. Without breakdowns an order takes 6 minutes. How long does it take with them?"
+  min={4}
+  max={60}
+  explain="The printer works most of the time, but each stop leaves a line that takes long to work away."
+/>

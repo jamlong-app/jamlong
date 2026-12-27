@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "trolleys": {
+      "x": 0,
+      "y": 0
+    },
+    "parcels": {
+      "x": 0,
+      "y": 8
+    },
+    "stop": {
+      "x": 14,
+      "y": 3
+    },
+    "unload": {
+      "x": 30,
+      "y": 3
+    },
+    "round": {
+      "x": 42,
+      "y": 0
+    },
+    "delivered": {
+      "x": 42,
+      "y": 7
+    }
+  },
+  "connections": {}
+}

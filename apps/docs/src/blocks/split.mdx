@@ -1,0 +1,15 @@
+## When to use it
+
+Use a Split when one order causes work in two places: the goods are packed while the invoice is checked.
+
+The order takes exit 1 and its copies take exit 2. Both count as orders from then on. To bring them together again, use a [Combine](../combine/).
+
+<Live
+  example="invoice"
+  description="Each order gets an invoice. The order is packed while the invoice is checked, and both leave together."
+  controls={[
+    { block: "packing", setting: "workers", label: "Packers", min: 1, max: 3 },
+  ]}
+/>
+
+A copy starts its own life here, so its time in the model begins at the Split.

@@ -9,14 +9,15 @@ AppHeader
 MenuBar            Menu
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool
 FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
-                   AddButton, QuickAdd, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote
+                   AddButton, QuickAdd, PathBar, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote
 LessonPanel
 BottomPanel        ResultsTab, OutputTab, RunsTab
-DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip,
+DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, TimesField, CopySettings,
                    NodeFields, TurningPointList, VisualizationSection, LogicSection
 TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
 StatusBar
 On top             AboutWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
+                   ExperimentWindow > ScenarioTable, ScenarioPictures, ScenarioDetails, RangeForm, ExperimentControls
 ```
 
 ![The workspace with its eight parts named](component-map.jpg)
@@ -65,16 +66,16 @@ One drop-down list of commands. Code: `apps/studio`.
 The library of everything that can be placed on the floor. Code: `apps/studio`.
 
 - **On screen:** Objects.
-- **Contains:** Search, expand or collapse all, six ObjectGroups, LinkTool, collapse to a strip.
+- **Contains:** Search, expand or collapse all, seven ObjectGroups, LinkTool, collapse to a strip.
 - **States:** Open (184 px wide), collapsed strip, searching, nothing found.
 - **Behaviour:** Search looks at names, descriptions and other words people use (wait, worker, split) and opens every group with a match.
-- **Data:** All BlockSpecs, grouped.
+- **Data:** All BlockSpecs, grouped, and the subsystems of the model. Way in and Way out show only inside a subsystem.
 
 ### ObjectGroup
 
 One family of object types, with its own colour and tile shape. Code: `apps/studio`.
 
-- **On screen:** Flow, Routing, Grouping, Resources, Timing and limits, Storage.
+- **On screen:** Flow, Routing, Grouping, Resources, Timing and limits, Subsystems, Storage.
 - **Contains:** Header with colour, name, count and arrow; three ObjectTiles in a row.
 - **States:** Open or collapsed, remembered per person. Search opens it.
 - **Behaviour:** Click the header to collapse or expand.
@@ -111,7 +112,7 @@ The place where the model is built and where it runs, in 3D or plan. Code: `pack
 - **On screen:** The floor.
 - **Contains:** Grid in metres, ObjectModels, Links, Nodes, moving orders, and the labels and buttons on top.
 - **States:** 3D, plan, empty, running, dragging, linking.
-- **Behaviour:** Drag empty floor to pan, zoom with ViewControls, double-click to add an object, right-click for ContextMenu. Dropping an object from ObjectsPanel places it. Positions snap to 0.5 m.
+- **Behaviour:** Drag empty floor to pan, zoom with ViewControls, double-click to add an object, right-click for ContextMenu. Shift+click adds an object to the selection, Shift+drag selects a rectangle, and all of them move together. Double-click a subsystem to open its floor. Dropping an object from ObjectsPanel places it. Positions snap to 0.5 m.
 - **Data:** Positions and looks from the model; motion straight from the engine, never through React.
 
 ### ObjectModel
@@ -139,7 +140,7 @@ The path orders travel from one object to the next. Its length sets the travel t
 Marks where orders enter and leave an object. Links always end here. Code: `packages/renderer`.
 
 - **On screen:** Blue IN dot, green OUT dot.
-- **Contains:** IN (blue) at the left edge and OUT (green) at the right edge. A Source and an Enter have only OUT, a Sink and an Exit only IN. Objects that work from where they stand have none.
+- **Contains:** IN (blue) at the left edge and OUT (green) at the right edge. A Source and an Enter have only OUT, a Sink and an Exit only IN. A subsystem has one for each Way in and Way out, evenly below each other; those cannot be moved. Objects that work from where they stand have none.
 - **States:** Standard place, moved (a dotted line shows its object), object selected (filled).
 - **Behaviour:** Drag it to move it alone; it keeps its place when the object moves or is resized. Double-click puts it back. Moving it changes the length of its links.
 - **Data:** Offset in metres from the back left corner of the object. Empty means standard.
@@ -204,6 +205,16 @@ Adds an object without leaving the floor. Code: `apps/studio`.
 - **Behaviour:** Double-click empty floor to open it. Type to search all types, Enter adds the first one. Opened from a link, it puts the object into that link.
 - **Data:** Last three types (kept per person), all BlockSpecs.
 
+### PathBar
+
+Says which subsystem is open, and leads back out. Code: `apps/studio`.
+
+- **On screen:** Model › Table 1, at the top left of the floor.
+- **Contains:** The name of the model and of each open copy, and how many copies a change here changes.
+- **States:** Hidden on the main floor. MessageBar moves below it.
+- **Behaviour:** Click a name to go to that floor; U goes one out. The copy that was open is then selected.
+- **Data:** The copies that were opened, from outside to inside.
+
 ### MessageBar
 
 Says what stops the model from running, one problem at a time, or what to do next. Code: `apps/studio`.
@@ -265,7 +276,7 @@ Teaches by building: says what to do, checks it, and helps. Code: `apps/studio`;
 - **On screen:** The lesson's name, "Step 2 of 5", the step.
 - **Contains:** Text, a question with an explanation for every answer, "Give me a hint", "Do it for me", Next.
 - **States:** To do, hint shown, done with the reason why it works, last page with what was learned.
-- **Behaviour:** Opens from Help, EmptyFloor or a link on the website. A yellow ring marks what the step is about. It checks the model and its results, not clicks, so any way of getting there counts. Closing keeps the place in the lesson. The learner's own model is one Undo away.
+- **Behaviour:** Opens from Help, EmptyFloor or a link on the website. A yellow ring marks what the step is about. It checks the model and its results, not clicks, so any way of getting there counts. Closing keeps the place in the lesson. While ExperimentWindow is open, the lesson is inside it. The learner's own model is one Undo away.
 - **Data:** Lesson, step, answer; kept in this browser.
 
 ## Details panel
@@ -278,9 +289,29 @@ Shows and changes everything about the selected object or link. Code: `apps/stud
 
 - **On screen:** Details, or the name of the selection.
 - **Contains:** Header (name, type, duplicate, delete, collapse), LiveFacts, SettingsSections, LogicSection.
-- **States:** Object, link, nothing selected, collapsed strip.
+- **States:** Object, link, nothing selected (the model: its name, OrderTypes and OrderAttributes), collapsed strip.
 - **Behaviour:** An edit takes effect at once and is one undo step. During a run, the same day is replayed with the new setting.
 - **Data:** BlockSpec, settings of the selection, live values.
+
+### OrderTypes
+
+The kinds of orders in the model. Code: `apps/studio`.
+
+- **On screen:** Types of orders, in Details while nothing is selected.
+- **Contains:** For each type a name, a colour, a field for each attribute and a button that removes it; below them, Add a type.
+- **States:** Empty (a sentence says what a type is for), with types.
+- **Behaviour:** A value can vary like any other. Removing a type also takes it away from the objects that use it, in one undo step.
+- **Data:** Name, colour, a value for each attribute.
+
+### OrderAttributes
+
+What is known about each order. Code: `apps/studio`.
+
+- **On screen:** Attributes, below OrderTypes.
+- **Contains:** For each attribute a name, whether it is a number or a time, and a button that removes it; below them, Add an attribute.
+- **States:** Empty (a sentence says what an attribute is), with attributes.
+- **Behaviour:** Changing between number and time starts its values anew. Settings that follow from it change with it.
+- **Data:** Name, number or time.
 
 ### LiveFacts
 
@@ -299,8 +330,28 @@ One group of settings that can be folded away. Code: `apps/studio`.
 - **On screen:** Property, Incoming, Work, Outgoing, Nodes…
 - **Contains:** Header with colour, name, summary and arrow; SettingRows.
 - **States:** Open, closed (the summary shows the main values).
-- **Behaviour:** Property comes first, then what the object does, then Nodes, Visualization and Advanced logic. Open or closed is remembered.
+- **Behaviour:** A link whose object tells its links apart has an Exit or Entrance section with its number. Property comes first, then what the object does, then Nodes, Visualization and Advanced logic. Open or closed is remembered.
 - **Data:** One group of a BlockSpec.
+
+### TimesField
+
+The times of a Schedule. Code: `apps/studio`.
+
+- **On screen:** Details of a Schedule, Every day.
+- **Contains:** For each time a line with the time of day, the number from then on, and a button that removes it; below them, Add a time.
+- **States:** Normal, invalid (a sentence below says what to enter).
+- **Behaviour:** Lines keep the order in which they were typed; a time earlier in the day may stand below. A new line is an hour after the last one, with the same number.
+- **Data:** A list of times and numbers.
+
+### CopySettings
+
+What one copy of a subsystem sets for itself. Code: `apps/studio`.
+
+- **On screen:** Details of a subsystem, Settings.
+- **Contains:** Which subsystem it is, and a field for each setting that is shown. Inside a subsystem, a button beside each setting shows it on every copy, or hides it again.
+- **States:** No settings shown (a sentence says how to choose some), standard value, changed.
+- **Behaviour:** A value that equals the one inside is not kept, so the copy follows the inside. With nothing selected inside, Details lists the shown settings to rename or hide them. On the main floor it lists all subsystems; one without copies can be removed.
+- **Data:** Shown settings of the subsystem, values of the copy.
 
 ### SettingRow
 
@@ -391,7 +442,7 @@ Shows how the most recent run went. Code: `apps/studio`.
 Lists everything the engine did up to the current time. For finding out why. Code: `apps/studio`.
 
 - **On screen:** Output.
-- **Contains:** Time, kind, object, text. Filters for events, calculations, warnings and errors, Only selected, search. Logic and written lines join in 2.4.
+- **Contains:** Time, kind, object, text. Filters for events, calculations, warnings and errors, Only selected, search. Logic has a filter of its own, for decisions and written lines.
 - **States:** No run, lines, nothing matches.
 - **Behaviour:** Newest at the bottom. Click a line to jump to that time and select the object. Problems found before the run come first.
 - **Data:** Trace of the run, compiler problems, print from scripts.
@@ -461,7 +512,7 @@ Sets how fast a run plays. Code: `apps/studio`.
 Says what is open, what is being run, and whether the model can run. Code: `apps/studio`.
 
 - **On screen:** The line under the timeline.
-- **Contains:** Left: model name; scenario name and run ID. Right: status with a symbol.
+- **Contains:** Left: model name; scenario name and run ID; the progress of an experiment, which opens its window. Right: status with a symbol.
 - **States:** Ready, Running, Paused, Stopped, Finished, No objects yet; or the number of errors and warnings, which comes first.
 - **Behaviour:** Clicking the scenario opens RunsTab; clicking the status opens OutputTab, where the problems are listed. A changed model that has not run yet reads "not run yet" in place of an ID.
 - **Data:** Model name, current run, problems from the compiler and errors from scripts.
@@ -505,9 +556,9 @@ Changes what an object does at certain moments, as a diagram or as a script. Cod
 The logic as a flowchart, from top to bottom. Code: `apps/studio`.
 
 - **On screen:** Process diagram.
-- **Contains:** Built-in steps (no colour), added steps (coloured by kind), decisions with a Yes and a No side, + between steps, order counts from the last run.
-- **States:** Step normal, selected, wrong.
-- **Behaviour:** Click + to add a step there, click a step to change it.
+- **Contains:** Built-in steps (no colour), added steps (coloured by kind), decisions with a Yes and a No side, + between steps, order counts from the run or from Validate.
+- **States:** Step normal, selected, wrong. A branch that an order just took lights up.
+- **Behaviour:** Click + to choose a step for that place, click a step to change it. Steps that take time are only offered below "Order arrives".
 - **Data:** Steps of each hook.
 
 ### StepDetails
@@ -516,7 +567,7 @@ The settings of the selected step. Code: `apps/studio`.
 
 - **On screen:** Panel on the right of the diagram.
 - **Contains:** Name of the step, when it runs, its fields, move up, move down, delete. In script view: the words that can be used.
-- **States:** Nothing selected, built-in step (explained, not editable), own step.
+- **States:** Nothing selected, a + (the list of steps), built-in step (explained, not editable), own step.
 - **Behaviour:** Changes show in the diagram at once.
 - **Data:** Settings of one step.
 
@@ -525,7 +576,7 @@ The settings of the selected step. Code: `apps/studio`.
 The same logic as text. Code: `apps/studio`.
 
 - **On screen:** Lua script.
-- **Contains:** Line numbers, code field, marks on lines with a problem.
+- **Contains:** Line numbers, code field with completion, marks on lines with a problem.
 - **States:** Good, with problems.
 - **Behaviour:** One function per moment. The tools and limits of the language are in the UX and architecture documents.
 - **Data:** Luau source of the object.
@@ -536,6 +587,66 @@ The outcome of Validate. Code: `apps/studio`.
 
 - **On screen:** Lines above Validate.
 - **Contains:** One line per problem with its place; a sentence when all is good; the three buttons.
-- **States:** Not checked, good, problems.
+- **States:** Not checked, trying, good, problems, refused (such as a switch that would drop comments).
 - **Behaviour:** Click a line to go to the step or the line of code.
 - **Data:** Compiler problems of this logic, plus a trial run.
+
+### ExperimentWindow
+
+Compares variants of the model with the model as it is. Code: `apps/studio`.
+
+- **On screen:** Experiment.
+- **Contains:** ScenarioTable, ScenarioPictures, ScenarioDetails (or RangeForm, for the model as it is), ExperimentControls.
+- **States:** No scenarios, not run, running, partly done, done, failed.
+- **Behaviour:** Opens with E or from the Run menu. The floor never changes. Every change is one undo step, and Undo works in the window. Closing does not stop the runs. A change that makes runs useless ends them; the others are kept.
+- **Data:** `experiments.json`, and the evaluation from `sim-experiments`.
+
+### ScenarioTable
+
+One row for each scenario, with what it changes and how it came out. Code: `apps/studio`.
+
+- **On screen:** Scenario, the changed settings, a measure, Difference from as it is.
+- **Contains:** Name; value of each changed setting (grey where it is as in the model); average ± interval; a bar on one scale for all rows; the difference with a verdict in words.
+- **States:** Row normal, chosen, not run yet.
+- **Behaviour:** The list in the heading chooses what to compare. A click chooses a scenario.
+- **Data:** Scenarios and evaluation.
+
+### ScenarioPictures
+
+What an average hides, for the chosen scenario. Code: `apps/studio`.
+
+- **On screen:** How the runs came out; Orders in the model over time.
+- **Contains:** A histogram on the same scale for all scenarios; a line with the suggested warm-up (dashed) and the time that is left out (shaded), with a button to use the suggestion.
+- **States:** Fewer than five runs, settles, does not settle.
+- **Behaviour:** Pointing at a bar or at the line says its numbers below.
+- **Data:** Evaluation.
+
+### ScenarioDetails
+
+Changes the chosen scenario. Code: `apps/studio`.
+
+- **On screen:** Name, one part for each changed setting, Change a setting.
+- **Contains:** The same field as in DetailsPanel for each setting, and its value in the model; Add one like this; Delete scenario.
+- **States:** Normal, wrong value.
+- **Behaviour:** Choose an object and then a setting to add it. × leaves the setting as it is.
+- **Data:** `BlockSpec` of the object.
+
+### RangeForm
+
+Makes a scenario for each step of a range. Code: `apps/studio`.
+
+- **On screen:** Try a range.
+- **Contains:** Object, setting, from, to, number of scenarios.
+- **States:** Empty, ready, wrong number.
+- **Behaviour:** Offers only settings that are a number. A time that varies keeps the way it varies.
+- **Data:** `BlockSpec` of the object.
+
+### ExperimentControls
+
+Runs an experiment and shows how far it is. Code: `apps/studio`.
+
+- **On screen:** Runs of each, Leave out first, Random seed, Run experiment.
+- **Contains:** The three fields, a progress bar with words, Run experiment, Run the others or Cancel, and what is wrong if a scenario cannot run.
+- **States:** Ready, running, partly done, done, cannot run.
+- **Behaviour:** Runs that are done are kept after a cancel and when there are to be more.
+- **Data:** Progress of the workers.

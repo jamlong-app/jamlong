@@ -1,17 +1,45 @@
 // GENERATED from crates/sim-schema by `pnpm gen`. Do not edit.
 
 /**
+ * A moment at which the logic of a block runs.
+ */
+export type Hook = "on_create" | "on_arrive" | "on_start" | "on_finish" | "on_leave";
+/**
  * Decides the shape and colour of the tile.
  */
-export type Group = "flow" | "resources";
-export type Hook = "on_create" | "on_arrive" | "on_start" | "on_finish" | "on_leave";
-export type LiveValue = "waiting" | "working" | "finished" | "passed" | "inUse";
+export type Group = "flow" | "routing" | "grouping" | "resources" | "timing" | "subsystems";
+export type LiveValue =
+  | "waiting"
+  | "working"
+  | "finished"
+  | "passed"
+  | "inUse"
+  /**
+   * Average time that it measured.
+   */
+  | "timed"
+  /**
+   * How many are in its area.
+   */
+  | "inside"
+  /**
+   * The number of a Schedule.
+   */
+  | "level"
+  /**
+   * Whether a Downtime goes on.
+   */
+  | "down";
 export type SettingKind =
   /**
    * A `ValueSource`.
    */
   | {
       dimension: Dimension;
+      /**
+       * What it means when it is empty. Absent if it has to be filled in.
+       */
+      empty?: string | null;
       type: "value";
     }
   /**
@@ -29,9 +57,13 @@ export type SettingKind =
       type: "count";
     }
   /**
-   * A whole number, or empty for no limit.
+   * A whole number, or empty.
    */
   | {
+      /**
+       * What it means when it is empty.
+       */
+      empty: string;
       min: number;
       type: "limit";
     }
@@ -43,19 +75,66 @@ export type SettingKind =
       type: "choice";
     }
   /**
-   * Another block, or empty.
+   * Another block.
    */
   | {
+      /**
+       * What it means when it is empty. Absent if it has to be filled in.
+       */
+      empty?: string | null;
       kinds: string[];
       type: "reference";
+    }
+  /**
+   * A type of entities.
+   */
+  | {
+      empty?: string | null;
+      type: "entityType";
+    }
+  | {
+      type: "attribute";
+    }
+  /**
+   * A `Quantity` of what the attribute in another setting measures.
+   */
+  | {
+      attribute: string;
+      type: "attributeValue";
+    }
+  /**
+   * Times of day, and a number from each on.
+   */
+  | {
+      type: "times";
+    }
+  /**
+   * Which subsystem a block is a copy of.
+   */
+  | {
+      type: "subsystem";
+    }
+  /**
+   * Values for what that subsystem shows. Each is a setting of its own.
+   */
+  | {
+      type: "shown";
     };
-export type Dimension = "time" | "length" | "speed";
+export type Dimension =
+  | "time"
+  | "length"
+  | "speed"
+  /**
+   * Without a unit.
+   */
+  | "number";
 export type Severity =
   | "warning"
   /**
    * The model cannot run.
    */
   | "error";
+export type Unit = "ms" | "s" | "min" | "h" | "d" | "cm" | "m" | "km" | "ft" | "m/s" | "km/h" | "";
 /**
  * How a link runs between its nodes and turning points.
  */
@@ -67,6 +146,99 @@ export type Line =
    */
   | "grid";
 /**
+ * The form that the user applied last. The other one is made from it.
+ */
+export type Logic =
+  /**
+   * A diagram: the steps at each moment, from top to bottom.
+   */
+  | {
+      steps: {
+        on_arrive?: LogicStep[];
+        on_create?: LogicStep[];
+        on_finish?: LogicStep[];
+        on_leave?: LogicStep[];
+        on_start?: LogicStep[];
+      };
+    }
+  /**
+   * Luau, with a function for each moment.
+   */
+  | {
+      script: string;
+    };
+/**
+ * One step of a diagram. Steps are numbered from 1 through all moments, and a
+ * decision comes before the steps on its yes side, and those before its no side.
+ */
+export type LogicStep =
+  | {
+      do: "if";
+      no?: LogicStep[];
+      test: string;
+      yes?: LogicStep[];
+    }
+  /**
+   * Changes something of the entity, such as `order.rush`, or gives a name to
+   * a helper value that later steps at this moment can use.
+   */
+  | {
+      do: "set";
+      to: string;
+      what: string;
+    }
+  /**
+   * Counts one under a name, in the results.
+   */
+  | {
+      do: "count";
+      name: string;
+    }
+  /**
+   * Notes a number under a name, for its average in the results.
+   */
+  | {
+      do: "record";
+      name: string;
+      value: string;
+    }
+  /**
+   * Writes a line in the log.
+   */
+  | {
+      do: "print";
+      value: string;
+    }
+  /**
+   * The number of an exit, `"shortest"` or `"nearest"`.
+   */
+  | {
+      do: "send";
+      to: string;
+    }
+  /**
+   * Lets time pass.
+   */
+  | {
+      do: "wait";
+      time: string;
+    }
+  /**
+   * Waits for workers of a pool, and keeps them.
+   */
+  | {
+      count?: number;
+      do: "seize";
+      pool?: string | null;
+    }
+  /**
+   * Gives back all that it has from a pool.
+   */
+  | {
+      do: "release";
+      pool?: string | null;
+    };
+/**
  * The kind of a block and its own settings.
  */
 export type Settings =
@@ -75,6 +247,10 @@ export type Settings =
        * Entities in each arrival.
        */
       atATime?: number;
+      /**
+       * The type of the entities. Absent means none.
+       */
+      entityType?: string | null;
       /**
        * Time between arrivals.
        */
@@ -86,6 +262,10 @@ export type Settings =
        */
       rushShare?: number;
       /**
+       * The Schedule that says how many arrive in an hour, instead of `every`. Absent means the same all day.
+       */
+      schedule?: string | null;
+      /**
        * Time before the first arrival.
        */
       startAfter?: Quantity;
@@ -95,12 +275,24 @@ export type Settings =
       stopAfter?: number | null;
     }
   | {
+      /**
+       * The Enter where they go then. Absent means that they leave the model.
+       */
+      givesUpTo?: string | null;
       kind: "queue";
       /**
        * Absent means no limit. When full, entities wait at the block before.
        */
       maxWaiting?: number | null;
       order?: QueueOrder;
+      /**
+       * The attribute that decides, for `highestFirst` and `lowestFirst`.
+       */
+      orderBy?: string | null;
+      /**
+       * Entities that have waited this long give up. Absent means never.
+       */
+      patience?: ValueSource | null;
       route?: Route;
     }
   | {
@@ -108,12 +300,24 @@ export type Settings =
        * How many can stay at the same time. Absent means no limit.
        */
       atOnce?: number | null;
+      /**
+       * The Enter where they go then. Absent means that they leave the model.
+       */
+      givesUpTo?: string | null;
       kind: "delay";
       /**
        * Absent means no limit.
        */
       maxWaiting?: number | null;
       order?: QueueOrder;
+      /**
+       * The attribute that decides, for `highestFirst` and `lowestFirst`.
+       */
+      orderBy?: string | null;
+      /**
+       * Entities that have waited this long give up. Absent means never.
+       */
+      patience?: ValueSource | null;
       route?: Route;
       /**
        * How long each entity stays.
@@ -121,6 +325,18 @@ export type Settings =
       time?: ValueSource;
     }
   | {
+      /**
+       * What workers do with their work when the schedule sends them away.
+       */
+      atEnd?: AtStop;
+      /**
+       * The Enter where they go then. Absent means that they leave the model.
+       */
+      givesUpTo?: string | null;
+      /**
+       * What happens to work that has begun when someone more urgent comes.
+       */
+      interrupts?: Interrupts;
       kind: "service";
       /**
        * Finished entities that can wait to leave. With 0 they stay with their
@@ -133,6 +349,14 @@ export type Settings =
       maxWaiting?: number | null;
       order?: QueueOrder;
       /**
+       * The attribute that decides, for `highestFirst` and `lowestFirst`.
+       */
+      orderBy?: string | null;
+      /**
+       * Entities that have waited this long give up. Absent means never.
+       */
+      patience?: ValueSource | null;
+      /**
        * Workers from the pool needed for each entity.
        */
       perOrder?: number;
@@ -142,9 +366,14 @@ export type Settings =
       pool?: string | null;
       route?: Route;
       /**
+       * The Schedule that says how many of its own workers there are. Absent means always `workers`.
+       */
+      schedule?: string | null;
+      /**
        * Extra time before each entity.
        */
       setup?: Quantity;
+      setupWhen?: SetupWhen;
       /**
        * Time to work on one entity.
        */
@@ -157,12 +386,334 @@ export type Settings =
   | {
       kind: "resourcePool";
       /**
+       * The Schedule that says how many there are, instead of `size`. Absent means always `size`.
+       */
+      schedule?: string | null;
+      /**
        * Workers or machines in the pool.
        */
       size?: number;
     }
   | {
       kind: "sink";
+    }
+  /**
+   * Sends each entity to one of its exits.
+   */
+  | {
+      atLeast?: Quantity;
+      attribute?: string | null;
+      entityType?: string | null;
+      kind: "select";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+      rule?: SelectRule;
+      /**
+       * Percentage that takes exit 1. Only used by the rule `chance`.
+       */
+      share?: number;
+    }
+  /**
+   * Keeps entities until enough are waiting. Then all of them go.
+   */
+  | {
+      kind: "hold";
+      releaseAt?: number;
+      route?: Route;
+    }
+  /**
+   * Opens and closes on a cycle. It is open when the run starts.
+   */
+  | {
+      /**
+       * From one opening to the next.
+       */
+      every?: Quantity;
+      kind: "gate";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+      /**
+       * How long it stays open each time.
+       */
+      open?: Quantity;
+      route?: Route;
+      /**
+       * The Schedule that says when it is open: while its number is above 0. Absent means that it follows its cycle.
+       */
+      schedule?: string | null;
+    }
+  /**
+   * Entities go on at an Enter, without a link and without taking time.
+   */
+  | {
+      kind: "exit";
+      /**
+       * The Enter where they come out.
+       */
+      to?: string | null;
+    }
+  /**
+   * Where entities from an Exit come out.
+   */
+  | {
+      kind: "enter";
+      route?: Route;
+    }
+  /**
+   * Packs entities into a load, which then moves as one.
+   */
+  | {
+      kind: "batch";
+      route?: Route;
+      /**
+       * Entities in one load.
+       */
+      size?: number;
+    }
+  /**
+   * Takes loads apart. Other entities pass.
+   */
+  | {
+      kind: "unbatch";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+      route?: Route;
+    }
+  /**
+   * Makes copies. The entity takes exit 1 and its copies exit 2.
+   */
+  | {
+      copies?: number;
+      kind: "split";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+    }
+  /**
+   * Waits for one entity from each of two links. The one from link 1 goes on,
+   * and the other becomes a part of it.
+   */
+  | {
+      kind: "combine";
+      route?: Route;
+    }
+  /**
+   * Waits for one entity from each of two links. Then each takes its own exit.
+   */
+  | {
+      kind: "match";
+    }
+  /**
+   * Workers build one entity from link 1 and several from link 2 together.
+   */
+  | {
+      kind: "assemble";
+      /**
+       * As in a Service.
+       */
+      maxFinished?: number | null;
+      /**
+       * Entities from link 2 for each one from link 1.
+       */
+      parts?: number;
+      route?: Route;
+      /**
+       * Time to build one.
+       */
+      time?: ValueSource;
+      /**
+       * Each worker builds one at a time.
+       */
+      workers?: number;
+    }
+  /**
+   * Each entity from link 1 takes along those that wait from link 2.
+   */
+  | {
+      kind: "pickUp";
+      /**
+       * Most that one takes along.
+       */
+      most?: number;
+      route?: Route;
+    }
+  /**
+   * What an entity took along takes exit 2, and the entity itself exit 1.
+   */
+  | {
+      kind: "dropOff";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+    }
+  /**
+   * Entities take workers from a pool, and keep them until a Release.
+   */
+  | {
+      /**
+       * The Enter where they go then. Absent means that they leave the model.
+       */
+      givesUpTo?: string | null;
+      kind: "seize";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+      order?: QueueOrder;
+      /**
+       * The attribute that decides, for `highestFirst` and `lowestFirst`.
+       */
+      orderBy?: string | null;
+      /**
+       * Entities that have waited this long give up. Absent means never.
+       */
+      patience?: ValueSource | null;
+      /**
+       * Workers for each entity.
+       */
+      perOrder?: number;
+      /**
+       * The Resource pool to take from.
+       */
+      pool?: string | null;
+      route?: Route;
+    }
+  /**
+   * Entities give back all workers that they have from a pool.
+   */
+  | {
+      kind: "release";
+      /**
+       * The Resource pool to give back to.
+       */
+      pool?: string | null;
+      route?: Route;
+    }
+  /**
+   * Starts to time each entity.
+   */
+  | {
+      kind: "startTimer";
+      route?: Route;
+    }
+  /**
+   * Measures the time since a Start timer.
+   */
+  | {
+      kind: "stopTimer";
+      route?: Route;
+      /**
+       * The Start timer to measure from.
+       */
+      start?: string | null;
+    }
+  /**
+   * Lets only so many entities into an area.
+   */
+  | {
+      kind: "zoneStart";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+      /**
+       * Most entities between here and the Zone end.
+       */
+      most?: number;
+      route?: Route;
+    }
+  /**
+   * Where the area of a Zone start ends.
+   */
+  | {
+      kind: "zoneEnd";
+      route?: Route;
+      /**
+       * The Zone start that this belongs to.
+       */
+      start?: string | null;
+    }
+  /**
+   * A number that changes during the day. Other blocks follow it.
+   */
+  | {
+      kind: "schedule";
+      /**
+       * In any order. Before the first time, the number of the last one holds,
+       * because every day is the same.
+       */
+      times?: ScheduleTime[];
+    }
+  /**
+   * Takes the workers of a block away for a while, again and again.
+   */
+  | {
+      counts?: Counts;
+      /**
+       * How many workers from the pool.
+       */
+      crew?: number;
+      /**
+       * From the end of one stop to the start of the next.
+       */
+      every?: ValueSource;
+      kind: "downtime";
+      lasts?: ValueSource;
+      /**
+       * Take workers from this pool for the repair. Absent means that it needs
+       * nobody.
+       */
+      pool?: string | null;
+      /**
+       * The block that stops: a Service, Delay, Assemble or Resource pool.
+       */
+      stops?: string | null;
+      /**
+       * How many of its workers stop. Absent means all of them.
+       */
+      units?: number | null;
+      /**
+       * Workers of a pool always finish first.
+       */
+      work?: AtStop;
+    }
+  /**
+   * A copy of a subsystem.
+   */
+  | {
+      kind: "subsystem";
+      /**
+       * Which one.
+       */
+      of?: string | null;
+      /**
+       * Its own values, by the ID of the shown setting. Others are as inside.
+       */
+      values?: {
+        [k: string]: unknown;
+      };
+    }
+  /**
+   * A door of a subsystem.
+   */
+  | {
+      kind: "wayIn";
+      route?: Route;
+    }
+  /**
+   * A door of a subsystem.
+   */
+  | {
+      kind: "wayOut";
+      route?: Route;
     };
 /**
  * Where a setting gets its value.
@@ -205,8 +756,15 @@ export type ValueSource =
   | {
       from: "parameter";
       id: string;
+    }
+  /**
+   * What the entity has. A number is multiplied by the value of `each`.
+   */
+  | {
+      each?: Quantity | null;
+      from: "attribute";
+      id: string;
     };
-export type Unit = "ms" | "s" | "min" | "h" | "d" | "cm" | "m" | "km" | "ft" | "m/s" | "km/h";
 /**
  * Which link an entity takes when there are several.
  */
@@ -214,7 +772,90 @@ export type Route = "shortestQueue" | "takeTurns" | "firstWithSpace";
 /**
  * Which waiting entity goes next.
  */
-export type QueueOrder = "firstCome" | "newestFirst" | "rushFirst";
+export type QueueOrder =
+  | "firstCome"
+  | "newestFirst"
+  | "rushFirst"
+  | "lowestFirst"
+  /**
+   * The most of the attribute in `orderBy`.
+   */
+  | "highestFirst";
+/**
+ * What happens to work when its worker has to stop.
+ */
+export type AtStop =
+  /**
+   * It is done first.
+   */
+  | "finish"
+  /**
+   * It goes on later, where it stopped.
+   */
+  | "goOn"
+  /**
+   * It begins again later.
+   */
+  | "again";
+/**
+ * Whether an entity that goes first in the line also goes before work that has
+ * begun, and what happens to that work.
+ */
+export type Interrupts =
+  | "never"
+  /**
+   * The other one goes on later, where it stopped.
+   */
+  | "goOn"
+  /**
+   * The other one begins again later.
+   */
+  | "again";
+/**
+ * When a Service takes its setup time.
+ */
+export type SetupWhen =
+  /**
+   * Before each entity.
+   */
+  | "always"
+  /**
+   * Only before an entity of another type than the worker had last.
+   */
+  | "typeChanges";
+/**
+ * How a Select picks an exit.
+ */
+export type SelectRule =
+  | "shortestQueue"
+  | "takeTurns"
+  | "firstWithSpace"
+  /**
+   * Rush orders take exit 1, all others exit 2.
+   */
+  | "rush"
+  /**
+   * `share` percent take exit 1. The others are divided over the rest.
+   */
+  | "chance"
+  /**
+   * Entities of `entityType` take exit 1, all others exit 2.
+   */
+  | "type"
+  /**
+   * Those with at least `atLeast` of `attribute` take exit 1, all others
+   * exit 2.
+   */
+  | "attribute";
+/**
+ * When the time to the next stop runs.
+ */
+export type Counts =
+  | "always"
+  /**
+   * Only while the block works.
+   */
+  | "working";
 export type Distance =
   /**
    * The length of the line in `layout.json`.
@@ -234,6 +875,7 @@ export type Distance =
 export interface Documents {
   blockSpecs: BlockSpec[];
   diagnostics: Diagnostic[];
+  experiments: ExperimentsDocument;
   layout: LayoutDocument;
   model: ModelDocument;
 }
@@ -245,6 +887,11 @@ export interface BlockSpec {
     [k: string]: unknown;
   };
   description: string;
+  /**
+   * What it does with an entity by itself, for the diagram of its logic.
+   * Empty if it has no hooks.
+   */
+  flow: BuiltIn[];
   footprint: Footprint;
   group: Group;
   hasIn: boolean;
@@ -260,14 +907,36 @@ export interface BlockSpec {
   live: LiveValue[];
   name: string;
   /**
+   * Its exits have numbers that matter.
+   */
+  numberedOut: boolean;
+  /**
    * Everyday words that find it in the Objects panel.
    */
   search: string[];
+  /**
+   * What waits at its second entrance, if it tells its links apart.
+   */
+  secondIn?: string | null;
   settings: SettingSpec[];
   /**
    * Name of its drawing in the renderer.
    */
   symbol: string;
+}
+/**
+ * A step that belongs to the block, and the place below it.
+ */
+export interface BuiltIn {
+  /**
+   * The user's own steps go below it.
+   */
+  hook?: Hook | null;
+  name: string;
+  /**
+   * The settings that decide about it.
+   */
+  settings: string[];
 }
 /**
  * Standard size in metres. The width is the sum of the three parts.
@@ -294,9 +963,9 @@ export interface SettingSpec {
   section: string;
   type: SettingKind;
   /**
-   * Show it only while another setting is empty, or only while it is filled in.
+   * Show it only while other settings are empty, or filled in.
    */
-  when?: Condition | null;
+  when: Condition[];
 }
 export interface ChoiceOption {
   label: string;
@@ -305,12 +974,20 @@ export interface ChoiceOption {
 export interface Condition {
   filled: boolean;
   key: string;
+  /**
+   * If there are any, the other setting must have one of these.
+   */
+  values: string[];
 }
 export interface Diagnostic {
   /**
    * The block, connection or parameter. Absent for the model as a whole.
    */
   element?: string | null;
+  /**
+   * In the logic of a block: the line of a script, or the number of a step.
+   */
+  line?: number | null;
   /**
    * For the user: what is wrong and what to do.
    */
@@ -320,6 +997,68 @@ export interface Diagnostic {
    */
   setting?: string | null;
   severity: Severity;
+}
+/**
+ * The contents of `experiments.json`.
+ */
+export interface ExperimentsDocument {
+  /**
+   * The settings that scenarios can change.
+   */
+  factors?: Factor[];
+  /**
+   * Runs of each scenario, each with other random numbers.
+   */
+  replications?: number;
+  /**
+   * Variants of the model. The model as it is always comes first, and is not
+   * in this list.
+   */
+  scenarios?: Scenario[];
+  /**
+   * Same number as in `model.json`.
+   */
+  schemaVersion: number;
+  /**
+   * Start of the random numbers. All scenarios get the same ones.
+   */
+  seed?: number;
+  /**
+   * Results leave out this time at the start of each run.
+   */
+  warmUp?: Quantity | null;
+}
+/**
+ * One setting of one block.
+ */
+export interface Factor {
+  block: string;
+  id: string;
+  /**
+   * The field in its settings. In a subsystem, the ID of what that one shows.
+   */
+  key: string;
+  /**
+   * Where the block is, if it is inside a subsystem. All copies change.
+   */
+  subsystem?: string | null;
+}
+export interface Scenario {
+  id: string;
+  name: string;
+  /**
+   * By the ID of the factor. Others stay as they are in the model.
+   */
+  values?: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * A number with its unit, such as `{ "value": 90, "unit": "s" }`.
+ */
+export interface Quantity {
+  unit: Unit;
+  value: number;
 }
 /**
  * The contents of `layout.json`.
@@ -335,6 +1074,12 @@ export interface LayoutDocument {
    * Same number as in `model.json`.
    */
   schemaVersion: number;
+  /**
+   * The inside of each subsystem, on a floor of its own.
+   */
+  subsystems?: {
+    [k: string]: SubsystemLayout;
+  };
 }
 export interface BlockLayout {
   color?: string | null;
@@ -386,17 +1131,34 @@ export interface ConnectionLayout {
    */
   turns?: Point[];
 }
+export interface SubsystemLayout {
+  blocks?: {
+    [k: string]: BlockLayout;
+  };
+  connections?: {
+    [k: string]: ConnectionLayout;
+  };
+}
 /**
  * The contents of `model.json`.
  *
  * Elements are stored by ID in sorted order, so a small change is a small diff.
  */
 export interface ModelDocument {
+  /**
+   * What is known about every entity, such as its number of lines.
+   */
+  attributes?: {
+    [k: string]: Attribute;
+  };
   blocks?: {
     [k: string]: Block;
   };
   connections?: {
     [k: string]: Connection;
+  };
+  entityTypes?: {
+    [k: string]: EntityType;
   };
   /**
    * Name shown to the user.
@@ -410,11 +1172,31 @@ export interface ModelDocument {
    * Version of the document format. Older versions are migrated on load.
    */
   schemaVersion: number;
+  /**
+   * Parts of a model that can be used many times.
+   */
+  subsystems?: {
+    [k: string]: Subsystem;
+  };
+}
+/**
+ * A value that each entity has.
+ */
+export interface Attribute {
+  /**
+   * What it measures: a number or a time.
+   */
+  measures: Dimension;
+  name: string;
 }
 /**
  * Something that entities pass through, or that serves those which do.
  */
 export interface Block {
+  /**
+   * What the user added to what it does by itself.
+   */
+  logic?: Logic | null;
   name: string;
   /**
    * For people. Never changes a result.
@@ -426,19 +1208,36 @@ export interface Block {
   off?: boolean;
   settings: Settings;
 }
-/**
- * A number with its unit, such as `{ "value": 90, "unit": "s" }`.
- */
-export interface Quantity {
-  unit: Unit;
-  value: number;
+export interface ScheduleTime {
+  /**
+   * Time of day.
+   */
+  from: string;
+  /**
+   * The number from then on.
+   */
+  level: number;
 }
 /**
  * A link from the OUT node of one block to the IN node of another.
  */
 export interface Connection {
   distance?: Distance;
+  /**
+   * The same for the links into an object.
+   */
+  entranceOrder?: number;
+  /**
+   * The exits of an object are numbered from the lowest, and by ID where it
+   * is the same.
+   */
+  exitOrder?: number;
   from: string;
+  /**
+   * The Way out that it leaves by, if `from` is a subsystem. Absent means the
+   * first.
+   */
+  fromWay?: string | null;
   /**
    * How many can be on their way at once. Absent means no limit.
    */
@@ -447,6 +1246,26 @@ export interface Connection {
   notes?: string;
   speed?: Quantity;
   to: string;
+  /**
+   * The Way in that it enters by, if `to` is a subsystem.
+   */
+  toWay?: string | null;
+}
+/**
+ * Entities of one type look the same, and get their attributes in the same way.
+ */
+export interface EntityType {
+  /**
+   * `#rrggbb`.
+   */
+  color: string;
+  name: string;
+  /**
+   * By the ID of the attribute. One that is not here is 0.
+   */
+  values?: {
+    [k: string]: ValueSource;
+  };
 }
 /**
  * A named value that several settings can use.
@@ -467,4 +1286,36 @@ export interface RunPeriod {
    * A stop time at or before the start is on the next day.
    */
   stop: string;
+}
+/**
+ * Blocks that belong together. Each block of the kind `subsystem` is a copy of
+ * its own. Way in and Way out are its doors.
+ */
+export interface Subsystem {
+  blocks?: {
+    [k: string]: Block;
+  };
+  connections?: {
+    [k: string]: Connection;
+  };
+  name: string;
+  notes?: string;
+  /**
+   * What each copy can set for itself.
+   */
+  settings?: {
+    [k: string]: ShownSetting;
+  };
+}
+/**
+ * A setting of a block inside that shows outside. The value inside is the one
+ * that a new copy begins with.
+ */
+export interface ShownSetting {
+  block: string;
+  /**
+   * The field in its settings. In a subsystem, the ID of what that one shows.
+   */
+  key: string;
+  name: string;
 }

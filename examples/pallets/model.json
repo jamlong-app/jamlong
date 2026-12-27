@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "name": "Boxes on pallets",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "boxes": {
+      "name": "Boxes",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 2,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "pallet": {
+      "name": "Fill a pallet",
+      "settings": {
+        "kind": "batch",
+        "size": 12
+      }
+    },
+    "forklift": {
+      "name": "Forklift",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "triangular",
+          "min": {
+            "value": 3,
+            "unit": "min"
+          },
+          "mode": {
+            "value": 4,
+            "unit": "min"
+          },
+          "max": {
+            "value": 8,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "unpack": {
+      "name": "Unpack",
+      "settings": {
+        "kind": "unbatch"
+      }
+    },
+    "store": {
+      "name": "In the store",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "boxes",
+      "to": "pallet"
+    },
+    "l2": {
+      "from": "pallet",
+      "to": "forklift"
+    },
+    "l3": {
+      "from": "forklift",
+      "to": "unpack"
+    },
+    "l4": {
+      "from": "unpack",
+      "to": "store"
+    }
+  }
+}

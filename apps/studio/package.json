@@ -12,11 +12,18 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/legacy-modes": "6.5.5",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
     "@jamlong/document": "workspace:*",
     "@jamlong/engine-host": "workspace:*",
     "@jamlong/learn": "workspace:*",
     "@jamlong/renderer": "workspace:*",
     "@jamlong/schema-types": "workspace:*",
+    "@lezer/highlight": "1.2.5",
     "fflate": "0.8.4",
     "immer": "11.2.26",
     "react": "19.3.1",

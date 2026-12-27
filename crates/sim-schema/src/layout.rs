@@ -18,6 +18,16 @@ pub struct LayoutDocument {
     pub blocks: BTreeMap<Id, BlockLayout>,
     #[serde(default)]
     pub connections: BTreeMap<Id, ConnectionLayout>,
+    /// The inside of each subsystem, on a floor of its own.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub subsystems: BTreeMap<Id, SubsystemLayout>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct SubsystemLayout {
+    pub blocks: BTreeMap<Id, BlockLayout>,
+    pub connections: BTreeMap<Id, ConnectionLayout>,
 }
 
 impl Default for LayoutDocument {
@@ -26,6 +36,7 @@ impl Default for LayoutDocument {
             schema_version: SCHEMA_VERSION,
             blocks: BTreeMap::new(),
             connections: BTreeMap::new(),
+            subsystems: BTreeMap::new(),
         }
     }
 }

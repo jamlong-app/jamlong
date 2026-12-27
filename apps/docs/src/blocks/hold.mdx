@@ -1,0 +1,15 @@
+## When to use it
+
+Use a Hold when work is released in groups: picking starts when ten orders are there, or a bus leaves when it is full.
+
+The orders stay separate. To move them as one, use a [Batch](../batch/).
+
+<Live
+  example="waves"
+  description="Orders wait until ten are there, are picked together, and leave when the dock door opens."
+  controls={[
+    { block: "wave", setting: "releaseAt", label: "Orders in a wave", min: 1, max: 30 },
+  ]}
+/>
+
+Larger waves keep orders waiting longer. Try 1: then nothing is held back.

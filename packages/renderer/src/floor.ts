@@ -5,7 +5,11 @@ import { distanceToLine, type Place } from "./geometry";
 export interface Floor {
   blocks: FloorBlock[];
   links: FloorLink[];
+  /** Colours of the types of entities, by their ID. */
+  colors: Record<string, string>;
   selected: string | null;
+  /** Others that are selected with it. */
+  also: string[];
   /** A link that is being pulled out. */
   pulling: [Point, Point] | null;
   dark: boolean;
@@ -22,10 +26,13 @@ export interface FloorBlock {
   limits: { incoming: number | null; outgoing: number | null };
   /** How many waiting and finished entities to draw, if not all that fit. */
   draw: { waiting: number | null; finished: number | null };
-  /** Its own workers, or the size of a pool. */
+  /**
+   * Its own workers, or the size of a pool: the most there ever are. Null if
+   * they come from a pool.
+   */
   workers: number | null;
-  /** Workers that it takes from a pool for each entity. */
-  takes: { pool: string; each: number } | null;
+  /** The object that a Downtime stops. */
+  stops: string | null;
 }
 
 export interface FloorLink {

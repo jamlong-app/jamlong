@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "name": "Rush orders first, with help from a script",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 5,
+            "unit": "min"
+          }
+        },
+        "rushShare": 20
+      }
+    },
+    "packing": {
+      "name": "Packing",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "workers": 1,
+        "order": "rushFirst"
+      },
+      "logic": {
+        "script": "-- When an order arrives\nfunction on_arrive(order)\nend\n\n-- Before work starts\nfunction on_start(order)\n  if order.rush then\n    order.work_time = order.work_time * 0.5\n  end\nend\n\n-- After work is done\nfunction on_finish(order)\nend\n"
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      },
+      "logic": {
+        "steps": {
+          "on_arrive": [
+            {
+              "do": "if",
+              "test": "order.rush",
+              "yes": [
+                {
+                  "do": "record",
+                  "name": "Rush orders",
+                  "value": "order.age"
+                }
+              ],
+              "no": []
+            }
+          ]
+        }
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "packing"
+    },
+    "l2": {
+      "from": "packing",
+      "to": "shipped"
+    }
+  }
+}

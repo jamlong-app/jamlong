@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "name": "A trolley on its round",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "trolleys": {
+      "name": "Trolley starts",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "constant",
+          "value": {
+            "value": 15,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "parcels": {
+      "name": "Parcels",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 3,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "stop": {
+      "name": "Load the trolley",
+      "settings": {
+        "kind": "pickUp",
+        "most": 6
+      }
+    },
+    "unload": {
+      "name": "Unload",
+      "settings": {
+        "kind": "dropOff"
+      }
+    },
+    "round": {
+      "name": "Round is over",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "delivered": {
+      "name": "Delivered",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "trolleys",
+      "to": "stop"
+    },
+    "l2": {
+      "from": "parcels",
+      "to": "stop",
+      "entranceOrder": 1
+    },
+    "l3": {
+      "from": "stop",
+      "to": "unload"
+    },
+    "l4": {
+      "from": "unload",
+      "to": "round"
+    },
+    "l5": {
+      "from": "unload",
+      "to": "delivered",
+      "exitOrder": 1
+    }
+  }
+}

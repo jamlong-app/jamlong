@@ -5,13 +5,10 @@ fn host() -> ScriptHost {
         memory_bytes: 8 << 20,
         interrupt_checks: 1_000_000,
     };
-    let functions = [HostFunction {
-        name: "double",
-        call: |args| match args {
-            [Value::Number(n)] => Ok(Value::Number(n * 2.0)),
-            _ => Err("double needs one number".to_owned()),
-        },
-    }];
+    let functions = [HostFunction::new("double", |args| match args {
+        [Value::Number(n)] => Ok(Value::Number(n * 2.0)),
+        _ => Err("double needs one number".to_owned()),
+    })];
     ScriptHost::new(limits, &functions).unwrap()
 }
 
@@ -168,4 +165,40 @@ fn bytecode_is_refused() {
 fn scripts_cannot_leave_globals_behind() {
     let message = fails_then_recovers("leak = 1", ErrorKind::Runtime);
     assert!(message.contains("readonly"), "{message}");
+}
+
+#[test]
+fn a_record_has_fixed_fields_and_errors_know_their_line() {
+    let host = host();
+    let order = host.record("order", &["rush", "lines"]).unwrap();
+    let source = "local seen = 0\nfunction on_arrive(order)\n  seen += 1\n  order.lines = order.lines * 2 + seen\nend";
+    let found = host.functions(source, &["on_arrive", "on_leave"]).unwrap();
+    assert!(found[1].is_none());
+    let script = found[0].as_ref().unwrap();
+    let mut values = [Value::Bool(true), Value::Number(4.0)];
+    host.call_with_record(script, &order, &mut values).unwrap();
+    assert_eq!(values, [Value::Bool(true), Value::Number(9.0)]);
+    // What a script keeps for itself is there at the next call.
+    host.call_with_record(script, &order, &mut values).unwrap();
+    assert_eq!(values[1], Value::Number(20.0));
+
+    let fails = |body: &str| {
+        let source = format!("\nfunction on_arrive(order)\n{body}\nend");
+        let found = host.functions(&source, &["on_arrive"])?;
+        let mut values = [Value::Bool(true), Value::Number(4.0)];
+        host.call_with_record(found[0].as_ref().unwrap(), &order, &mut values)
+    };
+    for (body, text) in [
+        ("order.size = 1", "There is no order.size here"),
+        ("local x = order.size", "There is no order.size here"),
+        ("double('x')", "double needs one number"),
+        ("local x = nil + 1", "arithmetic"),
+        ("local = 1", "identifier"),
+        ("while true do end", "ran for too long"),
+        ("leak = 1", "readonly"),
+    ] {
+        let error = fails(body).unwrap_err();
+        assert!(error.message.contains(text), "{error}");
+        assert_eq!(error.line, Some(3), "{body}: {error}");
+    }
 }

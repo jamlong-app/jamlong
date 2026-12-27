@@ -9,6 +9,8 @@ pub enum Dimension {
     Time,
     Length,
     Speed,
+    /// Without a unit.
+    Number,
 }
 
 impl Dimension {
@@ -19,6 +21,7 @@ impl Dimension {
             Self::Time => "a time, such as 5 min",
             Self::Length => "a length, such as 20 m",
             Self::Speed => "a speed, such as 1.2 m/s",
+            Self::Number => "a number without a unit, such as 3",
         }
     }
 }
@@ -47,6 +50,8 @@ pub enum Unit {
     MetrePerSecond,
     #[serde(rename = "km/h")]
     KilometrePerHour,
+    #[serde(rename = "")]
+    One,
 }
 
 impl Unit {
@@ -65,6 +70,7 @@ impl Unit {
             Self::Foot => (Dimension::Length, 3048.0, 10_000.0),
             Self::MetrePerSecond => (Dimension::Speed, 1.0, 1.0),
             Self::KilometrePerHour => (Dimension::Speed, 10.0, 36.0),
+            Self::One => (Dimension::Number, 1.0, 1.0),
         }
     }
 

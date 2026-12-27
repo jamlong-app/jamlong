@@ -1,0 +1,75 @@
+---
+title: Logic
+description: Moments, steps, values and functions for diagrams and scripts.
+---
+
+What you can use in **Edit logic**. Diagrams and scripts share the same formulas and give the same results.
+
+## Moments
+
+An object offers only the moments that it has.
+
+| In a diagram | In a script | Where |
+| :-- | :-- | :-- |
+| After the order is created | `on_create` | Source |
+| When the order arrives | `on_arrive` | All others |
+| Before work starts | `on_start` | Service, Assemble, Delay |
+| After work is done | `on_finish` | Service, Assemble, Delay |
+| Before the order leaves | `on_leave` | All others with work of their own, such as Select or Batch |
+
+## Steps
+
+| Step | What it does | In a script |
+| :-- | :-- | :-- |
+| **Decision** | Goes on with Yes or No | `if … then … else … end` |
+| **Set a value** | Changes something of the order, or keeps a value of your own for later steps at this moment | `order.rush = true` |
+| **Send to an exit** | Chooses the link. The last one before the order leaves counts | `send_to("shortest")` |
+| **Count** | Counts how often this happens, for Results | `count("Checked")` |
+| **Record a value** | Keeps the average, for Results | `record("Age", order.age)` |
+| **Write a line** | Writes text or a value to Output | `print("Hello")` |
+| **Wait** | Lets time pass | Only in diagrams |
+| **Take workers** | Takes them from a Resource pool, and waits until enough are free | Only in diagrams |
+| **Give workers back** | Gives them back | Only in diagrams |
+
+The last three are only possible when the order arrives, at objects with a waiting line. If workers are not given back, the order keeps them, and a [Release](../objects/release/) can free them later.
+
+## The order
+
+| Value | What it is | Can change |
+| :-- | :-- | :-- |
+| `order.rush` | Whether it is a rush order | Yes |
+| `order.age` | Seconds since it was created | No |
+| `order.number` | The first order is 1 | No |
+| `order.type` | The name of its type, or `""` | No |
+| `order.work_time` | Seconds that the work takes, without setup. Only before work starts | Yes |
+| `order.lines` | Your attribute *Lines* | Yes |
+
+An attribute with spaces has underscores: *Number of lines* is `order.number_of_lines`. Other names stand in brackets: `order["น้ำหนัก"]`. When you rename an attribute or a type, your logic follows.
+
+## Functions
+
+Times are in seconds, and distances in metres. In a field of a diagram you can also type `5 min`.
+
+| Function | What it gives |
+| :-- | :-- |
+| `waiting_at(n)` | How many orders wait behind exit *n* |
+| `distance_to(n)` | How far it is to the object behind exit *n* |
+| `time_of_day()` | Seconds since midnight |
+| `seconds(n)`, `minutes(n)`, `hours(n)` | That time in seconds |
+| `math.random()` | A number from 0 to 1. `math.random(6)` gives a whole number from 1 to 6 |
+| `exponential(mean)` | A random time, often short |
+| `uniform(least, most)` | Any value between two |
+| `triangular(least, usual, most)` | A random value, mostly near the usual one |
+| `math.min`, `math.max` | The least or the most of several |
+| `math.floor`, `math.ceil`, `math.round` | Rounds down, up, or to the nearest |
+| `math.abs`, `math.sqrt` | Without its sign, and the square root |
+
+Formulas use `+ - * / // %`, compare with `== ~= < <= > >=`, and join conditions with `and`, `or` and `not`.
+
+Random functions follow the seed of the run, so the same seed gives the same day.
+
+A number divided by 0 stops the run. A diagram stops at the step that did it. A script stops when it ends, and only if the result is still in the order by then.
+
+## Limits of scripts
+
+Scripts are [Luau](https://luau.org/), a kind of Lua. A model can come from anybody, so scripts cannot open files, use the network or run without end. One script that runs for too long stops the run, and the message names its line. A script cannot keep values from one order to the next: put them into an attribute of the order.

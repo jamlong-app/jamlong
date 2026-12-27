@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "name": "Workers who stay with an order",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 6,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "start": {
+      "name": "Clock starts",
+      "settings": {
+        "kind": "startTimer"
+      }
+    },
+    "take": {
+      "name": "Take a worker",
+      "settings": {
+        "kind": "seize",
+        "pool": "crew",
+        "perOrder": 1
+      }
+    },
+    "picking": {
+      "name": "Pick",
+      "settings": {
+        "kind": "delay",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 6,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "packing": {
+      "name": "Pack",
+      "settings": {
+        "kind": "delay",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "give": {
+      "name": "Worker is free",
+      "settings": {
+        "kind": "release",
+        "pool": "crew"
+      }
+    },
+    "stop": {
+      "name": "Clock stops",
+      "settings": {
+        "kind": "stopTimer",
+        "start": "start"
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "crew": {
+      "name": "Crew",
+      "settings": {
+        "kind": "resourcePool",
+        "size": 2
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "start"
+    },
+    "l2": {
+      "from": "start",
+      "to": "take"
+    },
+    "l3": {
+      "from": "take",
+      "to": "picking"
+    },
+    "l4": {
+      "from": "picking",
+      "to": "packing"
+    },
+    "l5": {
+      "from": "packing",
+      "to": "give"
+    },
+    "l6": {
+      "from": "give",
+      "to": "stop"
+    },
+    "l7": {
+      "from": "stop",
+      "to": "shipped"
+    }
+  }
+}

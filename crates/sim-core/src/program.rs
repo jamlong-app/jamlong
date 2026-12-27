@@ -12,6 +12,28 @@ pub struct Program {
     pub blocks: Vec<Block>,
     pub links: Vec<Link>,
     pub pools: Vec<Pool>,
+    /// IDs of the numbers that every entity has.
+    pub attributes: Vec<String>,
+    pub types: Vec<EntityType>,
+}
+
+impl Program {
+    /// The largest number of a Schedule.
+    #[must_use]
+    pub fn most(&self, schedule: u32) -> u32 {
+        let Kind::Schedule(steps) = &self.blocks[schedule as usize].kind else {
+            return 0;
+        };
+        steps.iter().fold(0.0_f64, |most, it| most.max(it.1)) as u32
+    }
+}
+
+/// Entities of a type differ from others in the values of their attributes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EntityType {
+    pub id: String,
+    /// In the order of the attributes of the program.
+    pub values: Vec<Sampler>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -22,6 +44,8 @@ pub struct Block {
     /// Links that leave this block, in the order of their IDs.
     pub exits: Vec<u32>,
     pub route: Route,
+    /// What the user added to it.
+    pub logic: Option<Logic>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -39,10 +63,170 @@ pub enum Kind {
         setup: f64,
         workers: Workers,
         max_finished: Option<u32>,
+        /// Entities from its second entrance that become part of each one from
+        /// the first. 0 for a Service that has only one entrance.
+        parts: u32,
+        rules: Rules,
+    },
+    /// Takes no time by itself, but may have to wait for something.
+    Step {
+        waiting: Waiting,
+        step: Step,
     },
     Sink,
+    /// A number that changes at these times since the start of the run. The
+    /// first is 0. Others follow it: how many workers there are, how many
+    /// entities arrive in an hour, or whether a gate is open.
+    Schedule(Vec<(SimTime, f64)>),
+    Downtime(Downtime),
     /// A block that is turned off. Entities pass straight through.
     PassThrough,
+}
+
+impl Kind {
+    /// How entities wait there. Without limits where they do not.
+    #[must_use]
+    pub fn waiting(&self) -> Waiting {
+        match self {
+            Self::Queue(waiting)
+            | Self::Delay { waiting, .. }
+            | Self::Service { waiting, .. }
+            | Self::Step { waiting, .. } => *waiting,
+            _ => Waiting::default(),
+        }
+    }
+
+    /// The Schedule that it follows.
+    #[must_use]
+    pub fn schedule(&self) -> Option<u32> {
+        match self {
+            Self::Source(source) => source.schedule,
+            Self::Service { rules, .. } => rules.schedule,
+            Self::Step {
+                step: Step::OpenWhile { schedule },
+                ..
+            } => Some(*schedule),
+            _ => None,
+        }
+    }
+}
+
+/// What makes a Service more than a line with workers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Rules {
+    /// Setup is only for an entity of another type than the one before.
+    pub changeover: bool,
+    /// Whoever goes first in the line also goes before work that has begun,
+    /// and this happens to that work.
+    pub interrupts: Option<AtStop>,
+    /// Says how many of its own workers there are.
+    pub schedule: Option<u32>,
+    pub at_end: AtStop,
+}
+
+/// What happens to work when its worker has to stop.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AtStop {
+    /// It is done first.
+    #[default]
+    Finish,
+    /// It goes on later, with the time that was left.
+    Resume,
+    /// It begins again later.
+    Restart,
+}
+
+/// Takes workers away for a while, again and again.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Downtime {
+    pub stops: Stops,
+    /// How many workers it takes away. Absent for all of them.
+    pub units: Option<u32>,
+    /// From the end of one to the start of the next.
+    pub every: Sampler,
+    pub lasts: Sampler,
+    /// `every` counts only the time in which its block works.
+    pub while_working: bool,
+    pub at_stop: AtStop,
+    /// Pool and number of workers that the repair needs.
+    pub crew: Option<(u32, u32)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stops {
+    Block(u32),
+    /// Its workers finish what they do.
+    Pool(u32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Step {
+    /// Sends each entity to one of its exits.
+    Select(Choice),
+    /// Waits until this many are here. Then all of them go.
+    Hold {
+        release_at: u32,
+    },
+    /// Open for `open` nanoseconds, once in each `every`. It starts open.
+    Gate {
+        every: SimTime,
+        open: SimTime,
+    },
+    /// Open while the number of a Schedule is above 0.
+    OpenWhile {
+        schedule: u32,
+    },
+    /// Packs this many entities into a load.
+    Batch {
+        size: u32,
+    },
+    /// Takes a load apart. Other entities pass.
+    Unbatch,
+    /// The entity takes the first exit, and this many copies the second.
+    Split {
+        copies: u32,
+    },
+    /// One from each entrance: the first goes on, the second is used up.
+    Combine,
+    /// One from each entrance: each leaves by its own exit.
+    Match,
+    /// Each entity from the first entrance takes along up to this many that
+    /// wait at the second.
+    PickUp {
+        most: u32,
+    },
+    /// What an entity took along takes the second exit.
+    DropOff,
+    /// Waits for units of a pool and takes them along.
+    Seize {
+        pool: u32,
+        each: u32,
+    },
+    /// Gives back all that the entity has from this pool.
+    Release {
+        pool: u32,
+    },
+    StartTimer,
+    /// Measures the time since the entity passed that block.
+    StopTimer {
+        start: u32,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Choice {
+    /// By the route of the block, when there is space.
+    Route,
+    /// Those in a rush take the first exit, all others the second.
+    RushFirst,
+    /// This share, from 0 to 1, takes the first exit. The others are divided
+    /// evenly over the rest.
+    Chance { share: f64 },
+    /// Entities of this type take the first exit, all others the second.
+    Type { of: u32 },
+    /// Those with at least this much of an attribute take the first exit, all
+    /// others the second.
+    AtLeast { attribute: u32, value: f64 },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -53,12 +237,26 @@ pub struct Source {
     pub rush_share: f64,
     pub start_after: f64,
     pub stop_after: Option<u32>,
+    /// Position in the types of the program.
+    pub of: Option<u32>,
+    /// Says how many arrive in an hour. `every` then has a mean of 1, and says
+    /// only how much the times vary.
+    pub schedule: Option<u32>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Waiting {
     pub limit: Option<u32>,
     pub order: Order,
+    pub patience: Option<Patience>,
+}
+
+/// Entities leave the line when they have waited this long.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Patience {
+    pub time: Sampler,
+    /// The block where they go on. Without one they leave the model.
+    pub to: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,6 +271,9 @@ pub enum Order {
     FirstCome,
     NewestFirst,
     RushFirst,
+    /// By the value of an attribute. First come, if it is the same.
+    HighestFirst(u32),
+    LowestFirst(u32),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -83,13 +284,208 @@ pub enum Route {
     FirstWithSpace,
 }
 
+/// Moments at which the logic of a user runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Hook {
+    Create,
+    Arrive,
+    /// The work time is drawn, and can still change.
+    Start,
+    Finish,
+    Leave,
+}
+
+impl Hook {
+    pub const ALL: [Self; 5] = [
+        Self::Create,
+        Self::Arrive,
+        Self::Start,
+        Self::Finish,
+        Self::Leave,
+    ];
+
+    /// The name of its function in a script.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Create => "on_create",
+            Self::Arrive => "on_arrive",
+            Self::Start => "on_start",
+            Self::Finish => "on_finish",
+            Self::Leave => "on_leave",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Logic {
+    Flow(Flow),
+    Script(Script),
+}
+
+/// Steps of a diagram as a list of instructions for a machine with a stack.
+/// Yes and no are 1 and 0.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Flow {
+    /// Where each hook starts, in the order of [`Hook::ALL`].
+    pub starts: [Option<u32>; 5],
+    pub code: Vec<Op>,
+    /// The step that each instruction belongs to, numbered from 1.
+    pub steps: Vec<u32>,
+    /// How many helper values an entity has while it is in a hook.
+    pub locals: u32,
+    pub texts: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Script {
+    pub source: String,
+    /// What scripts call each attribute of the program.
+    pub fields: Vec<String>,
+    /// The name of each type of the program.
+    pub types: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Op {
+    Number(f64),
+    Read(Field),
+    Local(u32),
+    Not,
+    Negate,
+    Binary(Binary),
+    /// With this many values from the stack.
+    Call(Function, u32),
+    /// Jumps if the value is no, and takes it off the stack otherwise.
+    AndThen(u32),
+    /// Jumps if the value is yes, and takes it off the stack otherwise.
+    OrElse(u32),
+    /// Goes on with yes, and jumps with no.
+    Decide(u32),
+    Jump(u32),
+    Set(Field),
+    SetLocal(u32),
+    /// To the exit whose number, from 1, is on the stack.
+    SendTo,
+    SendToShortest,
+    SendToNearest,
+    Count(u32),
+    Record(u32),
+    Print(Print),
+    Wait,
+    Seize {
+        pool: u32,
+        each: u32,
+    },
+    Release {
+        pool: u32,
+    },
+    End,
+}
+
+/// What an entity knows about itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field {
+    Rush,
+    /// Seconds since it was created.
+    Age,
+    /// From 1, in the order of creation.
+    Number,
+    /// Position in the types of the program, or -1.
+    Type,
+    /// In seconds, when work starts.
+    WorkTime,
+    Attribute(u32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Binary {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Modulo,
+    Less,
+    AtMost,
+    More,
+    AtLeast,
+    Equal,
+    Different,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Print {
+    Text(u32),
+    Number,
+    YesNo,
+}
+
+/// Functions that logic can use, with the names that scripts know.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Function {
+    Random,
+    Exponential,
+    Uniform,
+    Triangular,
+    Seconds,
+    Minutes,
+    Hours,
+    TimeOfDay,
+    WaitingAt,
+    DistanceTo,
+    Min,
+    Max,
+    Floor,
+    Ceil,
+    Round,
+    Abs,
+    Sqrt,
+}
+
+impl Function {
+    /// With the fewest and the most values that each takes.
+    pub const ALL: [(Self, &'static str, u32, u32); 17] = [
+        (Self::Random, "math.random", 0, 2),
+        (Self::Exponential, "exponential", 1, 1),
+        (Self::Uniform, "uniform", 2, 2),
+        (Self::Triangular, "triangular", 3, 3),
+        (Self::Seconds, "seconds", 1, 1),
+        (Self::Minutes, "minutes", 1, 1),
+        (Self::Hours, "hours", 1, 1),
+        (Self::TimeOfDay, "time_of_day", 0, 0),
+        (Self::WaitingAt, "waiting_at", 1, 1),
+        (Self::DistanceTo, "distance_to", 1, 1),
+        (Self::Min, "math.min", 1, 9),
+        (Self::Max, "math.max", 1, 9),
+        (Self::Floor, "math.floor", 1, 1),
+        (Self::Ceil, "math.ceil", 1, 1),
+        (Self::Round, "math.round", 1, 1),
+        (Self::Abs, "math.abs", 1, 1),
+        (Self::Sqrt, "math.sqrt", 1, 1),
+    ];
+}
+
 /// How to draw a number of seconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sampler {
     Constant(f64),
-    Exponential { mean: f64 },
-    Uniform { min: f64, max: f64 },
-    Triangular { min: f64, mode: f64, max: f64 },
+    Exponential {
+        mean: f64,
+    },
+    Uniform {
+        min: f64,
+        max: f64,
+    },
+    Triangular {
+        min: f64,
+        mode: f64,
+        max: f64,
+    },
+    /// The value that the entity has, this many times. Never random.
+    Attribute {
+        attribute: u32,
+        times: f64,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -102,10 +498,16 @@ pub struct Link {
     /// Time to travel it.
     pub travel: SimTime,
     pub max_moving: Option<u32>,
+    /// Where it ends, for a block with two entrances: 0 for the first.
+    pub entrance: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pool {
     pub id: String,
     pub size: u32,
+    /// False for places in an area, which nobody works in.
+    pub workers: bool,
+    /// Says how many there are, instead of `size`.
+    pub schedule: Option<u32>,
 }

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "orders": {
+      "x": 0,
+      "y": 0
+    },
+    "start": {
+      "x": 14,
+      "y": 0
+    },
+    "take": {
+      "x": 28,
+      "y": 0
+    },
+    "picking": {
+      "x": 42,
+      "y": 0
+    },
+    "packing": {
+      "x": 0,
+      "y": 16
+    },
+    "give": {
+      "x": 14,
+      "y": 16
+    },
+    "stop": {
+      "x": 28,
+      "y": 16
+    },
+    "shipped": {
+      "x": 42,
+      "y": 16
+    },
+    "crew": {
+      "x": 28,
+      "y": 8
+    }
+  },
+  "connections": {
+    "l4": {
+      "line": "grid"
+    }
+  }
+}

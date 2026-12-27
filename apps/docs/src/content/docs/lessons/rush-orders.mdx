@@ -1,0 +1,22 @@
+---
+title: Rush orders
+description: Get rush orders out sooner with a setting, with a flowchart, and with the same flowchart as a script.
+sidebar:
+  order: 4
+---
+
+import Guess from "../../../components/Guess.astro";
+import LessonText from "../../../components/LessonText.astro";
+
+<LessonText id="rush-orders" />
+
+## Test yourself
+
+<Guess
+  example="rush-helped"
+  of="timeInSystem"
+  question="One packer, and an order about every 5 minutes. All orders together take about 15 minutes. One in five is a rush order, and with a helper those need half the time to pack. How long do all orders together take now?"
+  min={2}
+  max={25}
+  explain="The helper saves only 10% of the work. But the packer was busy 80% of the time, and near that point a little less work makes the line a lot shorter."
+/>

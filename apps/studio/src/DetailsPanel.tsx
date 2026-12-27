@@ -1,8 +1,17 @@
 import {
+  allFloors,
+  allSteps,
+  contains,
   DEFAULT_HEIGHT,
   type Doc,
+  dimensionOf,
   examples,
+  isShown,
   linkLength,
+  linksAt,
+  nodeOf,
+  numbersOf,
+  parseClock,
   parseCount,
   parseMetres,
   parsePercent,
@@ -11,40 +20,60 @@ import {
   round,
   STANDARD_SPEED,
   settingOf,
+  showClock,
   showDuration,
+  shownOf,
   showQuantity,
   specOf,
   standardUnits,
+  stepsOf,
   titleOf,
+  usualOf,
+  waysOf,
 } from "@jamlong/document";
 import { groupColors, standardWidth } from "@jamlong/renderer";
 import type {
+  Block,
   Connection,
   Dimension,
+  EntityType,
   Quantity,
+  ScheduleTime,
   SettingSpec,
   Settings,
   ValueSource,
 } from "@jamlong/schema-types";
 import { type ReactNode, useId, useState } from "react";
 import {
+  addAttribute,
   addTurn,
+  addType,
+  changeCopy,
   changeLayout,
   changeLinkLayout,
+  changeMeasure,
   duplicate,
+  fromAttribute,
+  oneOf,
   remove,
+  removeFromAll,
+  removeSubsystem,
   removeTurn,
+  renumber,
   setTyped,
+  toggleShown,
 } from "./commands";
 import { smallest } from "./FloorView";
 import { Arrow, arrows, CollapseButton, SideButton } from "./ObjectsPanel";
-import { edit, endStep, toggleFold, useStudio } from "./store";
+import { useLive } from "./scope";
+import { edit, editAll, endStep, set, toggleFold, useStudio } from "./store";
 import { text } from "./strings";
 
 const t = text.details;
 
 export function DetailsPanel() {
-  const { doc, selected, preferences } = useStudio();
+  const { doc, path, selected, preferences } = useStudio();
+  const open = path.at(-1)?.of;
   const name = text.panels.details;
   if (!preferences.panels.details) return <SideButton panel="details" />;
   const block = selected ? doc.model.blocks[selected] : undefined;
@@ -92,7 +121,18 @@ export function DetailsPanel() {
         {selected && button(text.commands.delete, d.remove, () => remove())}
         <CollapseButton panel="details" d={arrows.right} />
       </div>
-      {!selected && (
+      {!selected && open && (
+        <>
+          <div className="rows">
+            <SubsystemName
+              of={open}
+              name={doc.model.subsystems?.[open]?.name ?? ""}
+            />
+          </div>
+          <ShownSettings of={open} />
+        </>
+      )}
+      {!selected && !open && (
         <div className="rows">
           <TextField
             label={t.model}
@@ -110,6 +150,8 @@ export function DetailsPanel() {
           <p className="mute">{t.nothing}</p>
         </div>
       )}
+      {!selected && !open && <SubsystemList />}
+      {!selected && !open && <OrderDetails doc={doc} />}
       {selected && <LiveFacts id={selected} />}
       {selected && block && (
         <ObjectDetails key={selected} id={selected} doc={doc} />
@@ -123,27 +165,34 @@ export function DetailsPanel() {
 
 /** The numbers of the selection at this moment. */
 function LiveFacts({ id }: { id: string }) {
-  const { doc, frame } = useStudio();
+  const { doc } = useStudio();
+  const frame = useLive();
   const f = text.facts;
   const live = frame.blocks[id];
   const pool = frame.pools[id];
   const percent = (share: number) => `${Math.round(share * 100)}%`;
   const list: [string, string][] = [];
-  if (pool) {
-    const settings = doc.model.blocks[id]?.settings;
-    const size = settings && settingOf(settings, "size");
-    list.push([f.inUse, `${pool.used}/${size}`]);
+  if (pool && !live) {
+    list.push([f.inUse, `${pool.used}/${pool.size}`]);
     list.push([f.average, percent(pool.share)]);
   } else if (live) {
     const kind = doc.model.blocks[id]?.settings.kind;
-    const { busyShare, blockedShare, waitingTime } = live;
+    const { busyShare, blockedShare, waitingTime, timed } = live;
+    if (pool) list.push([f.average, percent(pool.share)]);
+    if (timed !== null) list.push([f.timed, showDuration(timed)]);
     if (busyShare !== null) list.push([f.busy, percent(busyShare)]);
     if (blockedShare !== null) list.push([f.blocked, percent(blockedShare)]);
-    if (kind === "source") list.push([f.created, `${live.passed}`]);
+    if (kind === "schedule") list.push([f.now, `${live.level}`]);
+    else if (kind === "downtime")
+      list.push([f.now, live.level ? f.down : f.up]);
+    else if (kind === "source") list.push([f.created, `${live.passed}`]);
     else if (kind === "sink") list.push([f.finished, `${live.passed}`]);
     else {
-      list.push([f.waitIn, showDuration(waitingTime)]);
+      if (kind !== "subsystem") {
+        list.push([f.waitIn, showDuration(waitingTime)]);
+      }
       list.push([f.passed, `${live.passed}`]);
+      if (live.gaveUp > 0) list.push([f.gaveUp, `${live.gaveUp}`]);
     }
   } else if (id in frame.links) list.push([f.now, `${frame.links[id]}`]);
   if (list.length === 0) return null;
@@ -159,7 +208,11 @@ function LiveFacts({ id }: { id: string }) {
   );
 }
 
-function Section(props: { name: string; color?: string; children: ReactNode }) {
+export function Section(props: {
+  name: string;
+  color?: string;
+  children: ReactNode;
+}) {
   const { folded } = useStudio((s) => s.preferences);
   const key = `section.${props.name}`;
   const open = !folded.includes(key);
@@ -198,7 +251,7 @@ interface RowProps {
 }
 
 /** One line: label, field, help beside it and a message below. */
-function SettingRow({
+export function SettingRow({
   label,
   help,
   standard,
@@ -259,7 +312,7 @@ interface TextFieldProps {
   field?: string | undefined;
 }
 
-function TextField({
+export function TextField({
   label,
   value,
   change,
@@ -297,7 +350,7 @@ function TextField({
   );
 }
 
-function ChoiceField(props: {
+export function ChoiceField(props: {
   label: string;
   value: string;
   options: [string, string][];
@@ -418,26 +471,33 @@ function changeSetting(id: string, key: string, value: unknown) {
   }, `${id}.${key}`);
 }
 
-function BlockSetting({
-  id,
-  spec,
-  settings,
-  doc,
-}: {
+export function BlockSetting(props: {
   id: string;
   spec: SettingSpec;
   settings: Settings;
   doc: Doc;
+  /** What a copy sets for itself. Its value is not one of the block. */
+  own?: {
+    value: unknown;
+    usual: unknown;
+    /** The kind of object that has the setting. */
+    kind: string;
+    change: (value: unknown) => void;
+  };
 }) {
+  const { id, spec, settings, doc, own } = props;
   const { key, label, help, type } = spec;
-  const value = settingOf(settings, key);
-  const usual = specOf(settings.kind).defaults[key];
-  const change = (next: unknown) => changeSetting(id, key, next);
+  const kind = own?.kind ?? settings.kind;
+  const value = own ? own.value : settingOf(settings, key);
+  const usual = own ? own.usual : usualOf(settings.kind, key);
+  const blank = type.type === "limit" ? type.empty : "";
+  const change =
+    own?.change ?? ((next: unknown) => changeSetting(id, key, next));
   const isChanged =
     JSON.stringify(value ?? null) !== JSON.stringify(usual ?? null);
   const common = { label, help, field: key };
   const standard = (show: (value: never) => string) =>
-    isChanged ? (usual == null ? t.noLimit : show(usual as never)) : undefined;
+    isChanged ? (usual == null ? blank : show(usual as never)) : undefined;
 
   switch (type.type) {
     case "value":
@@ -445,8 +505,11 @@ function BlockSetting({
         <ValueSetting
           {...{ ...common, change, doc }}
           dimension={type.dimension}
-          value={value as ValueSource}
-          usual={usual as ValueSource}
+          empty={type.empty ?? undefined}
+          // Before it is made, an order has no attributes yet.
+          asksOrder={kind !== "source"}
+          value={value as ValueSource | null}
+          usual={usual as ValueSource | null}
         />
       );
     case "quantity":
@@ -463,12 +526,8 @@ function BlockSetting({
       return (
         <TextField
           {...common}
-          value={
-            (settings as Record<string, unknown>)[key] === null || value == null
-              ? ""
-              : `${value}`
-          }
-          blank={type.type === "limit" ? t.noLimit : ""}
+          value={value == null ? "" : `${value}`}
+          blank={blank}
           standard={standard(String)}
           change={(typed) => {
             const empty = type.type === "limit" && !typed.trim();
@@ -477,6 +536,14 @@ function BlockSetting({
             change(next);
             return null;
           }}
+        />
+      );
+    case "times":
+      return (
+        <TimesSetting
+          {...{ label, help, change }}
+          field={key}
+          value={value as ScheduleTime[]}
         />
       );
     case "percent":
@@ -504,6 +571,59 @@ function BlockSetting({
           )}
         />
       );
+    case "attributeValue": {
+      const by = settingOf(settings, type.attribute) as string | null;
+      const measures = doc.model.attributes?.[by ?? ""]?.measures;
+      return measures ? (
+        <QuantityField
+          {...{ ...common, change }}
+          dimension={measures}
+          value={value as Quantity}
+        />
+      ) : null;
+    }
+    case "attribute": {
+      const all = Object.entries(doc.model.attributes ?? {});
+      return (
+        <ChoiceField
+          {...common}
+          value={(value as string | null) ?? ""}
+          options={[
+            ["", all.length > 0 ? t.choose : t.noAttribute],
+            ...all.map(([key, it]): [string, string] => [key, it.name]),
+          ]}
+          change={(next) => {
+            change(next || null);
+            const measures = doc.model.attributes?.[next]?.measures;
+            for (const other of specOf(settings.kind).settings) {
+              if (other.type.type !== "attributeValue" || !measures) continue;
+              const old = settingOf(settings, other.key) as Quantity;
+              if (dimensionOf(old.unit) !== measures) {
+                changeSetting(id, other.key, oneOf(measures));
+              }
+            }
+          }}
+        />
+      );
+    }
+    case "entityType":
+      return (
+        <ChoiceField
+          {...common}
+          value={(value as string | null) ?? ""}
+          options={[
+            ["", type.empty ?? t.choose],
+            ...Object.entries(doc.model.entityTypes ?? {}).map(
+              ([key, it]): [string, string] => [key, it.name],
+            ),
+          ]}
+          change={(next) => change(next || null)}
+        />
+      );
+    // Rows of their own, see `CopySettings`.
+    case "subsystem":
+    case "shown":
+      return null;
     case "reference": {
       const fits = Object.entries(doc.model.blocks).filter(([, b]) =>
         type.kinds.includes(b.settings.kind),
@@ -513,7 +633,7 @@ function BlockSetting({
           {...common}
           value={(value as string | null) ?? ""}
           options={[
-            ["", t.ownWorkers],
+            ["", own ? text.subsystem.asInside : (type.empty ?? t.choose)],
             ...fits.map(([key, b]): [string, string] => [key, b.name]),
           ]}
           change={(next) => change(next || null)}
@@ -521,6 +641,120 @@ function BlockSetting({
       );
     }
   }
+}
+
+/** Times of the day, and the number that holds from each on. */
+function TimesSetting(props: {
+  label: string;
+  help: string;
+  field: string;
+  value: ScheduleTime[];
+  change: (value: ScheduleTime[]) => void;
+}) {
+  const { label, help, field, value, change } = props;
+  const [wrong, setWrong] = useState<string | null>(null);
+  const put = (i: number, part: Partial<ScheduleTime>) =>
+    change(value.map((it, at) => (at === i ? { ...it, ...part } : it)));
+  const add = () => {
+    // An hour after the last one, unless the day is over.
+    const last = value.at(-1);
+    const next = ((last && parseClock(last.from)) ?? 7 * 3600) + 3600;
+    const from = showClock(next % 86400, false);
+    change([...value, { from, level: last?.level ?? 1 }]);
+    endStep();
+  };
+  return (
+    <>
+      <SettingRow {...{ label, help, wrong, field }}>
+        {(id, tip) => (
+          <div className="times">
+            {value.map((time, i) => (
+              <div key={i}>
+                <DraftInput
+                  id={i === 0 ? id : undefined}
+                  label={t.timeFrom(i + 1)}
+                  value={time.from}
+                  {...{ setWrong, tip }}
+                  change={(typed) => {
+                    const clock = parseClock(typed);
+                    if (clock === null || clock >= 86400) return t.wrongClock;
+                    put(i, { from: typed.trim() });
+                    return null;
+                  }}
+                />
+                <DraftInput
+                  label={t.timeLevel(i + 1)}
+                  value={`${time.level}`}
+                  {...{ setWrong, tip }}
+                  change={(typed) => {
+                    const level = Number(typed);
+                    if (!typed.trim() || !(level >= 0 && level < 1e9)) {
+                      return t.wrongLevel;
+                    }
+                    put(i, { level });
+                    return null;
+                  }}
+                />
+                <button
+                  type="button"
+                  className="button"
+                  aria-label={t.removeTime(i + 1)}
+                  title={t.removeTime(i + 1)}
+                  onClick={() => {
+                    change(value.filter((_, at) => at !== i));
+                    endStep();
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </SettingRow>
+      <button type="button" className="button soft" onClick={add}>
+        {t.addTime}
+      </button>
+    </>
+  );
+}
+
+/** A field without its own row. What is typed stays until it loses the focus. */
+function DraftInput(props: {
+  id?: string | undefined;
+  label: string;
+  value: string;
+  change: (value: string) => string | null;
+  setWrong: (wrong: string | null) => void;
+  tip: { onFocus: () => void; onBlur: () => void };
+}) {
+  const { id, label, value, change, setWrong, tip } = props;
+  const [draft, setDraft] = useState<string | null>(null);
+  const [isWrong, setIsWrong] = useState(false);
+  const say = (wrong: string | null) => {
+    setWrong(wrong);
+    setIsWrong(wrong !== null);
+  };
+  return (
+    <input
+      id={id}
+      className="field"
+      autoComplete="off"
+      aria-label={label}
+      aria-invalid={isWrong}
+      value={draft ?? value}
+      onFocus={tip.onFocus}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        say(change(event.target.value));
+      }}
+      onBlur={() => {
+        setDraft(null);
+        say(null);
+        tip.onBlur();
+      }}
+    />
+  );
 }
 
 type Spread = ValueSource["from"];
@@ -545,6 +779,8 @@ function typical(value: ValueSource, doc: Doc): Quantity {
       return (
         doc.model.parameters?.[value.id]?.value ?? { value: 1, unit: "min" }
       );
+    case "attribute":
+      return value.each ?? oneOf("time");
   }
 }
 
@@ -565,6 +801,10 @@ function toSpread(value: ValueSource, from: Spread, doc: Doc): ValueSource {
       return { from, min: times(0.5), mode: middle, max: times(1.5) };
     case "parameter":
       return { from, id: Object.keys(doc.model.parameters ?? {})[0] ?? "" };
+    case "attribute": {
+      const [id = "", it] = Object.entries(doc.model.attributes ?? {})[0] ?? [];
+      return fromAttribute(id, it?.measures, middle);
+    }
   }
 }
 
@@ -574,36 +814,75 @@ function ValueSetting(props: {
   help: string;
   field: string;
   dimension: Dimension;
-  value: ValueSource;
-  usual: ValueSource;
+  /** What it means without a value, if it can be empty. */
+  empty?: string | undefined;
+  /** Whether it can follow from an attribute of the order. */
+  asksOrder: boolean;
+  /** Whether its name still shows when it has several fields. */
+  titled?: boolean;
+  value: ValueSource | null;
+  usual: ValueSource | null;
   doc: Doc;
-  change: (value: ValueSource) => void;
+  change: (value: ValueSource | null) => void;
 }) {
-  const { label, help, field, dimension, value, usual, doc, change } = props;
-  const fields: [string, string][] =
-    value.from === "constant"
+  const { label, help, field, dimension, empty, usual, doc, change } = props;
+  const value = props.value ?? {
+    from: "constant",
+    value: { value: 0, unit: standardUnits[dimension] },
+  };
+  // A field that can be cleared, for a value that need not be there.
+  const clears = empty !== undefined && value.from === "constant";
+  const isTime = dimension === "time";
+  const [low, high] = isTime ? [t.shortest, t.longest] : [t.lowest, t.highest];
+  const fields: [string, string][] = clears
+    ? []
+    : value.from === "constant"
       ? [["value", label]]
       : value.from === "exponential"
         ? [["mean", label]]
         : value.from === "uniform"
           ? [
-              ["min", t.shortest],
-              ["max", t.longest],
+              ["min", low],
+              ["max", high],
             ]
           : value.from === "triangular"
             ? [
-                ["min", t.shortest],
+                ["min", low],
                 ["mode", t.usual],
-                ["max", t.longest],
+                ["max", high],
               ]
             : [];
   const parameters = Object.entries(doc.model.parameters ?? {});
+  const { attributes = {} } = doc.model;
+  const possible: Record<string, boolean> = {
+    parameter: parameters.length > 0,
+    attribute: props.asksOrder && Object.keys(attributes).length > 0,
+  };
   const spreads = Object.entries(t.variations).filter(
-    ([from]) => from !== "parameter" || parameters.length > 0,
+    ([from]) => possible[from] ?? true,
   );
-  const same = value.from === usual.from;
+  const same = value.from === usual?.from;
   return (
     <>
+      {clears && (
+        <TextField
+          {...{ label, help, field }}
+          value={props.value ? showQuantity(value.value) : ""}
+          blank={empty}
+          standard={props.value ? empty : undefined}
+          change={(typed) => {
+            const next = parseQuantity(typed, dimension);
+            if (typed.trim() && !next) {
+              return t.wrongQuantity(examples[dimension]);
+            }
+            change(next && { from: "constant", value: next });
+            return null;
+          }}
+        />
+      )}
+      {props.titled && fields.length > 1 && (
+        <strong className="value-title">{label}</strong>
+      )}
       {fields.map(([key, name], i) => {
         const now = (value as unknown as Record<string, Quantity>)[key] ?? {
           value: 0,
@@ -639,15 +918,42 @@ function ValueSetting(props: {
           change={(id) => change({ from: "parameter", id })}
         />
       )}
-      <ChoiceField
-        label={t.variation}
-        field={`${field}-variation`}
-        help={text.tips.variation}
-        value={value.from}
-        options={spreads}
-        standard={same ? undefined : t.variations[usual.from]}
-        change={(from) => change(toSpread(value, from as Spread, doc))}
-      />
+      {value.from === "attribute" && (
+        <ChoiceField
+          {...{ label, help, field }}
+          value={value.id}
+          options={Object.entries(attributes).map(([id, it]) => [id, it.name])}
+          change={(id) =>
+            change(
+              fromAttribute(
+                id,
+                attributes[id]?.measures,
+                value.each ?? undefined,
+              ),
+            )
+          }
+        />
+      )}
+      {value.from === "attribute" && value.each && (
+        <QuantityField
+          label={t.each}
+          help={text.tips.each}
+          {...{ dimension }}
+          value={value.each}
+          change={(each) => change({ ...value, each })}
+        />
+      )}
+      {props.value && (
+        <ChoiceField
+          label={t.variation}
+          field={`${field}-variation`}
+          help={text.tips.variation}
+          value={value.from}
+          options={spreads}
+          standard={same || !usual ? undefined : t.variations[usual.from]}
+          change={(from) => change(toSpread(value, from as Spread, doc))}
+        />
+      )}
     </>
   );
 }
@@ -688,7 +994,8 @@ const swatches: [string, string][] = [
 
 function ColorField(props: {
   value: string | null;
-  standard: string;
+  /** Absent if a colour has to be chosen. */
+  standard?: string;
   change: (color: string | null) => void;
 }) {
   const swatch = (name: string, color: string | null) => (
@@ -707,13 +1014,13 @@ function ColorField(props: {
       <span className="label">{t.colour}</span>
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser. */}
       <div className="grow swatches" role="group" aria-label={t.colour}>
-        {swatch(t.standard, null)}
+        {props.standard && swatch(t.standard, null)}
         {swatches.map(([name, color]) => swatch(name, color))}
         <input
           type="color"
           aria-label={t.ownColour}
           title={t.ownColour}
-          value={props.value ?? props.standard}
+          value={props.value ?? props.standard ?? "#000000"}
           onChange={(event) => props.change(event.target.value)}
           onBlur={endStep}
         />
@@ -721,6 +1028,141 @@ function ColorField(props: {
     </div>
   );
 }
+
+/** Kinds of orders, and what is known about each of them. */
+function OrderDetails({ doc }: { doc: Doc }) {
+  const { entityTypes = {}, attributes = {} } = doc.model;
+  const change = (id: string, key: string, recipe: (it: EntityType) => void) =>
+    edit(({ model }) => {
+      const it = model.entityTypes?.[id];
+      if (it) recipe(it);
+    }, `${id}.${key}`);
+  return (
+    <>
+      <Section name={t.types} color="var(--in)">
+        {Object.keys(entityTypes).length === 0 && (
+          <p className="mute">{t.noTypes}</p>
+        )}
+        {Object.entries(entityTypes).map(([id, type]) => (
+          // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser.
+          <div
+            key={id}
+            className="rows part"
+            role="group"
+            aria-label={type.name}
+          >
+            <TextField
+              label={t.name}
+              field={`${id}-name`}
+              value={type.name}
+              change={(value) => {
+                const name = value.trim();
+                if (name) {
+                  change(id, "name", (it) => {
+                    it.name = name;
+                  });
+                }
+                return null;
+              }}
+            />
+            <ColorField
+              value={type.color}
+              change={(color) =>
+                change(id, "color", (it) => {
+                  if (color) it.color = color;
+                })
+              }
+            />
+            {Object.entries(attributes).map(([key, attribute]) => (
+              <ValueSetting
+                key={key}
+                label={attribute.name}
+                help={text.tips.typeValue}
+                field={`${id}-${key}`}
+                dimension={attribute.measures}
+                asksOrder={false}
+                titled
+                value={type.values?.[key] ?? nothing(attribute.measures)}
+                usual={nothing(attribute.measures)}
+                doc={doc}
+                change={(value) =>
+                  change(id, key, (it) => {
+                    it.values ??= {};
+                    if (value) it.values[key] = value;
+                  })
+                }
+              />
+            ))}
+            <button
+              type="button"
+              className="button"
+              onClick={() => removeFromAll(id)}
+            >
+              {t.removeType(type.name)}
+            </button>
+          </div>
+        ))}
+        <button type="button" className="button soft" onClick={addType}>
+          {t.addType}
+        </button>
+      </Section>
+      <Section name={t.attributes} color="var(--in)">
+        {Object.keys(attributes).length === 0 && (
+          <p className="mute">{t.noAttributes}</p>
+        )}
+        {Object.entries(attributes).map(([id, attribute]) => (
+          // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser.
+          <div
+            key={id}
+            className="rows part"
+            role="group"
+            aria-label={attribute.name}
+          >
+            <TextField
+              label={t.name}
+              field={`${id}-name`}
+              value={attribute.name}
+              change={(value) => {
+                const name = value.trim();
+                if (name) {
+                  edit(({ model }) => {
+                    const it = model.attributes?.[id];
+                    if (it) it.name = name;
+                  }, `${id}.name`);
+                }
+                return null;
+              }}
+            />
+            <ChoiceField
+              label={t.measures}
+              help={text.tips.measures}
+              field={`${id}-measures`}
+              value={attribute.measures}
+              options={Object.entries(t.measure)}
+              change={(to) => changeMeasure(id, to as Dimension)}
+            />
+            <button
+              type="button"
+              className="button"
+              onClick={() => removeFromAll(id)}
+            >
+              {t.removeType(attribute.name)}
+            </button>
+          </div>
+        ))}
+        <button type="button" className="button soft" onClick={addAttribute}>
+          {t.addAttribute}
+        </button>
+      </Section>
+    </>
+  );
+}
+
+/** What a type has while nobody said anything else. */
+const nothing = (dimension: Dimension): ValueSource => ({
+  from: "constant",
+  value: { value: 0, unit: standardUnits[dimension] },
+});
 
 function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
   const block = doc.model.blocks[id];
@@ -804,8 +1246,6 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
       }}
     />
   );
-  const isShown = ({ when }: SettingSpec) =>
-    !when || when.filled === (settingOf(settings, when.key) != null);
   const sections = [...new Set(spec.settings.map((s) => s.section))];
   const colors: Record<string, string> = {
     Incoming: "var(--in)",
@@ -848,13 +1288,22 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
       {sections.map((name) => (
         <Section key={name} name={name} color={colors[name] ?? "var(--work)"}>
           {spec.settings
-            .filter((s) => s.section === name && isShown(s))
+            .filter((s) => s.section === name && isShown(s, settings))
             .map((s) => (
-              <BlockSetting key={s.key} {...{ id, settings, doc }} spec={s} />
+              <Showable
+                key={s.key}
+                {...{ id, spec: s }}
+                name={`${block.name}, ${s.label.toLowerCase()}`}
+              >
+                <BlockSetting {...{ id, settings, doc }} spec={s} />
+              </Showable>
             ))}
+          {settings.kind === "subsystem" && (
+            <CopySettings {...{ id, settings, doc }} title={block.name} />
+          )}
         </Section>
       ))}
-      {(spec.hasIn || spec.hasOut) && (
+      {(spec.hasIn || spec.hasOut) && !place.ways && (
         <Section name={t.nodes}>
           {spec.hasIn && node("inNode", "x", t.inAcross)}
           {spec.hasIn && node("inNode", "y", t.inDown)}
@@ -888,7 +1337,272 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
           }
         />
       </Section>
+      {spec.hooks.length > 0 && <LogicSection {...{ id, block }} />}
     </>
+  );
+}
+
+/** What the object does beyond its settings, and the way to change that. */
+function LogicSection({ id, block }: { id: string; block: Block }) {
+  const l = text.logic;
+  const { logic } = block;
+  const count = allSteps(stepsOf(logic)).length;
+  const now = !logic ? l.standard : count > 0 ? l.added(count) : l.isScript;
+  return (
+    <Section name={l.section} color="var(--plum)">
+      <div className="row">
+        <span className="label mute">{now}</span>
+        <button
+          type="button"
+          id="setting-logic"
+          className="button soft"
+          onClick={() => set({ popup: { type: "logic", id } })}
+        >
+          {l.edit}
+        </button>
+      </div>
+    </Section>
+  );
+}
+
+/** Beside a setting inside a subsystem: whether each copy has its own. */
+function Showable(props: {
+  id: string;
+  spec: SettingSpec;
+  name: string;
+  children: ReactNode;
+}) {
+  const { root, path } = useStudio();
+  const { id, spec, name, children } = props;
+  const of = path.at(-1)?.of;
+  // What an attribute has to be depends on another setting.
+  const { type } = spec.type;
+  if (!of || ["attributeValue", "subsystem", "shown"].includes(type)) {
+    return children;
+  }
+  const all = Object.values(root.model.subsystems?.[of]?.settings ?? {});
+  const isOn = all.some((it) => it.block === id && it.key === spec.key);
+  const s = text.subsystem;
+  const label = (isOn ? s.hide : s.show)(name);
+  return (
+    <div className="showable">
+      <div className="grow">{children}</div>
+      <button
+        type="button"
+        className="button"
+        aria-pressed={isOn}
+        aria-label={label}
+        title={label}
+        onClick={() => toggleShown(id, spec.key, name)}
+      >
+        <svg
+          aria-hidden="true"
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        >
+          <path d="M7 3H3v10h10V9M9 2h5v5M14 2 7.5 8.5" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+/** Which subsystem a block is a copy of, and what it sets for itself. */
+function CopySettings(props: {
+  id: string;
+  settings: Settings;
+  doc: Doc;
+  title: string;
+}) {
+  const { path } = useStudio();
+  const { id, settings, doc, title } = props;
+  if (settings.kind !== "subsystem") return null;
+  const { of, values = {} } = settings;
+  const open = path.at(-1)?.of;
+  const all = Object.entries(doc.model.subsystems ?? {}).filter(
+    ([it]) => !open || !contains(doc, it, open),
+  );
+  const shown = shownOf(doc, of);
+  const change = (key: string, value: unknown, usual: unknown) =>
+    edit(({ model }) => {
+      const it = model.blocks[id]?.settings;
+      if (it?.kind !== "subsystem") return;
+      it.values ??= {};
+      // Without a value of its own, it follows what is inside.
+      const isUsual = JSON.stringify(value) === JSON.stringify(usual ?? null);
+      if (isUsual) delete it.values[key];
+      else it.values[key] = value;
+    }, `${id}.${key}`);
+  const [help] = specOf("subsystem").settings;
+  return (
+    <>
+      <ChoiceField
+        label={text.subsystem.label}
+        help={help?.help}
+        field="of"
+        value={of ?? ""}
+        options={[
+          ...(of ? [] : [["", t.choose] as [string, string]]),
+          ...all.map(([key, it]): [string, string] => [key, it.name]),
+        ]}
+        change={(next) => next && changeCopy(id, next)}
+      />
+      {shown.length === 0 && of && (
+        <p className="mute">{text.subsystem.noOwn}</p>
+      )}
+      {shown.map(({ id: key, name, spec, usual, kind }) => {
+        const isName = spec.type.type === "reference";
+        // The name of an object inside means nothing out here.
+        const standard = isName ? null : usual;
+        const value = key in values ? values[key] : standard;
+        const row = { ...spec, key, label: name };
+        return (
+          <Showable
+            key={key}
+            {...{ id, spec: row }}
+            name={`${title}, ${name.toLowerCase()}`}
+          >
+            <BlockSetting
+              {...{ id, settings, doc }}
+              spec={row}
+              own={{
+                ...{ value, usual: standard, kind },
+                change: (next) => change(key, next ?? null, standard),
+              }}
+            />
+          </Showable>
+        );
+      })}
+    </>
+  );
+}
+
+/** What each copy of the open subsystem can set for itself. */
+function ShownSettings({ of }: { of: string }) {
+  const { root } = useStudio();
+  const s = text.subsystem;
+  const all = Object.entries(root.model.subsystems?.[of]?.settings ?? {});
+  return (
+    <Section name={s.shown} color="var(--work)">
+      {all.length === 0 && <p className="mute">{s.noneShown}</p>}
+      {all.map(([key, it]) => (
+        <div key={key} className="showable">
+          <div className="grow">
+            <TextField
+              label={t.name}
+              value={it.name}
+              change={(value) => {
+                const name = value.trim();
+                if (name) {
+                  editAll((draft) => {
+                    const now = draft.model.subsystems?.[of]?.settings?.[key];
+                    if (now) now.name = name;
+                  }, `${key}.name`);
+                }
+                return null;
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            className="button"
+            aria-label={s.hide(it.name)}
+            title={s.hide(it.name)}
+            onClick={() => toggleShown(it.block, it.key, it.name)}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+/** The subsystems of the model, to rename them and to take one away. */
+function SubsystemList() {
+  const { root } = useStudio();
+  const s = text.subsystem;
+  const all = Object.entries(root.model.subsystems ?? {});
+  const copies = allFloors(root).flatMap((blocks) =>
+    Object.values(blocks).flatMap(({ settings }) =>
+      settings.kind === "subsystem" ? [settings.of] : [],
+    ),
+  );
+  return (
+    <Section name={s.all} color="var(--work)">
+      {all.length === 0 && <p className="mute">{s.none}</p>}
+      {all.map(([of, it]) => {
+        const count = copies.filter((id) => id === of).length;
+        return (
+          <div key={of} className="showable">
+            <div className="grow">
+              <SubsystemName {...{ of }} name={it.name} help={s.count(count)} />
+            </div>
+            <button
+              type="button"
+              className="button"
+              aria-label={s.remove(it.name)}
+              title={count > 0 ? s.inUse : s.remove(it.name)}
+              disabled={count > 0}
+              onClick={() => removeSubsystem(of)}
+            >
+              ×
+            </button>
+          </div>
+        );
+      })}
+    </Section>
+  );
+}
+
+function SubsystemName(props: { of: string; name: string; help?: string }) {
+  return (
+    <TextField
+      label={t.name}
+      help={props.help}
+      value={props.name}
+      change={(value) => {
+        const name = value.trim();
+        if (name) {
+          editAll(({ model }) => {
+            const it = model.subsystems?.[props.of];
+            if (it) it.name = name;
+          }, `${props.of}.name`);
+        }
+        return null;
+      }}
+    />
+  );
+}
+
+/** Which door of a subsystem a link uses, if there are several. */
+function WayField(props: { link: string; end: "from" | "to"; doc: Doc }) {
+  const { link, end, doc } = props;
+  const it = doc.model.connections[link];
+  const settings = doc.model.blocks[it?.[end] ?? ""]?.settings;
+  if (!it || settings?.kind !== "subsystem") return null;
+  const ways = waysOf(doc, settings.of, end === "from" ? "out" : "in");
+  const key = end === "from" ? "fromWay" : "toWay";
+  const { blocks = {} } = doc.model.subsystems?.[settings.of ?? ""] ?? {};
+  if (ways.length < 2) return null;
+  const s = text.subsystem;
+  return (
+    <ChoiceField
+      label={end === "from" ? s.leavesBy : s.entersBy}
+      field={key}
+      value={it[key] ?? ways[0] ?? ""}
+      options={ways.map((way) => [way, blocks[way]?.name ?? ""])}
+      change={(way) =>
+        edit(({ model }) => {
+          const now = model.connections[link];
+          if (now) now[key] = way;
+        }, `${link}.${key}`)
+      }
+    />
   );
 }
 
@@ -898,6 +1612,7 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
   const layout = doc.layout.connections[id] ?? {};
   const turns = layout.turns ?? [];
   const typed = link.distance?.mode === "typed";
+  const numbers = numbersOf(doc, id);
   const lay = (key: string, change: Parameters<typeof changeLinkLayout>[1]) =>
     changeLinkLayout(id, change, `${id}.${key}`);
   const change = (key: string, recipe: (it: Connection) => void) =>
@@ -907,8 +1622,8 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
     }, `${id}.${key}`);
   /** In the middle of the longest part. */
   const addPoint = () => {
-    const from = placeOf(doc, link.from)?.outNode;
-    const to = placeOf(doc, link.to)?.inNode;
+    const from = nodeOf(doc, link.from, "out", link.fromWay);
+    const to = nodeOf(doc, link.to, "in", link.toWay);
     if (!from || !to) return;
     const stops = [from, ...turns, to];
     const parts = stops.slice(1).map((b, i) => {
@@ -945,6 +1660,8 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
             })
           }
         />
+        <WayField link={id} end="from" doc={doc} />
+        <WayField link={id} end="to" doc={doc} />
         <ChoiceField
           label={t.line}
           help={text.tips.line}
@@ -957,6 +1674,25 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
           }
         />
       </Section>
+      {(["exit", "entrance"] as const).map((side) => {
+        const now = numbers[side];
+        const all = linksAt(doc, side === "exit" ? link.from : link.to, side);
+        return now === null || all.length < 2 ? null : (
+          <Section key={side} name={t[side]}>
+            <ChoiceField
+              label={t.order}
+              field={`${side}Order`}
+              help={text.tips[side]}
+              value={`${all.indexOf(id) + 1}`}
+              options={all.map((_, i) => [
+                `${i + 1}`,
+                text.link[side](side === "exit" ? i + 1 : Math.min(2, i + 1)),
+              ])}
+              change={(to) => renumber(id, side, Number(to))}
+            />
+          </Section>
+        );
+      })}
       <Section name={t.turns}>
         {turns.length === 0 && <p className="mute">{t.noTurns}</p>}
         {turns.map((turn, i) => (
@@ -989,7 +1725,7 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
       </Section>
       <Section name={t.travel} color="var(--work)">
         <ChoiceField
-          label={t.measure}
+          label={t.distanceFrom}
           field="distance"
           help={text.tips.measure}
           value={typed ? "typed" : "drawn"}

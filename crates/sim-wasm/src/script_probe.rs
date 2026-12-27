@@ -11,13 +11,10 @@ fn new_host() -> Result<ScriptHost, ScriptError> {
         memory_bytes: 16 << 20,
         interrupt_checks: 1_000_000,
     };
-    let label = HostFunction {
-        name: "label",
-        call: |args| match args {
-            [Value::Number(n)] => Ok(Value::Text(format!("item {n}"))),
-            _ => Err("label needs one number".to_owned()),
-        },
-    };
+    let label = HostFunction::new("label", |args| match args {
+        [Value::Number(n)] => Ok(Value::Text(format!("item {n}"))),
+        _ => Err("label needs one number".to_owned()),
+    });
     ScriptHost::new(limits, &[label])
 }
 

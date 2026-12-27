@@ -9,6 +9,10 @@ export const STACK = 3;
 export const PARCEL_HEIGHT = 0.62;
 const WORKER_WIDTH = 0.98;
 
+/** Workers stand at these, and a light shows how it goes. */
+export const isStaffed = (kind: string) =>
+  kind === "service" || kind === "assemble";
+
 export interface Pile {
   spots: Point[];
   /** Height of the lowest entity. */
@@ -80,7 +84,7 @@ export function spotsOf(block: FloorBlock): Spots {
         )
       : onTile;
 
-  const staffed = spec.kind === "service";
+  const staffed = isStaffed(spec.kind);
   const fit = Math.max(1, Math.floor(model / WORKER_WIDTH));
   const count = staffed ? Math.min(fit, block.workers ?? fit) : 0;
   const workers = Array.from({ length: count }, (_, i) => ({

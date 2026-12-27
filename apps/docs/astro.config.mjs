@@ -53,6 +53,7 @@ export default defineConfig({
               label: "Objects",
               items: [{ autogenerate: { directory: "reference/objects" } }],
             },
+            "reference/logic",
             "reference/results",
             "reference/file-format",
             "reference/command-line",

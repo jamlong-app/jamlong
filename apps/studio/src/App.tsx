@@ -1,11 +1,14 @@
 import { useEffect, useRef } from "react";
 import { itemActions, keysOf, menus, runActions } from "./actions";
 import { BottomPanel } from "./BottomPanel";
-import { move, openDoc, paste, readClipboard } from "./commands";
+import { chosen, move, openDoc, paste, readClipboard } from "./commands";
 import { DetailsPanel } from "./DetailsPanel";
+import { ExperimentWindow } from "./ExperimentWindow";
+import { watchExperiment } from "./experiment";
 import { FloorView } from "./FloorView";
 import { loadAutosave, startAutosave } from "./files";
 import { LessonPanel } from "./LessonPanel";
+import { LogicEditor } from "./LogicEditor";
 import { Logo } from "./Logo";
 import { openAddress } from "./lesson";
 import { ContextMenu, MenuBar } from "./MenuBar";
@@ -29,6 +32,12 @@ function onKeyDown(event: KeyboardEvent) {
     "input:not([type=range], [type=checkbox]), textarea, select",
   );
   const keys = keysOf(event);
+  // It has its own keys, and Escape closes it by itself.
+  if (popup?.type === "logic" || popup?.type === "experiment") {
+    // Only undo and redo are for the model, outside of a field.
+    if (popup.type === "logic" || typing) return;
+    if (!["Ctrl+Z", "Ctrl+Y"].includes(keys)) return;
+  }
   if (event.key === "Escape") {
     if (typing) (target as HTMLElement).blur();
     set({ popup: null, linking: null, notice: "" });
@@ -41,7 +50,7 @@ function onKeyDown(event: KeyboardEvent) {
   const step = arrowKeys[event.key];
   if (step && selected && !target.matches("[type=range]")) {
     event.preventDefault();
-    return move(selected, ...step, `arrows.${selected}`);
+    return move(chosen(), ...step, `arrows.${selected}`);
   }
   if (keys === "Space") {
     if (target.closest("button, input")) return;
@@ -60,7 +69,8 @@ function onKeyDown(event: KeyboardEvent) {
 }
 
 function onPaste(event: ClipboardEvent) {
-  if ((event.target as Element).matches("input, textarea")) return;
+  const target = event.target as Element;
+  if (target.closest("input, textarea, dialog")) return;
   readClipboard(event.clipboardData?.getData("text") ?? "");
   paste();
 }
@@ -71,7 +81,7 @@ export function App() {
   useEffect(() => {
     const saved = loadAutosave();
     if (saved) openDoc(saved);
-    const stops = [connect(), startAutosave()];
+    const stops = [connect(), startAutosave(), watchExperiment()];
     openAddress();
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("paste", onPaste);
@@ -106,6 +116,8 @@ export function App() {
       <StatusBar />
       <ContextMenu />
       <AboutWindow />
+      <LogicEditor />
+      <ExperimentWindow />
     </div>
   );
 }

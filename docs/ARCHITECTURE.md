@@ -26,7 +26,8 @@ interface EngineHost {
   command(cmd: "run" | "pause" | "stop" | "fastForward" | "step" | "clear" | Speed | Jump): void;
   onFrame(cb: (frame: Frame) => void): Unsubscribe;
 }
-// Joined by motion buffers in 1.5, runExperiment in 2.5 and inspect in 2.6.
+// Joined by motion buffers in 1.5, checkExperiment and evaluate in 2.5, and inspect in 2.6.
+// The runs of an experiment have workers of their own: runJob(job) in the same package.
 ```
 
 `WorkerHost` serves the web and the first desktop builds. `TauriHost` replaces it in Phase 5 with native speed and no UI change.
@@ -59,7 +60,7 @@ A project is a folder. `.jamlong` is the same folder zipped, for sharing and for
 my-model/
   model.json         schemaVersion, units, entity types, blocks, connections, parameters
   layout.json        positions, paths, areas, camera bookmarks
-  experiments.json   scenarios, factors, objectives
+  experiments.json   replications, seed, warm-up, factors, scenarios (objectives later)
   tests.json         expected results with tolerances
   scripts/*.luau
   data/*.csv
@@ -71,10 +72,14 @@ my-model/
 - `schemaVersion` is an integer. Each bump ships a migration and an old fixture that must still load.
 - Quantities are stored as value and unit: `{ "value": 90, "unit": "s" }`. The compiler converts and checks dimensions.
 - A connection stores its distance as `drawn` or as a typed length, plus speed and an optional limit on how many travel at once. **The compiler measures drawn links** from the positions in `layout.json`, never the renderer, so moving an object changes the result the same way on every platform. A link runs from the OUT node of one block, through its turning points in order, to the IN node of the next. Between those points it is `straight` (default), `grid` (right angles) or `curve`. Lengths use only addition, multiplication and `sqrt`, which IEEE 754 rounds exactly, so they match on every platform. A curve is measured and drawn as the same fixed number of straight pieces.
+- Links have a number at each end (`exitOrder`, `entranceOrder`; absent means 0). They matter only at blocks that tell their links apart, and links with the same number are in the order of their IDs.
+- `attributes` says what is known about each entity, a number or a time. `entityTypes` gives each type a name, a colour and a `ValueSource` for each attribute. A Source names the type of its entities.
 - Node places (offsets from the back left corner of the block; absent means the middle of the edge) and turning points (floor positions) are in `layout.json`, beside the positions they belong to.
 - `model.json` holds the start and stop time of the run. Event times count from the start; the clock on screen adds the start time.
 - `layout.json` also holds each object's size and look: model, colour, picture or `.glb` reference, how many waiting entities to draw, notes shown or not. Size reaches the engine only through link lengths; the look, including the drawn width of a link, never does. Imported files go in `assets/`.
 - A block can be turned off. The compiler then replaces it with a pass-through, so its settings and links stay in the document.
+- `subsystems` holds parts of the model that can be used many times, each with blocks and links of its own; `layout.json` has a floor for each. A block of the kind `subsystem` is a copy: `of` says of what, and `values` has what this copy sets for itself. `settings` of the subsystem says which settings of the blocks inside it shows. `wayIn` and `wayOut` blocks are its doors, and a link names one with `fromWay` or `toWay`. Attributes, types and parameters belong to the whole model.
+- **The compiler expands copies.** The block `packing` in the copy `table1` becomes `table1/packing`, with its own random streams, results and log lines, so the engine knows only plain blocks. Doors become pass-throughs. One entity can stand in a door when what follows is full, so a grouped model can hold one more there than the same model drawn out. The shortest-queue rule looks through pass-throughs at the line behind them.
 - Storage in the browser: OPFS for projects, assets and results; the File System Access API where available, otherwise import and export.
 
 `ValueSource`, used by every parameter:
@@ -128,9 +133,11 @@ A connection with travel time is part of this protocol: an entity enters the lin
 
 No block buffers silently. State time (idle, busy, blocked, starved, failed, setup) falls out of this protocol and feeds every utilisation chart. Write this contract as tests before writing the second block.
 
-**Resources.** Requests may name several pools and are granted all at once, so partial holds cannot deadlock. Support priority, preemption (resume, restart or discard), shifts and failures. Queues support FIFO, LIFO, priority and expression order, with reneging and capacity.
+**Resources.** Requests may name several pools and are granted all at once, so partial holds cannot deadlock. Support priority, preemption (resume, restart or discard), shifts and failures. Queues support FIFO, LIFO, rush first and the order of an attribute, with reneging and capacity. A line that is ordered by an attribute reads it when the entity enters. An entity that gives up leaves the line at its own event, and takes the place of nobody.
 
-**Entities.** `slotmap` with struct-of-arrays attributes, one table per entity type, attributes resolved to column indexes at compile time. No allocation per event in steady state.
+**Working hours and stops.** A Schedule and a Downtime are blocks that no entity enters. The number of workers of a block or pool is what its schedule gives, less what its downtimes take. When it falls, workers without work go first; the others finish, or put their work aside to go on or begin again, as the setting says. Work that is put aside waits in front of the line with its remaining time. Workers of a pool always finish. Utilisation compares the work with the hours of the schedule, with overtime on both sides, and downtime is not taken off: it has a share of its own. Arrivals that follow a schedule are a Poisson process with a rate that changes, inverted exactly and not thinned, so a change of the schedule leaves the draws of the stream as they were.
+
+**Entities.** Reused slots with a generation. All entities have the same attributes, in one flat list by slot; types differ only in how the values are drawn, so an entity needs no table of its own when it is packed, copied or joined with others. Attributes are resolved to positions at compile time. No allocation per event in steady state.
 
 **Randomness.** `ChaCha8` streams keyed by `(experiment seed, replication, element ID, purpose)`. Streams belong to blocks and agent types, not to individual entities. Changing one block must leave every other block's draws unchanged; test this.
 
@@ -173,7 +180,7 @@ Measured natively on one 2.1 GHz server core, without JIT:
 
 Browser speed is unmeasured until milestone 0.2. JIT stays off everywhere, so all platforms run the same way.
 
-**Script API.** The host exposes the current entity, block, parameters, simulation clock and random draws. Compile each script once and reuse the function.
+**Script API.** A function for each hook gets the entity as `order`: `rush`, `age`, `number`, `type`, `work_time` before work starts, and its attributes. Functions ask for the line and distance behind an exit, the time of day and random draws, and count, record, print and send. Times are in seconds. Formulas in diagrams are the same text and call the same functions, so both give the same trace hash. The website lists all of it (`reference/logic.md`). Compile each script once and reuse the function.
 
 **Sandbox.** Models come from strangers. Use Luau's sandbox mode, a memory limit, and an interrupt that stops a script after a fixed count of interrupt checks rather than wall time, so a stop is repeatable. Remove `os`, `debug`, `require`, `loadstring` and coroutines from what scripts can see. Load source text only, never bytecode.
 
@@ -213,7 +220,7 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 
 **Buffers.** WASM memory cannot be transferred. Copy once from WASM memory into an `ArrayBuffer` and transfer it. The rate and the names of the elements travel beside it in the same message. Times are `f32` offsets from now. Entity references carry a generation so a reused slot is never mistaken for the old entity.
 
-**Experiments.** A pool of `hardwareConcurrency - 1` workers, one engine each. Compile the WASM module once and post the `WebAssembly.Module` to each worker. Aggregate by replication index, not by arrival order.
+**Experiments.** A pool of `hardwareConcurrency - 1` workers, one engine each. Compile the WASM module once and post the `WebAssembly.Module` to each worker. Aggregate by replication index, not by arrival order. Replication 0 of every scenario runs first, then 1 and so on, so pairs are there from the start. Workers return one `Outcome` for each run; `sim-experiments` evaluates them in the engine worker, the same code as the CLI. Cancelling ends the workers and keeps the finished outcomes. An outcome is kept for as long as its model, settings, seed and warm-up are the same, so only missing runs are made.
 
 **Memory.** Event logging has levels: `off` (default), `summary`, `sampled`, `full`. Ten million events at 40 bytes is 400 MB, so `full` warns before starting.
 
@@ -227,7 +234,8 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 - Plan is the same scene with an orthographic top camera and flat materials. 3D uses a raised camera that turns in steps.
 - The floor is where models are built, so the renderer also draws links, nodes, turning points, zones, default tiles and the selection, and answers "what is under the pointer". It takes plain data and returns element IDs; it never edits the document.
 - Labels are HTML over the scene, so they stay sharp and reachable by keyboard. Update their live counts at most 10 times a second.
-- `@xyflow/react` is for diagrams that have no place on the floor: logic flows, statecharts, stock-and-flow. Memoise nodes, and keep live values out of React Flow's node state: draw them on an overlay.
+- Logic flows are plain HTML and SVG in the studio (`LogicDiagram.tsx`): the app places every step, so there is nothing to drag. The code field is CodeMirror 6 and loads only when a script opens.
+- `@xyflow/react` is for diagrams that have no place on the floor and that people arrange themselves: statecharts, stock-and-flow. Memoise nodes, and keep live values out of React Flow's node state: draw them on an overlay.
 
 ## 9. Results
 
@@ -235,9 +243,9 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 
 - Time-weighted averages for levels (queue length, utilisation): the integral of value over time, divided by time.
 - Per-observation statistics (waiting time): Welford mean and variance, plus a quantile sketch or a full sample for small runs.
-- Warm-up: a user-set cut-off, with MSER-5 as a suggestion shown on a plot.
+- Warm-up: a user-set cut-off, with MSER-5 as a suggestion shown on a plot. The suggestion looks at the first half of the run only; without a minimum there, it says that the run does not settle.
 - Confidence intervals **across independent replications** using Student's t. Observations inside one run are correlated, so an interval built from them is misleadingly narrow.
-- Scenario comparison: paired differences under common random numbers.
+- Scenario comparison: paired differences under common random numbers, each with the model as it is. With several scenarios the intervals are wider (Bonferroni), so that all of them hold together with 95%.
 - How many replications are needed for a requested precision.
 
 **Output log.** For an interactive run the engine can record what happened: time, element ID, kind (event, calculation, logic, written, warning, error) and values. The records are data, and the host turns them into text, so the engine formats nothing. Recording is off for experiments, has a size limit, and never changes the trace hash.
@@ -299,7 +307,8 @@ Versions seen as stable on 27 Dec 2026, as a starting point. Pin exact versions 
 | Area | Choice | Version |
 | :-- | :-- | :-- |
 | UI | React, TypeScript, Vite | 19.3, 7.1, 8.4 |
-| Logic-flow and diagram editors | `@xyflow/react` | 13.1 |
+| Diagram editors for statecharts and stock-and-flow | `@xyflow/react` | 13.1 |
+| Code field | CodeMirror | 6 |
 | Rendering | `three` | 0.188 |
 | Styling | Plain CSS from the agreed prototype, with every colour, size and type value in `tokens.css` | |
 | State | Zustand; document edits with Immer. Undo keeps earlier versions, which share every part that did not change | 5.1, 11.2 |

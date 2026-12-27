@@ -1,6 +1,7 @@
 // The document that is open, and what the studio works out from it.
 import {
   type Floor,
+  isStaffed,
   lengthOf,
   line,
   type Place,
@@ -12,20 +13,26 @@ import type {
   BlockSpec,
   Connection,
   ConnectionLayout,
+  ExperimentsDocument,
   LayoutDocument,
   ModelDocument,
+  Point,
   Quantity,
+  ScheduleTime,
+  SettingSpec,
   Settings,
 } from "@jamlong/schema-types";
 import blockSpecs from "@jamlong/schema-types/block-specs.json" with {
   type: "json",
 };
+import { parseClock } from "./quantity";
+import { findIn, viewOf } from "./subsystems";
 
 export const specs = blockSpecs as unknown as BlockSpec[];
 const byKind = new Map(specs.map((spec) => [spec.kind, spec]));
 export const specOf = (kind: string) => byKind.get(kind) as BlockSpec;
 
-/** Both files of a project, with every map present. */
+/** The files of a project, with every map present. */
 export interface Doc {
   model: ModelDocument & {
     blocks: Record<string, Block>;
@@ -36,12 +43,19 @@ export interface Doc {
     blocks: Record<string, BlockLayout>;
     connections: Record<string, ConnectionLayout>;
   };
+  /** Absent if nothing was ever compared. */
+  experiments?: ExperimentsDocument;
 }
 
 const VERSION = 1;
 
-export function toDoc(model: ModelDocument, layout?: LayoutDocument): Doc {
+export function toDoc(
+  model: ModelDocument,
+  layout?: LayoutDocument,
+  experiments?: ExperimentsDocument | null,
+): Doc {
   return {
+    ...(experiments && { experiments }),
     model: {
       ...model,
       blocks: model.blocks ?? {},
@@ -52,6 +66,7 @@ export function toDoc(model: ModelDocument, layout?: LayoutDocument): Doc {
       schemaVersion: layout?.schemaVersion ?? VERSION,
       blocks: layout?.blocks ?? {},
       connections: layout?.connections ?? {},
+      ...(layout?.subsystems && { subsystems: layout.subsystems }),
     },
   };
 }
@@ -92,16 +107,57 @@ export function starterDoc(): Doc {
 export function placeOf(doc: Doc, id: string): Place | null {
   const block = doc.model.blocks[id];
   const layout = doc.layout.blocks[id];
-  return block && layout
-    ? place(layout, specOf(block.settings.kind).footprint)
-    : null;
+  if (!block || !layout) return null;
+  const { settings } = block;
+  const it = place(layout, specOf(settings.kind).footprint);
+  if (settings.kind !== "subsystem") return it;
+  // The nodes of a subsystem stand below each other, one for each door. As in
+  // crates/sim-compiler/src/expand.rs, which measures the links.
+  const nodes = (side: "in" | "out") => {
+    const ids = waysOf(doc, settings.of, side);
+    const x = side === "in" ? it.x : it.x + it.width;
+    return ids.map((way, i) => ({
+      id: way,
+      at: { x, y: it.y + it.length * ((i + 1) / (ids.length + 1)) },
+    }));
+  };
+  const ways = { in: nodes("in"), out: nodes("out") };
+  return {
+    ...{ ...it, ways },
+    inNode: ways.in[0]?.at ?? it.inNode,
+    outNode: ways.out[0]?.at ?? it.outNode,
+  };
+}
+
+/** The doors of a subsystem at one side, from the back to the front inside. */
+export function waysOf(
+  doc: Doc,
+  of: string | null | undefined,
+  side: "in" | "out",
+): string[] {
+  const kind = side === "in" ? "wayIn" : "wayOut";
+  const { blocks = {} } = doc.model.subsystems?.[of ?? ""] ?? {};
+  const places = doc.layout.subsystems?.[of ?? ""]?.blocks ?? {};
+  const y = (id: string) => places[id]?.y ?? 0;
+  return Object.keys(blocks)
+    .filter((id) => blocks[id]?.settings.kind === kind)
+    .sort((a, b) => y(a) - y(b) || (a < b ? -1 : 1));
 }
 
 export function lineOf(doc: Doc, id: string) {
   const link = doc.model.connections[id];
   const from = link && placeOf(doc, link.from);
   const to = link && placeOf(doc, link.to);
-  return from && to ? line(from, to, doc.layout.connections[id] ?? {}) : null;
+  if (!from || !to) return null;
+  const find = (nodes: { id: string; at: Point }[] = [], way?: string | null) =>
+    nodes.find((it) => it.id === way)?.at;
+  const outNode = find(from.ways?.out, link?.fromWay) ?? from.outNode;
+  const inNode = find(to.ways?.in, link?.toWay) ?? to.inNode;
+  return line(
+    { ...from, outNode },
+    { ...to, inNode },
+    doc.layout.connections[id] ?? {},
+  );
 }
 
 /** One setting, or its default. Null is a limit that is not there. */
@@ -110,10 +166,34 @@ export function settingOf(settings: Settings, key: string): unknown {
   if (value !== undefined) return value;
   const spec = specOf(settings.kind);
   // New objects start with some limits, but a file without one has none.
-  const isLimit = spec.settings.some(
-    (it) => it.key === key && it.type.type === "limit",
-  );
-  return isLimit ? null : spec.defaults[key];
+  const type = spec.settings.find((it) => it.key === key)?.type;
+  return type?.type === "limit" ? null : usualOf(settings.kind, key);
+}
+
+/** What a new object has. A choice that is not saved is the first one. */
+export function usualOf(kind: string, key: string): unknown {
+  const { settings, defaults } = specOf(kind);
+  const type = settings.find((it) => it.key === key)?.type;
+  return type?.type === "choice"
+    ? (defaults[key] ?? type.options[0]?.value)
+    : defaults[key];
+}
+
+/** The number of a schedule at a time of day. */
+export function levelAt(times: ScheduleTime[], clock: string): number {
+  const at = parseClock(clock) ?? 0;
+  const day = times
+    .map(({ from, level }) => ({ from: parseClock(from) ?? 0, level }))
+    .sort((a, b) => a.from - b.from);
+  // Before the first time, the number of the evening before still holds.
+  return (day.findLast(({ from }) => from <= at) ?? day.at(-1))?.level ?? 0;
+}
+
+/** The most that a schedule ever gives. */
+function mostOf(doc: Doc, id: unknown): number | null {
+  const block = doc.model.blocks[id as string];
+  if (block?.settings.kind !== "schedule" || block.off) return null;
+  return Math.max(0, ...(block.settings.times ?? []).map((it) => it.level));
 }
 
 export const DEFAULT_HEIGHT = 0.42;
@@ -125,6 +205,7 @@ export function toFloorData(
   selected: string | null,
   dark: boolean,
   pulling: Floor["pulling"],
+  also: string[] = [],
 ): Floor {
   const blocks = Object.entries(doc.model.blocks).flatMap(([id, block]) => {
     const where = placeOf(doc, id);
@@ -133,6 +214,7 @@ export function toFloorData(
     const layout = doc.layout.blocks[id];
     const count = (key: string) =>
       (settingOf(settings, key) as number | null | undefined) ?? null;
+    const staff = mostOf(doc, settingOf(settings, "schedule"));
     return {
       ...{ id, place: where, off: block.off ?? false },
       spec: specOf(settings.kind),
@@ -146,13 +228,9 @@ export function toFloorData(
         waiting: layout?.drawWaiting ?? null,
         finished: layout?.drawFinished ?? null,
       },
-      workers: count(settings.kind === "service" ? "workers" : "size"),
-      takes: null,
-      ...(settings.kind === "service" &&
-        settings.pool && {
-          workers: null,
-          takes: { pool: settings.pool, each: count("perOrder") ?? 1 },
-        }),
+      workers: staff ?? count(isStaffed(settings.kind) ? "workers" : "size"),
+      stops: (settings.kind === "downtime" && settings.stops) || null,
+      ...(settings.kind === "service" && settings.pool && { workers: null }),
     };
   });
   const links = Object.keys(doc.model.connections).flatMap((id) => {
@@ -166,7 +244,9 @@ export function toFloorData(
         }
       : [];
   });
-  return { blocks, links, selected, pulling, dark };
+  const types = Object.entries(doc.model.entityTypes ?? {});
+  const colors = Object.fromEntries(types.map(([id, it]) => [id, it.color]));
+  return { blocks, links, colors, selected, also, pulling, dark };
 }
 
 export const linkLength = (doc: Doc, id: string) => {
@@ -175,11 +255,60 @@ export const linkLength = (doc: Doc, id: string) => {
   return { value: lengthOf(lineOf(doc, id) ?? []), unit: "m" as const };
 };
 
+/** The links at one side of an object, in the order of their numbers. */
+export function linksAt(doc: Doc, block: string, side: "exit" | "entrance") {
+  const [end, order] = (
+    side === "exit" ? ["from", "exitOrder"] : ["to", "entranceOrder"]
+  ) as ["from" | "to", "exitOrder" | "entranceOrder"];
+  return Object.entries(doc.model.connections)
+    .filter(([, link]) => link[end] === block)
+    .sort(
+      ([a, x], [b, y]) =>
+        (x[order] ?? 0) - (y[order] ?? 0) || (a < b ? -1 : a > b ? 1 : 0),
+    )
+    .map(([id]) => id);
+}
+
+/** The numbers of a link at the objects that tell their links apart, from 1. */
+export function numbersOf(doc: Doc, id: string) {
+  const link = doc.model.connections[id];
+  const spec = (block = "") => {
+    const kind = doc.model.blocks[block]?.settings.kind;
+    return kind && specOf(kind);
+  };
+  const number = (block: string, side: "exit" | "entrance") =>
+    linksAt(doc, block, side).indexOf(id) + 1;
+  if (!link) return { exit: null, entrance: null };
+  const [from, to] = [spec(link.from), spec(link.to)];
+  return {
+    exit: from?.numberedOut ? number(link.from, "exit") : null,
+    // All links after the first bring the same.
+    entrance: to?.secondIn ? Math.min(2, number(link.to, "entrance")) : null,
+  };
+}
+
+/** Whether a setting applies, given the others. */
+export const isShown = ({ when }: SettingSpec, settings: Settings) => {
+  return when.every(({ key, filled, values }) => {
+    const other = settingOf(settings, key);
+    const fits = values.length === 0 || values.includes(other as string);
+    return filled === (other != null) && fits;
+  });
+};
+
 export const titleOf = (doc: Doc, id: string): string => {
+  if (id.includes("/")) {
+    const { path, id: own } = findIn(doc, id);
+    const around = path.map(
+      ({ copy }, i) => viewOf(doc, path.slice(0, i)).model.blocks[copy]?.name,
+    );
+    return [...around, titleOf(viewOf(doc, path), own)].join(" › ");
+  }
   const block = doc.model.blocks[id];
   if (block) return block.name;
   const link = doc.model.connections[id];
-  if (!link) return "";
+  const { attributes, entityTypes } = doc.model;
+  if (!link) return (entityTypes?.[id] ?? attributes?.[id])?.name ?? "";
   const end = (at: string) => doc.model.blocks[at]?.name ?? "?";
   return link.name || `${end(link.from)} → ${end(link.to)}`;
 };

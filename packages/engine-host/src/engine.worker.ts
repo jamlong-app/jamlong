@@ -1,7 +1,11 @@
+import { namesOf, toDoc } from "@jamlong/document";
 import type { Diagnostic, ModelDocument } from "@jamlong/schema-types";
 import { canRunEngine, oldBrowserMessage } from "./browser-support";
 import init, {
+  checkExperiment,
   checkModel,
+  describeLogic,
+  evaluateExperiment,
   StudioRun,
   selfCheckHash,
 } from "./generated/wasm/sim_wasm.js";
@@ -14,6 +18,7 @@ import {
   logKinds,
   type RunStatus,
   type ToWorker,
+  type Trial,
 } from "./index";
 import { describe } from "./words";
 
@@ -37,7 +42,7 @@ interface Goal {
 let run: StudioRun | null = null;
 let source = { model: "", layout: "", run: "" };
 let names: Record<string, string> = {};
-let ids = { blocks: [""], links: [""], pools: [""] };
+let ids = { blocks: [""], links: [""], pools: [""], types: [""] };
 let status: RunStatus = "ready";
 let speed = 1;
 let problems: Diagnostic[] = [];
@@ -70,9 +75,33 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
     const found: Diagnostic[] = why
       ? [{ severity: "error", message: why }]
       : JSON.parse(checkModel(data.model, data.layout));
-    reply({ type: "checked", id: data.id, problems: found });
+    reply({ type: "answer", id: data.id, answer: found });
   } else if (data.type === "log") {
-    reply({ type: "log", id: data.id, lines: search(data.query) });
+    reply({ type: "answer", id: data.id, answer: search(data.query) });
+  } else if (data.type === "logic") {
+    const { id, model, block, logic } = data;
+    const answer = why ? null : JSON.parse(describeLogic(model, block, logic));
+    reply({ type: "answer", id, answer });
+  } else if (data.type === "try") {
+    reply({ type: "answer", id: data.id, answer: tryOut(data, why) });
+  } else if (data.type === "branches") {
+    const answer = run ? [...run.branches(data.block)] : [];
+    reply({ type: "answer", id: data.id, answer });
+  } else if (data.type === "scenarios") {
+    const { id, model, layout, experiments } = data;
+    const answer = why
+      ? [[{ severity: "error", message: why }]]
+      : JSON.parse(checkExperiment(model, layout, experiments));
+    reply({ type: "answer", id, answer });
+  } else if (data.type === "evaluate") {
+    const { id, experiments, outcomes } = data;
+    let answer = null;
+    try {
+      answer = JSON.parse(evaluateExperiment(experiments, outcomes));
+    } catch {
+      // Without an engine there are no outcomes either.
+    }
+    reply({ type: "answer", id, answer });
   } else if (why === null) {
     if (data.type === "load") load(data);
     else command(data.command);
@@ -82,15 +111,52 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   }
 };
 
+const problemsOf = (error: unknown): Diagnostic[] =>
+  typeof error === "string"
+    ? JSON.parse(error)
+    : [{ severity: "error", message: String(error) }];
+
+const DAY = 86400;
+/** The most time for a trial, in milliseconds. */
+const TRIAL_MS = 3000;
+
+function tryOut(
+  { model, layout, block }: { model: string; layout: string; block: string },
+  why: string | null,
+): Trial {
+  const trial: Trial = {
+    ...{ problems: [], began: false, time: 0, finished: 0, branches: [] },
+  };
+  if (why) {
+    return { ...trial, problems: [{ severity: "error", message: why }] };
+  }
+  let one: StudioRun | undefined;
+  try {
+    one = new StudioRun(model, layout, SEED);
+    trial.began = true;
+    const end = Math.min(DAY, one.length());
+    const start = performance.now();
+    while (one.now() < end && performance.now() - start < TRIAL_MS) {
+      one.runUntil(Math.min(end, one.now() + 600));
+    }
+  } catch (error) {
+    trial.problems = problemsOf(error);
+  }
+  if (one) {
+    trial.time = one.now();
+    trial.finished = JSON.parse(one.report()).left.mean ?? 0;
+    trial.branches = [...one.branches(block)];
+    one.free();
+  }
+  return trial;
+}
+
 /** Runs something that can fail with a list of problems. */
 function attempt(work: () => void) {
   try {
     work();
   } catch (error) {
-    problems =
-      typeof error === "string"
-        ? JSON.parse(error)
-        : [{ severity: "error", message: String(error) }];
+    problems = problemsOf(error);
     status = "failed";
     goal = null;
   }
@@ -104,9 +170,7 @@ function load(next: typeof source) {
   clear();
   source = next;
   const model: ModelDocument = JSON.parse(next.model);
-  names = Object.fromEntries(
-    Object.entries(model.blocks ?? {}).map(([id, block]) => [id, block.name]),
-  );
+  names = namesOf(toDoc(model));
   attempt(() => {
     start();
     if (after !== "ready" && after !== "failed") {
@@ -252,20 +316,27 @@ function send() {
         busyShare: share(),
         blockedShare: share(),
         waitingTime: share(),
+        timed: share(),
+        gaveUp: next(),
+        capacity: share(),
+        level: next(),
       };
     }
     for (const id of ids.links) frame.links[id] = next();
     const used = ids.pools.map(next);
+    const shares = ids.pools.map(() => share() ?? 0);
+    const sizes = ids.pools.map(next);
     ids.pools.forEach((id, i) => {
-      frame.pools[id] = { used: used[i] ?? 0, share: share() ?? 0 };
+      const [size = 0, part = 0] = [sizes[i], shares[i]];
+      frame.pools[id] = { used: used[i] ?? 0, share: part, size };
     });
     if (status === "finished" || status === "stopped") {
       frame.results = JSON.parse(run.report());
     }
     const values = run.history(samples);
     if (values.length > 0) {
-      frame.samples = { from: samples, ...ids, values };
       const { blocks, links, pools } = ids;
+      frame.samples = { from: samples, blocks, links, pools, values };
       const size = blocks.length * 3 + links.length + pools.length;
       samples += values.length / size;
     }
@@ -278,10 +349,25 @@ function sendMotion() {
   moved = performance.now();
   if (!run) return reply({ type: "motion", motion: null });
   const values = run.motion(MOST_IN_LINE) as Float32Array<ArrayBuffer>;
+  const { next, share } = reader(run.staff());
+  const staff: Record<string, number> = {};
+  const inUse: Record<string, number> = {};
+  const down: string[] = [];
+  for (const id of ids.blocks) {
+    const count = share();
+    if (count !== null) staff[id] = count;
+    if (next() === 1) down.push(id);
+  }
+  for (const id of ids.pools) {
+    inUse[id] = next();
+    staff[id] = next();
+  }
   const motion = {
     rate: status === "running" ? speed : 0,
     elements: [...ids.blocks, ...ids.links],
+    types: ids.types,
     run: runs,
+    ...{ inUse, staff, down },
     values,
   };
   reply({ type: "motion", motion }, [values.buffer]);
@@ -290,23 +376,27 @@ function sendMotion() {
 function search({ kinds, element, find, most }: LogQuery): LogLine[] {
   const elements = [...ids.blocks, ...ids.links];
   const only = element === null ? -1 : elements.indexOf(element);
-  if (!run || (element !== null && only < 0)) return [];
+  // A subsystem is not in the run itself, but what is inside it is.
+  const inside = only < 0 && element !== null ? `${element}/` : "";
+  if (!run || !elements.some((id) => id.startsWith(inside))) return [];
   let bits = 0;
   for (const kind of kinds) bits |= 1 << logKinds.indexOf(kind);
   const word = find.trim().toLowerCase();
   const found: LogLine[] = [];
   let before = Number.MAX_SAFE_INTEGER;
   while (found.length < most) {
-    const part = run.log(before, bits, only, word ? 2000 : most);
+    const part = run.log(before, bits, only, word || inside ? 2000 : most);
     if (part.length === 0) break;
     const { next, more } = reader(part);
     while (more() && found.length < most) {
-      const line = {
+      const line: LogLine = {
         ...{ line: next(), time: next(), element: elements[next()] ?? "" },
         ...{ kind: logKinds[next()] ?? "enters", number: next() },
-        seconds: next(),
+        ...{ seconds: next(), load: next() === 1 },
       };
       before = line.line;
+      if (line.kind === "writes") line.text = run.written(line.line) ?? "";
+      if (!line.element.startsWith(inside)) continue;
       const words = () => `${names[line.element] ?? ""} ${describe(line)}`;
       if (!word || words().toLowerCase().includes(word)) found.push(line);
     }

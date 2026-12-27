@@ -4,12 +4,20 @@
 import {
   type Doc,
   settingOf,
+  shownOf,
   showQuantity,
   specOf,
   titleOf,
+  viewOf,
 } from "@jamlong/document";
 import type { Frame, Results, Samples } from "@jamlong/engine-host";
-import type { SettingSpec, Settings, ValueSource } from "@jamlong/schema-types";
+import type {
+  Quantity,
+  ScheduleTime,
+  SettingSpec,
+  Settings,
+  ValueSource,
+} from "@jamlong/schema-types";
 import { openAsEdit } from "./commands";
 import { engine, get, type Studio, set } from "./store";
 import { text } from "./strings";
@@ -65,7 +73,7 @@ export function renameScenario(doc: Doc, name: string) {
 export function begin() {
   const bytes = crypto.getRandomValues(new Uint8Array(4));
   const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-  set({ current: { id: hex.slice(0, 7), at: Date.now(), doc: get().doc } });
+  set({ current: { id: hex.slice(0, 7), at: Date.now(), doc: get().root } });
 }
 
 /** Keeps a run that has finished or stopped. A replay keeps its row. */
@@ -100,9 +108,11 @@ export function replay(id: string) {
   const state = get();
   const run = state.runs.find((it) => it.id === id);
   if (!run) return;
-  const isOther = keyOf(state.doc) !== keyOf(run.doc);
+  const isOther = keyOf(state.root) !== keyOf(run.doc);
   engine.clear();
-  if (isOther) openAsEdit(run.doc);
+  // Scenarios belong to the model, not to one run of it.
+  const { model, layout } = run.doc;
+  if (isOther) openAsEdit({ ...state.root, model, layout });
   set({
     current: { id: run.id, at: run.at, doc: run.doc },
     picked: id,
@@ -125,31 +135,68 @@ export function addSamples(old: History | null, s: Samples, run: string) {
 /** As in `sim_experiments::Watched`, with the one at the start. */
 export const SAMPLES = 241;
 
-function showValue(value: unknown, spec: SettingSpec, doc: Doc): string {
+export function showValue(value: unknown, spec: SettingSpec, doc: Doc): string {
   const { type } = spec;
   if (value === null || value === undefined) {
-    return type.type === "reference"
-      ? text.details.ownWorkers
-      : text.details.noLimit.toLowerCase();
+    if (type.type === "limit") return type.empty.toLowerCase();
+    const empty = "empty" in type ? type.empty : null;
+    return empty?.toLowerCase() ?? text.details.nobody;
   }
   if (type.type === "choice") {
     return type.options.find((o) => o.value === value)?.label ?? `${value}`;
   }
-  if (type.type === "reference") return titleOf(doc, `${value}`);
+  if (["reference", "entityType", "attribute"].includes(type.type)) {
+    return titleOf(doc, `${value}`);
+  }
+  if (type.type === "subsystem") {
+    return doc.model.subsystems?.[`${value}`]?.name ?? "";
+  }
+  if (type.type === "times") {
+    const times = value as ScheduleTime[];
+    return times.map((it) => `${it.from}: ${it.level}`).join(", ");
+  }
   if (type.type === "percent") return `${value}%`;
-  if (type.type === "quantity") return showQuantity(value as never);
+  if (type.type === "quantity" || type.type === "attributeValue") {
+    return showQuantity(value as Quantity);
+  }
   if (type.type !== "value") return `${value}`;
   const source = value as ValueSource;
   const numbers = Object.entries(source).flatMap(([key, part]) =>
-    key !== "from" && typeof part === "object" ? showQuantity(part) : [],
+    key !== "from" && part && typeof part === "object"
+      ? showQuantity(part)
+      : [],
   );
   if (source.from === "constant") return numbers.join("");
+  if (source.from === "attribute") {
+    return [titleOf(doc, source.id), ...numbers].join(" × ");
+  }
   const how = text.details.variations[source.from];
   return `${numbers.join(", ")} (${how.toLowerCase()})`;
 }
 
 /** What differs between two models, one sentence each. */
 export function changes(was: Doc, is: Doc): string[] {
+  const list = changesOn(was, is);
+  const c = text.runs.changes;
+  const [old, now] = [was.model.subsystems ?? {}, is.model.subsystems ?? {}];
+  for (const [of, { name }] of Object.entries(now)) {
+    const inside = [{ copy: "", of }];
+    if (!(of in old)) list.push(c.added(name));
+    else {
+      // Everything else belongs to the model, which was compared above.
+      const [a, b] = [viewOf(was, inside), viewOf(is, inside)];
+      const whole = { ...a, model: { ...b.model, blocks: a.model.blocks } };
+      whole.model.connections = a.model.connections;
+      list.push(...changesOn(whole, b).map((it) => c.inside(name, it)));
+    }
+  }
+  for (const [of, { name }] of Object.entries(old)) {
+    if (!(of in now)) list.push(c.removed(name));
+  }
+  return list;
+}
+
+function changesOn(was: Doc, is: Doc): string[] {
   const c = text.runs.changes;
   const list: string[] = [];
   const arrow = (a: unknown, b: unknown) => `${a} → ${b}`;
@@ -160,6 +207,9 @@ export function changes(was: Doc, is: Doc): string[] {
     if (a !== b) list.push(`${c[key]} ${arrow(a, b)}`);
   }
   if (!same(was.model.parameters, is.model.parameters)) list.push(c.parameters);
+  for (const key of ["entityTypes", "attributes"] as const) {
+    if (!same(was.model[key], is.model[key])) list.push(c[key]);
+  }
 
   for (const [id, block] of Object.entries(is.model.blocks)) {
     const old = was.model.blocks[id];
@@ -178,12 +228,26 @@ export function changes(was: Doc, is: Doc): string[] {
     if ((old.off ?? false) !== (block.off ?? false)) {
       list.push((block.off ? c.off : c.on)(block.name));
     }
-    for (const spec of specOf(block.settings.kind).settings) {
-      const value = (from: Settings) => settingOf(from, spec.key);
+    if (!same(old.logic, block.logic)) list.push(c.logic(block.name));
+    const shown =
+      block.settings.kind === "subsystem"
+        ? shownOf(is, block.settings.of).map((it) => ({
+            ...it.spec,
+            ...{ key: it.id, label: it.name },
+          }))
+        : [];
+    const specs = specOf(block.settings.kind).settings.filter(
+      ({ type }) => type.type !== "shown",
+    );
+    for (const spec of [...specs, ...shown]) {
+      const value = (from: Settings) =>
+        from.kind === "subsystem" && spec.key !== "of"
+          ? from.values?.[spec.key]
+          : settingOf(from, spec.key);
       const [x, y] = [value(old.settings), value(block.settings)];
       if (same(x, y)) continue;
-      const shown = arrow(showValue(x, spec, was), showValue(y, spec, is));
-      list.push(`${block.name}, ${spec.label.toLowerCase()} ${shown}`);
+      const say = arrow(showValue(x, spec, was), showValue(y, spec, is));
+      list.push(`${block.name}, ${spec.label.toLowerCase()} ${say}`);
     }
   }
   for (const [id, link] of Object.entries(is.model.connections)) {
@@ -195,6 +259,11 @@ export function changes(was: Doc, is: Doc): string[] {
         const { line, turns } = doc.layout.connections[id] ?? {};
         return [line ?? "straight", turns ?? []];
       };
+      const order = (it: typeof link) => [
+        it.exitOrder ?? 0,
+        it.entranceOrder ?? 0,
+      ];
+      if (!same(order(old), order(link))) list.push(c.order(title));
       const travel = (it: typeof link) => [it.distance, it.speed, it.maxMoving];
       if (!same(line(was), line(is))) list.push(c.line(title));
       if (!same(travel(old), travel(link))) list.push(c.travel(title));

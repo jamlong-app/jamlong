@@ -35,27 +35,44 @@ const variations = {
 };
 function shown(value) {
   if (value === undefined || value === null) return "None";
+  if (Array.isArray(value)) {
+    return value.map((it) => `${it.from}: ${it.level}`).join(", ");
+  }
   if (typeof value !== "object") return `${value}`;
-  if ("unit" in value) return `${value.value} ${value.unit}`;
+  if ("unit" in value) return `${value.value} ${value.unit}`.trim();
   const { from, ...parts } = value;
   return `${Object.values(parts).map(shown).join(", ")}, ${variations[from]}`;
 }
 function expects({ type, ...rest }) {
   switch (type) {
     case "value":
-      return `A ${rest.dimension}, which may vary`;
+      return rest.empty
+        ? `A ${rest.dimension}, which may vary, or empty`
+        : `A ${rest.dimension}, which may vary`;
+    case "entityType":
+      return rest.empty ? "A type of orders, or empty" : "A type of orders";
+    case "attribute":
+      return "An attribute of the orders";
+    case "attributeValue":
+      return "A number or a time, like the attribute";
     case "quantity":
       return `A ${rest.dimension}`;
     case "count":
       return `A whole number from ${rest.min}`;
     case "limit":
-      return `A whole number from ${rest.min}, or empty for no limit`;
+      return `A whole number from ${rest.min}, or empty for: ${rest.empty.toLowerCase()}`;
+    case "times":
+      return "Times of the day, each with a number";
+    case "subsystem":
+      return "A subsystem of the model";
+    case "shown":
+      return "A field for each setting that is shown";
     case "percent":
       return "A percentage";
     case "choice":
       return rest.options.map(({ label }) => label).join(", ");
     case "reference":
-      return "Another object, or empty";
+      return rest.empty ? "Another object, or empty" : "Another object";
     default:
       throw new Error(`Say what a setting of type "${type}" expects`);
   }
@@ -141,7 +158,7 @@ const fields = ({ properties = {}, required = [] }) =>
       safe(it.description ?? ""),
     ]),
   );
-// Only what can stand in the two files.
+// Only what can stand in the files.
 const inFiles = new Set();
 const visit = (value) => {
   if (value === null || typeof value !== "object") return;
@@ -155,6 +172,7 @@ const visit = (value) => {
 };
 visit(schema.properties.model);
 visit(schema.properties.layout);
+visit(schema.properties.experiments);
 const parts = [...inFiles].map((name) => {
   const it = schema.$defs[name];
   const kinds = (it.oneOf ?? it.anyOf ?? []).map((kind) => {
@@ -183,11 +201,11 @@ writeFileSync(
   page(
     "File format",
     "What is inside a .jamlong file.",
-    `A \`.jamlong\` file is a zip archive with two JSON files. \`model.json\` says how the model works, and \`layout.json\` says where everything stands on the floor. You can read them, compare them and keep them in Git.
+    `A \`.jamlong\` file is a zip archive with JSON files. \`model.json\` says how the model works, and \`layout.json\` says where everything stands on the floor. If the model has scenarios, they are in \`experiments.json\`. You can read them, compare them and keep them in Git.
 
 The format is free to use in your own programs, under the MIT or Apache 2.0 licence. The [JSON Schema](https://github.com/jamlong-app/jamlong/blob/main/packages/schema-types/src/model.schema.json) is made from the same source as this page.
 
-\`model.json\` is a [ModelDocument](#modeldocument), \`layout.json\` a [LayoutDocument](#layoutdocument).
+\`model.json\` is a [ModelDocument](#modeldocument), \`layout.json\` a [LayoutDocument](#layoutdocument), and \`experiments.json\` an [ExperimentsDocument](#experimentsdocument).
 
 ## Parts
 

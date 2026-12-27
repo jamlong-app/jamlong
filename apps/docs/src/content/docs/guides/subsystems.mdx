@@ -1,0 +1,51 @@
+---
+title: Build blocks of your own
+description: Group objects into a subsystem, use it many times, and give each copy its own settings.
+---
+import Live from "../../../components/Live.astro";
+
+## Group objects
+
+1. Click the first object. Hold Shift and click the others, or hold Shift and drag a rectangle around them.
+2. Press Ctrl+G, or choose **Group into subsystem** from the right-click menu.
+
+The links stay, and take as long as before. Where one crossed the border, there is now a **Way in** or a **Way out**. What an object used outside, such as a Resource pool, becomes a setting of the Subsystem.
+
+If an object outside uses one inside, such as a Downtime that stops a machine, group both of them.
+
+## Use it again
+
+Duplicate the Subsystem, or click it in the Objects panel, under Subsystems. To use it in another model, copy it there. It brings everything it needs.
+
+<Live
+  example="tables-two"
+  description="Orders go to the packing table with the shorter line. Both tables are copies of one subsystem."
+  controls={[
+    { block: "n2/packing", setting: "time", label: "Time to pack, at both tables", min: 1, max: 5, step: 0.5, unit: "min" },
+  ]}
+/>
+
+## Give each copy its own numbers
+
+1. Double-click the Subsystem.
+2. Select an object inside, and press the button beside a setting.
+3. Go back with the names above the floor, or press U.
+
+The setting is now in Details of each copy. A copy without a value of its own follows the inside. With nothing selected inside, Details lists these settings, so you can rename them.
+
+## Put one inside another
+
+A Subsystem can hold others. Here each hall has two tables, and one table in the south hall has a second packer.
+
+<Live
+  example="halls"
+  description="Orders go to two halls. Each hall is a subsystem with two packing tables, which are subsystems too."
+/>
+
+## Take it apart
+
+Choose **Ungroup** from the right-click menu. The objects of this copy come back to the floor with its own numbers, and other copies stay as they are.
+
+## See what happens inside
+
+Open a copy while the model runs. The names above the floor say which one you see. Results and Output follow what you select, and a line in Output opens the right copy.

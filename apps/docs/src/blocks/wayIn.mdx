@@ -1,0 +1,15 @@
+## When to use it
+
+A Way in is a door on the left side of a [Subsystem](../subsystem/). Links on the floor outside end at it, and orders go on from there. It takes no time.
+
+With several of them, the doors stand below each other outside, in the order in which they stand inside, from back to front.
+
+<Live
+  example="tables-two"
+  description="Orders go to the packing table with the shorter line. Both tables are copies of one subsystem."
+  controls={[
+    { block: "n2/packing", setting: "time", label: "Time to pack, at both tables", min: 1, max: 5, step: 0.5, unit: "min" },
+  ]}
+/>
+
+The rule **Shortest queue** looks through a Way in at the line behind it. When the inside is full, one order can stand in the door.

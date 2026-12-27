@@ -40,6 +40,25 @@ impl Place {
     }
 }
 
+/// The nodes of a subsystem stand below each other, one for each way in or out.
+impl Place {
+    /// `share` is how far to the front, from 0 to 1.
+    #[must_use]
+    pub fn with_nodes(self, layout: &BlockLayout, standard: Footprint, share: (f64, f64)) -> Self {
+        let width = layout.width.unwrap_or(standard.width());
+        let length = layout.length.unwrap_or(standard.length);
+        let node = |x: f64, share: f64| Point {
+            x: layout.x + x,
+            y: layout.y + length * share,
+        };
+        Self {
+            in_node: node(0.0, share.0),
+            out_node: node(width, share.1),
+            ..self
+        }
+    }
+}
+
 /// From the OUT node of one block to the IN node of the next.
 #[must_use]
 pub fn line(from: Place, to: Place, link: &ConnectionLayout) -> Vec<Point> {

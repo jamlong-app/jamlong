@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "name": "Help desk",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "attributes": {
+    "questions": {
+      "name": "Questions",
+      "measures": "number"
+    },
+    "urgency": {
+      "name": "Urgency",
+      "measures": "number"
+    }
+  },
+  "entityTypes": {
+    "person": {
+      "name": "Person",
+      "color": "#38804a",
+      "values": {
+        "questions": {
+          "from": "uniform",
+          "min": {
+            "value": 1,
+            "unit": ""
+          },
+          "max": {
+            "value": 3,
+            "unit": ""
+          }
+        },
+        "urgency": {
+          "from": "constant",
+          "value": {
+            "value": 1,
+            "unit": ""
+          }
+        }
+      }
+    },
+    "shop": {
+      "name": "Shop",
+      "color": "#2b6cab",
+      "values": {
+        "questions": {
+          "from": "uniform",
+          "min": {
+            "value": 2,
+            "unit": ""
+          },
+          "max": {
+            "value": 6,
+            "unit": ""
+          }
+        },
+        "urgency": {
+          "from": "constant",
+          "value": {
+            "value": 2,
+            "unit": ""
+          }
+        }
+      }
+    }
+  },
+  "blocks": {
+    "shops": {
+      "name": "Calls from shops",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 6,
+            "unit": "min"
+          }
+        },
+        "entityType": "shop"
+      }
+    },
+    "people": {
+      "name": "Calls from people",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "entityType": "person"
+      }
+    },
+    "desk": {
+      "name": "Help desk",
+      "settings": {
+        "kind": "service",
+        "order": "highestFirst",
+        "orderBy": "urgency",
+        "patience": {
+          "from": "exponential",
+          "mean": {
+            "value": 6,
+            "unit": "min"
+          }
+        },
+        "givesUpTo": "mail",
+        "time": {
+          "from": "attribute",
+          "id": "questions",
+          "each": {
+            "value": 1.5,
+            "unit": "min"
+          }
+        },
+        "workers": 2,
+        "maxFinished": 0
+      }
+    },
+    "helped": {
+      "name": "Helped",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "mail": {
+      "name": "Sends an e-mail",
+      "settings": {
+        "kind": "enter"
+      }
+    },
+    "answer": {
+      "name": "Answer e-mails",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 3,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "answered": {
+      "name": "Answered later",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "shops",
+      "to": "desk"
+    },
+    "l2": {
+      "from": "people",
+      "to": "desk"
+    },
+    "l3": {
+      "from": "desk",
+      "to": "helped"
+    },
+    "l4": {
+      "from": "mail",
+      "to": "answer"
+    },
+    "l5": {
+      "from": "answer",
+      "to": "answered"
+    }
+  }
+}

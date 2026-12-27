@@ -1,0 +1,319 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 159.9333333333333,
+    "halfWidth": 3.7902081292948333
+  },
+  "left": {
+    "mean": 158.4,
+    "halfWidth": 3.6960118515745704
+  },
+  "timeInSystem": {
+    "mean": 267.367850804767,
+    "halfWidth": 6.13396691169025
+  },
+  "mostWaiting": {
+    "mean": 2.2333333333333334,
+    "halfWidth": 0.16063299720400698
+  },
+  "utilisation": {
+    "mean": 0.2583350013612442,
+    "halfWidth": 0.007303275923965582
+  },
+  "blocks": [
+    {
+      "id": "n2/n3",
+      "entered": {
+        "mean": 84.50000000000001,
+        "halfWidth": 1.844359912799304
+      },
+      "left": {
+        "mean": 84.50000000000001,
+        "halfWidth": 1.844359912799304
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "n2/n5",
+      "entered": {
+        "mean": 83.80000000000001,
+        "halfWidth": 1.7878371507025195
+      },
+      "left": {
+        "mean": 83.80000000000001,
+        "halfWidth": 1.7878371507025195
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "n2/packing",
+      "entered": {
+        "mean": 84.50000000000001,
+        "halfWidth": 1.844359912799304
+      },
+      "left": {
+        "mean": 83.99999999999999,
+        "halfWidth": 1.802834249909726
+      },
+      "averageWaiting": {
+        "mean": 0.06562527401879976,
+        "halfWidth": 0.010181313280388817
+      },
+      "mostWaiting": {
+        "mean": 1.5999999999999999,
+        "halfWidth": 0.23205528482554033
+      },
+      "waitingTime": {
+        "mean": 22.22970847784054,
+        "halfWidth": 3.2299193423394508
+      },
+      "utilisation": {
+        "mean": 0.5128656711071132,
+        "halfWidth": 0.013360858342245863
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "n2/weighing",
+      "entered": {
+        "mean": 83.99999999999999,
+        "halfWidth": 1.802834249909726
+      },
+      "left": {
+        "mean": 83.80000000000001,
+        "halfWidth": 1.7878371507025195
+      },
+      "averageWaiting": {
+        "mean": 0.016846936124501152,
+        "halfWidth": 0.004916388356708185
+      },
+      "mostWaiting": {
+        "mean": 1.4333333333333336,
+        "halfWidth": 0.21221446583715872
+      },
+      "waitingTime": {
+        "mean": 5.689320558226508,
+        "halfWidth": 1.5908587480006644
+      },
+      "utilisation": {
+        "mean": 0.17252468524236114,
+        "halfWidth": 0.00739129622514148
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "n8/n3",
+      "entered": {
+        "mean": 75.4,
+        "halfWidth": 2.702650752424944
+      },
+      "left": {
+        "mean": 75.4,
+        "halfWidth": 2.702650752424944
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "n8/n5",
+      "entered": {
+        "mean": 74.66666666666664,
+        "halfWidth": 2.6950496805898627
+      },
+      "left": {
+        "mean": 74.66666666666664,
+        "halfWidth": 2.6950496805898627
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "n8/packing",
+      "entered": {
+        "mean": 75.4,
+        "halfWidth": 2.702650752424944
+      },
+      "left": {
+        "mean": 74.86666666666666,
+        "halfWidth": 2.6706768892460255
+      },
+      "averageWaiting": {
+        "mean": 0.01165134432318287,
+        "halfWidth": 0.0046936303426487165
+      },
+      "mostWaiting": {
+        "mean": 1.1,
+        "halfWidth": 0.15032505835945817
+      },
+      "waitingTime": {
+        "mean": 4.535808929180577,
+        "halfWidth": 1.9669130759077669
+      },
+      "utilisation": {
+        "mean": 0.22513513302444033,
+        "halfWidth": 0.01051217554174346
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "n8/weighing",
+      "entered": {
+        "mean": 74.86666666666666,
+        "halfWidth": 2.6706768892460255
+      },
+      "left": {
+        "mean": 74.66666666666664,
+        "halfWidth": 2.6950496805898627
+      },
+      "averageWaiting": {
+        "mean": 0.03108690133412384,
+        "halfWidth": 0.006364875544567753
+      },
+      "mostWaiting": {
+        "mean": 1.8666666666666667,
+        "halfWidth": 0.23480159680770885
+      },
+      "waitingTime": {
+        "mean": 11.790765941088088,
+        "halfWidth": 2.309419087379763
+      },
+      "utilisation": {
+        "mean": 0.15601438440786575,
+        "halfWidth": 0.009338098459237096
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "orders",
+      "entered": {
+        "mean": 159.9333333333333,
+        "halfWidth": 3.7902081292948333
+      },
+      "left": {
+        "mean": 159.9333333333333,
+        "halfWidth": 3.7902081292948333
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "shipped",
+      "entered": {
+        "mean": 158.4,
+        "halfWidth": 3.6960118515745704
+      },
+      "left": {
+        "mean": 158.4,
+        "halfWidth": 3.6960118515745704
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": []
+}

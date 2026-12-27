@@ -45,20 +45,24 @@ Every feature the project owner has asked for in the studio, from the design ses
 | Done | Feature | Part | Milestone |
 | :-: | :-- | :-- | :-: |
 | [x] | Compact, with help in tooltips instead of text in the panel | `SettingRow`, `FieldTip` | 1.4 |
-| [ ] | Many settings per object | `SettingsSection` | 1.4, 2.1 |
+| [x] | Many settings per object | `SettingsSection` | 1.4, 2.1 |
+| [x] | Types of orders with a colour and attributes, which decide times, order and exits | `OrderTypes`, `OrderAttributes` | 2.1 |
+| [x] | Orders that wait too long give up, and leave or go elsewhere | `SettingsSection` | 2.1 |
+| [x] | Working hours that several objects can follow, as a list of times | `TimesField` | 2.2 |
+| [x] | Breakdowns, maintenance, setup between types and urgent work that interrupts | `SettingsSection` | 2.2 |
 | [x] | Property section: name, notes, width, length, height | `SettingsSection` | 1.4 |
 | [x] | Visualization section: colour and notes | `VisualizationSection` | 1.4 |
 | [x] | Visualization section: how many waiting orders to draw in each queue | `VisualizationSection` | 1.5 |
 | [ ] | Visualization section: import a 2D picture or 3D model | `VisualizationSection` | 3.2 |
-| [ ] | Advanced logic section, with a button that opens the logic pop-up | `LogicSection` | 2.4 |
+| [x] | Advanced logic section, with a button that opens the logic pop-up | `LogicSection` | 2.4 |
 
 ## Logic pop-up
 
 | Done | Feature | Part | Milestone |
 | :-: | :-- | :-- | :-: |
-| [ ] | The process diagram of an object can be customised | `ProcessDiagram`, `StepDetails` | 2.4 |
-| [ ] | Switch between process diagram (default) and Lua script, both editable | `LogicEditor`, `ScriptView` | 2.4 |
-| [ ] | A button validates the logic | `CheckList` | 2.4 |
+| [x] | The process diagram of an object can be customised | `ProcessDiagram`, `StepDetails` | 2.4 |
+| [x] | Switch between process diagram (default) and Lua script, both editable | `LogicEditor`, `ScriptView` | 2.4 |
+| [x] | A button validates the logic | `CheckList` | 2.4 |
 
 ## Menus, panels and shortcuts
 
@@ -69,7 +73,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | Right-click menu on objects, with shortcuts | `ContextMenu` | 1.4 |
 | [x] | Delete (Del), Rename (F2), Property (/) | `ContextMenu`, `RenameField` | 1.4 |
 | [x] | Other common commands: cut, copy, paste, duplicate, link from here, zoom to it, lock position, turn off, reset nodes | `ContextMenu` | 1.4 |
-| [ ] | Edit logic (L) | `ContextMenu` | 2.4 |
+| [x] | Edit logic (L) | `ContextMenu` | 2.4 |
 | [x] | Show its output (O) | `ContextMenu` | 1.5 |
 
 ## Running and time
@@ -87,7 +91,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 | Done | Feature | Part | Milestone |
 | :-: | :-- | :-- | :-: |
 | [x] | Output tab above the timeline: events, calculations, warnings and errors, for finding problems | `OutputTab` | 1.5 |
-| [ ] | Logic and written lines in the Output tab | `OutputTab` | 2.4 |
+| [x] | Logic and written lines in the Output tab | `OutputTab` | 2.4 |
 | [x] | Results show the most recent run only | `ResultsTab` | 1.5 |
 | [x] | Runs tab beside Output: every run with its real start time, a random ID like a git commit hash, and its scenario name | `RunsTab` | 1.5 |
 | [x] | Scenarios can be renamed | `RunsTab` | 1.5 |
@@ -112,6 +116,15 @@ Not asked for by name. They came with the design and were in the versions the ow
 | :-: | :-- | :-- | :-: |
 | [x] | 3D and Plan view, turn, zoom and fit | `ViewControls` | 1.4, 1.5 |
 | [x] | **+** on the selected object adds and links the next one | `AddButton` | 1.4 |
+| [x] | Several objects can be selected, with Shift+click or a rectangle, and moved, deleted or grouped together | `FloorView` | 2.3 |
+| [x] | Objects can be grouped into a subsystem, which opens as a floor of its own and can be taken apart again | `PathBar` | 2.3 |
+| [x] | A subsystem can be used many times, each copy with its own values for the settings that it shows | `CopySettings` | 2.3 |
+| [x] | Subsystems of the model are in the object library, and go to another model by copy and paste | `ObjectsPanel` | 2.3 |
+| [x] | Experiment (E): scenarios change settings of the model, each compared with the model as it is, over many runs on all cores | `ExperimentWindow`, `ScenarioTable` | 2.5 |
+| [x] | A difference is explained in words: real, or chance and about how many runs would tell | `ScenarioTable` | 2.5 |
+| [x] | A range of numbers becomes one scenario for each step | `RangeForm` | 2.5 |
+| [x] | How the runs came out, and orders over time with a suggested warm-up | `ScenarioPictures` | 2.5 |
+| [x] | An experiment can be cancelled and goes on later with the missing runs only | `ExperimentControls` | 2.5 |
 | [x] | One problem at a time above the floor, with a button that fixes it | `MessageBar` | 1.4 |
 | [x] | Search in the object library, also by everyday words | `ObjectsPanel` | 1.4 |
 | [x] | Undo and redo | `MenuBar` | 1.4 |

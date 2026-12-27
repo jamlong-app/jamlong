@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "name": "A paint line",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "entityTypes": {
+    "red": {
+      "name": "Red",
+      "color": "#c8582b"
+    },
+    "blue": {
+      "name": "Blue",
+      "color": "#2b6cab"
+    }
+  },
+  "blocks": {
+    "red": {
+      "name": "Red parts",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 8,
+            "unit": "min"
+          }
+        },
+        "entityType": "red"
+      }
+    },
+    "blue": {
+      "name": "Blue parts",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 8,
+            "unit": "min"
+          }
+        },
+        "entityType": "blue"
+      }
+    },
+    "press": {
+      "name": "Press",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "triangular",
+          "min": {
+            "value": 2,
+            "unit": "min"
+          },
+          "mode": {
+            "value": 3,
+            "unit": "min"
+          },
+          "max": {
+            "value": 5,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "paint": {
+      "name": "Paint",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "triangular",
+          "min": {
+            "value": 2,
+            "unit": "min"
+          },
+          "mode": {
+            "value": 2.5,
+            "unit": "min"
+          },
+          "max": {
+            "value": 3,
+            "unit": "min"
+          }
+        },
+        "setup": {
+          "value": 1,
+          "unit": "min"
+        },
+        "setupWhen": "typeChanges",
+        "workers": 1
+      }
+    },
+    "done": {
+      "name": "Finished parts",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "mechanic": {
+      "name": "Mechanic",
+      "settings": {
+        "kind": "resourcePool",
+        "size": 1
+      }
+    },
+    "jam": {
+      "name": "Press jams",
+      "settings": {
+        "kind": "downtime",
+        "stops": "press",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 90,
+            "unit": "min"
+          }
+        },
+        "counts": "working",
+        "work": "goOn",
+        "lasts": {
+          "from": "triangular",
+          "min": {
+            "value": 5,
+            "unit": "min"
+          },
+          "mode": {
+            "value": 10,
+            "unit": "min"
+          },
+          "max": {
+            "value": 25,
+            "unit": "min"
+          }
+        },
+        "pool": "mechanic",
+        "crew": 1
+      }
+    },
+    "cleaning": {
+      "name": "Clean the nozzles",
+      "settings": {
+        "kind": "downtime",
+        "stops": "paint",
+        "every": {
+          "from": "constant",
+          "value": {
+            "value": 2,
+            "unit": "h"
+          }
+        },
+        "counts": "always",
+        "work": "finish",
+        "lasts": {
+          "from": "constant",
+          "value": {
+            "value": 15,
+            "unit": "min"
+          }
+        },
+        "pool": "mechanic",
+        "crew": 1
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "red",
+      "to": "press"
+    },
+    "l2": {
+      "from": "blue",
+      "to": "press"
+    },
+    "l3": {
+      "from": "press",
+      "to": "paint"
+    },
+    "l4": {
+      "from": "paint",
+      "to": "done"
+    }
+  }
+}

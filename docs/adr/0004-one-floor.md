@@ -31,4 +31,4 @@ One place. Objects stand on a floor drawn to scale, links have a real length, an
 - **Flowchart plus a linked layout** (the earlier plan): familiar to users of other tools, but has the double work above.
 - **Flowchart first, floor in Phase 3:** quicker to start, but the studio's main screen would be built twice.
 
-`@xyflow/react` stays for logic flows, statecharts and stock-and-flow diagrams.
+`@xyflow/react` stays for statecharts and stock-and-flow diagrams. Logic flows were on this list until milestone 2.4: the app places their steps itself, so plain HTML and SVG is enough.

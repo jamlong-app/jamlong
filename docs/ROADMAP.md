@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 1.6.** 0.4, 0.5 and 1.5 are finished but stay open for measurements on real machines. Update this line when a milestone closes.
+**Current milestone: 2.3.** 0.4, 0.5 and 1.5 are finished but stay open for measurements on real machines, and 1.6 for three people who try lesson 1. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -142,13 +142,51 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 
 ## Phase 2: A trustworthy process simulator
 
-**2.1** Remaining objects of the default library (`UX.md`, "Default models") except Storage, entity types and attributes, queue policies, reneging.
-**2.2** Schedules, shifts, failures, maintenance, setups, preemption.
+**2.1** Remaining objects of the default library (`UX.md`, "Default models"), entity types and attributes, queue policies, reneging. Objects that need another part of the engine come with it: Schedule and Downtime in 2.2, Send, Attach, Detach, Prepare and Wrap up in 3.3, Storage, Store and Retrieve in 3.5.
+
+- Tasks:
+  - [x] 19 objects for routing, grouping, workers, timers and zones, each with a page and an example
+  - [x] Numbered links, for objects that tell their links apart
+  - [x] Types with a colour and attributes; attributes decide times, order, exits and patience
+  - [x] Order by the highest or lowest value, and orders that give up waiting
+  - [x] Results for each type
+- Done when: every object above has a hand-worked or theoretical check, random models that mix them lose no entity, and each runs in an example with fixed-seed results.
+
+**2.2** The Schedule and Downtime objects: schedules, shifts, failures, maintenance, setups, preemption.
+
+- Tasks:
+  - [x] Schedule: workers, pools, gates and arrivals that change during the day
+  - [x] Downtime: breakdowns and maintenance, by the clock or by time worked, with a repair crew
+  - [x] Setup only when the type changes, and urgent orders that interrupt work
+  - [x] Live numbers, results, log lines and drawing for all of them
+  - [x] Lesson 3, a guide, and six examples
+- Done when: availability, preemptive priority and arrivals at a varying rate match theory, random models that mix them lose no entity, and each runs in an example with fixed-seed results.
+
 **2.3** Subsystems with parameters and ports; "Group into subsystem"; reusable blocks saved to a project library.
+
+- Tasks:
+  - [x] Subsystems in the file format, with doors and settings for each copy, at any depth
+  - [x] The compiler puts the inside in the place of each copy, so the engine needs no change for them
+  - [x] Group, ungroup, open, copy between models; selecting several objects
+  - [x] Live numbers, chart, Output and motion inside each copy
+  - [x] Lesson 6, a guide, three object pages, and five examples
+- Done when: a model with subsystems gives the same results as the same model drawn out, grouping and ungrouping keep every travel time, and a subsystem inside another one runs in an example with fixed-seed results.
+
 **2.4** Advanced logic (`UX.md`, "Building logic"): presets, the logic pop-up with instant steps, the script view with completion, inline errors and conversion both ways, Validate, then timed steps. Build in that order.
 - Done when: "send rush orders to the shortest queue, otherwise the nearest" is drawn as a flowchart, saved, reopened and edited without typing code, and the script generated from it gives the same trace hash and converts back to the same diagram. A process flow that seizes a worker, waits and releases passes the same tests as the Service block.
+- Built: decision, chance, set, count, record, write, send, wait, seize and release, in diagrams; everything instant also in scripts. Open, for when a template needs them: Switch, table lookup, find best or all, for each, while, wait until, create, remove, messages, a script step inside a flow, and flows that several objects share. Breakpoints on a step belong to 2.6.
 
 **2.5** Experiments: worker pool, replications, warm-up, intervals, sweeps, Monte Carlo, paired comparison, cancel and resume.
+
+- Tasks:
+  - [x] `experiments.json`: scenarios that change settings of the model, also inside subsystems
+  - [x] Statistics in `sim-stats`, checked against theory: paired differences, runs needed, warm-up suggestion
+  - [x] A pool of workers with cancel and resume; `jamlong experiment` with the same numbers
+  - [x] The experiment window: scenarios, ranges, comparison, spread of the runs, orders over time
+  - [x] Lesson 5, a guide, a concept page and an example with a golden of its experiment
+- Done when: the browser, the CLI and native code give the same numbers for the same experiment, an experiment can be cancelled and taken up without repeating a run, and lesson 5 can be finished in the browser.
+- Open: objectives and optimisation (later phase), and random values for a setting in each run. Monte Carlo is many runs with other random numbers, shown as a histogram.
+
 **2.6** Entity inspector, breakpoints, trace viewer, model tests, CSV, HTML report.
 - Phase done when: the call-centre and production-line templates each use subsystems, shifts, failures and a two-scenario comparison, all built without a script, and their model tests pass in CI.
 

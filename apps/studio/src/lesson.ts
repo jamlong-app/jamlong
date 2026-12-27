@@ -1,6 +1,14 @@
 // The lesson that is going on: what it can see, what it does for the learner,
 // and where the learner was. The lessons themselves are data in @jamlong/learn.
-import { type Doc, emptyDoc, toDoc } from "@jamlong/document";
+import {
+  type Doc,
+  emptyDoc,
+  experimentsOf,
+  insideOf,
+  shownOf,
+  specOf,
+  toDoc,
+} from "@jamlong/document";
 import {
   type Action,
   fromHash,
@@ -9,17 +17,34 @@ import {
   lessons,
   type Situation,
 } from "@jamlong/learn";
-import type { LayoutDocument, ModelDocument } from "@jamlong/schema-types";
+import type {
+  ExperimentsDocument,
+  LayoutDocument,
+  ModelDocument,
+} from "@jamlong/schema-types";
 import {
   addLink,
   addNext,
   addObject,
+  choose,
+  duplicateLinked,
+  groupChosen,
+  linkLike,
   linkProblem,
   openAsEdit,
+  openCopy,
+  toggleShown,
   zoomToFit,
 } from "./commands";
+import {
+  change,
+  comparedRuns,
+  openExperiment,
+  runExperiment,
+  setValue,
+} from "./experiment";
 import { keyOf } from "./runs";
-import { edit, engine, get, prefer, set } from "./store";
+import { edit, engine, get, openPath, prefer, set } from "./store";
 import { text } from "./strings";
 
 /** Kept in the browser, so a lesson can be left and taken up again. */
@@ -37,7 +62,7 @@ export const lessonOf = (progress: Progress | null): Lesson | undefined =>
   lessons.find(({ id }) => id === progress?.id);
 
 const files = import.meta.glob<{ default: unknown }>(
-  "../../../examples/*/{model,layout}.json",
+  "../../../examples/*/{model,layout,experiments}.json",
 );
 async function loadExample(name: string): Promise<Doc> {
   const read = async (file: string) => {
@@ -46,7 +71,13 @@ async function loadExample(name: string): Promise<Doc> {
     return structuredClone((await load()).default);
   };
   const [model, layout] = await Promise.all([read("model"), read("layout")]);
-  return toDoc(model as ModelDocument, layout as LayoutDocument);
+  const more = `../../../examples/${name}/experiments.json` in files;
+  const experiments = more ? await read("experiments") : undefined;
+  return toDoc(
+    model as ModelDocument,
+    layout as LayoutDocument,
+    experiments as ExperimentsDocument | undefined,
+  );
 }
 
 /** The learner's own model is one undo away. */
@@ -60,7 +91,7 @@ function replaceModel(doc: Doc) {
 export async function startLesson(lesson: Lesson) {
   const doc = lesson.start ? await loadExample(lesson.start) : emptyDoc();
   doc.model.name = lesson.title;
-  const isEmpty = Object.keys(get().doc.model.blocks).length === 0;
+  const isEmpty = Object.keys(get().root.model.blocks).length === 0;
   replaceModel(doc);
   const since = Date.now();
   const step = { step: 0, done: false, answer: null, since };
@@ -78,7 +109,7 @@ export function nextStep() {
 }
 
 export function situation(): Situation | null {
-  const { doc, frame, runs, preferences } = get();
+  const { root: doc, frame, runs, preferences } = get();
   const { lesson } = preferences;
   if (!lesson) return null;
   const finished = runs.some(
@@ -88,7 +119,8 @@ export function situation(): Situation | null {
       keyOf(run.doc) === keyOf(doc),
   );
   const started = finished || !["ready", "failed"].includes(frame.status);
-  return { doc, started, finished, answer: lesson.answer };
+  const compared = comparedRuns(doc);
+  return { doc, started, finished, compared, answer: lesson.answer };
 }
 
 /** Marks the step as done when it is. The panel calls this on every change. */
@@ -123,7 +155,78 @@ export function perform(actions: Action[]) {
         if (from && to && !linkProblem(get().doc, from, to)) addLink(from, to);
         break;
       }
+      case "group": {
+        const { blocks } = get().doc.model;
+        choose(
+          Object.keys(blocks).filter(
+            (id) => blocks[id]?.settings.kind === action.kind,
+          ),
+        );
+        groupChosen();
+        break;
+      }
+      case "show": {
+        const { root } = get();
+        const [of, block] = insideOf(root, action.kind) ?? [];
+        const copy = Object.keys(root.model.blocks).find((id) => {
+          const { settings } = root.model.blocks[id] ?? {};
+          return settings?.kind === "subsystem" && settings.of === of;
+        });
+        if (!of || !block || !copy) break;
+        openPath([]);
+        openCopy(copy);
+        const { name } = get().doc.model.blocks[block] ?? { name: "" };
+        const spec = specOf(action.kind).settings.find(
+          ({ key }) => key === action.key,
+        );
+        const label = `${name}, ${spec?.label.toLowerCase()}`;
+        toggleShown(block, action.key, label);
+        set({ selected: block });
+        break;
+      }
+      case "copy": {
+        openPath([]);
+        const id = idOf("subsystem");
+        const { model } = get().doc;
+        const isThere = Object.values(model.blocks).filter(
+          ({ settings }) => settings.kind === "subsystem",
+        );
+        if (!id) break;
+        if (isThere.length > 1) linkLike(id);
+        else duplicateLinked(id);
+        zoomToFit();
+        break;
+      }
+      case "own": {
+        openPath([]);
+        const { doc } = get();
+        const id = Object.keys(doc.model.blocks).findLast(
+          (it) => doc.model.blocks[it]?.settings.kind === "subsystem",
+        );
+        edit(({ model }) => {
+          const settings = model.blocks[id ?? ""]?.settings;
+          if (settings?.kind !== "subsystem") return;
+          const shown = shownOf(doc, settings.of).find(
+            (it) => it.spec.key === action.key,
+          );
+          settings.values ??= {};
+          if (shown) settings.values[shown.id] = action.value;
+        });
+        if (id) set({ selected: id });
+        break;
+      }
       case "set": {
+        // It can be inside a subsystem, which then opens.
+        const inside = insideOf(get().root, action.kind);
+        if (!idOf(action.kind) && inside) {
+          const { blocks } = get().root.model;
+          const copy = Object.keys(blocks).find((it) => {
+            const { settings } = blocks[it] ?? {};
+            return settings?.kind === "subsystem" && settings.of === inside[0];
+          });
+          openPath([]);
+          if (copy) openCopy(copy);
+        }
         const id = idOf(action.kind);
         edit(({ model }) => {
           const block = id ? model.blocks[id] : undefined;
@@ -133,6 +236,52 @@ export function perform(actions: Action[]) {
         if (id) set({ selected: id });
         break;
       }
+      case "logic": {
+        const id = idOf(action.kind);
+        edit(({ model }) => {
+          const block = id ? model.blocks[id] : undefined;
+          if (block) block.logic = action.logic;
+        });
+        set({ popup: null, ...(id && { selected: id }) });
+        break;
+      }
+      case "name": {
+        const [id, other] = [idOf(action.kind), idOf(action.of)];
+        edit(({ model }) => {
+          const block = id ? model.blocks[id] : undefined;
+          if (block) Object.assign(block.settings, { [action.key]: other });
+        });
+        if (id) set({ selected: id });
+        break;
+      }
+      case "scenario": {
+        const { root } = get();
+        const { scenarios } = experimentsOf(root);
+        const { kind, key, name, value } = action;
+        const block = Object.keys(root.model.blocks).find(
+          (id) => root.model.blocks[id]?.settings.kind === kind,
+        );
+        if (!block) break;
+        const isThere = scenarios.some((it) => it.name === name);
+        if (!isThere) {
+          const id = `s${Date.now()}`;
+          change((it) => {
+            it.scenarios.push({ id, name, values: {} });
+          });
+        }
+        const number = isThere
+          ? scenarios.findIndex((it) => it.name === name) + 1
+          : scenarios.length + 1;
+        setValue(number, { block, key }, value);
+        break;
+      }
+      case "experiment":
+        change((it) => {
+          it.replications = action.runs;
+        });
+        openExperiment();
+        void runExperiment();
+        break;
       case "run":
       case "fastForward":
         engine.send({ do: action.do });
@@ -158,8 +307,8 @@ export function openAddress() {
   if (lesson) {
     startLesson(lesson);
   } else if (shared) {
-    const isEmpty = Object.keys(get().doc.model.blocks).length === 0;
-    replaceModel(toDoc(shared.model, shared.layout));
+    const isEmpty = Object.keys(get().root.model.blocks).length === 0;
+    replaceModel(toDoc(shared.model, shared.layout, shared.experiments));
     if (!isEmpty) set({ notice: text.lesson.replaced });
   }
 }

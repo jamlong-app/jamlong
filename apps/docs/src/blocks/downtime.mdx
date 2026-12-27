@@ -1,0 +1,18 @@
+## When to use it
+
+Use a Downtime for whatever stops an object now and then: a machine that breaks down, cleaning, or a truck that goes to the garage. Choose the object under **Stops**. Times that vary make breakdowns. Times that are always the same make planned maintenance.
+
+An object can have several of them, each with its own times. If the repair needs people, choose their [Resource pool](../resourcepool/) under **Repaired by**: the stop then also lasts until someone is free.
+
+Here, the press jams after a time of work, and the paint nozzles need cleaning after every two hours. One mechanic does both.
+
+<Live
+  example="paint-line"
+  description="Red and blue parts are pressed and painted. The press jams, and the paint nozzles have to be cleaned."
+  controls={[
+    { block: "jam", setting: "every", label: "The press works for", min: 30, max: 240, step: 10, unit: "min" },
+    { block: "mechanic", setting: "size", label: "Mechanics", min: 1, max: 3 },
+  ]}
+/>
+
+For breaks and nights, use a [Schedule](../schedule/). It does not count as a stop.

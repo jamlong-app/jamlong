@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "orders": {
+      "x": 0,
+      "y": 0
+    },
+    "shipped": {
+      "x": 42,
+      "y": 0
+    },
+    "n2": {
+      "x": 21,
+      "y": 0
+    },
+    "n8": {
+      "x": 21,
+      "y": 8
+    }
+  },
+  "connections": {},
+  "subsystems": {
+    "n1": {
+      "blocks": {
+        "packing": {
+          "x": 12,
+          "y": 0
+        },
+        "weighing": {
+          "x": 26,
+          "y": 0
+        },
+        "n3": {
+          "x": 4,
+          "y": 0
+        },
+        "n5": {
+          "x": 41,
+          "y": 0
+        }
+      },
+      "connections": {}
+    }
+  }
+}

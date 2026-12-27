@@ -1,0 +1,859 @@
+//! Runs what users add to a block: steps of a diagram as instructions, or a
+//! script. Both use the same functions here, so the same logic gives the same
+//! run (`docs/ARCHITECTURE.md` section 3).
+
+use super::{ANY_EXIT, GOES_ON, Handle, NEAREST, NO_TYPE, Role, RunError, RunKey, SHORTEST};
+use super::{Simulation, What, duration, seconds_between};
+use crate::program::{self, Binary, Field, Flow, Function, Hook, Op, Print};
+use crate::random::{Stream, StreamKey};
+use crate::time::SimTime;
+use sim_script::{HostFunction, Limits, Record, ScriptHost, Value, random_number};
+use sim_stats::Observations;
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::rc::Rc;
+
+/// Marks a block on the lists of pools when its timed steps ask, because the
+/// block itself may ask as well.
+pub(super) const IN_STEPS: u32 = 1 << 31;
+
+const LIMITS: Limits = Limits {
+    memory_bytes: 32 << 20,
+    interrupt_checks: 1_000_000,
+};
+/// Of one block. A script that makes up names would fill the results.
+const MOST_NAMES: usize = 100;
+const MOST_LETTERS: usize = 200;
+/// Of an entity that scripts know besides its attributes.
+const FIELDS: [&str; 5] = ["rush", "age", "number", "type", "work_time"];
+
+/// What logic counted or recorded under one name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tally {
+    pub name: String,
+    pub count: u64,
+    /// Empty if it was only counted.
+    pub values: Observations,
+}
+
+pub(super) struct Logic {
+    runs: Runs,
+    stream: Rc<RefCell<Stream>>,
+    tallies: Vec<Tally>,
+    /// How often each step went on with yes and with no, by number.
+    branches: Vec<[u64; 2]>,
+    /// In timed steps, first come first served.
+    inside: VecDeque<Inside>,
+}
+
+enum Runs {
+    Flow(Rc<Flow>),
+    Script(Rc<Compiled>),
+}
+
+struct Compiled {
+    host: Rc<Host>,
+    hooks: Vec<Option<sim_script::Script>>,
+    order: Record,
+    types: Vec<String>,
+    asks_exits: bool,
+}
+
+/// An entity between two steps.
+struct Inside {
+    entity: Handle,
+    /// The next instruction.
+    at: u32,
+    locals: Vec<f64>,
+    /// It waits for this many units of a pool.
+    wants: Option<(u32, u32)>,
+}
+
+impl Logic {
+    pub fn restart_statistics(&mut self) {
+        self.tallies.clear();
+        self.branches.fill([0; 2]);
+    }
+
+    pub fn tallies(&self) -> Vec<Tally> {
+        let mut all = self.tallies.clone();
+        all.sort_by(|a, b| a.name.cmp(&b.name));
+        all
+    }
+
+    pub fn in_steps(&self) -> impl Iterator<Item = Handle> {
+        self.inside.iter().map(|it| it.entity)
+    }
+
+    fn tally(&mut self, name: &str, value: Option<f64>) -> Result<(), String> {
+        let short;
+        let name = if name.len() > MOST_LETTERS {
+            short = shorten(name);
+            &short
+        } else {
+            name
+        };
+        let at = match self.tallies.iter().position(|it| it.name == name) {
+            Some(at) => at,
+            None if self.tallies.len() == MOST_NAMES => {
+                return Err(format!(
+                    "More than {MOST_NAMES} different names are counted here"
+                ));
+            }
+            None => {
+                self.tallies.push(Tally {
+                    name: name.to_owned(),
+                    count: 0,
+                    values: Observations::default(),
+                });
+                self.tallies.len() - 1
+            }
+        };
+        let tally = &mut self.tallies[at];
+        tally.count += 1;
+        if let Some(value) = value {
+            tally.values.add(finite(value)?);
+        }
+        Ok(())
+    }
+}
+
+/// What a script can ask for and do while it runs.
+#[derive(Default)]
+struct Context {
+    stream: Option<Rc<RefCell<Stream>>>,
+    time_of_day: f64,
+    /// For each exit, how many wait there and how far it is.
+    exits: Vec<(f64, f64)>,
+    done: Vec<Effect>,
+}
+
+enum Effect {
+    Send(u32),
+    Tally(String, Option<f64>),
+    Print(String),
+}
+
+struct Host {
+    scripts: ScriptHost,
+    context: Rc<RefCell<Context>>,
+}
+
+impl Host {
+    fn new() -> Self {
+        let context = Rc::new(RefCell::new(Context::default()));
+        let mut functions = Vec::new();
+        // The others are part of the language.
+        let own = Function::ALL
+            .into_iter()
+            .filter(|(_, name, ..)| !name.starts_with("math."));
+        for (function, name, least, _) in own {
+            let context = Rc::clone(&context);
+            functions.push(HostFunction::new(name, move |args| {
+                let numbers = args.iter().map(|it| match it {
+                    Value::Number(number) => Some(*number),
+                    _ => None,
+                });
+                let numbers: Option<Vec<f64>> = numbers.collect();
+                let numbers = numbers.filter(|it| it.len() == least as usize);
+                let numbers = numbers.ok_or_else(|| needs(name, least))?;
+                let context = context.borrow();
+                let Context { exits, stream, .. } = &*context;
+                let mut stream = stream
+                    .as_ref()
+                    .ok_or_else(|| format!("{name} works only inside a function"))?
+                    .borrow_mut();
+                let exit = |number: usize| exits.get(number).copied();
+                let value = evaluate(function, &numbers, &mut stream, context.time_of_day, &exit)?;
+                Ok(Value::Number(value))
+            }));
+        }
+        let mut act = |name: &'static str, effect: fn(&[Value]) -> Result<Effect, String>| {
+            let context = Rc::clone(&context);
+            functions.push(HostFunction::new(name, move |args| {
+                context.borrow_mut().done.push(effect(args)?);
+                Ok(Value::Nil)
+            }));
+        };
+        act("send_to", |args| {
+            let exit = match args {
+                [Value::Number(number)] => exit_number(*number)?,
+                [Value::Text(text)] if text == "shortest" => SHORTEST,
+                [Value::Text(text)] if text == "nearest" => NEAREST,
+                _ => {
+                    return Err(
+                        "send_to needs the number of an exit, \"shortest\" or \"nearest\"".into(),
+                    );
+                }
+            };
+            Ok(Effect::Send(exit))
+        });
+        act("count", |args| match args {
+            [Value::Text(name)] => Ok(Effect::Tally(name.clone(), None)),
+            _ => Err("count needs a name in quotes".into()),
+        });
+        act("record", |args| match args {
+            [Value::Text(name), Value::Number(value)] => {
+                Ok(Effect::Tally(name.clone(), Some(*value)))
+            }
+            _ => Err("record needs a name in quotes and a number".into()),
+        });
+        act("print", |args| {
+            let words: Vec<_> = args.iter().map(show).collect();
+            Ok(Effect::Print(words.join(" ")))
+        });
+        let scripts = ScriptHost::new(LIMITS, &functions).expect("our own functions are right");
+        let source = Rc::clone(&context);
+        scripts.set_random(Box::new(move || {
+            let context = source.borrow();
+            // Outside of a function there is no order whose luck it could be.
+            context.stream.as_ref().map_or(0, |s| s.borrow_mut().bits())
+        }));
+        Self { scripts, context }
+    }
+}
+
+/// The hooks that a script has, or what is wrong with it.
+pub fn check_script(source: &str) -> Result<Vec<Hook>, (Option<u32>, String)> {
+    let found = functions(&Host::new(), source)?;
+    let hooks = Hook::ALL.into_iter().zip(found);
+    Ok(hooks.filter_map(|(hook, f)| f.map(|_| hook)).collect())
+}
+
+fn functions(
+    host: &Host,
+    source: &str,
+) -> Result<Vec<Option<sim_script::Script>>, (Option<u32>, String)> {
+    let names = Hook::ALL.map(Hook::name);
+    host.scripts.functions(source, &names).map_err(problem)
+}
+
+/// Without the place, which hosts show in their own way.
+fn problem(error: sim_script::ScriptError) -> (Option<u32>, String) {
+    let place = error.line.map(|line| format!("script:{line}: "));
+    let text = place.and_then(|place| error.message.strip_prefix(&place));
+    let text = text.unwrap_or(&error.message);
+    let text = if text.contains("readonly table") {
+        "Only order can be changed here. Write \"local\" before a value of your own"
+    } else {
+        text
+    };
+    let mut letters = text.chars();
+    let first = letters.next().map(|c| c.to_ascii_uppercase());
+    (error.line, first.into_iter().chain(letters).collect())
+}
+
+impl Simulation {
+    pub(super) fn set_up_logic(&mut self, key: RunKey) {
+        let mut host = None;
+        for (at, block) in self.program.blocks.iter().enumerate() {
+            let Some(logic) = &block.logic else { continue };
+            let mut steps = 0;
+            let runs = match logic {
+                program::Logic::Flow(flow) => {
+                    steps = flow.steps.iter().copied().max().unwrap_or(0);
+                    Runs::Flow(Rc::new(flow.clone()))
+                }
+                program::Logic::Script(script) => {
+                    let host = host.get_or_insert_with(|| Rc::new(Host::new()));
+                    match compile(host, script) {
+                        Ok(compiled) => Runs::Script(Rc::new(compiled)),
+                        Err((line, message)) => {
+                            self.failed = Some(RunError {
+                                elements: vec![block.id.clone()],
+                                message,
+                                line,
+                            });
+                            continue;
+                        }
+                    }
+                }
+            };
+            self.blocks[at].logic = Some(Box::new(Logic {
+                runs,
+                stream: Rc::new(RefCell::new(Stream::new(StreamKey {
+                    seed: key.seed,
+                    replication: key.replication,
+                    element: &block.id,
+                    purpose: "logic",
+                }))),
+                tallies: Vec::new(),
+                branches: vec![[0; 2]; steps as usize + 1],
+                inside: VecDeque::new(),
+            }));
+        }
+    }
+
+    /// Runs what a block has for this moment. Returns the time that the work
+    /// takes, or nothing if the entity is now in timed steps.
+    #[inline]
+    pub(super) fn run_logic(
+        &mut self,
+        block: u32,
+        hook: Hook,
+        entity: Handle,
+        work_time: f64,
+    ) -> Option<f64> {
+        // Most blocks have none, so this must cost next to nothing.
+        if self.blocks[block as usize].logic.is_none() {
+            return Some(work_time);
+        }
+        self.run_hook(block, hook, entity, work_time)
+    }
+
+    #[inline(never)]
+    fn run_hook(&mut self, block: u32, hook: Hook, entity: Handle, work_time: f64) -> Option<f64> {
+        let logic = self.blocks[block as usize].logic.as_ref()?;
+        match &logic.runs {
+            Runs::Flow(flow) => {
+                let Some(at) = flow.starts[hook as usize] else {
+                    return Some(work_time);
+                };
+                let flow = Rc::clone(flow);
+                let locals = vec![0.0; flow.locals as usize];
+                self.run_steps(block, &flow, hook, (entity, at, locals), work_time)
+            }
+            Runs::Script(script) => {
+                let script = Rc::clone(script);
+                let result = self.run_script(block, &script, hook, entity, work_time);
+                Some(result.unwrap_or_else(|(line, message)| {
+                    self.fail(block, line, message);
+                    work_time
+                }))
+            }
+        }
+    }
+
+    fn fail(&mut self, block: u32, line: Option<u32>, message: String) {
+        // The first one explains the others.
+        self.failed.get_or_insert(RunError {
+            elements: vec![self.program.blocks[block as usize].id.clone()],
+            message,
+            line,
+        });
+    }
+
+    fn run_steps(
+        &mut self,
+        block: u32,
+        flow: &Flow,
+        hook: Hook,
+        (entity, at, locals): (Handle, u32, Vec<f64>),
+        mut work_time: f64,
+    ) -> Option<f64> {
+        let mut state = Inside {
+            entity,
+            at,
+            locals,
+            wants: None,
+        };
+        let result = self.instructions(block, flow, hook, &mut state, &mut work_time);
+        match result {
+            Ok(true) => Some(work_time),
+            Ok(false) => {
+                let logic = self.blocks[block as usize].logic.as_mut();
+                logic.expect("it runs").inside.push_back(state);
+                None
+            }
+            Err(message) => {
+                self.fail(block, Some(flow.steps[state.at as usize]), message);
+                Some(work_time)
+            }
+        }
+    }
+
+    /// Runs until the end, or false when time has to pass first. After an error,
+    /// `state.at` is the instruction that failed.
+    fn instructions(
+        &mut self,
+        block: u32,
+        flow: &Flow,
+        hook: Hook,
+        state: &mut Inside,
+        work_time: &mut f64,
+    ) -> Result<bool, String> {
+        const LEFT: &str = "the compiler puts a value there";
+        let entity = state.entity;
+        let mut stack: Vec<f64> = Vec::with_capacity(8);
+        loop {
+            let mut next = state.at + 1;
+            let mut pop = || stack.pop().expect(LEFT);
+            match flow.code[state.at as usize] {
+                Op::Number(value) => stack.push(value),
+                Op::Local(at) => stack.push(state.locals[at as usize]),
+                Op::Read(field) => stack.push(self.read(entity, field, *work_time)),
+                Op::Not => {
+                    let value = pop();
+                    stack.push(yes_no(value == 0.0));
+                }
+                Op::Negate => {
+                    let value = pop();
+                    stack.push(-value);
+                }
+                Op::Binary(op) => {
+                    let (b, a) = (pop(), pop());
+                    stack.push(binary(op, a, b));
+                }
+                Op::Call(function, count) => {
+                    let values = stack.split_off(stack.len() - count as usize);
+                    let now = self.time_of_day();
+                    let exit = |at: usize| self.exit(block, at);
+                    let logic = self.blocks[block as usize].logic.as_ref().expect("it runs");
+                    let mut stream = logic.stream.borrow_mut();
+                    stack.push(evaluate(function, &values, &mut stream, now, &exit)?);
+                }
+                Op::AndThen(to) | Op::OrElse(to) => {
+                    let stops = matches!(flow.code[state.at as usize], Op::OrElse(_));
+                    if (*stack.last().expect(LEFT) != 0.0) == stops {
+                        next = to;
+                    } else {
+                        stack.pop();
+                    }
+                }
+                Op::Decide(to) => {
+                    let no = pop() == 0.0;
+                    if no {
+                        next = to;
+                    }
+                    let step = flow.steps[state.at as usize];
+                    let logic = self.blocks[block as usize].logic.as_mut();
+                    logic.expect("it runs").branches[step as usize][usize::from(no)] += 1;
+                    let what = if no { What::No } else { What::Yes };
+                    self.say(block, what, entity, step.into());
+                }
+                Op::Jump(to) => next = to,
+                Op::Set(field) => {
+                    let value = pop();
+                    self.write(entity, field, value, work_time)?;
+                }
+                Op::SetLocal(at) => state.locals[at as usize] = pop(),
+                Op::SendTo => {
+                    let exit = exit_number(pop())?;
+                    self.perform(block, hook, entity, Effect::Send(exit))?;
+                }
+                Op::SendToShortest => {
+                    self.perform(block, hook, entity, Effect::Send(SHORTEST))?;
+                }
+                Op::SendToNearest => self.perform(block, hook, entity, Effect::Send(NEAREST))?,
+                Op::Count(name) => self.tally(block, &flow.texts[name as usize], None)?,
+                Op::Record(name) => {
+                    let value = pop();
+                    self.tally(block, &flow.texts[name as usize], Some(value))?;
+                }
+                Op::Print(what) => {
+                    let text = match what {
+                        Print::Text(at) => flow.texts[at as usize].clone(),
+                        Print::Number => show(&Value::Number(pop())),
+                        Print::YesNo => show(&Value::Bool(pop() != 0.0)),
+                    };
+                    self.perform(block, hook, entity, Effect::Print(text))?;
+                }
+                Op::Wait => {
+                    let seconds = time(pop())?;
+                    if seconds > 0.0 {
+                        self.schedule(block, GOES_ON, entity, duration(seconds));
+                        state.at = next;
+                        return Ok(false);
+                    }
+                }
+                Op::Seize { pool, each } => {
+                    if !self.take_in_steps(block, entity, (pool, each)) {
+                        state.wants = Some((pool, each));
+                        state.at = next;
+                        return Ok(false);
+                    }
+                }
+                Op::Release { pool } => self.release(entity, pool),
+                Op::End => return Ok(true),
+            }
+            state.at = next;
+        }
+    }
+
+    /// Whoever asked first for this pool here gets it first.
+    fn take_in_steps(&mut self, block: u32, entity: Handle, wants: (u32, u32)) -> bool {
+        let logic = self.blocks[block as usize].logic.as_ref();
+        let mut inside = logic.expect("it runs").inside.iter();
+        let is_next = inside.all(|it| it.wants.is_none_or(|(pool, _)| pool != wants.0));
+        if !is_next || !self.take_workers(block | IN_STEPS, Some(wants)) {
+            return false;
+        }
+        self.entities.extra(entity).taken.push(wants);
+        true
+    }
+
+    /// Gives the first in timed steps what it waits for, if that is there.
+    #[inline]
+    pub(super) fn take_for_steps(&mut self, block: u32) -> bool {
+        self.blocks[block as usize].in_steps > 0 && self.take_for_first(block)
+    }
+
+    #[inline(never)]
+    fn take_for_first(&mut self, block: u32) -> bool {
+        let Some(logic) = &self.blocks[block as usize].logic else {
+            return false;
+        };
+        let mut asked = Vec::new();
+        let mut wanted = Vec::new();
+        for (at, it) in logic.inside.iter().enumerate() {
+            if let Some(wants) = it.wants
+                && !asked.contains(&wants.0)
+            {
+                asked.push(wants.0);
+                wanted.push((at, it.entity, wants));
+            }
+        }
+        for (at, entity, wants) in wanted {
+            if self.take_workers(block | IN_STEPS, Some(wants)) {
+                self.entities.extra(entity).taken.push(wants);
+                self.resume(block, at);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// An entity has waited in its steps.
+    pub(super) fn go_on_in_steps(&mut self, block: u32, entity: Handle) {
+        let logic = self.blocks[block as usize].logic.as_ref();
+        let mut inside = logic.expect("it runs").inside.iter();
+        let at = inside.position(|it| it.entity == entity);
+        self.resume(block, at.expect("only its steps let it go"));
+        self.todo.push_back(block);
+    }
+
+    fn resume(&mut self, block: u32, at: usize) {
+        let logic = self.blocks[block as usize].logic.as_mut();
+        let logic = logic.expect("it runs");
+        let state = logic.inside.remove(at).expect("the caller found it");
+        let Runs::Flow(flow) = &logic.runs else {
+            unreachable!("scripts take no time")
+        };
+        let flow = Rc::clone(flow);
+        let entity = state.entity;
+        let rest = (entity, state.at, state.locals);
+        let done = self.run_steps(block, &flow, Hook::Arrive, rest, 0.0);
+        if done.is_some() {
+            self.blocks[block as usize].in_steps -= 1;
+            self.join_line(block, entity);
+        }
+    }
+
+    fn run_script(
+        &mut self,
+        block: u32,
+        script: &Compiled,
+        hook: Hook,
+        entity: Handle,
+        mut work_time: f64,
+    ) -> Result<f64, (Option<u32>, String)> {
+        let Some(function) = &script.hooks[hook as usize] else {
+            return Ok(work_time);
+        };
+        let stream = &self.blocks[block as usize].logic.as_ref();
+        let stream = Rc::clone(&stream.expect("it runs").stream);
+        {
+            let mut context = script.host.context.borrow_mut();
+            context.stream = Some(stream);
+            context.time_of_day = self.time_of_day();
+            context.exits.clear();
+            if script.asks_exits {
+                let count = self.program.blocks[block as usize].exits.len();
+                context
+                    .exits
+                    .extend((0..count).filter_map(|at| self.exit(block, at)));
+            }
+            context.done.clear();
+        }
+        let of = self.entities.get(entity).of;
+        let number = |this: &mut Self, field| Value::Number(this.read(entity, field, work_time));
+        let mut values = vec![
+            Value::Bool(self.entities.get(entity).rush),
+            number(self, Field::Age),
+            number(self, Field::Number),
+            Value::Text(script.types.get(of as usize).cloned().unwrap_or_default()),
+            match hook {
+                Hook::Start => Value::Number(work_time),
+                _ => Value::Nil,
+            },
+        ];
+        let attributes = self.entities.values(entity).iter();
+        values.extend(attributes.map(|&value| Value::Number(value)));
+        let before = values.clone();
+        let host = &script.host;
+        let result = (host.scripts).call_with_record(function, &script.order, &mut values);
+        let done = {
+            let mut context = host.context.borrow_mut();
+            context.stream = None;
+            std::mem::take(&mut context.done)
+        };
+        result.map_err(problem)?;
+        for (at, (value, before)) in values.iter().zip(&before).enumerate() {
+            if value == before {
+                continue;
+            }
+            let field = match at {
+                0 => Field::Rush,
+                4 => Field::WorkTime,
+                5.. => Field::Attribute(at as u32 - 5),
+                _ => {
+                    let name = FIELDS[at];
+                    return Err((None, format!("order.{name} can be read but not changed")));
+                }
+            };
+            let value = match (value, field) {
+                (Value::Bool(rush), Field::Rush) => yes_no(*rush),
+                (_, Field::Rush) => return Err((None, "order.rush is true or false".into())),
+                (Value::Number(number), _) => *number,
+                _ => return Err((None, "A value of an order must be a number".into())),
+            };
+            let written = self.write(entity, field, value, &mut work_time);
+            written.map_err(|message| (None, message))?;
+        }
+        for effect in done {
+            let performed = self.perform(block, hook, entity, effect);
+            performed.map_err(|message| (None, message))?;
+        }
+        Ok(work_time)
+    }
+
+    fn read(&mut self, entity: Handle, field: Field, work_time: f64) -> f64 {
+        let now = self.now();
+        let found = self.entities.get(entity);
+        match field {
+            Field::Rush => yes_no(found.rush),
+            Field::Age => seconds_between(found.created, now),
+            Field::Number => found.number as f64,
+            Field::Type if found.of == NO_TYPE => -1.0,
+            Field::Type => found.of.into(),
+            Field::WorkTime => work_time,
+            Field::Attribute(at) => self.entities.value(entity, at),
+        }
+    }
+
+    fn write(
+        &mut self,
+        entity: Handle,
+        field: Field,
+        value: f64,
+        work_time: &mut f64,
+    ) -> Result<(), String> {
+        let value = finite(value)?;
+        match field {
+            Field::Rush => self.entities.get(entity).rush = value != 0.0,
+            Field::WorkTime => *work_time = time(value)?,
+            Field::Attribute(at) => self.entities.values(entity)[at as usize] = value,
+            Field::Age | Field::Number | Field::Type => unreachable!("the compiler refuses it"),
+        }
+        Ok(())
+    }
+
+    fn perform(
+        &mut self,
+        block: u32,
+        hook: Hook,
+        entity: Handle,
+        effect: Effect,
+    ) -> Result<(), String> {
+        match effect {
+            Effect::Send(exit) => {
+                let exits = self.program.blocks[block as usize].exits.len() as u32;
+                let role = self.blocks[block as usize].role;
+                let chooses_later = matches!(role, Role::Step(_)) && hook == Hook::Arrive;
+                if role == Role::Sink || chooses_later {
+                    return Err("Orders cannot be sent to an exit at this moment".into());
+                }
+                if exit < NEAREST && exit >= exits {
+                    let links = if exits == 1 { "link" } else { "links" };
+                    return Err(format!(
+                        "There is no exit {}. This object has {exits} {links} going out",
+                        exit + 1
+                    ));
+                }
+                debug_assert!(exit != ANY_EXIT);
+                self.entities.get(entity).exit = exit;
+            }
+            Effect::Tally(name, value) => self.tally(block, &name, value)?,
+            Effect::Print(text) => {
+                let now = self.now();
+                if let Some(watch) = &mut self.watch {
+                    watch.write(now, block, entity, shorten(&text));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn tally(&mut self, block: u32, name: &str, value: Option<f64>) -> Result<(), String> {
+        let logic = self.blocks[block as usize].logic.as_mut();
+        logic.expect("it runs").tally(name, value)
+    }
+
+    fn time_of_day(&self) -> f64 {
+        const DAY: u64 = 24 * 3600 * 1_000_000_000;
+        SimTime((self.program.start.0 + self.now().0) % DAY).as_seconds()
+    }
+
+    /// How many wait at an exit, from 0, and how far it is.
+    fn exit(&self, block: u32, at: usize) -> Option<(f64, f64)> {
+        let link = *self.program.blocks[block as usize].exits.get(at)?;
+        let link = &self.program.links[link as usize];
+        Some((self.line_behind(link.to).0.into(), link.length))
+    }
+
+    /// For a block with a diagram, how often each step went on with yes and
+    /// with no. The first one is step 0, which does not exist.
+    #[must_use]
+    pub fn branches(&self, block: u32) -> &[[u64; 2]] {
+        let logic = self.blocks[block as usize].logic.as_ref();
+        logic.map_or(&[], |it| &it.branches)
+    }
+
+    /// The text that logic wrote in a line of the log.
+    #[must_use]
+    pub fn written(&self, line: usize) -> Option<&str> {
+        self.watch.as_ref()?.written(line)
+    }
+}
+
+fn compile(host: &Rc<Host>, script: &program::Script) -> Result<Compiled, (Option<u32>, String)> {
+    let hooks = functions(host, &script.source)?;
+    let mut fields = FIELDS.to_vec();
+    fields.extend(script.fields.iter().map(String::as_str));
+    let order = host.scripts.record("order", &fields).map_err(problem)?;
+    Ok(Compiled {
+        host: Rc::clone(host),
+        hooks,
+        order,
+        types: script.types.clone(),
+        asks_exits: ["waiting_at", "distance_to"]
+            .iter()
+            .any(|name| script.source.contains(name)),
+    })
+}
+
+fn evaluate(
+    function: Function,
+    values: &[f64],
+    stream: &mut Stream,
+    time_of_day: f64,
+    exit: &dyn Fn(usize) -> Option<(f64, f64)>,
+) -> Result<f64, String> {
+    let at = |i: usize| values[i];
+    let about_exit = || {
+        let number = exit_number(at(0))?;
+        exit(number as usize).ok_or_else(|| format!("There is no exit {}", at(0)))
+    };
+    // Written like this so that something that is no number fails as well.
+    let need = |ok: bool, message: &str| ok.then_some(()).ok_or_else(|| message.to_owned());
+    Ok(match function {
+        Function::Random => {
+            let (low, high) = (values.first().copied(), values.get(1).copied());
+            random_number(&mut || stream.bits(), low, high)?
+        }
+        Function::Exponential => {
+            need(at(0) > 0.0, "exponential needs an average above 0")?;
+            stream.exponential(at(0))
+        }
+        Function::Uniform => {
+            need(at(0) <= at(1), "uniform needs the lowest value first")?;
+            stream.uniform_between(at(0), at(1))
+        }
+        Function::Triangular => {
+            let is_sorted = at(0) <= at(1) && at(1) <= at(2);
+            let message = "triangular needs the lowest, the usual and the highest value";
+            need(is_sorted, message)?;
+            stream.triangular(at(0), at(1), at(2))
+        }
+        Function::Seconds => at(0),
+        Function::Minutes => at(0) * 60.0,
+        Function::Hours => at(0) * 3600.0,
+        Function::TimeOfDay => time_of_day,
+        Function::WaitingAt => about_exit()?.0,
+        Function::DistanceTo => about_exit()?.1,
+        // As in Luau, also for something that is no number.
+        Function::Min => (values.iter().copied())
+            .reduce(|a, b| if b < a { b } else { a })
+            .unwrap_or(0.0),
+        Function::Max => (values.iter().copied())
+            .reduce(|a, b| if b > a { b } else { a })
+            .unwrap_or(0.0),
+        Function::Floor => at(0).floor(),
+        Function::Ceil => at(0).ceil(),
+        Function::Round => at(0).round(),
+        Function::Abs => at(0).abs(),
+        Function::Sqrt => at(0).sqrt(),
+    })
+}
+
+fn needs(name: &str, count: u32) -> String {
+    match count {
+        0 => format!("{name} takes no values"),
+        1 => format!("{name} needs one number"),
+        _ => format!("{name} needs {count} numbers"),
+    }
+}
+
+/// The same as in Luau, bit for bit.
+fn binary(op: Binary, a: f64, b: f64) -> f64 {
+    match op {
+        Binary::Add => a + b,
+        Binary::Subtract => a - b,
+        Binary::Multiply => a * b,
+        Binary::Divide => a / b,
+        Binary::Modulo => a - (a / b).floor() * b,
+        Binary::Less => yes_no(a < b),
+        Binary::AtMost => yes_no(a <= b),
+        Binary::More => yes_no(a > b),
+        Binary::AtLeast => yes_no(a >= b),
+        Binary::Equal => yes_no(a == b),
+        Binary::Different => yes_no(a != b),
+    }
+}
+
+fn yes_no(yes: bool) -> f64 {
+    f64::from(u8::from(yes))
+}
+
+fn finite(value: f64) -> Result<f64, String> {
+    let message = "This gives no number. Is something divided by 0?";
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(message.into())
+    }
+}
+
+/// The same limits as for times in settings.
+fn time(seconds: f64) -> Result<f64, String> {
+    if (0.0..1e10).contains(&seconds) {
+        Ok(seconds)
+    } else {
+        Err(format!(
+            "A time must be 0 or more, and not extremely large. This one is {seconds} s"
+        ))
+    }
+}
+
+/// From 1 for people, and from 0 for the engine.
+fn exit_number(number: f64) -> Result<u32, String> {
+    if number.fract() == 0.0 && (1.0..1e6).contains(&number) {
+        Ok(number as u32 - 1)
+    } else {
+        Err(format!("There is no exit {number}"))
+    }
+}
+
+fn show(value: &Value) -> String {
+    match value {
+        Value::Nil => "nil".into(),
+        Value::Bool(yes) => yes.to_string(),
+        // Enough digits for people, and none that only rounding made.
+        Value::Number(number) => ((number * 1000.0).round() / 1000.0).to_string(),
+        Value::Text(text) => text.clone(),
+    }
+}
+
+fn shorten(text: &str) -> String {
+    text.chars().take(MOST_LETTERS).collect()
+}

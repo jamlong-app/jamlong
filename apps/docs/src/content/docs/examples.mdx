@@ -42,3 +42,179 @@ A shelf, a crew that works in pairs, a drying rack and a dock. Some orders are i
     { block: "crew", setting: "size", label: "People in the crew", min: 2, max: 8 },
   ]}
 />
+
+## Packing with rework
+
+A share of all orders goes back through an Exit and an Enter. The packer has more work than the arrivals suggest.
+
+<Live example="rework" description="Orders are packed and checked. Some are not right and go back to be packed again." />
+
+## Picking in waves
+
+A Hold releases ten orders at a time, and a Gate opens the dock door once an hour.
+
+<Live example="waves" description="Orders wait until ten are there, are picked together, and leave when the dock door opens." />
+
+## Boxes on pallets
+
+A Batch packs twelve boxes, so the forklift makes one trip instead of twelve.
+
+<Live example="pallets" description="Boxes are packed on pallets, a forklift takes the pallets away, and they are unpacked in the store." />
+
+## An order and its invoice
+
+A Split starts two jobs at once, and a Combine waits for the slower one.
+
+<Live example="invoice" description="Each order gets an invoice. The order is packed while the invoice is checked, and both leave together." />
+
+## Drivers and trucks
+
+A Match holds each until the other is there.
+
+<Live example="drivers" description="Trucks are loaded while their drivers arrive. A truck and a driver leave the gate at the same moment." />
+
+## Bicycles
+
+An Assemble needs one frame and two wheels.
+
+<Live example="bicycles" description="One worker builds a bicycle from a frame and two wheels." />
+
+## A trolley on its round
+
+A Pick up and a Drop off. Parcels wait for the next trolley.
+
+<Live example="trolley" description="A trolley comes past every 15 minutes and takes along the parcels that wait." />
+
+## Workers who stay with an order
+
+A Seize and a Release around two jobs, with a timer around both.
+
+<Live example="shared-workers" description="A worker takes an order, picks it, packs it, and is only then free for the next one." />
+
+## A help desk
+
+Two types of callers, a call time that depends on their questions, and people who hang up when they wait too long.
+
+<Live example="help-desk" description="Shops and people call a help desk. Those who wait too long hang up and send an e-mail." />
+
+## A packing area with a limit
+
+No more than four orders in the area at a time.
+
+<Live example="limited-area" description="Two tables in a row, in an area that holds only so many orders." />
+
+## Packing in shifts
+
+Two packers who have lunch one after the other. Lesson 3 builds this model.
+
+<Live example="shifts" description="Two packers follow a schedule. From 12:00 to 13:00 only one is there." />
+
+## Lunch at the same time
+
+The same packers, who now have lunch together.
+
+<Live example="shifts-lunch" description="Two packers follow a schedule. From 12:00 to 13:00 nobody is there." />
+
+## Shifts and breakdowns
+
+The packers of the first schedule, with a label printer that breaks down.
+
+<Live example="shifts-breakdown" description="Two packers follow a schedule, and a Downtime stops them now and then." />
+
+## A day of calls
+
+One Schedule says how many calls come in an hour, and another how many people answer them.
+
+<Live example="call-centre" description="Calls come more often at busy hours, and people work in shifts." />
+
+## A paint line
+
+A press that jams, paint that needs a setup when the colour changes, and one mechanic for both machines.
+
+<Live example="paint-line" description="Red and blue parts are pressed and painted, with breakdowns and cleaning." />
+
+## A repair shop with urgent jobs
+
+An urgent job interrupts a normal one, which goes on afterwards.
+
+<Live example="repair-shop" description="Urgent jobs interrupt normal ones." />
+
+## One packing table
+
+Orders come faster than one person can pack them. Lesson 6 begins with this one.
+
+<Live example="table" description="Orders are packed by one person and weighed by another." />
+
+## Two tables
+
+Packing and weighing are grouped into a Subsystem, which is used twice.
+
+<Live
+  example="tables-two"
+  description="Orders go to the packing table with the shorter line. Both tables are copies of one subsystem."
+  controls={[
+    { block: "n2/packing", setting: "time", label: "Time to pack, at both tables", min: 1, max: 5, step: 0.5, unit: "min" },
+  ]}
+/>
+
+## Two tables, one with help
+
+The second table has two packers. Everything else is the same in both.
+
+<Live example="tables-own" description="Two copies of a packing table, one with a second packer." />
+
+## Two faster tables
+
+The time to pack was changed once, inside, and both tables follow.
+
+<Live example="tables-faster" description="Two copies of a packing table, both packing in 3 minutes." />
+
+## Two halls
+
+A Subsystem inside another one: each hall has two tables.
+
+<Live example="halls" description="Orders go to two halls with two packing tables each." />
+
+## A steady machine
+
+Its experiment compares the packer with a machine that is slower on average, but always takes the same time.
+
+<Live
+  example="steady-machine"
+  description="One packer whose times vary a lot. The scenario with the steady machine is in the experiment."
+/>
+
+## Rush orders to the shortest line
+
+<Live
+  example="rush-orders"
+  description="Rush orders go to the table with the shortest line, and all others to the nearest one."
+/>
+
+## Packers taken in a process flow
+
+<Live
+  example="packers-flow"
+  description="Each order takes a packer, is packed, and sometimes is packed again before the packer is free."
+/>
+
+## One line for all
+
+<Live
+  example="rush-line"
+  description="One packer. A fifth of the orders are rush orders, but they wait like all others."
+/>
+
+## Rush orders first
+
+<Live
+  example="rush-first"
+  description="The same packer takes rush orders first."
+/>
+
+## Rush orders first, with help
+
+<Live
+  example="rush-helped"
+  description="A helper halves the packing time of rush orders, which makes the line shorter for everybody."
+/>

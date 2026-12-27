@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 1,
+  "name": "Two halls",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 1.2,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "north": {
+      "name": "North hall",
+      "settings": {
+        "kind": "subsystem",
+        "of": "hall",
+        "values": {}
+      }
+    },
+    "south": {
+      "name": "South hall",
+      "settings": {
+        "kind": "subsystem",
+        "of": "hall",
+        "values": {
+          "left": 2
+        }
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "north",
+      "toWay": "in"
+    },
+    "l2": {
+      "from": "orders",
+      "to": "south",
+      "toWay": "in",
+      "exitOrder": 1
+    },
+    "l3": {
+      "from": "north",
+      "fromWay": "out",
+      "to": "shipped"
+    },
+    "l4": {
+      "from": "south",
+      "fromWay": "out",
+      "to": "shipped",
+      "entranceOrder": 1
+    }
+  },
+  "subsystems": {
+    "table": {
+      "name": "Table",
+      "notes": "",
+      "settings": {
+        "workers": {
+          "name": "Packing, workers",
+          "block": "packing",
+          "key": "workers"
+        }
+      },
+      "blocks": {
+        "packing": {
+          "name": "Packing",
+          "settings": {
+            "kind": "service",
+            "time": {
+              "from": "exponential",
+              "mean": {
+                "value": 4,
+                "unit": "min"
+              }
+            },
+            "workers": 1,
+            "maxFinished": 3
+          }
+        },
+        "weighing": {
+          "name": "Weighing",
+          "settings": {
+            "kind": "service",
+            "time": {
+              "from": "exponential",
+              "mean": {
+                "value": 1,
+                "unit": "min"
+              }
+            },
+            "workers": 1,
+            "maxFinished": 3
+          }
+        },
+        "in": {
+          "name": "Way in",
+          "settings": {
+            "kind": "wayIn",
+            "route": "shortestQueue"
+          }
+        },
+        "out": {
+          "name": "Way out",
+          "settings": {
+            "kind": "wayOut",
+            "route": "shortestQueue"
+          }
+        }
+      },
+      "connections": {
+        "n4": {
+          "from": "in",
+          "to": "packing",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "l2": {
+          "from": "packing",
+          "to": "weighing"
+        },
+        "n6": {
+          "from": "weighing",
+          "to": "out",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        }
+      }
+    },
+    "hall": {
+      "name": "Hall",
+      "settings": {
+        "left": {
+          "name": "Packers at the first table",
+          "block": "t1",
+          "key": "workers"
+        },
+        "right": {
+          "name": "Packers at the second table",
+          "block": "t2",
+          "key": "workers"
+        }
+      },
+      "blocks": {
+        "in": {
+          "name": "Way in",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "t1": {
+          "name": "First table",
+          "settings": {
+            "kind": "subsystem",
+            "of": "table",
+            "values": {}
+          }
+        },
+        "t2": {
+          "name": "Second table",
+          "settings": {
+            "kind": "subsystem",
+            "of": "table",
+            "values": {}
+          }
+        },
+        "out": {
+          "name": "Way out",
+          "settings": {
+            "kind": "wayOut"
+          }
+        }
+      },
+      "connections": {
+        "a": {
+          "from": "in",
+          "to": "t1",
+          "toWay": "in"
+        },
+        "b": {
+          "from": "in",
+          "to": "t2",
+          "toWay": "in",
+          "exitOrder": 1
+        },
+        "c": {
+          "from": "t1",
+          "fromWay": "out",
+          "to": "out"
+        },
+        "d": {
+          "from": "t2",
+          "fromWay": "out",
+          "to": "out",
+          "entranceOrder": 1
+        }
+      }
+    }
+  }
+}

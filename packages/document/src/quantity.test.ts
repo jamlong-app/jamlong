@@ -9,6 +9,7 @@ import {
   parseQuantity,
   periodOf,
   showClock,
+  showQuantity,
 } from "./quantity";
 
 test("reads values with units, and refuses a number without one", () => {
@@ -21,6 +22,12 @@ test("reads values with units, and refuses a number without one", () => {
   for (const wrong of ["5", "", "5 m", "-5 min", "five min", "1e5 s"]) {
     expect(parseQuantity(wrong, "time")).toBeNull();
   }
+  // A plain number is the other way round.
+  const three = { value: 3, unit: "" } as const;
+  expect(parseQuantity(" 3 ", "number")).toEqual(three);
+  expect(showQuantity(three)).toBe("3");
+  expect(parseQuantity("3 min", "number")).toBeNull();
+  expect(parseQuantity("", "number")).toBeNull();
 });
 
 test("reads sizes, numbers and percentages", () => {

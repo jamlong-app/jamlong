@@ -15,6 +15,7 @@ import { Batch } from "./batch";
 import type { Floor, FloorBlock } from "./floor";
 import { pairs } from "./geometry";
 import {
+  isStaffed,
   PARCEL_HEIGHT,
   type Pile,
   poolSpots,
@@ -28,11 +29,19 @@ export interface Motion {
   rate: number;
   /** IDs of blocks and links. */
   elements: string[];
+  /** IDs of the types of entities. */
+  types: string[];
   /** Goes up with each new run, so nobody glides over from the last one. */
   run: number;
+  /** Workers in use of each pool. */
+  inUse: Record<string, number>;
+  /** How many can work now, for each object and pool with a limit. */
+  staff: Record<string, number>;
+  /** Each Downtime that goes on. */
+  down: string[];
   /**
    * 7 numbers for each entity: slot, generation, index of the element, place
-   * (plus 4 for rush), index there, start and end of its work or trip in
+   * (plus 4 for rush, and 8 for each position in the types, from 1), index there, start and end of its work or trip in
    * seconds from now.
    */
   values: Float32Array;
@@ -186,8 +195,14 @@ interface Station {
 
 export class Traffic {
   readonly group = new Group();
+  /** Places of workers who have an order now. */
+  readonly #atWork = new Set<Point>();
   readonly #parcels = new Swarm((batch) =>
     batch.prism(box(0, 0, 0.66, 0.66), 0, 0.58, "#ffffff"),
+  );
+  /** On top of a rush order that has the colour of its type. */
+  readonly #labels = new Swarm((batch) =>
+    batch.prism(box(0, 0, 0.68, 0.24), 0.02, 0.58, "#ffffff"),
   );
   readonly #trays = new Swarm((batch) =>
     batch.prism(box(0, 0, 0.8, 0.8), 0, 0.1, "#ffffff"),
@@ -213,13 +228,14 @@ export class Traffic {
     batch.prism(box(0, 0, 0.36, 0.36), 1.9, 0.36, "#ffffff"),
   );
   readonly #all = [
-    ...[this.#parcels, this.#trays, this.#people],
+    ...[this.#parcels, this.#labels, this.#trays, this.#people],
     ...[this.#rings, this.#posts, this.#lights],
   ];
 
   #stations: Station[] = [];
   #byId = new Map<string, Station | Path>();
   #ink = "";
+  #colors: Record<string, string> = {};
   #motion: Motion | null = null;
   /** Of the elements of the motion, in their order. */
   #places: (Station | Path | undefined)[] = [];
@@ -234,6 +250,7 @@ export class Traffic {
 
   setFloor(floor: Floor) {
     this.#ink = floor.dark ? "#ecede6" : "#1d1f1b";
+    this.#colors = floor.colors;
     this.#stations = floor.blocks.map((block) => ({
       block,
       spots: spotsOf(block),
@@ -268,10 +285,15 @@ export class Traffic {
     const now = performance.now();
     const glide = 1 - Math.exp(-Math.min(100, now - this.#drawn) / GLIDE);
     this.#drawn = now;
-    const { values = new Float32Array(0), rate = 0 } = this.#motion ?? {};
+    const {
+      values = new Float32Array(0),
+      rate = 0,
+      types = [],
+    } = this.#motion ?? {};
+    const colors = types.map((id) => this.#colors[id]);
     const ahead = (Math.min(AHEAD, now - this.#arrived) / 1000) * rate;
     const busy = new Map<Station, "working" | "blocked">();
-    const taken = new Map<string, number>();
+    this.#atWork.clear();
 
     for (let i = 0; i < values.length; i += FIELDS) {
       const place = this.#places[values[i + 2] as number];
@@ -282,7 +304,10 @@ export class Traffic {
       const index = values[i + 4] as number;
       const start = values[i + 5] as number;
       const end = values[i + 6] as number;
-      const color = code >= 4 ? RUSH : PARCEL;
+      const isRush = code % 8 >= 4;
+      const own = code >= 8 ? colors[Math.floor(code / 8) - 1] : undefined;
+      const color = own ?? (isRush ? RUSH : PARCEL);
+      const isMarked = isRush && own !== undefined;
       const where = code % 4;
       const share = end > start ? (ahead - start) / (end - start) : 1;
       if (place instanceof Path) {
@@ -291,6 +316,7 @@ export class Traffic {
         const { x, y, dx, dy } = place;
         this.#trays.add(x, y, 0.08, TRAY, dx, dy);
         this.#parcels.add(x, y, 0.18, color, dx, dy);
+        if (isMarked) this.#labels.add(x, y, 0.18, RUSH, dx, dy);
         this.#keep(slot, generation, x, y, 0.18);
         continue;
       }
@@ -298,20 +324,17 @@ export class Traffic {
       let x: number;
       let y: number;
       let z: number;
-      if (where === WORKING && block.spec.kind === "service") {
+      if (where === WORKING && isStaffed(block.spec.kind)) {
         const isBlocked = end <= 0;
         if (isBlocked || !busy.has(place)) {
           busy.set(place, isBlocked ? "blocked" : "working");
-        }
-        if (block.takes) {
-          const { pool, each } = block.takes;
-          taken.set(pool, (taken.get(pool) ?? 0) + each);
         }
         const worker = spots.workers[index];
         if (!worker) continue;
         if (block.workers === null) {
           this.#people.add(worker.x, worker.y, 0, "#ffffff");
         }
+        this.#atWork.add(worker);
         this.#ring(worker, isBlocked ? 1 : share, isBlocked);
         [x, y, z] = [worker.x, worker.y - 0.52, 0.75];
       } else {
@@ -325,34 +348,41 @@ export class Traffic {
         const spot = pile.spots[index % pile.spots.length] as Point;
         [x, y, z] = [spot.x, spot.y, heightIn(pile, index)];
       }
-      this.#glide(slot, generation, x, y, z, glide, color);
+      this.#glide(slot, generation, x, y, z, glide, color, isMarked);
     }
-    this.#drawStaff(busy, taken);
+    this.#drawStaff(busy);
     for (const swarm of this.#all) swarm.finish();
   }
 
   /** Workers who are always there, free workers of pools, and the lights. */
-  #drawStaff(
-    busy: Map<Station, "working" | "blocked">,
-    taken: Map<string, number>,
-  ) {
+  #drawStaff(busy: Map<Station, "working" | "blocked">) {
+    const { inUse = {}, staff = {}, down = [] } = this.#motion ?? {};
+    const stopped = new Set(
+      this.#stations
+        .filter(({ block }) => down.includes(block.id))
+        .map(({ block }) => block.stops),
+    );
     for (const station of this.#stations) {
       const { block, spots } = station;
       if (block.off) continue;
       if (block.spec.kind === "resourcePool") {
-        const free = (block.workers ?? 0) - (taken.get(block.id) ?? 0);
+        const all = staff[block.id] ?? block.workers ?? 0;
+        const free = all - (inUse[block.id] ?? 0);
         for (const p of poolSpots(block).slice(0, Math.max(0, free))) {
           this.#people.add(p.x, p.y, 0, "#ffffff");
         }
       }
       if (block.workers !== null) {
-        for (const p of spots.workers) {
+        // Who works overtime stays until the order is done.
+        for (const [i, p] of spots.workers.entries()) {
+          const isThere = i < (staff[block.id] ?? block.workers);
+          if (!isThere && !this.#atWork.has(p)) continue;
           this.#people.add(p.x, p.y, 0, "#ffffff");
         }
       }
       if (spots.light) {
         const { x, y } = spots.light;
-        const state = busy.get(station);
+        const state = stopped.has(block.id) ? "blocked" : busy.get(station);
         const lit = { working: GREEN, blocked: RED };
         this.#posts.add(x, y, 0, "#ffffff");
         this.#lights.add(x, y, 0, state ? lit[state] : UNLIT);
@@ -387,6 +417,7 @@ export class Traffic {
     z: number,
     part: number,
     color: string,
+    isMarked: boolean,
   ) {
     const last = this.#last;
     const at = slot * 4;
@@ -398,6 +429,7 @@ export class Traffic {
       [x, y, z] = [from(1, x), from(2, y), from(3, z)];
     }
     this.#parcels.add(x, y, z, color);
+    if (isMarked) this.#labels.add(x, y, z, RUSH);
     this.#keep(slot, generation, x, y, z);
   }
 

@@ -1,0 +1,13 @@
+## When to use it
+
+A Release gives back all workers that an order took from one pool at a [Seize](../seize/). They are free at that moment.
+
+An order that leaves the model gives back what it still has.
+
+<Live
+  example="shared-workers"
+  description="A worker takes an order, picks it, packs it, and is only then free for the next one."
+  controls={[
+    { block: "crew", setting: "size", label: "Workers", min: 2, max: 6 },
+  ]}
+/>

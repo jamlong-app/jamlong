@@ -1,6 +1,8 @@
 //! `jamlong`: runs models without a screen.
 
-use sim_experiments::{Kpi, Summary, describe, prepare, replicate, summarise, to_json};
+use sim_experiments::experiment::{self, Evaluation, Outcome, Prepared, What};
+use sim_experiments::{Kpi, Summary, describe, load_experiments, prepare, replicate};
+use sim_experiments::{summarise, to_json};
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -11,8 +13,11 @@ const HELP: &str = "\
 Runs a Jamlong model and prints its results.
 
 Usage: jamlong run <model.json> [options]
+       jamlong experiment <model.json> [options]
 
 The layout is read from layout.json in the same folder, if it exists.
+\"experiment\" compares the scenarios of experiments.json in that folder. Its
+number of runs and its seed count, unless you give others here.
 
 Options:
   --replications <n>  Independent runs, for confidence intervals (default 1)
@@ -22,9 +27,10 @@ Options:
 ";
 
 struct Options {
+    is_experiment: bool,
     model: PathBuf,
-    replications: u64,
-    seed: u64,
+    replications: Option<u64>,
+    seed: Option<u64>,
     json: bool,
 }
 
@@ -48,10 +54,12 @@ fn main() -> ExitCode {
 
 fn parse(args: &[String]) -> Result<Options, String> {
     let mut args = args.iter();
-    if args.next().map(String::as_str) != Some("run") {
-        return Err("The only command is: jamlong run <model.json>".to_owned());
-    }
-    let (mut model, mut replications, mut seed, mut json) = (None, 1, 42, false);
+    let is_experiment = match args.next().map(String::as_str) {
+        Some("run") => false,
+        Some("experiment") => true,
+        _ => return Err("The commands are \"run\" and \"experiment\". See --help".to_owned()),
+    };
+    let (mut model, mut replications, mut seed, mut json) = (None, None, None, false);
     while let Some(arg) = args.next() {
         let mut number = || {
             let text = args.next().ok_or(format!("{arg} needs a number"))?;
@@ -59,18 +67,19 @@ fn parse(args: &[String]) -> Result<Options, String> {
                 .map_err(|_| format!("{arg} needs a whole number, not \"{text}\""))
         };
         match arg.as_str() {
-            "--replications" => replications = number()?,
-            "--seed" => seed = number()?,
+            "--replications" => replications = Some(number()?),
+            "--seed" => seed = Some(number()?),
             "--json" => json = true,
             other if other.starts_with('-') => return Err(format!("Unknown option {other}")),
             _ if model.is_some() => return Err("Give one model at a time".to_owned()),
             path => model = Some(PathBuf::from(path)),
         }
     }
-    if !(1..=100_000).contains(&replications) {
+    if replications.is_some_and(|n| !(1..=100_000).contains(&n)) {
         return Err("--replications must be from 1 to 100000".to_owned());
     }
     Ok(Options {
+        is_experiment,
         model: model.ok_or("Which model? Give the path of its model.json")?,
         replications,
         seed,
@@ -89,41 +98,140 @@ fn run(options: &Options) -> Result<String, String> {
     } else {
         r#"{ "schemaVersion": 1 }"#.to_owned()
     };
+    if options.is_experiment {
+        let experiments = read(&options.model.with_file_name("experiments.json"))?;
+        return compare(&model, &layout, &experiments, options);
+    }
     let (program, warnings) = prepare(&model, &layout).map_err(|p| describe(&p))?;
     eprint!("{}", describe(&warnings));
-
-    // Each thread takes the next number, so slow runs do not hold up the others.
-    let next = AtomicU64::new(0);
-    let threads = thread::available_parallelism().map_or(1, usize::from);
-    let threads = threads.min(options.replications as usize);
-    let work = || {
-        let mut done = Vec::new();
-        loop {
-            let replication = next.fetch_add(1, Ordering::Relaxed);
-            if replication >= options.replications {
-                return done;
-            }
-            let report = replicate(&program, options.seed, replication);
-            done.push((replication, report));
-        }
-    };
-    let mut results: Vec<_> = thread::scope(|scope| {
-        let threads: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
-        (threads.into_iter())
-            .flat_map(|t| t.join().expect("a run does not panic"))
-            .collect()
-    });
-    results.sort_by_key(|(replication, _)| *replication);
-    let reports = results
-        .into_iter()
-        .map(|(_, r)| r)
-        .collect::<Result<Vec<_>, _>>()?;
-    let summary = summarise(options.seed, &reports);
+    let seed = options.seed.unwrap_or(42);
+    let count = options.replications.unwrap_or(1);
+    let reports = on_all_threads(count, |replication| replicate(&program, seed, replication))?;
+    let summary = summarise(seed, &reports);
     Ok(if options.json {
         to_json(&summary)
     } else {
         table(&summary)
     })
+}
+
+/// Gives each thread the next number, so slow runs do not hold up the others.
+/// The results are in the order of the numbers.
+fn on_all_threads<T: Send>(
+    count: u64,
+    work: impl Fn(u64) -> Result<T, String> + Sync,
+) -> Result<Vec<T>, String> {
+    let next = AtomicU64::new(0);
+    let threads = thread::available_parallelism().map_or(1, usize::from);
+    let threads = threads.min(count as usize);
+    let take = || {
+        let mut done = Vec::new();
+        loop {
+            let number = next.fetch_add(1, Ordering::Relaxed);
+            if number >= count {
+                return done;
+            }
+            done.push((number, work(number)));
+        }
+    };
+    let mut results: Vec<_> = thread::scope(|scope| {
+        let threads: Vec<_> = (0..threads).map(|_| scope.spawn(take)).collect();
+        (threads.into_iter())
+            .flat_map(|t| t.join().expect("a run does not panic"))
+            .collect()
+    });
+    results.sort_by_key(|(number, _)| *number);
+    results.into_iter().map(|(_, result)| result).collect()
+}
+
+fn compare(
+    model: &str,
+    layout: &str,
+    experiments: &str,
+    options: &Options,
+) -> Result<String, String> {
+    let mut experiments = load_experiments(experiments).map_err(|p| describe(&p))?;
+    let number = |n: u64| u32::try_from(n).map_err(|_| "This number is too large".to_owned());
+    if let Some(count) = options.replications {
+        experiments.replications = number(count)?;
+    }
+    if let Some(seed) = options.seed {
+        experiments.seed = number(seed)?;
+    }
+    let scenarios = (0..=experiments.scenarios.len())
+        .map(|i| Prepared::new(model, layout, &experiments, i).map_err(|p| describe(&p)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let runs = u64::from(experiments.replications);
+    let outcomes = on_all_threads(runs * scenarios.len() as u64, |i| {
+        let run = scenarios[(i / runs) as usize].run(i % runs);
+        run.map(Some).map_err(|p| describe(&[p]))
+    })?;
+    let mut rest = outcomes.into_iter();
+    let outcomes: Vec<Vec<Option<Outcome>>> = (scenarios.iter())
+        .map(|_| rest.by_ref().take(runs as usize).collect())
+        .collect();
+    let results = experiment::evaluate(&experiments, &outcomes);
+    Ok(if options.json {
+        experiment::to_json(&results)
+    } else {
+        comparison(&results)
+    })
+}
+
+fn comparison(results: &Evaluation) -> String {
+    let mut text = format!(
+        "{} run(s) of each scenario, seed {}. ± gives the 95% confidence interval.\n",
+        results.scenarios[0].runs, results.seed
+    );
+    for of in &results.measures {
+        let measure = &of.measure;
+        let (what, scale) = match measure.what {
+            What::TimeInSystem => ("Time in the model (s)", 1.0),
+            What::Left => ("Left the model", 1.0),
+            What::Lost => ("Left because they gave up", 1.0),
+            What::MostWaiting => ("Longest line", 1.0),
+            What::Utilisation => ("Workers busy (%)", 100.0),
+            What::TypeTime => ("Time in the model (s) of type", 1.0),
+            What::TypeLeft => ("Left the model of type", 1.0),
+            What::WaitingTime => ("Waiting time (s) at", 1.0),
+            What::AverageWaiting => ("Average waiting at", 1.0),
+            What::BlockUtilisation => ("Busy (%) at", 100.0),
+            What::GaveUp => ("Gave up at", 1.0),
+            What::Timed => ("Measured (s) at", 1.0),
+            What::PoolUtilisation => ("Busy (%) in", 100.0),
+            What::Down => ("Down (%) by", 100.0),
+            What::Count => ("Counted at", 1.0),
+            What::Recorded => ("Average at", 1.0),
+        };
+        let about = [&measure.element, &measure.name].into_iter().flatten();
+        let about: String = about.map(|it| format!(" {it}")).collect();
+        let _ = writeln!(text, "\n{what}{about}");
+        for (scenario, spread) in results.scenarios.iter().zip(&of.scenarios) {
+            let name = if scenario.name.is_empty() {
+                "As it is"
+            } else {
+                &scenario.name
+            };
+            let number = |v: f64| format!("{:.2}", v * scale);
+            let kpi = match (spread.kpi.mean, spread.kpi.half_width) {
+                (Some(mean), Some(half)) => format!("{} ± {}", number(mean), number(half)),
+                (Some(mean), None) => number(mean),
+                (None, _) => "-".to_owned(),
+            };
+            let difference = spread.difference.map_or(String::new(), |d| {
+                let clear = if d.is_clear { "clear" } else { "not clear" };
+                let sign = if d.mean < 0.0 { "" } else { "+" };
+                format!(
+                    "{sign}{} ± {}, {clear}",
+                    number(d.mean),
+                    number(d.half_width)
+                )
+            });
+            let line = format!("  {name:<28}{kpi:>22}   {difference}");
+            let _ = writeln!(text, "{}", line.trim_end());
+        }
+    }
+    text
 }
 
 fn table(summary: &Summary) -> String {
@@ -157,17 +265,50 @@ fn table(summary: &Summary) -> String {
             half_width: kpi.half_width.map(|v| v * 100.0),
         })
     };
+    let pool_of = |id: &String| {
+        let pool = summary.pools.iter().find(|p| p.id == *id)?;
+        Some(pool.utilisation)
+    };
     for block in &summary.blocks {
         row([
             &block.id,
             &value(block.entered),
             &value(block.average_waiting),
             &value(block.waiting_time),
-            &block.utilisation.map_or("-".to_owned(), percent),
+            // For an area with a limit, how full it was.
+            &(block
+                .utilisation
+                .or(pool_of(&block.id))
+                .map_or("-".to_owned(), percent)),
         ]);
     }
-    for pool in &summary.pools {
+    let is_block = |id: &String| summary.blocks.iter().any(|b| b.id == *id);
+    for pool in summary.pools.iter().filter(|p| !is_block(&p.id)) {
         row([&pool.id, "-", "-", "-", &percent(pool.utilisation)]);
+    }
+    let timed = summary
+        .blocks
+        .iter()
+        .filter_map(|b| Some((&b.id, b.timed?)));
+    for (i, (id, time)) in timed.enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let _ = writeln!(text, "{before}Measured at {id} (s): {}", value(time));
+    }
+    let gave_up = summary
+        .blocks
+        .iter()
+        .filter_map(|b| Some((&b.id, b.gave_up?)));
+    for (i, (id, count)) in gave_up.enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let _ = writeln!(text, "{before}Gave up at {id}: {}", value(count));
+    }
+    for (i, outage) in summary.outages.iter().enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let (id, count, down) = (&outage.id, value(outage.count), percent(outage.down));
+        let _ = writeln!(
+            text,
+            "{before}Downtime {id}: {count} times, {down} % of the time"
+        );
     }
     let _ = write!(
         text,
@@ -175,5 +316,28 @@ fn table(summary: &Summary) -> String {
         value(summary.left),
         value(summary.time_in_system)
     );
+    if let Some(used) = summary.used {
+        let _ = writeln!(text, "Became part of another: {}", value(used));
+    }
+    if let Some(lost) = summary.lost {
+        let _ = writeln!(text, "Left because they gave up: {}", value(lost));
+    }
+    for (i, of) in summary.types.iter().enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let _ = writeln!(
+            text,
+            "{before}Type {}: {} of {} left the model, after {} s",
+            of.id,
+            value(of.left),
+            value(of.created),
+            value(of.time_in_system)
+        );
+    }
+    for (i, tally) in summary.tallies.iter().enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let (block, name, count) = (&tally.block, &tally.name, value(tally.count));
+        let average = (tally.value).map_or(String::new(), |it| format!(", average {}", value(it)));
+        let _ = writeln!(text, "{before}{name} at {block}: {count}{average}");
+    }
     text
 }

@@ -1,8 +1,14 @@
 import type {
   Diagnostic,
+  ExperimentsDocument,
   LayoutDocument,
+  Logic,
   ModelDocument,
 } from "@jamlong/schema-types";
+
+import type { Evaluation } from "./experiment";
+
+export * from "./experiment";
 
 /** The only way the UI talks to an engine (`docs/ARCHITECTURE.md` section 1). */
 export interface EngineHost {
@@ -21,7 +27,64 @@ export interface EngineHost {
   log(query: LogQuery): Promise<LogLine[]>;
   /** Resolves to the hash of a short built-in run, the same on every platform. */
   readonly selfCheck: Promise<string>;
+  /** Both views of some logic for a block, and its problems. */
+  describeLogic(
+    model: ModelDocument,
+    block: string,
+    logic: Logic,
+  ): Promise<LogicDescription | null>;
+  /** Runs one day of a model, apart from the run there is. */
+  tryOut(
+    model: ModelDocument,
+    layout: LayoutDocument,
+    block: string,
+  ): Promise<Trial>;
+  /** `Trial.branches` in the run up to now. */
+  branches(block: string): Promise<number[]>;
+  /** Problems of each scenario, the model as it is first. */
+  checkExperiment(
+    model: ModelDocument,
+    layout: LayoutDocument,
+    experiments: ExperimentsDocument,
+  ): Promise<Diagnostic[][]>;
+  /**
+   * `outcomes` has a list for each scenario, in the order of the replications,
+   * as JSON. Null if they cannot be read.
+   */
+  evaluate(
+    experiments: ExperimentsDocument,
+    outcomes: string,
+  ): Promise<Evaluation | null>;
   close(): void;
+}
+
+/** As in `sim_compiler::logic::Description`. */
+export interface LogicDescription {
+  /** Null if it has steps that a script cannot do. */
+  script: string | null;
+  /** Null if it does what steps cannot show. */
+  steps: Extract<Logic, { steps: unknown }>["steps"] | null;
+  /** Why one of the two is null. */
+  why: string | null;
+  hasComments: boolean;
+  problems: Diagnostic[];
+  /** What formulas can read, such as `order.lines`. */
+  fields: string[];
+}
+
+export interface Trial {
+  /** What stopped it, if anything. */
+  problems: Diagnostic[];
+  /** Whether it could begin. */
+  began: boolean;
+  /** Simulated seconds. */
+  time: number;
+  finished: number;
+  /**
+   * How often each step in the diagram of the block went on with yes and with
+   * no, from step 0, which does not exist.
+   */
+  branches: number[];
 }
 
 export type Command =
@@ -45,12 +108,22 @@ export interface LiveBlock {
   blockedShare: number | null;
   /** Average seconds between entering and the start of work. */
   waitingTime: number | null;
+  /** Average seconds that a Stop timer measured. */
+  timed: number | null;
+  /** Those that waited too long. */
+  gaveUp: number;
+  /** How many can work now. Null without a limit. */
+  capacity: number | null;
+  /** The number of a Schedule now, or 1 while a Downtime goes on. */
+  level: number;
 }
 
 export interface LivePool {
   used: number;
   /** Share of the time so far. */
   share: number;
+  /** How many there are now. */
+  size: number;
 }
 
 /** How full everything was, in even steps over the run. */
@@ -71,7 +144,11 @@ export interface Samples {
 export interface Motion {
   rate: number;
   elements: string[];
+  types: string[];
   run: number;
+  inUse: Record<string, number>;
+  staff: Record<string, number>;
+  down: string[];
   values: Float32Array;
 }
 
@@ -85,12 +162,30 @@ export const logKinds = [
   "done",
   "blocked",
   "leaves",
+  "copied",
+  "packed",
+  "unpacked",
+  "usedUp",
+  "pickedUp",
+  "putDown",
+  "timed",
+  "opens",
+  "closes",
+  "givesUp",
+  "stops",
+  "goesOn",
+  "changes",
+  "breaks",
+  "repaired",
+  "writes",
+  "yes",
+  "no",
 ] as const;
 export type LogKind = (typeof logKinds)[number];
 
 export interface LogQuery {
   kinds: LogKind[];
-  /** Only this block. */
+  /** Only this block, or everything inside this subsystem. */
   element: string | null;
   /** Only lines with this text, or the name of their object. */
   find: string;
@@ -105,7 +200,12 @@ export interface LogLine {
   kind: LogKind;
   /** The order that it is about, from 1. */
   number: number;
+  /** Seconds, or how many orders for a load. */
   seconds: number;
+  /** Whether it is about a load of orders. */
+  load: boolean;
+  /** What logic wrote. */
+  text?: string;
 }
 
 export interface Frame {
@@ -134,10 +234,42 @@ export interface Frame {
 export interface Results {
   created: Kpi;
   left: Kpi;
+  /** Those that became a part of another one, if any. */
+  used?: Kpi;
+  /** Those that gave up and left, if any. */
+  lost?: Kpi;
   timeInSystem: Kpi;
   mostWaiting: Kpi;
   utilisation: Kpi | null;
   blocks: BlockResults[];
+  /** Each Downtime. Absent without any. */
+  outages?: OutageResults[];
+  /** Absent without any. */
+  types?: TypeResults[];
+  /** What logic counted and recorded. Absent without any. */
+  tallies?: TallyResults[];
+}
+
+export interface TallyResults {
+  block: string;
+  name: string;
+  count: Kpi;
+  /** The average. Absent if it was only counted. */
+  value?: Kpi;
+}
+
+export interface OutageResults {
+  id: string;
+  count: Kpi;
+  /** Share of the time, from 0 to 1. */
+  down: Kpi;
+}
+
+export interface TypeResults {
+  id: string;
+  created: Kpi;
+  left: Kpi;
+  timeInSystem: Kpi;
 }
 
 export interface BlockResults {
@@ -145,6 +277,8 @@ export interface BlockResults {
   entered: Kpi;
   averageWaiting: Kpi;
   waitingTime: Kpi;
+  gaveUp?: Kpi;
+  timed?: Kpi;
   utilisation: Kpi | null;
 }
 
@@ -157,13 +291,30 @@ export type ToWorker =
   | { type: "check"; id: number; model: string; layout: string }
   | { type: "load"; model: string; layout: string; run: string }
   | { type: "log"; id: number; query: LogQuery }
+  | { type: "logic"; id: number; model: string; block: string; logic: string }
+  | {
+      type: "try";
+      id: number;
+      model: string;
+      layout: string;
+      block: string;
+    }
+  | { type: "branches"; id: number; block: string }
+  | {
+      type: "scenarios";
+      id: number;
+      model: string;
+      layout: string;
+      experiments: string;
+    }
+  | { type: "evaluate"; id: number; experiments: string; outcomes: string }
   | { type: "command"; command: Command };
 
 export type FromWorker =
   /** The hash of a short built-in run, to compare engines. */
   | { type: "ready"; hash: string }
-  | { type: "checked"; id: number; problems: Diagnostic[] }
-  | { type: "log"; id: number; lines: LogLine[] }
+  /** To a question with this ID. */
+  | { type: "answer"; id: number; answer: unknown }
   | { type: "motion"; motion: Motion | null }
   | { type: "frame"; frame: Frame };
 
@@ -193,8 +344,7 @@ export class WorkerHost implements EngineHost {
         this.#motion = data.motion;
         for (const watcher of this.#watchers) watcher(data.motion);
       } else {
-        const answer = data.type === "log" ? data.lines : data.problems;
-        this.#waiting.get(data.id)?.(answer as never);
+        this.#waiting.get(data.id)?.(data.answer as never);
         this.#waiting.delete(data.id);
       }
     };
@@ -209,6 +359,44 @@ export class WorkerHost implements EngineHost {
 
   log(query: LogQuery) {
     return this.#ask<LogLine[]>((id) => ({ type: "log", id, query }));
+  }
+
+  describeLogic(model: ModelDocument, block: string, logic: Logic) {
+    return this.#ask<LogicDescription | null>((id) => ({
+      ...{ type: "logic", id, block },
+      model: JSON.stringify(model),
+      logic: JSON.stringify(logic),
+    }));
+  }
+
+  tryOut(model: ModelDocument, layout: LayoutDocument, block: string) {
+    return this.#ask<Trial>((id) => ({
+      ...{ type: "try", id, block },
+      ...texts(model, layout),
+    }));
+  }
+
+  branches(block: string) {
+    return this.#ask<number[]>((id) => ({ type: "branches", id, block }));
+  }
+
+  checkExperiment(
+    model: ModelDocument,
+    layout: LayoutDocument,
+    experiments: ExperimentsDocument,
+  ) {
+    return this.#ask<Diagnostic[][]>((id) => ({
+      ...{ type: "scenarios", id },
+      ...texts(model, layout),
+      experiments: JSON.stringify(experiments),
+    }));
+  }
+
+  evaluate(experiments: ExperimentsDocument, outcomes: string) {
+    return this.#ask<Evaluation | null>((id) => ({
+      ...{ type: "evaluate", id, outcomes },
+      experiments: JSON.stringify(experiments),
+    }));
   }
 
   #ask<T>(message: (id: number) => ToWorker) {

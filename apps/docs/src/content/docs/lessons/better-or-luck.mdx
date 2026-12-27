@@ -1,0 +1,24 @@
+---
+title: Is it really better?
+description: Compare an idea with today, and find out whether the difference is real or luck.
+sidebar:
+  order: 5
+---
+
+import Guess from "../../../components/Guess.astro";
+import LessonText from "../../../components/LessonText.astro";
+
+<LessonText id="better-or-luck" />
+
+## Test yourself
+
+<Guess
+  example="single-server-two"
+  of="timeInSystem"
+  question="Over 30 days, an order takes about 15 minutes with one packer. How long does it take with two?"
+  min={2}
+  max={15}
+  explain="Now almost nobody waits, so what is left is the packing itself. A difference this large is certain after only a few runs."
+/>
+
+Read more in [How many runs, and which part of them](../../concepts/how-many-runs/).

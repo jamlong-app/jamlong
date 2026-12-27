@@ -1,10 +1,12 @@
 //! One run that the studio watches and controls.
 
 use serde_json::json;
-use sim_compiler::compile_text;
+use sim_compiler::{compile_text, logic};
 use sim_core::engine::{RunError, RunKey};
+use sim_core::program::Kind;
 use sim_core::time::SimTime;
 use sim_experiments::{Watched, prepare, summarise, to_json};
+use sim_schema::load::load_model;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// Problems of a model, as a JSON list of `Diagnostic`.
@@ -12,6 +14,18 @@ use wasm_bindgen::prelude::wasm_bindgen;
 #[must_use]
 pub fn check_model(model: &str, layout: &str) -> String {
     json!(compile_text(model, layout).diagnostics).to_string()
+}
+
+/// A `sim_compiler::logic::Description` as JSON, or null if the block or the
+/// logic cannot be read.
+#[wasm_bindgen(js_name = describeLogic)]
+#[must_use]
+pub fn describe_logic(model: &str, id: &str, logic: &str) -> String {
+    let found = || {
+        let logic = serde_json::from_str(logic).ok()?;
+        logic::describe(&load_model(model).ok()?, id, &logic)
+    };
+    json!(found()).to_string()
 }
 
 #[wasm_bindgen]
@@ -44,6 +58,7 @@ impl StudioRun {
             "blocks": program.blocks.iter().map(|b| &b.id).collect::<Vec<_>>(),
             "links": program.links.iter().map(|l| &l.id).collect::<Vec<_>>(),
             "pools": program.pools.iter().map(|p| &p.id).collect::<Vec<_>>(),
+            "types": program.types.iter().map(|t| &t.id).collect::<Vec<_>>(),
         })
         .to_string()
     }
@@ -72,9 +87,12 @@ impl StudioRun {
     }
 
     /// For each block: waiting, working, blocked, finished, passed, the shares
-    /// of time that its workers were busy and blocked, and the average wait in
-    /// seconds. NaN where there is none. Then the number on each link, the
-    /// workers in use of each pool, and the shares of their time.
+    /// of time that its workers were busy and blocked, the average wait in
+    /// seconds, the average that a Stop timer measured, how many gave
+    /// up, how many can work now, and the number of a Schedule (or 1 while a
+    /// Downtime goes on). NaN where there is none. Then the number on each link, the workers in
+    /// use of each pool, and the shares of their time, and
+    /// how many there are.
     #[must_use]
     pub fn live(&self) -> Vec<f64> {
         let run = self.run.simulation();
@@ -91,10 +109,32 @@ impl StudioRun {
                 or_nan(b.busy_share),
                 or_nan(b.blocked_share),
                 or_nan(b.waiting_time),
+                or_nan(b.timed),
+                b.gave_up as f64,
+                or_nan(b.capacity.map(f64::from)),
+                b.level,
             ]
         });
         let rest = run.live_links().chain(run.live_pools()).map(f64::from);
-        blocks.chain(rest).chain(run.pool_shares()).collect()
+        let sizes = run.pool_sizes().map(f64::from);
+        let all = blocks.chain(rest).chain(run.pool_shares());
+        all.chain(sizes).collect()
+    }
+
+    /// For the drawing: for each block, how many can work now (NaN without a
+    /// limit) and 1 while a Downtime goes on. For each pool, how many are in
+    /// use, and how many there are.
+    #[must_use]
+    pub fn staff(&self) -> Vec<f32> {
+        let run = self.run.simulation();
+        let is_down = |b: usize| matches!(run.program().blocks[b].kind, Kind::Downtime(_));
+        let blocks = run.live_blocks().enumerate().flat_map(|(i, b)| {
+            let staff = b.capacity.map_or(f32::NAN, |count| count as f32);
+            [staff, if is_down(i) { b.level as f32 } else { 0.0 }]
+        });
+        let pools = run.live_pools().zip(run.pool_sizes());
+        let pools = pools.flat_map(|(used, size)| [used as f32, size as f32]);
+        blocks.chain(pools).collect()
     }
 
     /// Samples from number `from` on, as in `sim_experiments::Watched`.
@@ -104,7 +144,8 @@ impl StudioRun {
     }
 
     /// Entities to draw, 7 numbers each: slot, generation, element, place (plus
-    /// 4 if it is a rush order), index, and the start and end of its work or
+    /// 4 if it is a rush order, and 8 for each position in the types, from 1),
+    /// index, and the start and end of its work or
     /// trip in seconds from now.
     #[must_use]
     pub fn motion(&self, most: usize) -> Vec<f32> {
@@ -117,7 +158,10 @@ impl StudioRun {
                 // f32 is exact up to 2^24.
                 (e.generation & 0xff_ffff) as f32,
                 e.element as f32,
-                f32::from(e.place as u8 + if e.rush { 4 } else { 0 }),
+                {
+                    let kind = e.of.map_or(0, |of| of + 1);
+                    (e.place as u32 + if e.rush { 4 } else { 0 } + 8 * kind) as f32
+                },
                 e.index as f32,
                 (e.start.as_seconds() - now) as f32,
                 (e.end.as_seconds() - now) as f32,
@@ -126,8 +170,8 @@ impl StudioRun {
         all
     }
 
-    /// The newest lines before line `before`, 6 numbers each: line, time,
-    /// element, what, number of the entity, seconds. `kinds` has a bit for each
+    /// The newest lines before line `before`, 7 numbers each: line, time,
+    /// element, what, number of the entity, seconds, and 1 for a load. `kinds` has a bit for each
     /// `What`. A negative element means all.
     #[must_use]
     pub fn log(&self, before: f64, kinds: u32, element: i32, most: usize) -> Vec<f64> {
@@ -146,9 +190,27 @@ impl StudioRun {
                     what,
                     number,
                     l.seconds,
+                    f64::from(u8::from(l.load)),
                 ]
             })
             .collect()
+    }
+
+    /// The text that logic wrote in this line of the log.
+    #[must_use]
+    pub fn written(&self, line: f64) -> Option<String> {
+        let text = self.run.simulation().written(line as usize);
+        text.map(str::to_owned)
+    }
+
+    /// How often each step in the diagram of a block went on with yes and with
+    /// no, from step 0, which does not exist.
+    #[must_use]
+    pub fn branches(&self, block: &str) -> Vec<f64> {
+        let run = self.run.simulation();
+        let at = run.program().blocks.iter().position(|b| b.id == block);
+        let counts = at.map_or(&[][..], |at| run.branches(at as u32));
+        counts.iter().flatten().map(|&n| n as f64).collect()
     }
 
     /// The same JSON as `jamlong run --json` with one replication, up to now.
@@ -163,6 +225,8 @@ fn problem(error: &RunError) -> String {
         "severity": "error",
         "element": error.elements.first(),
         "message": error.message,
+        "setting": error.line.map(|_| "logic"),
+        "line": error.line,
     }])
     .to_string()
 }

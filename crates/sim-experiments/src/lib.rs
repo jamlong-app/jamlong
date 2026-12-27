@@ -1,16 +1,20 @@
 //! Runs a model many times and sums up the results. It does not decide where the
 //! runs happen: each host spreads the replications over its own threads or workers.
 
+pub mod experiment;
 mod watched;
 
 pub use watched::{SAMPLES, Watched};
 
+pub use sim_schema::load::load_experiments;
+
 use serde::Serialize;
 use sim_compiler::compile_text;
-use sim_core::engine::{BlockReport, PoolReport, Report, RunKey, Simulation};
+use sim_core::engine::{BlockReport, PoolReport, Report, RunKey, Simulation, TypeReport};
 use sim_core::program::Program;
 use sim_schema::diagnostics::{Diagnostic, Severity};
 use sim_stats::{Observations, confidence_interval};
+use std::collections::BTreeSet;
 
 /// Results across replications, the same in every host.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -21,6 +25,12 @@ pub struct Summary {
     /// Entities created and gone, per run.
     pub created: Kpi,
     pub left: Kpi,
+    /// Those that became a part of another one. Absent if none did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub used: Option<Kpi>,
+    /// Those that waited too long and left without a Sink. Absent if none did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lost: Option<Kpi>,
     /// In seconds.
     pub time_in_system: Kpi,
     /// The longest line at any one block.
@@ -29,6 +39,49 @@ pub struct Summary {
     pub utilisation: Option<Kpi>,
     pub blocks: Vec<BlockSummary>,
     pub pools: Vec<PoolSummary>,
+    /// Each Downtime. Absent without any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub outages: Vec<OutageSummary>,
+    /// Absent without any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub types: Vec<TypeSummary>,
+    /// What logic counted and recorded. Absent without any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tallies: Vec<TallySummary>,
+}
+
+/// One name that the logic of a block counted or recorded.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TallySummary {
+    pub block: String,
+    pub name: String,
+    pub count: Kpi,
+    /// The average of each run. Absent if it was only counted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<Kpi>,
+}
+
+/// Results of one Downtime.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutageSummary {
+    pub id: String,
+    /// How often it began.
+    pub count: Kpi,
+    /// Its share of the time, from 0 to 1.
+    pub down: Kpi,
+}
+
+/// Results of the entities of one type.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TypeSummary {
+    pub id: String,
+    pub created: Kpi,
+    pub left: Kpi,
+    /// In seconds.
+    pub time_in_system: Kpi,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -41,6 +94,12 @@ pub struct BlockSummary {
     pub most_waiting: Kpi,
     /// In seconds.
     pub waiting_time: Kpi,
+    /// Those that waited too long. Absent if none did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gave_up: Option<Kpi>,
+    /// Seconds since the Start timer. Only for a Stop timer that measured.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timed: Option<Kpi>,
     /// From 0 to 1. Absent for blocks without their own workers.
     pub utilisation: Option<Kpi>,
     /// Average number of finished entities that keep a worker or a place.
@@ -97,6 +156,10 @@ pub fn describe(problems: &[Diagnostic]) -> String {
         let place = place.map(String::as_str).collect::<Vec<_>>().join(", ");
         match place.as_str() {
             "" => format!("{severity}: {}\n", d.message),
+            _ if d.line.is_some() => {
+                let line = d.line.unwrap_or_default();
+                format!("{severity} at {place} {line}: {}\n", d.message)
+            }
             _ => format!("{severity} at {place}: {}\n", d.message),
         }
     };
@@ -106,8 +169,12 @@ pub fn describe(problems: &[Diagnostic]) -> String {
 /// Runs one replication from start to end.
 pub fn replicate(program: &Program, seed: u64, replication: u64) -> Result<Report, String> {
     let mut run = Simulation::new(program.clone(), RunKey { seed, replication });
-    run.run_to_end()
-        .map_err(|e| format!("{} ({})", e.message, e.elements.join(", ")))?;
+    run.run_to_end().map_err(|e| {
+        let line = e
+            .line
+            .map_or(String::new(), |line| format!(", logic {line}"));
+        format!("{} ({}{line})", e.message, e.elements.join(", "))
+    })?;
     Ok(run.report())
 }
 
@@ -115,14 +182,16 @@ pub fn replicate(program: &Program, seed: u64, replication: u64) -> Result<Repor
 #[must_use]
 pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
     let all = |value: &dyn Fn(&Report) -> Option<f64>| Kpi::new(reports.iter().map(value));
-    let (blocks, pools) = reports
-        .first()
-        .map_or((&[][..], &[][..]), |r| (&r.blocks, &r.pools));
+    let (blocks, pools, types) = reports.first().map_or((&[][..], &[][..], &[][..]), |r| {
+        (&r.blocks, &r.pools, &r.types)
+    });
     Summary {
         seed,
         replications: reports.len() as u64,
         created: all(&|r| Some(r.created as f64)),
         left: all(&|r| Some(r.left as f64)),
+        used: (reports.iter().any(|r| r.used > 0)).then(|| all(&|r| Some(r.used as f64))),
+        lost: (reports.iter().any(|r| r.lost > 0)).then(|| all(&|r| Some(r.lost as f64))),
         time_in_system: all(&|r| r.time_in_system.mean()),
         most_waiting: all(&|r| {
             r.blocks
@@ -133,6 +202,7 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
         utilisation: (reports.iter().any(|r| busy_workers(r).is_some()))
             .then(|| all(&busy_workers)),
         blocks: (blocks.iter().enumerate())
+            .filter(|(_, block)| !block.is_aside)
             .map(|(i, block)| {
                 let of = |value: &dyn Fn(&BlockReport) -> Option<f64>| {
                     all(&|r: &Report| value(&r.blocks[i]))
@@ -144,6 +214,12 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                     average_waiting: of(&|b| Some(b.waiting.0)),
                     most_waiting: of(&|b| Some(b.waiting.1.into())),
                     waiting_time: of(&|b| b.waiting_time.mean()),
+                    gave_up: (reports.iter())
+                        .any(|r| r.blocks[i].gave_up > 0)
+                        .then(|| of(&|b| Some(b.gave_up as f64))),
+                    timed: (reports.iter())
+                        .any(|r| r.blocks[i].timed.mean().is_some())
+                        .then(|| of(&|b| b.timed.mean())),
                     utilisation: block.utilisation.map(|_| of(&|b| b.utilisation)),
                     blocked: of(&|b| Some(b.blocked)),
                 }
@@ -161,7 +237,53 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                 }
             })
             .collect(),
+        outages: (blocks.iter().enumerate())
+            .filter(|(_, block)| block.outage.is_some())
+            .map(|(i, block)| OutageSummary {
+                id: block.id.clone(),
+                count: all(&|r| r.blocks[i].outage.map(|o| o.0 as f64)),
+                down: all(&|r| r.blocks[i].outage.map(|o| o.1)),
+            })
+            .collect(),
+        types: (types.iter().enumerate())
+            .map(|(i, entity_type)| {
+                let of = |value: &dyn Fn(&TypeReport) -> Option<f64>| {
+                    all(&|r: &Report| value(&r.types[i]))
+                };
+                TypeSummary {
+                    id: entity_type.id.clone(),
+                    created: of(&|t| Some(t.created as f64)),
+                    left: of(&|t| Some(t.left as f64)),
+                    time_in_system: of(&|t| t.time_in_system.mean()),
+                }
+            })
+            .collect(),
+        tallies: tallies(reports),
     }
+}
+
+/// A run in which a name never came up counted it 0 times.
+fn tallies(reports: &[Report]) -> Vec<TallySummary> {
+    let names: BTreeSet<(usize, &str)> = (reports.iter())
+        .flat_map(|r| r.blocks.iter().enumerate())
+        .flat_map(|(i, block)| block.tallies.iter().map(move |t| (i, t.name.as_str())))
+        .collect();
+    let summary = |(i, name): (usize, &str)| {
+        let found = |r: &Report| {
+            let tallies = &r.blocks[i].tallies;
+            tallies.iter().find(|t| t.name == name).cloned()
+        };
+        let count = |r: &Report| Some(found(r).map_or(0.0, |t| t.count as f64));
+        let value = |r: &Report| found(r).and_then(|t| t.values.mean());
+        TallySummary {
+            block: reports[0].blocks[i].id.clone(),
+            name: name.to_owned(),
+            count: Kpi::new(reports.iter().map(count)),
+            value: (reports.iter().any(|r| value(r).is_some()))
+                .then(|| Kpi::new(reports.iter().map(value))),
+        }
+    };
+    names.into_iter().map(summary).collect()
 }
 
 /// The text that every host prints, so that outputs can be compared.
@@ -176,11 +298,13 @@ fn busy_workers(report: &Report) -> Option<f64> {
         .blocks
         .iter()
         .filter_map(|b| Some((b.working, b.workers?)));
-    let pools = report.pools.iter().map(|p| (p.in_use, p.size));
+    let pools = (report.pools.iter())
+        .filter(|p| p.workers)
+        .map(|p| (p.in_use, p.size));
     let (busy, all) = own
         .chain(pools)
         .fold((0.0, 0.0), |(busy, all), (b, count)| {
-            (busy + b, all + f64::from(count))
+            (busy + b, all + count)
         });
     (all > 0.0).then_some(busy / all)
 }

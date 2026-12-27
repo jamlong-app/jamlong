@@ -5,7 +5,7 @@
 
 use super::Handle;
 use crate::time::SimTime;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
 /// Older lines are dropped, so a long run does not fill the memory.
 const MOST_LINES: usize = 100_000;
@@ -29,6 +29,38 @@ pub enum What {
     Blocked,
     /// It leaves the model, these seconds after it was created.
     Leaves,
+    /// A copy was made.
+    Copied,
+    /// A load was made of this many entities.
+    Packed,
+    /// A load was taken apart.
+    Unpacked,
+    /// It became a part of another one.
+    UsedUp,
+    /// Another one took it along.
+    PickedUp,
+    /// It got off again.
+    PutDown,
+    /// Seconds since the Start timer.
+    Timed,
+    /// A Gate. No entity belongs to these.
+    Opens,
+    Closes,
+    /// It leaves the line, after waiting for these seconds.
+    GivesUp,
+    /// Its work is interrupted, with these seconds left to do.
+    Stops,
+    GoesOn,
+    /// A Schedule: the number from now on.
+    Changes,
+    /// A Downtime.
+    Breaks,
+    Repaired,
+    /// Logic wrote a text. See [`super::Simulation::written`].
+    Writes,
+    /// A decision in its logic: the number of the step.
+    Yes,
+    No,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,6 +71,9 @@ pub struct Line {
     pub what: What,
     /// Entities are numbered from 1 in the order they were created.
     pub number: u64,
+    /// Whether that is a load. Loads and other entities are numbered together.
+    pub load: bool,
+    /// Or how many, for a load.
     pub seconds: f64,
 }
 
@@ -63,6 +98,8 @@ pub struct Seen {
     /// Its place in the line, or the number of its worker.
     pub index: u32,
     pub rush: bool,
+    /// Its type, if it has one.
+    pub of: Option<u32>,
     /// Of the work or the trip.
     pub start: SimTime,
     pub end: SimTime,
@@ -71,6 +108,7 @@ pub struct Seen {
 #[derive(Clone, Copy, Default)]
 struct Trip {
     number: u64,
+    load: bool,
     /// Index in `inside`.
     index: u32,
     start: SimTime,
@@ -86,6 +124,8 @@ pub(super) struct Watch {
     created: u64,
     lines: VecDeque<Line>,
     dropped: usize,
+    /// What logic wrote, by line.
+    texts: BTreeMap<usize, String>,
 }
 
 #[derive(Clone, Default)]
@@ -102,43 +142,58 @@ impl Watch {
             created: 0,
             lines: VecDeque::new(),
             dropped: 0,
+            texts: BTreeMap::new(),
         }
     }
 
-    pub fn created(&mut self, now: SimTime, block: u32, entity: Handle) {
+    pub fn created(&mut self, now: SimTime, block: u32, entity: Handle, what: What, count: f64) {
         self.created += 1;
         let slot = entity as u32 as usize;
         if self.trips.len() <= slot {
             self.trips.resize(slot + 1, Trip::default());
         }
         self.trips[slot].number = self.created;
-        self.say(now, block, What::Arrives, entity, 0.0);
+        self.trips[slot].load = what == What::Packed;
+        self.say(now, block, what, entity, count);
     }
 
     pub fn say(&mut self, time: SimTime, element: u32, what: What, entity: Handle, seconds: f64) {
-        let number = self.trips[entity as u32 as usize].number;
+        let Trip { number, load, .. } = self.trips[entity as u32 as usize];
         self.push(Line {
             time,
             element,
             what,
             number,
+            load,
             seconds,
         });
     }
 
-    pub fn next_arrival(&mut self, time: SimTime, element: u32, seconds: f64) {
+    /// Something that is not about one entity.
+    pub fn say_alone(&mut self, time: SimTime, element: u32, what: What, seconds: f64) {
         self.push(Line {
             time,
             element,
-            what: What::NextArrival,
+            what,
             number: 0,
+            load: false,
             seconds,
         });
+    }
+
+    pub fn write(&mut self, now: SimTime, block: u32, entity: Handle, text: String) {
+        self.say(now, block, What::Writes, entity, 0.0);
+        self.texts.insert(self.dropped + self.lines.len() - 1, text);
+    }
+
+    pub fn written(&self, line: usize) -> Option<&str> {
+        self.texts.get(&line).map(String::as_str)
     }
 
     fn push(&mut self, line: Line) {
         if self.lines.len() == MOST_LINES {
             self.lines.pop_front();
+            self.texts.remove(&self.dropped);
             self.dropped += 1;
         }
         self.lines.push_back(line);

@@ -1,13 +1,18 @@
 import {
+  allFloors,
   type Doc,
   linkLength,
+  nodeOf,
+  numbersOf,
   placeOf,
   settingOf,
+  showDuration,
   specOf,
   specs,
   starterDoc,
   titleOf,
   toFloorData,
+  viewOf,
 } from "@jamlong/document";
 import { lessons } from "@jamlong/learn";
 import {
@@ -26,6 +31,7 @@ import type { FloorScene } from "@jamlong/renderer/scene";
 import type { Point } from "@jamlong/schema-types";
 import {
   type CSSProperties,
+  Fragment,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -41,18 +47,25 @@ import {
   addTurn,
   changeLayout,
   changeLinkLayout,
+  choose,
+  chosen,
+  goOut,
   look,
+  openCopy,
   openDoc,
   openProperty,
   removeTurn,
   rename,
   snap,
+  toggleChosen,
   zoom,
   zoomToFit,
 } from "./commands";
 import { startLesson } from "./lesson";
-import { DRAG_TYPE, matches, ObjectTile } from "./ObjectsPanel";
-import { endStep, engine, get, prefer, set, useStudio } from "./store";
+import { DRAG_TYPE, ObjectTile } from "./ObjectsPanel";
+import { matches, offers } from "./offers";
+import { motionOnFloor, useLive } from "./scope";
+import { edit, endStep, engine, get, prefer, set, useStudio } from "./store";
 import { text } from "./strings";
 
 /** Follows the pointer until it is released. `start` says what moving does. */
@@ -66,7 +79,8 @@ const MOST_STARTS = 5;
 
 export function FloorView() {
   const state = useStudio();
-  const { doc, selected, view, linking, popup, preferences } = state;
+  const { doc, path, selected, also, view, linking, popup, preferences } =
+    state;
   const { dark } = preferences;
   const box = useRef<HTMLElement>(null);
   const scene = useRef<FloorScene>(null);
@@ -74,15 +88,16 @@ export function FloorView() {
   /** Counts how often the graphics had to start again. */
   const [starts, setStarts] = useState(0);
   const [pulling, setPulling] = useState<Floor["pulling"]>(null);
+  /** What a drag with Shift takes in, on the screen. */
+  const [area, setArea] = useState<[Point, Point] | null>(null);
   const floor = useMemo(
-    () => toFloorData(doc, selected, dark, pulling),
-    [doc, selected, dark, pulling],
+    () => toFloorData(doc, selected, dark, pulling, also),
+    [doc, selected, dark, pulling, also],
   );
 
   // Three.js loads on its own, so the panels show without waiting for it.
   useEffect(() => {
     let closed = false;
-    let stop = () => {};
     import("@jamlong/renderer/scene").then(({ FloorScene }) => {
       if (closed || !box.current) return;
       const now = new FloorScene(() => {
@@ -91,17 +106,22 @@ export function FloorView() {
       });
       scene.current = now;
       box.current.prepend(now.canvas);
-      stop = engine.onMotion((motion) => now.move(motion));
       setReady(true);
     });
     return () => {
       closed = true;
-      stop();
       scene.current?.close();
       scene.current = null;
       setReady(false);
     };
   }, [starts]);
+
+  useEffect(() => {
+    if (!ready) return;
+    return engine.onMotion((motion) =>
+      scene.current?.move(motionOnFloor(motion, path)),
+    );
+  }, [ready, path]);
 
   useEffect(() => {
     const it = box.current;
@@ -174,19 +194,59 @@ export function FloorView() {
 
   const moveObject = (id: string, event: PointerEvent) => {
     const from = under(event);
-    const old = get().doc.layout.blocks[id];
-    if (!old) return;
+    const ids = chosen().includes(id) ? chosen() : [id];
+    const { blocks } = get().doc.layout;
+    const old = ids.flatMap((it) => {
+      const place = blocks[it];
+      return place && !place.locked ? [[it, place] as const] : [];
+    });
+    if (old.length === 0) return;
     follow(event, {
-      move: (at) => {
-        if (old.locked) return;
-        changeLayout(
-          id,
-          (it) => {
-            it.x = snap(old.x + at.x - from.x);
-            it.y = snap(old.y + at.y - from.y);
-          },
-          "move",
-        );
+      move: (at) =>
+        edit(({ layout }) => {
+          for (const [it, { x, y }] of old) {
+            const place = layout.blocks[it];
+            if (!place) continue;
+            place.x = snap(x + at.x - from.x);
+            place.y = snap(y + at.y - from.y);
+          }
+        }, "move"),
+    });
+  };
+
+  /** Selects an object, and keeps the others if it is one of them. */
+  const pick = (id: string, event: PointerEvent) => {
+    if (event.shiftKey) return toggleChosen(id);
+    if (chosen().includes(id)) set({ popup: null, notice: "" });
+    else set({ selected: id, popup: null, notice: "" });
+    moveObject(id, event);
+  };
+
+  /** Selects what is in a rectangle on the screen. */
+  const pickArea = (event: PointerEvent) => {
+    const start = local(event);
+    const between = (value: number, a: number, b: number) =>
+      value >= Math.min(a, b) && value <= Math.max(a, b);
+    let end = start;
+    follow(event, {
+      move: (_, to) => {
+        end = to;
+        setArea([start, to]);
+      },
+      end: (_, moved) => {
+        setArea(null);
+        if (!moved) return;
+        const inside = floor.blocks.filter(({ place: p }) => {
+          const middle = toScreen(get().view, {
+            x: p.x + p.width / 2,
+            y: p.y + p.length / 2,
+          });
+          return (
+            between(middle.x, start.x, end.x) &&
+            between(middle.y, start.y, end.y)
+          );
+        });
+        choose(inside.map(({ id }) => id));
       },
     });
   };
@@ -197,8 +257,9 @@ export function FloorView() {
     const id = hit(floor, at, view.zoom);
     if (pickEnd(id)) return;
     const wasSelected = id !== null && id === selected;
+    if (id && id in doc.model.blocks) return pick(id, event);
+    if (!id && event.shiftKey) return pickArea(event);
     set({ selected: id, popup: null, notice: "" });
-    if (id && id in doc.model.blocks) return moveObject(id, event);
     if (id && wasSelected) {
       let index = -1;
       return follow(event, {
@@ -230,21 +291,27 @@ export function FloorView() {
     });
   };
 
-  const pullLink = (from: string, event: PointerEvent) => {
-    const start = placeOf(doc, from)?.outNode;
+  const pullLink = (door: Door, event: PointerEvent) => {
+    const { from, way } = door;
+    const start = nodeOf(doc, from, "out", way);
     if (!start) return;
     follow(event, {
       move: (at) => setPulling([start, at]),
       end: (at, moved) => {
         setPulling(null);
-        if (!moved) return set({ popup: { type: "next", from } });
+        if (!moved) return set({ popup: { type: "next", from, way } });
         const to = hit(
           toFloorData(get().doc, null, false, null),
           at,
           view.zoom,
         );
-        if (to && to in get().doc.model.blocks) addLink(from, to);
-        else set({ popup: { type: "quick", floor: at, from } });
+        if (to && to in get().doc.model.blocks) {
+          const ways = placeOf(get().doc, to)?.ways?.in ?? [];
+          const near = ways.toSorted(
+            (a, b) => distance(a.at, at) - distance(b.at, at),
+          )[0];
+          addLink(from, to, { fromWay: way, toWay: near?.id });
+        } else set({ popup: { type: "quick", floor: at, from, way } });
       },
     });
   };
@@ -276,7 +343,7 @@ export function FloorView() {
         onDoubleClick={(event) => {
           const at = under(event);
           const id = hit(floor, at, view.zoom);
-          if (id) openProperty(id);
+          if (id) openObject(id);
           else set({ popup: { type: "quick", floor: at } });
         }}
       />
@@ -296,25 +363,26 @@ export function FloorView() {
               onPointerDown={(event) => {
                 if (event.button !== 0) return;
                 if (pickEnd(id)) return event.stopPropagation();
-                set({ selected: id, popup: null, notice: "" });
-                moveObject(id, event);
+                pick(id, event);
               }}
               onContextMenu={openMenu}
             />
           ))}
         </>
       )}
+      {area && <AreaBox area={area} />}
       <StickyNotes />
-      {selected && !linking && (
+      {selected && also.length === 0 && !linking && (
         <Handles id={selected} follow={follow} openMenu={openMenu} />
       )}
       <AddButtons floor={floor} pull={pullLink} />
-      {popup?.type === "next" && <NextMenu from={popup.from} />}
+      {popup?.type === "next" && <NextMenu {...popup} />}
       {popup?.type === "quick" && <QuickAdd {...popup} />}
       {popup?.type === "rename" && <RenameField key={popup.id} id={popup.id} />}
       {floor.blocks.length === 0 && !popup && !preferences.lesson && (
         <EmptyFloor />
       )}
+      <PathBar />
       <MessageBar />
       <ViewControls />
     </main>
@@ -327,6 +395,68 @@ function localOf(
 ): Point {
   const { left = 0, top = 0 } = box?.getBoundingClientRect() ?? {};
   return { x: event.clientX - left, y: event.clientY - top };
+}
+
+/** Where a link starts: an object, and the door if it is a subsystem. */
+interface Door {
+  from: string;
+  way?: string | undefined;
+}
+
+/** What a double click does. */
+function openObject(id: string) {
+  const settings = get().doc.model.blocks[id]?.settings;
+  if (settings?.kind === "subsystem" && settings.of) openCopy(id);
+  else openProperty(id);
+}
+
+function AreaBox({ area: [a, b] }: { area: [Point, Point] }) {
+  const style = {
+    ...{ left: Math.min(a.x, b.x), top: Math.min(a.y, b.y) },
+    ...{ width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) },
+  };
+  return <div className="area" style={style} />;
+}
+
+/** The subsystems around the open floor, and the way back. */
+function PathBar() {
+  const { root, path } = useStudio();
+  if (path.length === 0) return null;
+  const s = text.subsystem;
+  const copies = allFloors(root)
+    .flatMap((blocks) => Object.values(blocks))
+    .filter(
+      ({ settings }) =>
+        settings.kind === "subsystem" && settings.of === path.at(-1)?.of,
+    ).length;
+  return (
+    <nav className="panel path" aria-label={s.path}>
+      <button type="button" className="button" onClick={() => goOut(0)}>
+        {root.model.name}
+      </button>
+      {path.map(({ copy }, i) => {
+        const name = viewOf(root, path.slice(0, i)).model.blocks[copy]?.name;
+        const isOpen = i === path.length - 1;
+        return (
+          <Fragment key={copy}>
+            <span aria-hidden="true">›</span>
+            {isOpen ? (
+              <strong aria-current="page">{name}</strong>
+            ) : (
+              <button
+                type="button"
+                className="button"
+                onClick={() => goOut(i + 1)}
+              >
+                {name}
+              </button>
+            )}
+          </Fragment>
+        );
+      })}
+      <span className="mute">{s.copies(copies)}</span>
+    </nav>
+  );
 }
 
 const at = ({ x, y }: Point): CSSProperties => ({ left: x, top: y });
@@ -359,16 +489,26 @@ function NamePlate(props: {
   onContextMenu: OpenMenu;
 }) {
   const { id } = props;
-  const { doc, selected, view, frame } = useStudio();
+  const { doc, selected, also, view } = useStudio();
+  const frame = useLive();
+  const isSelected = selected === id || also.includes(id);
   const block = doc.model.blocks[id];
   const front = plateAt(doc, id);
   if (!block || !front) return null;
   const live = frame.blocks[id];
+  const pool = frame.pools[id];
   const { settings } = block;
+  // A Downtime says so itself, and so does the object that it stops.
+  const isDown = Object.entries(doc.model.blocks).some(
+    ([key, { settings: it }]) =>
+      it.kind === "downtime" &&
+      (key === id || it.stops === id) &&
+      frame.blocks[key]?.level === 1,
+  );
   const spec = specOf(settings.kind);
   const t = text.floor;
-  const of = (count: number, key: string) => {
-    const limit = settingOf(settings, key);
+  const of = (count: number, key: string, now?: number | null) => {
+    const limit = now ?? settingOf(settings, key);
     return limit == null ? `${count}` : `${count}/${limit}`;
   };
   const counts: [string, string, string][] = [];
@@ -378,43 +518,55 @@ function NamePlate(props: {
       if (value === "waiting")
         counts.push(["--in", t.in, of(live.waiting, "maxWaiting")]);
       if (value === "working") {
-        const service = settings.kind === "service" && !settings.pool;
+        const service =
+          settings.kind === "assemble" ||
+          (settings.kind === "service" && !settings.pool);
         counts.push([
           "--ink",
           service ? t.work : t.stays,
-          of(busy, service ? "workers" : "atOnce"),
+          of(busy, service ? "workers" : "atOnce", live.capacity),
         ]);
       }
       if (value === "finished")
         counts.push(["--out", t.out, of(live.finished, "maxFinished")]);
+      if (value === "inside")
+        counts.push(["--ink", t.stays, of(frame.pools[id]?.used ?? 0, "most")]);
+      if (value === "level") counts.push(["--ink", t.now, `${live.level}`]);
+      if (value === "timed")
+        counts.push(["--ink", t.timed, showDuration(live.timed)]);
     }
-    if (!spec.hasOut) counts.push(["--ink", t.finished, `${live.passed}`]);
-  } else if (id in frame.pools) {
-    counts.push(["--ink", t.used, of(frame.pools[id]?.used ?? 0, "size")]);
+    if (settings.kind === "sink")
+      counts.push(["--ink", t.finished, `${live.passed}`]);
+    else if (counts.length === 0 && spec.live.includes("passed"))
+      counts.push(["--ink", t.passed, `${live.passed}`]);
+  } else if (pool) {
+    counts.push(["--ink", t.used, of(pool.used, "size", pool.size)]);
   }
   const limit = settingOf(settings, "maxWaiting");
   const isFull =
     live && typeof limit === "number" && limit > 0 && live.waiting >= limit;
   const problem = block.off
     ? t.off
-    : live?.blocked
-      ? t.blocked
-      : isFull
-        ? t.full
-        : "";
+    : isDown
+      ? t.down
+      : live?.blocked
+        ? t.blocked
+        : isFull
+          ? t.full
+          : "";
   const place = toScreen(view, front);
   return (
     <button
       type="button"
       className="plate"
-      aria-pressed={selected === id}
+      aria-pressed={isSelected}
       style={at({ x: place.x, y: place.y + 7 })}
       onPointerDown={props.onPointerDown}
       onClick={(event) => {
         // A mouse click was handled when the button went down.
         if (event.detail === 0) set({ selected: id });
       }}
-      onDoubleClick={() => openProperty(id)}
+      onDoubleClick={() => openObject(id)}
       onContextMenu={(event) => {
         event.stopPropagation();
         props.onContextMenu(event, id);
@@ -427,7 +579,7 @@ function NamePlate(props: {
           {counts.map(([color, name, value]) => (
             <span
               key={name}
-              style={selected === id ? undefined : { color: `var(${color})` }}
+              style={isSelected ? undefined : { color: `var(${color})` }}
             >
               {name} {value}
             </span>
@@ -444,7 +596,8 @@ function LinkTag(props: {
   onContextMenu: OpenMenu;
 }) {
   const { link, floor } = props;
-  const { doc, selected, view, frame, linking } = useStudio();
+  const { doc, selected, view, linking } = useStudio();
+  const frame = useLive();
   const data = doc.model.connections[link.id];
   if (!data) return null;
   // Slides along the line until it covers no object, or stays in the middle.
@@ -461,6 +614,7 @@ function LinkTag(props: {
     );
   const place = toScreen(view, free.find(clear) ?? along(link.points, 0.5));
   const length = linkLength(doc, link.id);
+  const { exit, entrance } = numbersOf(doc, link.id);
   const moving = frame.links[link.id];
   const busy =
     data.maxMoving != null && moving !== undefined
@@ -482,6 +636,8 @@ function LinkTag(props: {
       }}
     >
       {data.name ? `${data.name}, ` : ""}
+      {exit !== null && `${text.link.exit(exit)}, `}
+      {entrance !== null && `${text.link.entrance(entrance)}, `}
       {Math.round(length.value * 10) / 10} {length.unit}
       {busy}
     </button>
@@ -626,8 +782,9 @@ function Handles(props: {
     );
     return [
       ...(locked ? [] : corners),
-      hasIn && node("inNode", "IN"),
-      hasOut && node("outNode", "OUT"),
+      // The doors of a subsystem have their places.
+      hasIn && !place.ways && node("inNode", "IN"),
+      hasOut && !place.ways && node("outNode", "OUT"),
     ];
   }
   const link = toFloorData(doc, null, false, null).links.find(
@@ -691,33 +848,48 @@ function AddButtons({
   pull,
 }: {
   floor: Floor;
-  pull: (from: string, event: PointerEvent) => void;
+  pull: (door: Door, event: PointerEvent) => void;
 }) {
   const { doc, selected, view, linking } = useStudio();
   if (linking) return null;
-  const starts = new Set(
-    Object.values(doc.model.connections).map((l) => l.from),
-  );
+  const links = Object.values(doc.model.connections);
   return floor.blocks
-    .filter(
-      ({ id, spec }) => spec.hasOut && (id === selected || !starts.has(id)),
+    .flatMap(({ id, spec, place }): (Door & { id: string; node: Point })[] =>
+      place.ways
+        ? place.ways.out.map((it) => ({
+            ...{ id, from: id, way: it.id, node: it.at },
+          }))
+        : spec.hasOut
+          ? [{ id, from: id, node: place.outNode }]
+          : [],
     )
-    .map(({ id, place }) => {
-      const p = toScreen(view, place.outNode);
-      const label = text.objects.addNext(titleOf(doc, id));
+    .filter(
+      ({ id, way }) =>
+        id === selected ||
+        !links.some((l) => l.from === id && (!way || l.fromWay === way)),
+    )
+    .map(({ id, way, node }) => {
+      const p = toScreen(view, node);
+      const block = doc.model.blocks[id];
+      const of = block?.settings.kind === "subsystem" && block.settings.of;
+      const door = way && doc.model.subsystems?.[of || ""]?.blocks?.[way]?.name;
+      const label = text.objects.addNext(
+        [titleOf(doc, id), door].filter(Boolean).join(", "),
+      );
       return (
         <button
-          key={id}
+          key={`${id} ${way ?? ""}`}
           type="button"
           className="add"
           data-tour="add-next"
           aria-label={label}
           title={text.objects.addNextTip}
           style={at({ x: p.x + 20, y: p.y - 18 })}
-          onPointerDown={(event) => pull(id, event)}
+          onPointerDown={(event) => pull({ from: id, way }, event)}
           onClick={(event) => {
             // A mouse click was handled when the button was released.
-            if (event.detail === 0) set({ popup: { type: "next", from: id } });
+            if (event.detail === 0)
+              set({ popup: { type: "next", from: id, way } });
           }}
         >
           +
@@ -726,14 +898,14 @@ function AddButtons({
     });
 }
 
-function NextMenu({ from }: { from: string }) {
+function NextMenu({ from, way }: Door) {
   const { doc, view, size } = useStudio();
-  const node = placeOf(doc, from)?.outNode;
+  const node = nodeOf(doc, from, "out", way);
   if (!node) return null;
   const p = toScreen(view, node);
-  const offers = specs.filter((spec) =>
-    ["service", "queue", "delay", "sink"].includes(spec.kind),
-  );
+  const isInside = get().path.length > 0;
+  const kinds = ["service", "queue", "delay", isInside ? "wayOut" : "sink"];
+  const next = specs.filter((spec) => kinds.includes(spec.kind));
   return (
     <div
       className="popup next"
@@ -745,7 +917,7 @@ function NextMenu({ from }: { from: string }) {
       })}
     >
       <p className="mute">{text.objects.next}</p>
-      {offers.map((spec, i) => (
+      {next.map((spec, i) => (
         <button
           key={spec.kind}
           type="button"
@@ -753,7 +925,7 @@ function NextMenu({ from }: { from: string }) {
           className="button"
           // biome-ignore lint/a11y/noAutofocus: the menu opens because of a click on +.
           autoFocus={i === 0}
-          onClick={() => addNext(from, spec.kind)}
+          onClick={() => addNext(from, spec.kind, way)}
         >
           {spec.name}
         </button>
@@ -765,24 +937,26 @@ function NextMenu({ from }: { from: string }) {
 function QuickAdd({
   floor,
   from,
+  way,
   into,
 }: {
   floor: Point;
   from?: string;
+  way?: string | undefined;
   into?: string;
 }) {
   const { view, size, preferences } = useStudio();
   const [find, setFind] = useState("");
-  const fits = specs.filter(
-    (s) => (!into || (s.hasIn && s.hasOut)) && (!from || s.hasIn),
+  const fits = offers().filter(
+    ({ spec: s }) => (!into || (s.hasIn && s.hasOut)) && (!from || s.hasIn),
   );
-  const found = find.trim() ? fits.filter((spec) => matches(spec, find)) : [];
+  const found = find.trim() ? fits.filter((it) => matches(it, find)) : [];
   const recent = [...preferences.recent, "service", "queue", "delay"]
     .filter((kind, i, all) => all.indexOf(kind) === i)
-    .flatMap((kind) => fits.find((spec) => spec.kind === kind) ?? [])
+    .flatMap((kind) => fits.find((it) => it.kind === kind) ?? [])
     .slice(0, 3);
   const shown = find.trim() ? found.slice(0, 6) : recent;
-  const add = (kind: string) => addObject(kind, floor, { from, into });
+  const add = (kind: string) => addObject(kind, floor, { from, way, into });
   const p = toScreen(view, floor);
   return (
     <div
@@ -812,8 +986,12 @@ function QuickAdd({
         {find.trim() ? text.objects.matching : text.objects.lastUsed}
       </p>
       <div className="tiles">
-        {shown.map((spec) => (
-          <ObjectTile key={spec.kind} spec={spec} add={() => add(spec.kind)} />
+        {shown.map((offer) => (
+          <ObjectTile
+            key={offer.kind}
+            offer={offer}
+            add={() => add(offer.kind)}
+          />
         ))}
       </div>
       {shown.length === 0 && <p className="mute">{text.objects.none}</p>}
@@ -905,11 +1083,15 @@ function EmptyFloor() {
 
 /** What to do next, or the first problem with a way to solve it. */
 function MessageBar() {
-  const { notice, linking, problems, frame, doc } = useStudio();
+  const { notice, linking, problems, frame, root: doc, path } = useStudio();
   if (notice || linking) {
     const say = notice || (linking?.from ? text.link.second : text.link.first);
     return (
-      <div className="panel message" role="status">
+      <div
+        className="panel message"
+        data-below={path.length > 0 || undefined}
+        role="status"
+      >
         <span>{say}</span>
         <button
           type="button"
@@ -939,7 +1121,11 @@ function MessageBar() {
     !id &&
     !Object.values(doc.model.blocks).some((b) => b.settings.kind === "source");
   return (
-    <div className={`panel message ${first.severity}`} role="status">
+    <div
+      className={`panel message ${first.severity}`}
+      data-below={path.length > 0 || undefined}
+      role="status"
+    >
       <strong>{first.severity === "error" ? t.title : t.advice}</strong>
       <span>{first.message}</span>
       {id && noWayOut && (

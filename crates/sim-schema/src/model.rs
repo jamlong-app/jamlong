@@ -1,6 +1,6 @@
 //! `model.json`: what the simulation does.
 
-use crate::units::{Quantity, Unit};
+use crate::units::{Dimension, Quantity, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -25,6 +25,18 @@ pub struct ModelDocument {
     pub run: RunPeriod,
     #[serde(default)]
     pub parameters: BTreeMap<Id, Parameter>,
+    /// What is known about every entity, such as its number of lines.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub attributes: BTreeMap<Id, Attribute>,
+    #[serde(
+        default,
+        rename = "entityTypes",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub entity_types: BTreeMap<Id, EntityType>,
+    /// Parts of a model that can be used many times.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub subsystems: BTreeMap<Id, Subsystem>,
     #[serde(default)]
     pub blocks: BTreeMap<Id, Block>,
     #[serde(default)]
@@ -58,6 +70,56 @@ pub struct Parameter {
     pub value: Quantity,
 }
 
+/// A value that each entity has.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Attribute {
+    pub name: String,
+    /// What it measures: a number or a time.
+    pub measures: Dimension,
+}
+
+/// Entities of one type look the same, and get their attributes in the same way.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EntityType {
+    pub name: String,
+    /// `#rrggbb`.
+    #[schemars(regex(pattern = r"^#[0-9a-fA-F]{6}$"))]
+    pub color: String,
+    /// By the ID of the attribute. One that is not here is 0.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub values: BTreeMap<Id, ValueSource>,
+}
+
+/// Blocks that belong together. Each block of the kind `subsystem` is a copy of
+/// its own. Way in and Way out are its doors.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Subsystem {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    /// What each copy can set for itself.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub settings: BTreeMap<Id, ShownSetting>,
+    #[serde(default)]
+    pub blocks: BTreeMap<Id, Block>,
+    #[serde(default)]
+    pub connections: BTreeMap<Id, Connection>,
+}
+
+/// A setting of a block inside that shows outside. The value inside is the one
+/// that a new copy begins with.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ShownSetting {
+    pub name: String,
+    pub block: Id,
+    /// The field in its settings. In a subsystem, the ID of what that one shows.
+    pub key: String,
+}
+
 /// Where a setting gets its value.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "from", rename_all = "camelCase", deny_unknown_fields)]
@@ -76,6 +138,12 @@ pub enum ValueSource {
     },
     /// The value of a model parameter.
     Parameter { id: Id },
+    /// What the entity has. A number is multiplied by the value of `each`.
+    Attribute {
+        id: Id,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        each: Option<Quantity>,
+    },
 }
 
 impl ValueSource {
@@ -106,6 +174,83 @@ pub struct Block {
     #[serde(default, skip_serializing_if = "is_false")]
     pub off: bool,
     pub settings: Settings,
+    /// What the user added to what it does by itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logic: Option<Logic>,
+}
+
+/// The form that the user applied last. The other one is made from it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Logic {
+    /// A diagram: the steps at each moment, from top to bottom.
+    Steps(BTreeMap<Hook, Vec<LogicStep>>),
+    /// Luau, with a function for each moment.
+    Script(String),
+}
+
+/// A moment at which the logic of a block runs.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Hook {
+    OnCreate,
+    OnArrive,
+    OnStart,
+    OnFinish,
+    OnLeave,
+}
+
+/// A value or a condition, written as in a script: `order.rush`,
+/// `order.lines * 2` or `minutes(5)`.
+pub type Formula = String;
+
+/// One step of a diagram. Steps are numbered from 1 through all moments, and a
+/// decision comes before the steps on its yes side, and those before its no side.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "do", rename_all = "camelCase", deny_unknown_fields)]
+pub enum LogicStep {
+    If {
+        test: Formula,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        yes: Vec<LogicStep>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        no: Vec<LogicStep>,
+    },
+    /// Changes something of the entity, such as `order.rush`, or gives a name to
+    /// a helper value that later steps at this moment can use.
+    Set { what: String, to: Formula },
+    /// Counts one under a name, in the results.
+    Count { name: String },
+    /// Notes a number under a name, for its average in the results.
+    Record { name: String, value: Formula },
+    /// Writes a line in the log.
+    Print { value: Formula },
+    /// The number of an exit, `"shortest"` or `"nearest"`.
+    Send { to: Formula },
+    /// Lets time pass.
+    Wait { time: Formula },
+    /// Waits for workers of a pool, and keeps them.
+    Seize {
+        pool: Option<Id>,
+        #[serde(default = "one", skip_serializing_if = "is_one")]
+        count: u32,
+    },
+    /// Gives back all that it has from a pool.
+    Release { pool: Option<Id> },
+}
+
+const fn one() -> u32 {
+    1
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+const fn is_one(count: &u32) -> bool {
+    *count == 1
 }
 
 #[allow(
@@ -126,6 +271,30 @@ pub enum Settings {
     Service(Service),
     ResourcePool(ResourcePool),
     Sink(Sink),
+    Select(Select),
+    Hold(Hold),
+    Gate(Gate),
+    Exit(Exit),
+    Enter(Enter),
+    Batch(Batch),
+    Unbatch(Unbatch),
+    Split(Split),
+    Combine(Combine),
+    Match(Match),
+    Assemble(Assemble),
+    PickUp(PickUp),
+    DropOff(DropOff),
+    Seize(Seize),
+    Release(Release),
+    StartTimer(StartTimer),
+    StopTimer(StopTimer),
+    ZoneStart(ZoneStart),
+    ZoneEnd(ZoneEnd),
+    Schedule(Schedule),
+    Downtime(Downtime),
+    Subsystem(SubsystemCopy),
+    WayIn(Way),
+    WayOut(Way),
 }
 
 /// Which link an entity takes when there are several.
@@ -146,6 +315,9 @@ pub enum QueueOrder {
     FirstCome,
     NewestFirst,
     RushFirst,
+    /// The most of the attribute in `orderBy`.
+    HighestFirst,
+    LowestFirst,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -162,6 +334,12 @@ pub struct Source {
     /// Total to create. Absent means no limit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stop_after: Option<u32>,
+    /// The type of the entities. Absent means none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entity_type: Option<Id>,
+    /// The Schedule that says how many arrive in an hour, instead of `every`. Absent means the same all day.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<Id>,
     pub route: Route,
 }
 
@@ -173,6 +351,8 @@ impl Default for Source {
             rush_share: 0.0,
             start_after: Quantity::new(0.0, Unit::Minute),
             stop_after: None,
+            entity_type: None,
+            schedule: None,
             route: Route::default(),
         }
     }
@@ -185,6 +365,15 @@ pub struct Queue {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_waiting: Option<u32>,
     pub order: QueueOrder,
+    /// The attribute that decides, for `highestFirst` and `lowestFirst`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<Id>,
+    /// Entities that have waited this long give up. Absent means never.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patience: Option<ValueSource>,
+    /// The Enter where they go then. Absent means that they leave the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives_up_to: Option<Id>,
     pub route: Route,
 }
 
@@ -195,6 +384,15 @@ pub struct Delay {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_waiting: Option<u32>,
     pub order: QueueOrder,
+    /// The attribute that decides, for `highestFirst` and `lowestFirst`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<Id>,
+    /// Entities that have waited this long give up. Absent means never.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patience: Option<ValueSource>,
+    /// The Enter where they go then. Absent means that they leave the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives_up_to: Option<Id>,
     /// How long each entity stays.
     pub time: ValueSource,
     /// How many can stay at the same time. Absent means no limit.
@@ -208,6 +406,9 @@ impl Default for Delay {
         Self {
             max_waiting: None,
             order: QueueOrder::default(),
+            order_by: None,
+            patience: None,
+            gives_up_to: None,
             time: ValueSource::constant(10.0, Unit::Minute),
             at_once: None,
             route: Route::default(),
@@ -222,10 +423,24 @@ pub struct Service {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_waiting: Option<u32>,
     pub order: QueueOrder,
+    /// The attribute that decides, for `highestFirst` and `lowestFirst`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<Id>,
+    /// Entities that have waited this long give up. Absent means never.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patience: Option<ValueSource>,
+    /// The Enter where they go then. Absent means that they leave the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives_up_to: Option<Id>,
     /// Time to work on one entity.
     pub time: ValueSource,
     /// Extra time before each entity.
     pub setup: Quantity,
+    #[serde(skip_serializing_if = "is_standard")]
+    pub setup_when: SetupWhen,
+    /// What happens to work that has begun when someone more urgent comes.
+    #[serde(skip_serializing_if = "is_standard")]
+    pub interrupts: Interrupts,
     /// Take workers from this pool. Absent means that it has its own.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pool: Option<Id>,
@@ -233,6 +448,12 @@ pub struct Service {
     pub workers: u32,
     /// Workers from the pool needed for each entity.
     pub per_order: u32,
+    /// The Schedule that says how many of its own workers there are. Absent means always `workers`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<Id>,
+    /// What workers do with their work when the schedule sends them away.
+    #[serde(skip_serializing_if = "is_standard")]
+    pub at_end: AtStop,
     /// Finished entities that can wait to leave. With 0 they stay with their
     /// worker. Absent means no limit.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -247,13 +468,143 @@ impl Default for Service {
         Self {
             max_waiting: None,
             order: QueueOrder::default(),
+            order_by: None,
+            patience: None,
+            gives_up_to: None,
             time: ValueSource::exponential(4.0, Unit::Minute),
             setup: Quantity::new(0.0, Unit::Minute),
+            setup_when: SetupWhen::default(),
+            interrupts: Interrupts::default(),
             pool: None,
             workers: 1,
             per_order: 1,
+            schedule: None,
+            at_end: AtStop::default(),
             max_finished: None,
             route: Route::default(),
+        }
+    }
+}
+
+/// Newer settings are only in a document that uses them.
+fn is_standard<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}
+
+/// When a Service takes its setup time.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum SetupWhen {
+    /// Before each entity.
+    #[default]
+    Always,
+    /// Only before an entity of another type than the worker had last.
+    TypeChanges,
+}
+
+/// Whether an entity that goes first in the line also goes before work that has
+/// begun, and what happens to that work.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Interrupts {
+    #[default]
+    Never,
+    /// The other one goes on later, where it stopped.
+    GoOn,
+    /// The other one begins again later.
+    Again,
+}
+
+/// What happens to work when its worker has to stop.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum AtStop {
+    /// It is done first.
+    #[default]
+    Finish,
+    /// It goes on later, where it stopped.
+    GoOn,
+    /// It begins again later.
+    Again,
+}
+
+/// A number that changes during the day. Other blocks follow it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Schedule {
+    /// In any order. Before the first time, the number of the last one holds,
+    /// because every day is the same.
+    pub times: Vec<ScheduleTime>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScheduleTime {
+    /// Time of day.
+    pub from: String,
+    /// The number from then on.
+    pub level: f64,
+}
+
+impl Default for Schedule {
+    fn default() -> Self {
+        let times = [("08:00", 2.0), ("12:00", 1.0), ("13:00", 2.0)];
+        Self {
+            times: (times.into_iter())
+                .map(|(from, level)| ScheduleTime {
+                    from: from.to_owned(),
+                    level,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// When the time to the next stop runs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Counts {
+    #[default]
+    Always,
+    /// Only while the block works.
+    Working,
+}
+
+/// Takes the workers of a block away for a while, again and again.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Downtime {
+    /// The block that stops: a Service, Delay, Assemble or Resource pool.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stops: Option<Id>,
+    /// How many of its workers stop. Absent means all of them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub units: Option<u32>,
+    /// From the end of one stop to the start of the next.
+    pub every: ValueSource,
+    pub counts: Counts,
+    pub lasts: ValueSource,
+    /// Workers of a pool always finish first.
+    pub work: AtStop,
+    /// Take workers from this pool for the repair. Absent means that it needs
+    /// nobody.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pool: Option<Id>,
+    /// How many workers from the pool.
+    pub crew: u32,
+}
+
+impl Default for Downtime {
+    fn default() -> Self {
+        Self {
+            stops: None,
+            units: None,
+            every: ValueSource::exponential(4.0, Unit::Hour),
+            counts: Counts::default(),
+            lasts: ValueSource::exponential(15.0, Unit::Minute),
+            work: AtStop::GoOn,
+            pool: None,
+            crew: 1,
         }
     }
 }
@@ -263,17 +614,348 @@ impl Default for Service {
 pub struct ResourcePool {
     /// Workers or machines in the pool.
     pub size: u32,
+    /// The Schedule that says how many there are, instead of `size`. Absent means always `size`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<Id>,
 }
 
 impl Default for ResourcePool {
     fn default() -> Self {
-        Self { size: 2 }
+        Self {
+            size: 2,
+            schedule: None,
+        }
     }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Sink {}
+
+/// How a Select picks an exit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum SelectRule {
+    /// Rush orders take exit 1, all others exit 2.
+    #[default]
+    Rush,
+    /// `share` percent take exit 1. The others are divided over the rest.
+    Chance,
+    ShortestQueue,
+    TakeTurns,
+    FirstWithSpace,
+    /// Entities of `entityType` take exit 1, all others exit 2.
+    Type,
+    /// Those with at least `atLeast` of `attribute` take exit 1, all others
+    /// exit 2.
+    Attribute,
+}
+
+/// Sends each entity to one of its exits.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Select {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    pub rule: SelectRule,
+    /// Percentage that takes exit 1. Only used by the rule `chance`.
+    pub share: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entity_type: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attribute: Option<Id>,
+    pub at_least: Quantity,
+}
+
+impl Default for Select {
+    fn default() -> Self {
+        Self {
+            max_waiting: None,
+            rule: SelectRule::default(),
+            share: 50.0,
+            entity_type: None,
+            attribute: None,
+            at_least: Quantity::new(1.0, Unit::One),
+        }
+    }
+}
+
+/// Keeps entities until enough are waiting. Then all of them go.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Hold {
+    pub release_at: u32,
+    pub route: Route,
+}
+
+impl Default for Hold {
+    fn default() -> Self {
+        Self {
+            release_at: 10,
+            route: Route::default(),
+        }
+    }
+}
+
+/// Opens and closes on a cycle. It is open when the run starts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Gate {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    /// From one opening to the next.
+    pub every: Quantity,
+    /// How long it stays open each time.
+    pub open: Quantity,
+    /// The Schedule that says when it is open: while its number is above 0. Absent means that it follows its cycle.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<Id>,
+    pub route: Route,
+}
+
+impl Default for Gate {
+    fn default() -> Self {
+        Self {
+            max_waiting: None,
+            every: Quantity::new(60.0, Unit::Minute),
+            open: Quantity::new(10.0, Unit::Minute),
+            schedule: None,
+            route: Route::default(),
+        }
+    }
+}
+
+/// Entities go on at an Enter, without a link and without taking time.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Exit {
+    /// The Enter where they come out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to: Option<Id>,
+}
+
+/// Where entities from an Exit come out.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Enter {
+    pub route: Route,
+}
+
+/// Packs entities into a load, which then moves as one.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Batch {
+    /// Entities in one load.
+    pub size: u32,
+    pub route: Route,
+}
+
+impl Default for Batch {
+    fn default() -> Self {
+        Self {
+            size: 4,
+            route: Route::default(),
+        }
+    }
+}
+
+/// Takes loads apart. Other entities pass.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Unbatch {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    pub route: Route,
+}
+
+/// Makes copies. The entity takes exit 1 and its copies exit 2.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Split {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    pub copies: u32,
+}
+
+impl Default for Split {
+    fn default() -> Self {
+        Self {
+            max_waiting: None,
+            copies: 1,
+        }
+    }
+}
+
+/// Waits for one entity from each of two links. The one from link 1 goes on,
+/// and the other becomes a part of it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Combine {
+    pub route: Route,
+}
+
+/// Waits for one entity from each of two links. Then each takes its own exit.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Match {}
+
+/// Workers build one entity from link 1 and several from link 2 together.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Assemble {
+    /// Entities from link 2 for each one from link 1.
+    pub parts: u32,
+    /// Time to build one.
+    pub time: ValueSource,
+    /// Each worker builds one at a time.
+    pub workers: u32,
+    /// As in a Service.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_finished: Option<u32>,
+    pub route: Route,
+}
+
+impl Default for Assemble {
+    fn default() -> Self {
+        Self {
+            parts: 1,
+            time: ValueSource::exponential(4.0, Unit::Minute),
+            workers: 1,
+            max_finished: None,
+            route: Route::default(),
+        }
+    }
+}
+
+/// Each entity from link 1 takes along those that wait from link 2.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct PickUp {
+    /// Most that one takes along.
+    pub most: u32,
+    pub route: Route,
+}
+
+impl Default for PickUp {
+    fn default() -> Self {
+        Self {
+            most: 5,
+            route: Route::default(),
+        }
+    }
+}
+
+/// What an entity took along takes exit 2, and the entity itself exit 1.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct DropOff {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+}
+
+/// Entities take workers from a pool, and keep them until a Release.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Seize {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    pub order: QueueOrder,
+    /// The attribute that decides, for `highestFirst` and `lowestFirst`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<Id>,
+    /// Entities that have waited this long give up. Absent means never.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patience: Option<ValueSource>,
+    /// The Enter where they go then. Absent means that they leave the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives_up_to: Option<Id>,
+    /// The Resource pool to take from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pool: Option<Id>,
+    /// Workers for each entity.
+    pub per_order: u32,
+    pub route: Route,
+}
+
+impl Default for Seize {
+    fn default() -> Self {
+        Self {
+            max_waiting: None,
+            order: QueueOrder::default(),
+            order_by: None,
+            patience: None,
+            gives_up_to: None,
+            pool: None,
+            per_order: 1,
+            route: Route::default(),
+        }
+    }
+}
+
+/// Entities give back all workers that they have from a pool.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Release {
+    /// The Resource pool to give back to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pool: Option<Id>,
+    pub route: Route,
+}
+
+/// Starts to time each entity.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct StartTimer {
+    pub route: Route,
+}
+
+/// Measures the time since a Start timer.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct StopTimer {
+    /// The Start timer to measure from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start: Option<Id>,
+    pub route: Route,
+}
+
+/// Lets only so many entities into an area.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct ZoneStart {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    /// Most entities between here and the Zone end.
+    pub most: u32,
+    pub route: Route,
+}
+
+impl Default for ZoneStart {
+    fn default() -> Self {
+        Self {
+            max_waiting: None,
+            most: 3,
+            route: Route::default(),
+        }
+    }
+}
+
+/// Where the area of a Zone start ends.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct ZoneEnd {
+    /// The Zone start that this belongs to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start: Option<Id>,
+    pub route: Route,
+}
 
 /// A link from the OUT node of one block to the IN node of another.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -285,6 +967,13 @@ pub struct Connection {
     pub notes: String,
     pub from: Id,
     pub to: Id,
+    /// The Way out that it leaves by, if `from` is a subsystem. Absent means the
+    /// first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_way: Option<Id>,
+    /// The Way in that it enters by, if `to` is a subsystem.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_way: Option<Id>,
     #[serde(default)]
     pub distance: Distance,
     #[serde(default = "walking")]
@@ -292,6 +981,40 @@ pub struct Connection {
     /// How many can be on their way at once. Absent means no limit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_moving: Option<u32>,
+    /// The exits of an object are numbered from the lowest, and by ID where it
+    /// is the same.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub exit_order: u32,
+    /// The same for the links into an object.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub entrance_order: u32,
+}
+
+/// A copy of a subsystem.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct SubsystemCopy {
+    /// Which one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub of: Option<Id>,
+    /// Its own values, by the ID of the shown setting. Others are as inside.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub values: BTreeMap<Id, serde_json::Value>,
+}
+
+/// A door of a subsystem.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Way {
+    pub route: Route,
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 
 fn walking() -> Quantity {

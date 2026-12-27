@@ -1,4 +1,9 @@
-import type { Quantity, ValueSource } from "@jamlong/schema-types";
+import type {
+  Logic,
+  LogicStep,
+  Quantity,
+  ValueSource,
+} from "@jamlong/schema-types";
 import type { Lesson } from "./lesson";
 
 const minutes = (value: number): Quantity => ({ value, unit: "min" });
@@ -10,6 +15,43 @@ const steady = (value: number): ValueSource => ({
   from: "constant",
   value: minutes(value),
 });
+
+const ifRush = (step: LogicStep): LogicStep[] => [
+  { do: "if", test: "order.rush", yes: [step], no: [] },
+];
+const timeRush: Logic = {
+  steps: {
+    on_arrive: ifRush({
+      ...{ do: "record", name: "Rush orders", value: "order.age" },
+    }),
+  },
+};
+const helpRush: Logic = {
+  steps: {
+    on_start: ifRush({
+      ...{ do: "set", what: "order.work_time" },
+      to: "order.work_time * 0.5",
+    }),
+  },
+};
+/** What the studio makes of `helpRush`. */
+const helpRushScript: Logic = {
+  script: `-- When an order arrives
+function on_arrive(order)
+end
+
+-- Before work starts
+function on_start(order)
+  if order.rush then
+    order.work_time = order.work_time * 0.5
+  end
+end
+
+-- After work is done
+function on_finish(order)
+end
+`,
+};
 
 export const lessons: Lesson[] = [
   {
@@ -266,6 +308,580 @@ export const lessons: Lesson[] = [
       "Waiting grows slowly at first, then very fast as the load comes near 100%.",
       "Variation makes queues. Without it, a table can be almost fully loaded and nobody waits.",
       "Workers who are free some of the time are not a waste: they keep the line short.",
+    ],
+  },
+  {
+    id: "staff-and-shifts",
+    title: "Staff and shifts",
+    minutes: 10,
+    goal: "Give two packers their working hours and a lunch break, and see what a machine that breaks down does to the wait.",
+    start: "single-server-two",
+    steps: [
+      {
+        title: "Two packers, all day",
+        say: [
+          "Here, two packers work from 08:00 to 16:00 without a break. Orders come about every 4.2 minutes.",
+          "Press Fast-forward, and remember the average time.",
+        ],
+        point: "fast-forward",
+        checks: [{ check: "finished" }],
+        hint: "Fast-forward is at the bottom. Results opens above it.",
+        solve: [{ do: "fastForward" }],
+        why: [
+          "Over 30 days, an order takes about 5 minutes here. Most of that is packing.",
+        ],
+      },
+      {
+        title: "Write down the shift",
+        say: [
+          "People take breaks. Working hours have an object of their own: add a Schedule. It stands on the floor without links.",
+          "A Schedule is a list of times, and a number from each time on. This one begins with 2 at 08:00, 1 at 12:00 and 2 at 13:00: the packers have lunch one after the other.",
+        ],
+        point: "schedule",
+        checks: [{ check: "object", kind: "schedule" }],
+        hint: "Schedule is in the Objects panel, under Timing and limits.",
+        solve: [{ do: "add", kind: "schedule" }],
+        why: [
+          "A Schedule does nothing until another object follows it. Several objects can follow the same one.",
+        ],
+      },
+      {
+        title: "Let Packing follow it",
+        say: [
+          "Select Packing. In its Details, under Work, choose your Schedule at the setting Schedule. Then press Fast-forward.",
+        ],
+        point: "schedule",
+        checks: [
+          { check: "names", kind: "service", key: "schedule", of: "schedule" },
+          { check: "level", at: "12:30", min: 1, max: 1 },
+          { check: "finished" },
+        ],
+        hint: "Click Packing on the floor, and look for Schedule in Details. The list names every Schedule on the floor.",
+        solve: [
+          { do: "name", kind: "service", key: "schedule", of: "schedule" },
+          { do: "fastForward" },
+        ],
+        why: [
+          "In the chart, a small line may build up after 12:00. Over 30 days, an order now takes about 6 minutes instead of 5.",
+        ],
+      },
+      {
+        title: "Make a guess",
+        say: [
+          "The packers would like to have lunch together. From 12:00 to 13:00 nobody packs, but orders keep coming.",
+        ],
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "What happens to the average time of all orders of the day?",
+          options: [
+            {
+              text: "Hardly anything, it is only one hour of eight",
+              why: "About 14 orders come in that hour, and each waits until 13:00 or longer. Those who come after them wait behind that line.",
+            },
+            {
+              text: "It doubles",
+              right: true,
+              why: "Right. The orders of that hour wait long, and so do those who come after them, until the line is gone.",
+            },
+            {
+              text: "It becomes ten times as long",
+              why: "It is not that bad: two packers have enough free time in the afternoon to work the line away.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Lunch together",
+        say: [
+          "Select the Schedule, and change the number at 12:00 to 0. Then press Fast-forward.",
+        ],
+        point: "times",
+        checks: [
+          { check: "level", at: "12:30", max: 0 },
+          { check: "names", kind: "service", key: "schedule", of: "schedule" },
+          { check: "finished" },
+        ],
+        hint: "The list is in the Details of the Schedule. The second line is 12:00.",
+        solve: [
+          {
+            do: "set",
+            kind: "schedule",
+            key: "times",
+            value: [
+              { from: "08:00", level: 2 },
+              { from: "12:00", level: 0 },
+              { from: "13:00", level: 2 },
+            ],
+          },
+          { do: "fastForward" },
+        ],
+        why: [
+          "The chart shows the line of the lunch hour, and how long it takes to go away. Over 30 days, an order takes about 12 minutes: twice as long, with nearly the same hours of work.",
+          "Whoever is packing at 12:00 finishes that order first. The setting At the end, at Packing, can change that.",
+        ],
+      },
+      {
+        title: "The label printer breaks",
+        say: [
+          "Put the number at 12:00 back to 1. Now the printer: about every 2 hours it breaks down, and then nobody can pack for about 20 minutes.",
+          "Add a Downtime. For Stops choose Packing, for Runs for 120 min, and for Takes 20 min, both with Variation at Often short. Then press Fast-forward.",
+        ],
+        point: "downtime",
+        checks: [
+          { check: "level", at: "12:30", min: 1, max: 1 },
+          { check: "names", kind: "downtime", key: "stops", of: "service" },
+          {
+            check: "setting",
+            kind: "downtime",
+            key: "every",
+            min: 7200,
+            max: 7200,
+          },
+          {
+            check: "setting",
+            kind: "downtime",
+            key: "lasts",
+            min: 1200,
+            max: 1200,
+          },
+          { check: "finished" },
+        ],
+        hint: "Downtime is in the Objects panel, under Resources. Like the Schedule, it has no links.",
+        solve: [
+          {
+            do: "set",
+            kind: "schedule",
+            key: "times",
+            value: [
+              { from: "08:00", level: 2 },
+              { from: "12:00", level: 1 },
+              { from: "13:00", level: 2 },
+            ],
+          },
+          { do: "add", kind: "downtime" },
+          { do: "name", kind: "downtime", key: "stops", of: "service" },
+          { do: "set", kind: "downtime", key: "every", value: varies(120) },
+          { do: "set", kind: "downtime", key: "lasts", value: varies(20) },
+          { do: "set", kind: "downtime", key: "work", value: "goOn" },
+          { do: "fastForward" },
+        ],
+        why: [
+          "Results now counts the stops, and their share of the time. Over 30 days, an order takes about 15 minutes, although the printer works most of the time.",
+          "Days differ a lot: on a lucky day nothing breaks. One run says little here.",
+        ],
+      },
+    ],
+    learned: [
+      "A Schedule holds the working hours, and other objects follow it.",
+      "One hour without workers costs far more than its share of the day, because the line has to be worked away afterwards.",
+      "Rare, long stops hurt more than their share of the time suggests.",
+    ],
+  },
+  {
+    id: "rush-orders",
+    title: "Rush orders",
+    minutes: 12,
+    goal: "Get rush orders out sooner: with a setting, with a flowchart, and with the same flowchart as a script.",
+    start: "rush-line",
+    steps: [
+      {
+        title: "One line for all",
+        say: [
+          "One person packs an order in about 4 minutes, and one comes about every 5 minutes. 20% of them are rush orders, in another colour.",
+          "Press Fast-forward, and look at the average time.",
+        ],
+        point: "fast-forward",
+        checks: [{ check: "finished" }],
+        hint: "Fast-forward is at the bottom. Results opens above it.",
+        solve: [{ do: "fastForward" }],
+        why: [
+          "Over 30 days, an order takes about 15 minutes. But how long do the rush orders take? The results do not say.",
+        ],
+      },
+      {
+        title: "Ask for a number of your own",
+        say: [
+          "Select Shipped. At the bottom of Details, under Advanced logic, press Edit logic. You see what a Sink does with an order. Each + is a place for a step of yours.",
+          "Click the first +, and choose Decision. It asks “Rush order?” by itself. Click the + on its Yes side, and choose Record a value: that keeps the average Age.",
+          "Give the record the name Rush orders. Press Apply, and then Fast-forward.",
+        ],
+        point: "logic",
+        checks: [
+          { check: "logic", kind: "sink", uses: ["order.rush", "order.age"] },
+          { check: "finished" },
+        ],
+        hint: "The name is on the right, after you added the step. It must be on the Yes side, or it counts all orders.",
+        solve: [
+          { do: "logic", kind: "sink", logic: timeRush },
+          { do: "fastForward" },
+        ],
+        why: [
+          "Results has a new line: how many rush orders there were, and how old they were on average. Over 30 days, that is about 14 minutes. They wait like everybody else.",
+        ],
+      },
+      {
+        title: "Make a guess",
+        say: [
+          "You could let rush orders go first in the line. The packer works as fast as before.",
+        ],
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "What happens to the average of all orders?",
+          options: [
+            {
+              text: "It falls, because rush orders are faster",
+              why: "Rush orders are, but somebody else waits in their place.",
+            },
+            {
+              text: "It stays about the same",
+              right: true,
+              why: "Right. The line is as long as before. Only the places in it change.",
+            },
+            {
+              text: "It doubles",
+              why: "Others wait a little longer, but there are four of them for each rush order.",
+            },
+          ],
+        },
+      },
+      {
+        title: "First a setting",
+        say: [
+          "Look for a setting before you build logic. Select Packing, and change Goes first to Rush first. Then press Fast-forward.",
+        ],
+        point: "order",
+        checks: [
+          { check: "choice", kind: "service", key: "order", is: "rushFirst" },
+          { check: "finished" },
+        ],
+        hint: "Goes first is in Details, under Incoming.",
+        solve: [
+          { do: "set", kind: "service", key: "order", value: "rushFirst" },
+          { do: "fastForward" },
+        ],
+        why: [
+          "Over 30 days, rush orders now take about 7 minutes, and all orders together still about 15.",
+        ],
+      },
+      {
+        title: "Then a flowchart",
+        say: [
+          "A colleague helps with each rush order, so it takes half the time. No setting does that. Select Packing, and press Edit logic.",
+          "Click the + just below “Take a free worker”, and add a Decision. On its Yes side, choose Set a value: change Work time, multiply by 0.5.",
+          "Press Validate to try it on one day. Then press Apply, and Fast-forward.",
+        ],
+        point: "logic",
+        checks: [
+          {
+            check: "logic",
+            kind: "service",
+            uses: ["order.rush", "order.work_time * 0.5"],
+          },
+          { check: "finished" },
+        ],
+        hint: "Steps below “Take a free worker” run before the work starts. Only there can you change the work time.",
+        solve: [
+          { do: "logic", kind: "service", logic: helpRush },
+          { do: "fastForward" },
+        ],
+        why: [
+          "Over 30 days, rush orders take about 5 minutes, and all orders about 11: less work makes the line shorter for everybody.",
+          "Open the logic again, and the diagram shows how many orders took each side.",
+        ],
+      },
+      {
+        title: "The same as a script",
+        say: [
+          "Some people prefer to write. Open the logic of Packing once more, and click Lua script at the top: your diagram becomes a few lines of text. Press Apply, and then Fast-forward.",
+        ],
+        point: "logic",
+        checks: [
+          {
+            check: "logic",
+            kind: "service",
+            uses: ["order.rush", "order.work_time * 0.5"],
+            as: "script",
+          },
+          { check: "finished" },
+        ],
+        hint: "Process diagram and Lua script are the two buttons at the top of the window.",
+        solve: [
+          { do: "logic", kind: "service", logic: helpRushScript },
+          { do: "fastForward" },
+        ],
+        why: [
+          "Every number is the same as before, because it is the same logic. Click Process diagram to go back.",
+        ],
+      },
+    ],
+    learned: [
+      "Look for a setting first. Most rules are one.",
+      "A flowchart adds steps of your own at the moments of an object. Nobody needs to write code for that.",
+      "A script is the same logic as text. What you can draw, you can also read as a script.",
+      "Who goes first changes who waits, not how much waiting there is. Less work does.",
+    ],
+  },
+  {
+    id: "better-or-luck",
+    title: "Is it really better?",
+    minutes: 12,
+    goal: "Compare an idea with today, and find out whether the difference is real or luck.",
+    start: "single-server",
+    steps: [
+      {
+        title: "One day",
+        say: [
+          "One person packs an order in 4 minutes on average, some much faster and some much slower. An order comes about every 5 minutes.",
+          "Press Fast-forward, and look at the average time.",
+        ],
+        point: "fast-forward",
+        checks: [{ check: "finished" }],
+        hint: "Fast-forward is at the bottom. Results opens above it.",
+        solve: [{ do: "fastForward" }],
+        why: ["An order took 6.6 minutes on this day. Remember that number."],
+      },
+      {
+        title: "An idea",
+        say: [
+          "A machine could pack every order in exactly 4.2 minutes. That is slower on average, but always the same. Would orders get out sooner?",
+          "Open the Run menu and choose Experiment. Press Add a scenario. Under Change a setting, choose Packing and then Time each. Let it be always the same, 4.2 min.",
+          "Set Runs of each to 1, and press Run experiment. The model on the floor stays as it is.",
+        ],
+        point: "run-experiment",
+        checks: [
+          {
+            ...{ check: "scenario", kind: "service", key: "time" },
+            ...{ from: "constant", min: 252, max: 252 },
+          },
+          { check: "compared", min: 1, max: 1 },
+        ],
+        hint: "Time each has two parts: how it varies, and the time. Runs of each is at the bottom.",
+        solve: [
+          {
+            ...{ do: "scenario", name: "Steady machine" },
+            ...{ kind: "service", key: "time" },
+            value: { from: "constant", value: { value: 4.2, unit: "min" } },
+          },
+          { do: "experiment", runs: 1 },
+        ],
+        why: [
+          "Both scenarios got the same orders at the same times. With the machine an order took 8.2 minutes, and without it 6.6.",
+        ],
+      },
+      {
+        title: "Decide",
+        say: ["So on this day, the machine was slower."],
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "Should you forget about the machine?",
+          options: [
+            {
+              text: "Yes, it was 1.6 minutes slower",
+              why: "On this day, yes. On another day it can be the other way round.",
+            },
+            {
+              text: "I cannot tell from one day",
+              right: true,
+              why: "Right. Days differ a lot by chance, and this is only one of them.",
+            },
+            {
+              text: "No, a machine is always better",
+              why: "It is slower on average, so that is not certain at all.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Ten days",
+        say: ["Set Runs of each to 10, and run the others."],
+        point: "run-experiment",
+        checks: [{ check: "compared", min: 10, max: 99 }],
+        hint: "Runs that are done are kept. Only the missing ones are made.",
+        solve: [{ do: "experiment", runs: 10 }],
+        why: [
+          "Now the machine looks a little better: 12.7 minutes instead of 13.6. But the difference is −51 seconds ± 4.5 minutes, so it could just as well be worse.",
+          "The table says so, and also about how many runs would tell: 209.",
+        ],
+      },
+      {
+        title: "As many as it takes",
+        say: ["Set Runs of each to 200, and run the others."],
+        point: "run-experiment",
+        checks: [{ check: "compared", min: 200 }],
+        solve: [{ do: "experiment", runs: 200 }],
+        why: [
+          "The machine saves 2.6 minutes, ± 1 minute. It is not by chance. The first day told you the opposite!",
+          "Although it is slower, it never takes very long for one order, and that is what makes lines long. Click the two scenarios, and compare how the runs came out.",
+        ],
+      },
+      {
+        title: "Leave out the start?",
+        say: [
+          "The other picture shows how many orders are in the model over time. Every day begins with an empty line, so the first hour is quieter than the rest.",
+          "For work that never stops, such as a factory that runs day and night, an empty start is not real. For that, you can leave out the first hours. It is called a warm-up.",
+        ],
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "Our packing table opens at 8:00 and closes at 16:00. Should you leave out the first hour?",
+          options: [
+            {
+              text: "Yes, it makes the average look too good",
+              why: "But the quiet first hour is real here. It happens every morning.",
+            },
+            {
+              text: "No, each day really begins empty",
+              right: true,
+              why: "Right. Leave out only what never happens in real life.",
+            },
+          ],
+        },
+      },
+    ],
+    learned: [
+      "One run is one day. A single day can say the opposite of the truth.",
+      "± says how sure the average is. If the difference can be on both sides of zero, it could be chance.",
+      "Four times as many runs make ± about half as wide.",
+      "Leave out a warm-up only for work that never starts empty.",
+    ],
+  },
+  {
+    id: "reusable-blocks",
+    title: "Reusable blocks",
+    minutes: 10,
+    goal: "Turn a packing table into one block, put a second one beside it, and change both at once.",
+    start: "table",
+    steps: [
+      {
+        title: "One table is not enough",
+        say: [
+          "An order comes about every 3 minutes. One person packs it in about 4 minutes, and another one weighs it.",
+          "Press Fast-forward, and look at the chart.",
+        ],
+        point: "fast-forward",
+        checks: [{ check: "finished" }],
+        hint: "Fast-forward is at the bottom. Results opens above it.",
+        solve: [{ do: "fastForward" }],
+        why: [
+          "The line only grows, because orders come faster than one person can pack. You need a second table, with the same two jobs.",
+        ],
+      },
+      {
+        title: "Make one block of it",
+        say: [
+          "You could draw everything twice. Instead, make a block of your own.",
+          "Click Packing, then hold Shift and click Weighing, so both are selected. Right-click one of them, and choose Group into subsystem.",
+        ],
+        checks: [{ check: "grouped", kind: "service" }],
+        hint: "With both selected, you can also press Ctrl+G, or Cmd+G on a Mac.",
+        solve: [{ do: "group", kind: "service" }],
+        why: [
+          "The two are now inside one Subsystem. Orders go in on its left side and come out on its right, and nothing else changed.",
+        ],
+      },
+      {
+        title: "Look inside",
+        say: [
+          "Double-click the Subsystem. It opens a floor of its own, with a Way in and a Way out where the links were.",
+          "Not every table has as many packers. Select Packing. In Details, press the button beside Workers: now each table can set its own number.",
+        ],
+        point: "workers",
+        checks: [{ check: "shown", kind: "service", key: "workers" }],
+        hint: "The button has an arrow that points out of a box. It is to the right of the field.",
+        solve: [{ do: "show", kind: "service", key: "workers" }],
+        why: [
+          "Everything else stays the same in all tables. Above the floor you see where you are. Click the name of the model there to go back.",
+        ],
+      },
+      {
+        title: "A second table",
+        say: [
+          "Back on the main floor, select the Subsystem and press Ctrl+D to duplicate it.",
+          "Link the new one like the first: from Orders arrive, and to Shipped. Then press Fast-forward.",
+        ],
+        checks: [{ check: "copies", min: 2 }, { check: "finished" }],
+        hint: "Drag from the + at Orders arrive to the second table, and from the + at that table to Shipped.",
+        solve: [{ do: "copy" }, { do: "fastForward" }],
+        why: [
+          "Each order goes to the table with the shorter line. Over 30 days, an order now takes about 8 minutes.",
+        ],
+      },
+      {
+        title: "One table gets help",
+        say: [
+          "A second packer comes to the new table. Select it, and in Details change Packing, workers to 2. Then press Fast-forward.",
+        ],
+        checks: [
+          { check: "own", key: "workers", min: 2 },
+          { check: "finished" },
+        ],
+        hint: "Click the second table once. Its settings are in Details, under Settings.",
+        solve: [{ do: "own", key: "workers", value: 2 }, { do: "fastForward" }],
+        why: [
+          "Only this table changed. Over 30 days, an order takes about 6 minutes.",
+        ],
+      },
+      {
+        title: "Make a guess",
+        say: [
+          "Better tape makes packing faster: 3 minutes instead of 4. You open the first table, and change the time of Packing there.",
+        ],
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "What happens at the second table?",
+          options: [
+            {
+              text: "Nothing, it still takes 4 minutes",
+              why: "It would, if you had drawn it twice. But both are copies of the same block.",
+            },
+            {
+              text: "It takes 3 minutes there too",
+              right: true,
+              why: "Right. The inside belongs to all copies. Only what a table sets for itself stays its own.",
+            },
+            {
+              text: "It loses its second packer",
+              why: "No, what a copy sets for itself stays as it is.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Change both at once",
+        say: [
+          "Try it: double-click one of the tables, select Packing, and change Time each to 3 min. Then press Fast-forward.",
+        ],
+        point: "time",
+        checks: [
+          {
+            check: "setting",
+            kind: "service",
+            key: "time",
+            min: 180,
+            max: 180,
+          },
+          { check: "copies", min: 2 },
+          { check: "finished" },
+        ],
+        hint: "Time each is in the Details of Packing, under Work.",
+        solve: [
+          { do: "set", kind: "service", key: "time", value: varies(3) },
+          { do: "fastForward" },
+        ],
+        why: [
+          "One change, two faster tables: over 30 days, an order takes about 4 minutes.",
+          "Your block is now in the Objects panel, under Subsystems. A third table is one click away.",
+        ],
+      },
+    ],
+    learned: [
+      "Group what belongs together into a Subsystem, and use it as often as you need.",
+      "The inside is the same in every copy. What you show outside, each copy sets for itself.",
+      "Fewer things on the floor make a model easier to read, and a change is made once.",
     ],
   },
 ];

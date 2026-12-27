@@ -9,8 +9,14 @@ All numbers are about one run, from its start time to its stop time or the momen
 | :-- | :-- |
 | **Average time to finish** | From the moment an order was created until it left through a Sink. Orders that were still inside at the end do not count |
 | **Longest line** | The most orders that waited before one object at the same time |
-| **Workers busy** | The share of the time that workers had an order in their hands, over all workers. Time in which they are blocked is not work |
+| **Workers busy** | The share of the time that workers had an order in their hands, over all workers. Time in which they are blocked is not work. With a Schedule, only the hours on it count, and overtime |
 | **Orders finished** | How many left through a Sink |
+| **Became a part** | How many went into another order at a Combine or an Assemble. Only shown if there are any |
+| **Gave up** | How many left the model because they waited too long. Only shown if there are any. Those that went on at an Enter are not in it |
+| The name of a **Downtime** | How often it stopped its object, and for which share of the time |
+| A name of your own | What the logic of an object counted, and the average if it recorded a value. See [Logic](../logic/) |
+
+If orders have types, each type has a line of its own: how many finished, and their average time.
 
 ## The chart
 
@@ -26,3 +32,6 @@ While a run goes on, Details shows the selected object up to this moment.
 | **Blocked** | Share of the time that its workers were done but could not let go, because there was no space |
 | **Wait in** | Average time from coming in to the start of the work |
 | **Passed** | How many orders have left it |
+| **Gave up** | How many stopped waiting here |
+| **Average time** | Only at a Stop timer: the average time since the Start timer |
+| **Average** | Only at a Resource pool or a Zone start: how full it was, on average |

@@ -1,0 +1,218 @@
+{
+  "model": {
+    "schemaVersion": 1,
+    "name": "Tables",
+    "blocks": {
+      "in": {
+        "name": "Orders",
+        "settings": {
+          "kind": "source"
+        }
+      },
+      "a": {
+        "name": "First",
+        "settings": {
+          "kind": "subsystem",
+          "of": "table",
+          "values": {
+            "s1": 3
+          }
+        }
+      },
+      "b": {
+        "name": "Second",
+        "settings": {
+          "kind": "subsystem",
+          "of": "table",
+          "values": {
+            "s2": "crew"
+          }
+        }
+      },
+      "crew": {
+        "name": "Crew",
+        "settings": {
+          "kind": "resourcePool",
+          "size": 2
+        }
+      },
+      "out": {
+        "name": "Out",
+        "settings": {
+          "kind": "sink"
+        }
+      }
+    },
+    "connections": {
+      "l1": {
+        "from": "in",
+        "to": "a"
+      },
+      "l2": {
+        "from": "a",
+        "fromWay": "good",
+        "to": "b",
+        "toWay": "door"
+      },
+      "l3": {
+        "from": "a",
+        "fromWay": "bad",
+        "to": "out"
+      },
+      "l4": {
+        "from": "b",
+        "fromWay": "good",
+        "to": "out"
+      },
+      "l5": {
+        "from": "b",
+        "fromWay": "bad",
+        "to": "out"
+      }
+    },
+    "subsystems": {
+      "table": {
+        "name": "Table",
+        "settings": {
+          "s1": {
+            "name": "Packers",
+            "block": "work",
+            "key": "workers"
+          },
+          "s2": {
+            "name": "Helpers",
+            "block": "work",
+            "key": "pool"
+          }
+        },
+        "blocks": {
+          "door": {
+            "name": "Door",
+            "settings": {
+              "kind": "wayIn"
+            }
+          },
+          "work": {
+            "name": "Work",
+            "settings": {
+              "kind": "service",
+              "workers": 1
+            }
+          },
+          "check": {
+            "name": "Check",
+            "settings": {
+              "kind": "select",
+              "rule": "chance",
+              "share": 10
+            }
+          },
+          "bad": {
+            "name": "Bad",
+            "settings": {
+              "kind": "wayOut"
+            }
+          },
+          "good": {
+            "name": "Good",
+            "settings": {
+              "kind": "wayOut"
+            }
+          }
+        },
+        "connections": {
+          "k1": {
+            "from": "door",
+            "to": "work"
+          },
+          "k2": {
+            "from": "work",
+            "to": "check",
+            "distance": {
+              "mode": "typed",
+              "length": {
+                "value": 1,
+                "unit": "m"
+              }
+            }
+          },
+          "k3": {
+            "from": "check",
+            "to": "bad",
+            "distance": {
+              "mode": "typed",
+              "length": {
+                "value": 1,
+                "unit": "m"
+              }
+            }
+          },
+          "k4": {
+            "from": "check",
+            "to": "good",
+            "distance": {
+              "mode": "typed",
+              "length": {
+                "value": 1,
+                "unit": "m"
+              }
+            },
+            "exitOrder": 1
+          }
+        }
+      }
+    }
+  },
+  "layout": {
+    "schemaVersion": 1,
+    "blocks": {
+      "in": {
+        "x": 0,
+        "y": 0
+      },
+      "a": {
+        "x": 10,
+        "y": 0
+      },
+      "b": {
+        "x": 20,
+        "y": 0,
+        "length": 8
+      },
+      "out": {
+        "x": 30,
+        "y": 0
+      }
+    },
+    "subsystems": {
+      "table": {
+        "blocks": {
+          "door": {
+            "x": 0,
+            "y": 0
+          },
+          "work": {
+            "x": 10,
+            "y": 0
+          },
+          "good": {
+            "x": 30,
+            "y": 0
+          },
+          "bad": {
+            "x": 30,
+            "y": 10
+          }
+        }
+      }
+    }
+  },
+  "lengths": {
+    "l1": 2.0,
+    "l2": 5.0,
+    "l3": 14.0089257261219,
+    "l4": 4.166666666666667,
+    "l5": 5.5402567128648865,
+    "a/k1": 7
+  }
+}

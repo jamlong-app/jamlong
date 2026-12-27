@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "orders": {
+      "x": 0,
+      "y": 8
+    },
+    "check": {
+      "x": 12,
+      "y": 8
+    },
+    "near": {
+      "x": 26,
+      "y": 8
+    },
+    "left": {
+      "x": 30,
+      "y": -3
+    },
+    "right": {
+      "x": 30,
+      "y": 19
+    },
+    "shipped": {
+      "x": 48,
+      "y": 8
+    }
+  },
+  "connections": {}
+}

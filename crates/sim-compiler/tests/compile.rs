@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 use sim_compiler::{Compiled, compile_text};
-use sim_core::program::{Kind, Program, Sampler, Workers};
+use sim_core::program::{Choice, Kind, Order, Program, Sampler, Step, Workers};
 use sim_core::time::SimTime;
 use sim_schema::diagnostics::Severity;
 
@@ -205,4 +205,312 @@ fn a_run_can_pass_midnight() {
     let bad = [("/run", Some(json!({ "start": "8 am", "stop": "16:00" })))];
     let problem = &compile_with(&bad, &[]).diagnostics[0];
     assert_eq!(problem.setting.as_deref(), Some("start"));
+}
+
+/// `blocks` as (id, kind, settings), and `links` as (from, to, number).
+fn made_of(blocks: &[(&str, &str, Value)], links: &[(&str, &str, u32)]) -> Compiled {
+    let mut model: Value = serde_json::from_str(MODEL).unwrap();
+    let mut layout: Value = serde_json::from_str(LAYOUT).unwrap();
+    let (mut all, mut places) = (json!({}), json!({}));
+    for (i, (id, kind, settings)) in blocks.iter().enumerate() {
+        let mut settings = settings.clone();
+        settings["kind"] = json!(kind);
+        all[id] = json!({ "name": id, "settings": settings });
+        places[id] = json!({ "x": i * 10, "y": 0 });
+    }
+    let mut connections = json!({});
+    for (from, to, order) in links {
+        connections[format!("{from}-{to}")] = json!({
+            "from": from, "to": to, "exitOrder": order, "entranceOrder": order,
+            "distance": { "mode": "drawn" }, "speed": { "value": 1, "unit": "m/s" },
+        });
+    }
+    (model["blocks"], model["connections"]) = (all, connections);
+    (layout["blocks"], layout["connections"]) = (places, json!({}));
+    compile_text(&model.to_string(), &layout.to_string())
+}
+
+#[test]
+fn numbers_of_links_and_jumps_are_kept() {
+    let none = || json!({});
+    let compiled = program(made_of(
+        &[
+            ("a", "source", none()),
+            ("b", "split", none()),
+            ("c", "match", none()),
+            ("d", "exit", json!({ "to": "e" })),
+            ("e", "enter", none()),
+            ("f", "sink", none()),
+            ("crew", "resourcePool", none()),
+            ("start", "zoneStart", json!({ "most": 2 })),
+            ("stop", "zoneEnd", json!({ "start": "start" })),
+        ],
+        &[
+            ("a", "start", 0),
+            ("start", "b", 0),
+            // The copies come first by ID, but not by number.
+            ("b", "c", 2),
+            ("b", "stop", 1),
+            ("stop", "c", 3),
+            ("c", "d", 2),
+            ("c", "f", 1),
+            ("e", "f", 0),
+        ],
+    ));
+    let at = |id: &str| compiled.blocks.iter().position(|b| b.id == id).unwrap();
+    let exits = |id: &str| -> Vec<&str> {
+        let links = compiled.blocks[at(id)].exits.iter();
+        let to = links.map(|&l| compiled.links[l as usize].to as usize);
+        to.map(|to| compiled.blocks[to].id.as_str()).collect()
+    };
+    assert_eq!(exits("b"), ["stop", "c"]);
+    assert_eq!(exits("c"), ["f", "d"]);
+    assert_eq!(exits("d"), ["e"]);
+    let entrance = |id: &str| compiled.links.iter().find(|l| l.id == id).unwrap().entrance;
+    assert_eq!((entrance("b-c"), entrance("stop-c")), (0, 1));
+    let jump = compiled.links.iter().find(|l| l.id == "d jump").unwrap();
+    assert_eq!(jump.travel, SimTime(0));
+    let pools: Vec<_> = compiled.pools.iter().map(|p| (p.size, p.workers)).collect();
+    assert_eq!(pools, [(2, true), (2, false)]);
+    for (id, step) in [
+        ("start", Step::Seize { pool: 1, each: 1 }),
+        ("stop", Step::Release { pool: 1 }),
+    ] {
+        let Kind::Step { step: found, .. } = compiled.blocks[at(id)].kind else {
+            panic!("{id}")
+        };
+        assert_eq!(found, step);
+    }
+}
+
+#[test]
+fn objects_that_need_another_one_say_so() {
+    for (kind, settings, setting) in [
+        ("exit", json!({}), Some("to")),
+        ("seize", json!({}), Some("pool")),
+        (
+            "seize",
+            json!({ "pool": "crew", "perOrder": 3 }),
+            Some("perOrder"),
+        ),
+        ("release", json!({ "pool": "gone" }), Some("pool")),
+        ("stopTimer", json!({ "start": "crew" }), Some("start")),
+        ("zoneEnd", json!({}), Some("start")),
+        ("batch", json!({ "size": 0 }), Some("size")),
+        ("unbatch", json!({ "maxWaiting": 0 }), Some("maxWaiting")),
+        (
+            "gate",
+            json!({ "open": { "value": 0, "unit": "min" } }),
+            Some("open"),
+        ),
+        (
+            "select",
+            json!({ "rule": "chance", "share": 101 }),
+            Some("share"),
+        ),
+        ("combine", json!({}), None),
+        ("match", json!({}), None),
+        ("assemble", json!({}), None),
+        ("pickUp", json!({}), None),
+    ] {
+        let mut links = vec![("a", "b", 0)];
+        links.extend((kind != "exit").then_some(("b", "c", 0)));
+        let compiled = made_of(
+            &[
+                ("a", "source", json!({})),
+                ("b", kind, settings),
+                ("c", "sink", json!({})),
+                ("crew", "resourcePool", json!({})),
+            ],
+            &links,
+        );
+        assert_eq!(compiled.program, None, "{kind}");
+        let mut problems = compiled.diagnostics.iter();
+        let blamed = problems.any(|d| {
+            d.severity == Severity::Error
+                && d.element.as_deref() == Some("b")
+                && d.setting.as_deref() == setting
+        });
+        assert!(blamed, "{kind}: {:#?}", compiled.diagnostics);
+    }
+}
+
+/// Two types with a number of lines, and a time that depends on it.
+fn with_types(changes: &[(&str, Option<Value>)]) -> Compiled {
+    let mut all = vec![
+        (
+            "/attributes",
+            Some(json!({
+                "due": { "name": "Due", "measures": "time" },
+                "lines": { "name": "Lines", "measures": "number" },
+            })),
+        ),
+        (
+            "/entityTypes",
+            Some(json!({
+                "big": { "name": "Big", "color": "#2b6cab", "values": {
+                    "lines": { "from": "constant", "value": { "value": 12, "unit": "" } },
+                    "due": { "from": "constant", "value": { "value": 2, "unit": "h" } },
+                } },
+                "small": { "name": "Small", "color": "#38804a" },
+            })),
+        ),
+        ("/blocks/orders/settings/entityType", Some(json!("small"))),
+        (
+            "/blocks/packing/settings/time",
+            Some(
+                json!({ "from": "attribute", "id": "lines", "each": { "value": 0.5, "unit": "min" } }),
+            ),
+        ),
+        ("/blocks/packing/settings/order", Some(json!("lowestFirst"))),
+        ("/blocks/packing/settings/orderBy", Some(json!("due"))),
+        (
+            "/blocks/packing/settings/patience",
+            Some(json!({ "from": "attribute", "id": "due" })),
+        ),
+    ];
+    all.extend_from_slice(changes);
+    compile_with(&all, &[])
+}
+
+#[test]
+fn types_and_attributes_compile() {
+    let compiled = with_types(&[]);
+    assert_eq!(compiled.diagnostics, []);
+    let program = program(compiled);
+    assert_eq!(program.attributes, ["due", "lines"]);
+    let fixed = Sampler::Constant;
+    assert_eq!(program.types[0].values, [fixed(7200.0), fixed(12.0)]);
+    // What a type says nothing about is 0.
+    assert_eq!(program.types[1].values, [fixed(0.0), fixed(0.0)]);
+    let find = |id: &str| &program.blocks.iter().find(|b| b.id == id).unwrap().kind;
+    let Kind::Source(source) = find("orders") else {
+        panic!("orders is a Source")
+    };
+    assert_eq!(source.of, Some(1));
+    let Kind::Service { time, waiting, .. } = find("packing") else {
+        panic!("packing is a Service")
+    };
+    let attribute = |attribute, times| Sampler::Attribute { attribute, times };
+    assert_eq!(*time, attribute(1, 30.0));
+    assert_eq!(waiting.order, Order::LowestFirst(0));
+    let patience = waiting.patience.unwrap();
+    assert_eq!((patience.time, patience.to), (attribute(0, 1.0), None));
+
+    let select = json!({
+        "kind": "select", "rule": "attribute", "attribute": "due",
+        "atLeast": { "value": 1, "unit": "h" },
+    });
+    let compiled = with_types(&[("/blocks/drying/settings", Some(select))]);
+    let program = self::program(compiled);
+    let drying = program.blocks.iter().find(|b| b.id == "drying").unwrap();
+    let Kind::Step { step, .. } = drying.kind else {
+        panic!("a Select is a step")
+    };
+    let choice = Choice::AtLeast {
+        attribute: 0,
+        value: 3600.0,
+    };
+    assert_eq!(step, Step::Select(choice));
+}
+
+#[test]
+fn wrong_types_and_attributes_name_their_element() {
+    let number =
+        |value: f64| json!({ "from": "constant", "value": { "value": value, "unit": "" } });
+    let lines = json!({ "from": "attribute", "id": "lines" });
+    let variants = [
+        (
+            "/entityTypes/big/values/lines",
+            json!(lines),
+            "big",
+            "lines",
+        ),
+        ("/entityTypes/big/values/due", number(3.0), "big", "due"),
+        ("/entityTypes/big/values/gone", number(3.0), "big", "gone"),
+        (
+            "/attributes/lines/measures",
+            json!("length"),
+            "lines",
+            "measures",
+        ),
+        (
+            "/blocks/orders/settings/entityType",
+            json!("gone"),
+            "orders",
+            "entityType",
+        ),
+        (
+            "/blocks/orders/settings/every",
+            json!(lines),
+            "orders",
+            "every",
+        ),
+        (
+            "/blocks/packing/settings/time/id",
+            json!("gone"),
+            "packing",
+            "time",
+        ),
+        // A time cannot be multiplied, and a number has to be.
+        (
+            "/blocks/packing/settings/time/id",
+            json!("due"),
+            "packing",
+            "time",
+        ),
+        (
+            "/blocks/packing/settings/time",
+            json!(lines),
+            "packing",
+            "time",
+        ),
+        (
+            "/blocks/packing/settings/orderBy",
+            json!("gone"),
+            "packing",
+            "orderBy",
+        ),
+        (
+            "/blocks/packing/settings/orderBy",
+            json!(null),
+            "packing",
+            "orderBy",
+        ),
+        (
+            "/blocks/packing/settings/givesUpTo",
+            json!("dock"),
+            "packing",
+            "givesUpTo",
+        ),
+        (
+            "/blocks/drying/settings",
+            json!({ "kind": "select", "rule": "type" }),
+            "drying",
+            "entityType",
+        ),
+        (
+            "/blocks/drying/settings",
+            json!({ "kind": "select", "rule": "attribute", "attribute": "due" }),
+            "drying",
+            "atLeast",
+        ),
+    ];
+    for (path, value, element, setting) in variants {
+        let name = format!("{path}: {value}");
+        let compiled = with_types(&[(path, Some(value))]);
+        assert_eq!(compiled.program, None, "{name}");
+        let blamed = compiled.diagnostics.iter().any(|d| {
+            d.severity == Severity::Error
+                && d.element.as_deref() == Some(element)
+                && d.setting.as_deref() == Some(setting)
+        });
+        assert!(blamed, "{name}: {:#?}", compiled.diagnostics);
+    }
+    let compiled = with_types(&[("/blocks/orders/settings/entityType", None)]);
+    let warned = compiled
+        .diagnostics
+        .iter()
+        .any(|d| d.message.contains("no type"));
+    assert!(warned && compiled.program.is_some());
 }

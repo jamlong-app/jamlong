@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "name": "Rush orders to the shortest line",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 5,
+            "unit": "min"
+          }
+        },
+        "rushShare": 20
+      }
+    },
+    "check": {
+      "name": "Check the order",
+      "settings": {
+        "kind": "delay",
+        "time": {
+          "from": "constant",
+          "value": {
+            "value": 1,
+            "unit": "min"
+          }
+        }
+      },
+      "logic": {
+        "steps": {
+          "on_finish": [
+            {
+              "do": "if",
+              "test": "order.rush",
+              "yes": [
+                {
+                  "do": "send",
+                  "to": "\"shortest\""
+                }
+              ],
+              "no": [
+                {
+                  "do": "send",
+                  "to": "\"nearest\""
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "near": {
+      "name": "Near table",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 5,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "left": {
+      "name": "Left table",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 5,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "right": {
+      "name": "Right table",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 5,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      },
+      "logic": {
+        "steps": {
+          "on_arrive": [
+            {
+              "do": "if",
+              "test": "order.rush",
+              "yes": [
+                {
+                  "do": "record",
+                  "name": "Rush orders",
+                  "value": "order.age"
+                }
+              ],
+              "no": []
+            }
+          ]
+        }
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "check"
+    },
+    "l2": {
+      "from": "check",
+      "to": "near"
+    },
+    "l3": {
+      "from": "check",
+      "to": "left",
+      "exitOrder": 1
+    },
+    "l4": {
+      "from": "check",
+      "to": "right",
+      "exitOrder": 2
+    },
+    "l5": {
+      "from": "near",
+      "to": "shipped"
+    },
+    "l6": {
+      "from": "left",
+      "to": "shipped"
+    },
+    "l7": {
+      "from": "right",
+      "to": "shipped"
+    }
+  }
+}

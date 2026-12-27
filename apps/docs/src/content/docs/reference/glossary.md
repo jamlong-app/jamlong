@@ -3,26 +3,52 @@ title: Glossary
 description: The words of the studio and of simulation.
 ---
 
+**Attribute.** Something known about each order, such as its number of lines.
+
 **Blocked.** A worker is done, but cannot put the order down because there is no space after them.
 
+**Changeover.** Setup that is only needed when the next order is of another type.
+
 **Entity.** In simulation books, anything that moves through a model. The studio says *order*.
+
+**Experiment.** Many runs of the model as it is and of its scenarios, to compare them.
 
 **Exponential.** The pattern behind **Often short**: many short times, and now and then a long one. Usual for customers who don't know of each other.
 
 **Link.** The way between two objects. Its length and speed say how long the trip takes.
 
-**Load.** The share of their time that workers are needed. Also called utilisation.
+**Load.** Several orders that move as one, made by a Batch. Also the share of their time that workers are needed. Also called utilisation.
+
+**Confidence interval.** The range behind ±. The true average is in it, 95% sure.
+
+**Downtime.** Time in which a machine or a place cannot work, such as a breakdown or maintenance.
+
+**Logic.** Steps of your own in what an object does, as a flowchart or as a script.
 
 **Object.** A thing on the floor that does something with orders: a Source, a Service and so on.
 
+**Preemption.** Urgent work that interrupts other work. The studio says *interrupt*.
+
 **Replication.** One of many independent runs of the same model, each with other random numbers.
+
+**Reneging.** Leaving a line because the wait is too long. The studio says *give up*.
 
 **Resource.** Someone or something that is needed for work and can be busy elsewhere, such as a forklift.
 
 **Run.** One simulated day, from the start time to the stop time.
 
-**Scenario.** A model with its settings. Two runs of the same model belong to one scenario.
+**Scenario.** A model with its settings. Two runs of the same model belong to one scenario. In an experiment, a scenario is the model with some settings changed.
+
+**Schedule.** A number that changes during the day, such as the people on a shift.
+
+**Script.** Logic as text, in the language Luau.
 
 **Seed.** The number that decides which random numbers a run gets. The same seed gives the same day.
 
+**Subsystem.** A part of a model that is one block on the floor and has a floor of its own. All copies share the inside.
+
+**Type.** A kind of order, with its own colour and attributes. In simulation books, *entity type*.
+
 **Zone.** The marked space at an object where orders wait or stand when they are done.
+
+**Warm-up.** The start of a run that is left out of the results, because the floor is still filling up.

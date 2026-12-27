@@ -1,0 +1,17 @@
+## When to use it
+
+Use a Subsystem for a part of the model that comes back several times, such as a packing table, or to keep a large model easy to read. It is one block on the floor, with a floor of its own inside.
+
+Select the objects that belong together, right-click one of them, and choose **Group into subsystem**. Double-click the Subsystem to open it. To use it again, duplicate it, or take it from the Objects panel under Subsystems.
+
+<Live
+  example="tables-two"
+  description="Orders go to the packing table with the shorter line. Both tables are copies of one subsystem."
+  controls={[
+    { block: "n2/packing", setting: "time", label: "Time to pack, at both tables", min: 1, max: 5, step: 0.5, unit: "min" },
+  ]}
+/>
+
+All copies have the same inside, so a change there changes all of them. Beside each setting inside is a button that lets each copy set it for itself. Those settings then stand in Details of the copy.
+
+The label shows the sum of everything inside. A Subsystem that is turned off lets orders straight through.
