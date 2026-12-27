@@ -1,6 +1,6 @@
 # Feature coverage
 
-What "covers what simulation software does" means here, and when each part lands. Phases refer to `ROADMAP.md`. **v1.0 is the end of Phase 5.** Phases 6 and 7 come after it.
+What "covers what simulation software does" means here, and when each part lands. Phases refer to `ROADMAP.md`. The studio's own features, one by one, are in `STUDIO_FEATURES.md`. **v1.0 is the end of Phase 5.** Phases 6 and 7 come after it.
 
 Engine column: **core** = general engine; **kernel** = native Rust module with its own algorithm; **pack** = data built from existing blocks; **app** = UI or host.
 
@@ -17,14 +17,14 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 | System dynamics: stocks, flows, auxiliaries, delays, table functions, loop labelling | 4 | kernel |
 | Hybrids: agents flowing through processes, stocks driven by events | 4 | core |
 | Named policy presets | 2 | core |
-| Logic flows: flowcharts for decisions and timed processes | 2 | core |
-| Scripts in any logic slot | 2 | core |
+| Logic flows: flowcharts for decisions and timed processes, added to an object's built-in steps | 2 | core |
+| The same logic as a Lua script, converted both ways where possible | 2 | core |
 
 ## Block libraries
 
 | Library | Contents | Phase | Engine |
 | :-- | :-- | :-: | :-- |
-| Process | Source, Sink, Queue, Delay, Service, Seize/Release, ResourcePool, Select, Split, Combine, Batch/Unbatch, Assemble, Match, Hold, Gate, Schedule, Measure start/end | 1-2 | core |
+| Process | Source, Sink, Queue, Delay, Service, Seize/Release, ResourcePool, Select, Split, Combine, Batch/Unbatch, Assemble, Match, Hold, Gate, Schedule, Start/Stop timer, Enter/Exit, Pick up/Drop off, Zone start/end, Send, Attach/Detach, Prepare/Wrap up | 1-2 | core |
 | Reliability | Failures, repair, planned maintenance, setups and changeovers | 2 | core |
 | Transport | Path networks, free movement, vehicle fleets, dispatch rules, charging | 3 | kernel |
 | Conveyor | Accumulating and non-accumulating, merges, diverts, stations | 3 | kernel |
@@ -41,7 +41,9 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 
 | Capability | Phase |
 | :-- | :-: |
-| Interactive run: pause, step, speed control, live parameters | 1 |
+| Interactive run: pause, stop, step, fast-forward, speed control, timeline, live parameters | 1 |
+| Start and stop time; clock to the millisecond; jump to a typed time | 1 |
+| List of all runs, with ID, scenario name and what changed since the run before; replay of any of them | 1 |
 | Replications with confidence intervals; warm-up detection | 2 |
 | Compare scenarios with common random numbers | 2 |
 | Parameter sweep; Monte Carlo output distributions | 2 |
@@ -65,9 +67,13 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 
 | Capability | Phase |
 | :-- | :-: |
-| 2D animated layout, live queue and state display | 1 |
-| Layout editor with paths, nodes, areas; plan image underlay | 3 |
-| 3D view of the same layout; `.glb` import; camera bookmarks | 3 |
+| Floor to scale: objects, links with real distance, live queues and states | 1 |
+| Movable IN and OUT nodes; turning points on links | 1 |
+| Resizable objects; straight, right-angle and curved links; colours; notes on the floor | 1 |
+| Default 2D and 3D model for every object | 1-3 |
+| Plan and 3D views of the same floor | 1 |
+| Path networks, nodes, areas; plan image underlay | 3 |
+| Own pictures and models (`.glb`), and a starter set; camera bookmarks | 3 |
 | Heatmaps: congestion, utilisation, travel | 3 |
 | DXF underlay | 5 |
 | Record a run and replay or scrub it; video export | 5 |
@@ -78,6 +84,7 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 | Capability | Phase |
 | :-- | :-: |
 | Live validation, unit checking, problem list | 1-2 |
+| Output tab: events, calculations, logic, warnings and errors, up to the current time | 1 |
 | Inspect entity; breakpoints; event trace viewer | 2 |
 | Script editor: completion and errors; per-script timing | 2, 4 |
 | Test cases stored with the model ("throughput is 100 +/- 5") | 2 |
@@ -106,4 +113,4 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 
 - Importing AnyLogic `.alp` files. Models contain Java, so faithful conversion is not realistic.
 - Physics-grade rigid bodies, finite elements and robot kinematics.
-- A hosted cloud service. The app stays useful with no server.
+- A hosted cloud service in this repository. The app stays useful with no server. A paid service that runs simulations in the cloud may be built separately (ADR 0006).

@@ -8,30 +8,36 @@ Goal: a first-time user opens the app, runs a template, changes one number and s
 2. **Visual by default, script by choice.** No task requires code, and nobody who prefers code is slowed down.
 3. **Show the cause.** Every error and warning selects the element, says what is wrong and offers a fix where one exists.
 4. **Units are visible.** Every quantity shows its unit and can be typed in any compatible one (`90 s`, `1.5 min`).
-5. **One model, linked views.** Selecting a rack in the layout highlights its block in the flow, and the reverse.
+5. **One floor.** The model is built, run and dressed in one place. There is no separate flowchart to keep in step with a layout.
 
 ## Building logic
 
-Structure comes from drag and drop; values come from forms. Where a block needs a decision or custom behaviour, its inspector shows a **logic slot** with three equal choices:
+Structure comes from drag and drop; values come from forms. Common policies (queue order, which exit, which worker) are **presets** in the ordinary settings and need nothing else.
 
-| Choice | User does | Good for |
+For anything beyond that, every object that orders pass through has an **Advanced logic** section in Details with one button, "Edit logic". It opens a pop-up with two views of the same logic:
+
+| View | User does | Good for |
 | :-- | :-- | :-- |
-| Preset (default) | Picks a named policy: nearest vehicle, shortest queue, FIFO, reorder point | Common dispatch, routing, picking and stock rules |
-| Flow | Draws a flowchart | Custom logic, simple or complex, that others can read |
-| Script | Writes code, at any complexity | People who prefer code; unusual algorithms |
+| Process diagram (default) | Adds steps to a flowchart | Custom logic, simple or complex, that others can read |
+| Lua script | Writes code, at any complexity | People who prefer code; unusual algorithms |
 
-### Logic flows
+### Process diagram
 
-A flowchart on the same canvas technology as the process flow, with its own shapes and a tinted background so the two are never confused. It opens in place from the block ("Order arrives", "Vehicle becomes idle") and shows the trigger as its start step.
+The diagram starts with what the object already does, so nobody faces an empty page. Built-in steps have no colour and cannot be removed; selecting one says which setting changes it. A **+** marks each place where the user's own steps can go.
 
 ```text
-( Order arrives )
-        |
-   < Rush order? > -- no --> [ Pick nearest dock ] -----+
-        | yes                                           |
-[ Pick dock with shortest queue ]                       |
-        |                                               |
-[ Set priority = high ] --------------------------> ( Send to dock )
+        ( Order arrives )
+                +
+         < Rush order? > -- no --+
+                | yes            |     own steps, coloured
+        [ Priority = 10 ]        |
+                +----------------+
+      [ Wait in IN ]                   built in
+      [ Take a free worker ]           built in
+                +
+      [ Work, 5 min ]                  built in
+                +
+      [ Wait in OUT ] ...
 ```
 
 | Step group | Steps |
@@ -45,68 +51,175 @@ A flowchart on the same canvas technology as the process flow, with its own shap
 | Reuse | Call another flow, Script step |
 
 - Conditions and values are filled in with dropdowns that list only what exists at that point. Typing a formula is possible in the same field.
-- Two kinds, chosen by the slot: a **decision flow** returns an answer instantly (which dock?); a **process flow** may take simulated time. The palette hides time steps in a decision flow.
+- Steps are of two kinds. **Instant** steps decide, set values and record. **Timed** steps (the "Time and resources" group) let simulated time pass. Places where time cannot pass, such as choosing an exit, hide the timed steps.
 - During a run, the active path lights up. Users can set a breakpoint on a step and see how often each branch was taken.
-- The editor auto-arranges steps. Dropping a step on a connection inserts it.
-- A decision flow can be converted to a script. This is one-way, and the UI says so first; the flow is kept as a disabled copy.
-- Flows can be named, given inputs and reused across blocks.
+- The editor arranges the steps itself.
+- Switching view converts the logic, in both directions. A script that does more than the steps can show stays a script, and the app says why. It warns before a switch would drop comments. A diagram with timed steps has no script view, because scripts cannot wait.
+- **Validate** checks the logic, then tries it on one simulated day and shows how many orders took each branch. Problems name the step or line. **Apply** does the same check first, and is one undo step.
+- Diagrams can be named, given inputs and reused across objects.
 
 ### Scripts
 
-- One click from any logic slot, with completion, inline errors and a live list of available variables.
-- Scripts are instant: they cannot wait. For timed behaviour, use a process flow with Script steps in it.
-- A small neutral badge shows whether a slot holds a flow or a script. Scripts are never presented as a warning or an "advanced" mode.
+- Line numbers, completion, inline errors and a list of the values and functions available in this object.
+- One function per place where steps can go: `on_create`, `on_arrive`, `on_start`, `on_finish`, `on_leave`. An object offers only those that apply to it.
+- Scripts are instant: they cannot wait. For timed behaviour, use a diagram with Script steps in it.
+- The section shows whether the object has no logic of its own, a number of added steps, or a script. A script is never presented as a warning.
 
 ## Workspace
 
+The agreed design is in `docs/design/`: pictures, the name and purpose of every part (`COMPONENTS.md`), and the prototype source for exact sizes, colours and symbols. Follow it unless this file says otherwise. Why it looks this way: `docs/adr/0004-one-floor.md`.
+
+**Words.** Users see *object*, *link* and *Details*. Code and file format say `Block`, `connection` and `BlockSpec`.
+
 ```text
 +-------------------------------------------------------------------+
-| File  Edit   [Build | Run | Experiment | Results]     Search  Cmd-K |
+| Jamlong   model name                                              |
+| File  Edit  View  Insert  Run  Help  | Undo Redo      Search Cmd-K |
 +----------+-------------------------------------------+------------+
-| Palette  |  Canvas                                   | Inspector  |
-|   or     |   Flow | Layout (2D/3D) | Split           |  (from     |
-| Outline  |                                           |  BlockSpec)|
+| Objects  |  Floor                        [3D | Plan] | Details    |
+|  search  |   problem strip, one at a time            |  model,    |
+|  groups  |   objects, links, orders, labels          |  live facts,|
+|          |                          turn, zoom, fit  |  settings  |
+|  Link    +-------------------------------------------+            |
+|          | Results | Output | Runs                   |            |
 +----------+-------------------------------------------+------------+
-| Problems | Console | Live charts                                   |
-+-------------------------------------------------------------------+
-| > Run  Pause  Step  Speed 1x..max  Time 08:42  Seed 42  Entities   |
+| Run Pause Stop Fast-forward Step  11:34:00.000  08:00 ==o-- 16:00  x1 |
+| Model  Scenario  run ID                                    status |
 +-------------------------------------------------------------------+
 ```
 
-- **Build**: palette, canvas, inspector.
-- **Run**: editing chrome recedes; animation, live charts and parameter sliders come forward. Clicking an entity shows its attributes, current block and history.
-- **Experiment**: define factors, replications and objective; watch progress; cancel at any time.
-- **Results**: KPI summary with confidence intervals, scenario comparison, charts, then SQL for those who want it.
+- **One screen for building and running.** Editing stays possible during a run.
+- **Every panel collapses** to a thin strip, resizes and remembers its state. The floor takes the space and refits.
+- **Experiment** (define factors, replications and objective; watch progress; cancel) and the full **Results** explorer (intervals, scenario comparison, charts, SQL) open as their own screens from the Run menu when they arrive.
+- **Menus** hold every command, with its shortcut. The outline and other secondary panels open from View.
 
-Panels resize, collapse and remember their size. Smallest supported window: 1280 x 720. Tablets get Run and Results only; phones get read-only results.
+Smallest supported window: 1280 x 720. Tablets get running and results only; phones get read-only results.
+
+### Floor
+
+- The floor is to scale, in metres. Objects sit on it, and a link is a thin line with arrowheads between two objects. A lane width in Details paints it as a lane; the width never changes a result.
+- A link's length is the travel distance. A user can type a distance instead, and set speed and how many can be on the link at once.
+- **Nodes.** A link starts at the **OUT** node (green dot) of one object and ends at the **IN** node (blue dot) of the next. They mark where orders leave and enter. By default they sit in the middle of the right and left edge. A user can drag a node anywhere, or type its place in Details, without moving the object. A node keeps its place relative to its object, so it moves along with it. Double-clicking a node puts it back.
+- A Source and an Enter have only an OUT node, a Sink and an Exit only an IN node. Objects that work from where they stand, such as a Resource pool, have none.
+- **Turning points.** Dragging a selected link bends it there. A link can have any number of turning points; each can be dragged, typed in Details, or removed with a double-click.
+- Between its nodes and turning points a link runs **straight** by default. The user can choose **right angles** or **curved** for each link. Nodes, turning points and line type all change the length, so they also change travel time.
+- Dragging a corner of a selected object resizes it. The size covers the waiting areas too. People and orders keep their real size, so a bigger object holds more of them on show. Size does not change capacity.
+- An object that holds orders shows them in taped zones: **IN** (blue) for waiting, **OUT** (green) for finished but not yet collected. Workers stand at the object with a ring showing progress. A solid outline with marked spaces means a limit; a dashed outline means none.
+- A light on each staffed object is green when working, off when idle and red when blocked. The label says "Blocked" too.
+- Labels show the name and live counts. They can be turned off.
+- 3D and Plan are two cameras on the same scene. 3D turns in steps; Plan looks straight down.
+- A selected object has a **+** button: click it for "What happens next?", or drag it to link.
+- Double-clicking empty floor opens a small panel with a search box and the 3 last used objects. Double-clicking an object opens its properties.
+
+### Right-click menu and shortcuts
+
+Right-clicking selects what is under the pointer and shows its commands. Every command is also in a menu or panel, and the shortcuts work without opening the menu.
+
+| Object | Key | | Object | Key |
+| :-- | :-- | :-- | :-- | :-- |
+| Rename (in place) | F2 | | Cut | Ctrl+X |
+| Property | / | | Copy | Ctrl+C |
+| Edit logic | L | | Duplicate | Ctrl+D |
+| Link from here | K | | Lock position | Ctrl+L |
+| Zoom to it | F | | Turn off | T |
+| Show its output | O | | Delete | Del |
+
+- **Object,** without a shortcut: Reset nodes.
+- **Link:** Rename, Property, the three line types, Add or Remove this turning point, Remove all turning points, Insert an object, Reverse direction, Show its orders, Delete.
+- **Empty floor:** Add an object, Paste (Ctrl+V), Zoom to fit, Show labels.
+- **Turn off** keeps the object and its settings but lets orders pass straight through, for a quick "what if this step were gone?".
+- **Space** runs and pauses, from anywhere except a field or button.
+- On macOS, Cmd replaces Ctrl.
+
+### Default models
+
+Every new object starts with a default model, so a model is readable before anyone chooses a picture. It is a thick tile that lies **flat on the floor in both 3D and Plan**, with a raised white symbol. The shape shows the group and the symbol shows the job; colour is an extra cue.
+
+| Group | Shape | Objects |
+| :-- | :-- | :-- |
+| Flow | Rectangle | Source, Sink, Queue, Service, Delay |
+| Routing | Diamond | Select, Hold, Gate, Exit, Enter |
+| Grouping | Hexagon | Batch, Unbatch, Split, Combine, Match, Assemble, Pick up, Drop off |
+| Resources | Circle | Resource pool, Seize, Release, Send, Attach, Detach, Prepare, Wrap up, Downtime |
+| Timing and limits | Tag | Schedule, Start timer, Stop timer, Zone start, Zone end |
+| Storage | House | Storage, Store, Retrieve |
+
+- A user can swap the tile for a starter model, a picture or their own 3D model (`.glb`) in Details. View > Show default models turns every object back into its tile.
+- Symbols are our own. Do not copy another product's icons.
+- The Objects panel shows the same tiles, three in a row, in groups that collapse one by one or all at once, with search that also matches everyday words ("wait", "worker").
+
+### Details
+
+Sections, in this order:
+
+| Section | Content |
+| :-- | :-- |
+| Property | Name, notes, width, length, height, position. For a link: name, notes, line type |
+| Turning points | Only for a link: a list with the place of each, add, remove |
+| The object's own settings | Incoming, Work, Outgoing and so on, from its `BlockSpec`. For a link: Travel |
+| Nodes | Only for an object: where the IN and OUT nodes are, from its back left corner |
+| Visualization | Model, imported picture or 3D model, colour, how many waiting orders to draw in each area, show the notes on the floor. For a link: colour, lane width, notes |
+| Advanced logic | "Edit logic" button, and what the object has now |
+
+Nothing in Visualization changes a result.
+
+- One line per setting: label on the left, value on the right. Sections collapse, show a short summary when closed, and behave the same for every object.
+- Help is a tooltip on the label, also shown when the field has focus. No help text sits in the panel.
+- A dot marks a value changed from its default; the tooltip gives the default.
+- Settings that point at another object ("From: Workers") are chosen from what exists, and filled in when there is only one choice.
+
+### Running
+
+- The bottom bar has the run controls, the clock, the start and stop time with the timeline between them, and the speed.
+
+| Control | What it does |
+| :-- | :-- |
+| Run | Plays at the chosen speed. Reads "Continue" after a pause |
+| Pause | Holds the run. Everything can still be edited |
+| Stop | Ends the run where it is. The floor stays readable, and the next Run begins at the start time |
+| Fast-forward | Computes to the stop time as fast as the computer can, without animation, and says how long that took |
+| Step | Goes to the next event |
+
+- **Clock.** Shows the simulation time as `hh:mm:ss.mmm`. Typing a time (`9:15`, `9:15:30` or `9:15:30.250`) and pressing Enter jumps to it. A time outside the run is refused with the allowed range.
+- **Start and stop time** are part of the model, because they change the results. A stop time at or before the start is on the next day. Changing one clears the current run and is one undo step.
+- **Speed.** x0.1, x0.25, x0.5, x1, x1.5, x2, x5, or any typed value. **x1 is real time**: one simulated second each second, so an 8-hour day takes 8 hours. The speed list says that x60 shows a minute each second. Speed belongs to the person, not the model, and never changes a result.
+- Changing a setting during a run shows its effect without a manual reset. How: see the open decision in `ROADMAP.md`.
+- **Output**, a tab beside Results just above the timeline, lists what the model did up to the current time, newest at the bottom: events, calculations (a drawn work time, a chosen exit), logic, text written by logic, warnings and errors. Each kind can be hidden, and the list can be searched or limited to the selected object. Clicking a line goes to that moment and selects the object. Problems that stop the model from running are listed first, and the tab shows how many errors there are.
+- **Results** shows the most recent run only. A single run is always labelled as one simulated run, not a forecast.
+- **Runs**, a tab beside Output, lists every run, newest first: when it started (real date and time), its ID, its scenario, what changed since the run before, the main totals and how it ended. The ID is seven random hex digits, like a short git commit hash.
+- **A scenario is a model with its settings.** Runs of the same model share one scenario name; a changed model gets a new one. Renaming a scenario renames it in every run.
+- **Replay** brings back the model, settings and seed of a chosen run and plays it from the start. The results and the ID are the same, and no new run is listed. Undo returns to the model that was open.
+- **Status bar**, a thin line under the bottom bar. Left: the model, and the scenario and ID of the current run. Right: whether the model can run, as "Ready" or the number of errors and warnings, or what the run is doing. Clicking the status opens Output, where the problems are listed. An order that has to wait is normal behaviour and is not counted as a warning.
 
 ## Interaction requirements
 
 - Undo and redo cover every document change, including layout and imports. One drag is one undo step.
 - Autosave to local storage. Closing the tab never loses work.
 - Copy and paste works between models as JSON, and remaps IDs.
-- Subsystems: select blocks, "Group into subsystem", expose ports and parameters. This is also how users make reusable blocks.
-- Auto-layout, alignment guides and connection suggestions: dropping a wire on empty canvas offers compatible blocks.
+- Subsystems: select objects, "Group into subsystem", expose ports and parameters. This is also how users make reusable objects.
+- Auto-layout, alignment guides and connection suggestions: dropping a link on empty floor offers objects that fit.
 - Command palette reaches every action. Common actions have shortcuts.
-- Layout editor: metric grid, snapping, dimensions, trace over an imported plan image.
+- Objects snap to a half-metre grid. Dimensions and tracing over an imported plan image come with the layout tools (3.1).
+- Deleting, duplicating and moving work from the keyboard. Arrow keys move the selected object.
 - Speed control has a "max" setting that drops visual detail before it slows the simulation.
 
 ## Visual direction
 
-The canvas is the product, so chrome stays quiet and the model carries the colour.
+The floor is the product, so panels stay quiet and the model carries the colour. The look comes from real warehouse floors: painted markings, taped zones, status lights.
 
-- Neutral surfaces, one accent, light and dark themes of equal quality. All colour, spacing, radius and type values come from tokens in one file.
-- Block categories are told apart by icon and shape as well as hue.
-- State colours are the same everywhere (flow, layout, charts): idle, busy, blocked, starved, failed, in setup. They are checked for colour-blind safety and always paired with a label or pattern.
+- Neutral surfaces, one accent (safety yellow, used for Run, the next step and whatever is selected), light and dark themes of equal quality. All colour, spacing, radius and type values come from tokens in one file.
+- Object groups are told apart by shape and symbol as well as hue.
+- State colours are the same everywhere (floor, labels, charts): idle, busy, blocked, starved, failed, in setup. They are checked for colour-blind safety and always paired with a label or pattern.
+- The logo, its colours and its type follow the guideline in `docs/design/brand/`. Text on screen is at least 13 px.
 - Tabular numerals for clocks, counters and tables.
 - Default 3D look: soft key light, ambient occlusion baked into assets, a subtle floor grid, clean low-poly models. It should look good with no user effort.
-- Motion in the UI is 120-200 ms, only to explain a change of state, and off under `prefers-reduced-motion`.
+- Motion in the UI is 120-200 ms, only to explain a change of state, and off under `prefers-reduced-motion`. The logo is the exception: its dot travels once when the app or About opens, and repeats while something loads.
 
-Components: shadcn/ui on Tailwind, copied into the repo and themed through the tokens. Build custom components only for the canvas, timeline and unit-aware inputs.
+Components: shadcn/ui on Tailwind, copied into the repo and themed through the tokens. Build custom components only for the floor, timeline and unit-aware inputs.
 
 ## Accessibility
 
-WCAG 2.2 AA for all panels. The flow graph has a keyboard-navigable outline that can do everything the canvas can. Charts have a table view.
+WCAG 2.2 AA for all panels. The model has a keyboard-navigable outline that can do everything the floor can. Charts have a table view.
 
 ## Learning
 

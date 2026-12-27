@@ -2,7 +2,7 @@
 
 From Thai *จำลอง*, "to simulate". Write the name as "Jamlong" in text and `jamlong` in commands, packages and URLs. Website: jamlong.app.
 
-Open-source multimethod simulation platform (discrete-event, agent-based, system dynamics, and hybrids of the three) with 2D/3D animation. One codebase ships as an offline web app, a desktop app and a CLI. Licence: MIT OR Apache-2.0.
+Open-source multimethod simulation platform (discrete-event, agent-based, system dynamics, and hybrids of the three) with 2D/3D animation. One codebase ships as an offline web app, a desktop app and a CLI. Licence: AGPL-3.0-only; the file format (`sim-schema`, `schema-types`), templates, examples and domain packs are MIT OR Apache-2.0 (ADR 0006).
 
 First target user: a logistics or manufacturing analyst who can build a warehouse model without writing code.
 
@@ -12,7 +12,7 @@ First target user: a logistics or manufacturing analyst who can build a warehous
 | :-- | :-- |
 | Start any session, or pick the next task | `docs/ROADMAP.md`: work only on the current milestone |
 | Touch a crate, the schema, workers, rendering or results | `docs/ARCHITECTURE.md`: the matching section |
-| Add or change anything the user sees | `docs/UX.md` |
+| Add or change anything the user sees | `docs/STUDIO_FEATURES.md`, `docs/UX.md`, the agreed design in `docs/design/`, and the part's entry and name in `docs/design/COMPONENTS.md` |
 | Install tools, or fix a missing-tool or PATH problem | `docs/SETUP.md` |
 | Finish any user-visible feature, or write a lesson, guide or reference page | `docs/DOCUMENTATION.md` |
 | Decide whether a feature is in scope, or where it lands | `docs/FEATURES.md` |
@@ -60,19 +60,20 @@ Dependencies point one way. `sim-core` uses `sim-script` and `sim-stats`, and ne
    - Compare exact values, not only event times: rounding to nanoseconds hides most differences.
    - Random integers and hashes use explicit `u32`/`u64`, since `usize` is 32-bit in WASM.
 3. **The schema is defined once, in Rust.** Run `pnpm gen` after changing `sim-schema`; CI fails if `packages/schema-types` is stale.
-4. **A block is defined once.** Its `BlockSpec` in Rust drives the palette, inspector form, validation and reference docs. Adding a block needs no hand-written React.
+4. **A block is defined once.** Its `BlockSpec` in Rust drives the Objects panel, Details form, validation and reference docs. Adding a block needs no hand-written React.
 5. **Entity motion never enters React.** Motion buffers go from `engine-host` to `renderer`.
 6. **The UI thread stays free.** Simulation, compilation, imports and SQL run in workers (web) or dedicated threads (desktop).
 7. **Statistics are computed in `sim-stats` only.** Web, desktop and CLI print the same numbers.
 8. **The app works offline.** Every runtime asset is bundled or self-hosted.
 9. **No cross-origin isolation.** The app runs without COOP/COEP headers, `SharedArrayBuffer` or nightly Rust. Parallelism is one engine per Web Worker, or Rayon on native.
-10. **Permissive dependencies only:** MIT, Apache-2.0, BSD, ISC, Zlib, Unicode. CI enforces this; ask before adding an exception. Agreed exceptions are in `docs/adr/0001-repository.md`.
+10. **Permissive dependencies only:** MIT, Apache-2.0, BSD, ISC, Zlib, Unicode. The app itself is AGPL-3.0, but a GPL or AGPL dependency would end the owner's option to sell other licences (ADR 0006). CI enforces this; ask before adding an exception. Agreed exceptions are in `docs/adr/0001-repository.md`.
 11. **Visual by default, script by choice.** Every feature is fully usable by drag and drop, forms and logic flows (flowcharts). Every logic slot also accepts a script, for users who prefer code. A feature that requires a script for its common case is unfinished. See `docs/UX.md`, "Building logic".
 12. **Clean-room.** Build from published simulation literature and our own design. Do not copy AnyLogic's names for branded libraries, icons, documentation text or example models.
 
 ## Working rules
 
 - Work in vertical slices: a feature is finished when it runs from the UI, has engine tests, appears in an example model and is documented.
+- **Design the UI before building it.** Every new or changed part of the UI is designed in Claude Design first and agreed with the user; only then is it implemented. In the same change, update the component breakdown (the "Components" page of the design and `docs/design/COMPONENTS.md`) and `docs/STUDIO_FEATURES.md`. How: `docs/design/README.md`, "Changing the design".
 - Every sampler, block and kernel gets (a) a fixed-seed golden test and (b) a check against a known result: a closed-form answer, a conservation law, or a hand-worked trace.
 - When a golden hash changes, explain why in the commit message. Never regenerate goldens just to make CI pass.
 - Performance claims need a benchmark run. Budgets are in `docs/ARCHITECTURE.md` section 10.

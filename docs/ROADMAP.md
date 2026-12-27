@@ -52,7 +52,7 @@ Throwaway code is fine here; the findings are the output. Record each result in 
   - [ ] CI passes on Linux, Windows and macOS
   - [ ] Results recorded in `docs/adr/0003-determinism.md`
 
-**0.4 Rendering.** 10,000 entities moving along paths from synthetic motion segments, in one orthographic and one perspective view.
+**0.4 Rendering.** 10,000 entities moving along paths from synthetic motion segments, in one orthographic and one perspective view. The floor in `UX.md` depends on this renderer, so the scene also has 300 default tiles with links and HTML labels.
 - Done when: budgets in `ARCHITECTURE.md` section 10 are measured in Chrome, Firefox, Safari, and Tauri on Windows, macOS and Linux, with WebGPU and with WebGL 2.
 - If WebGPURenderer misses on the fallback: use `WebGLRenderer` for v1 and hide it behind the renderer package.
 
@@ -62,20 +62,24 @@ Throwaway code is fine here; the findings are the output. Record each result in 
 
 ## Phase 1: One queue, end to end
 
-**1.1 Schema and compiler.** Document types for Source, Queue, Delay, Service, ResourcePool, Sink; units; `ValueSource`; diagnostics; migrations; type generation.
-- Done when: a hand-written `model.json` compiles, and ten broken variants each give an error naming the right element.
+The features agreed for the studio are listed in [STUDIO_FEATURES.md](STUDIO_FEATURES.md), each with its milestone. Read the rows of a milestone before starting it, and tick them as they work in the studio.
 
-**1.2 Engine.** Offer/accept protocol, state times, resource requests, distributions, `sim-stats` basics.
+The UI is designed in Claude Design before it is built (`design/README.md`, "Changing the design"). A UI task starts when its design is agreed.
+
+**1.1 Schema and compiler.** Document types for Source, Queue, Delay, Service, ResourcePool, Sink; units; `ValueSource`; diagnostics; migrations; type generation. `BlockSpec` as described in `ARCHITECTURE.md` section 3, for these six blocks. Connections with drawn or typed distance, nodes and turning points. Start and stop time of the run.
+- Done when: a hand-written `model.json` compiles, ten broken variants each give an error naming the right element, and moving a block, a node or a turning point changes the compiled link length.
+
+**1.2 Engine.** Offer/accept protocol, incoming and outgoing capacity, travel time on connections, state times, resource requests, distributions, `sim-stats` basics.
 - Done when: M/M/1 and M/M/3 match theory inside a 95% interval over 30 replications, and conservation holds on 1,000 random models.
 
 **1.3 CLI.** `jamlong run model.json --replications 30 --seed 42 --json`.
 - Done when: the CLI and a WASM test print identical KPIs.
 
-**1.4 Studio.** Flow canvas, palette and inspector generated from `BlockSpec`, undo/redo, autosave, problem list, run controls.
-- Done when: a Playwright test builds M/M/1 from an empty canvas, runs it, undoes every step and redoes them.
+**1.4 Studio.** The workspace in `UX.md`, in Plan view: floor with default tiles and links, movable nodes and turning points, Objects and Details panels generated from `BlockSpec`, collapsible panels, menu bar, right-click menu and shortcuts, quick add, resizing, the three line types, undo/redo, autosave, problem strip, outline, run controls (run, pause, stop, fast-forward, step), start and stop time, status bar, logo. Parts are named as in `docs/design/COMPONENTS.md`. All colours, sizes and type from one token file.
+- Done when: a Playwright test builds M/M/1 from an empty floor, runs it, undoes every step and redoes them, and every row for 1.4 in `STUDIO_FEATURES.md` is ticked.
 
-**1.5 Live view.** 2D animation, live queue and utilisation charts, speed control, offline PWA.
-- Done when: the single-server template runs with the network off, and the UI budget holds.
+**1.5 Live view.** Moving orders, workers, zones and status lights; the 3D camera with default tiles; live charts; the Output tab; timeline; clock to the millisecond with jump to a typed time; the Runs tab with scenario names and replay; speed control; offline PWA. Licence texts of every library in the build, generated and shown from the About window, with a link to the source code.
+- Done when: the single-server template runs with the network off in Plan and 3D, the UI budget holds, and every row for 1.5 in `STUDIO_FEATURES.md` is ticked.
 
 **1.6 Interactive documentation.** `packages/learn` with `<LiveModel>`, `<Predict>` and the lesson runner; the website; generated block reference; lessons 1 and 2; deployment to GitHub Pages.
 - Done when: an automated run completes both lessons, `pnpm docs:check` passes, and three people who have never used the app finish lesson 1 without help.
@@ -86,11 +90,11 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 
 ## Phase 2: A trustworthy process simulator
 
-**2.1** Remaining process blocks, entity types and attributes, queue policies, reneging.
+**2.1** Remaining objects of the default library (`UX.md`, "Default models") except Storage, entity types and attributes, queue policies, reneging.
 **2.2** Schedules, shifts, failures, maintenance, setups, preemption.
 **2.3** Subsystems with parameters and ports; "Group into subsystem"; reusable blocks saved to a project library.
-**2.4** Logic slots (`UX.md`, "Building logic"): presets, decision flows, process flows, and a script editor with completion and inline errors. Build in that order.
-- Done when: "send rush orders to the shortest queue, otherwise the nearest" is drawn as a flowchart, saved, reopened and edited without typing code, and the equivalent script gives the same trace hash. A process flow that seizes a worker, waits and releases passes the same tests as the Service block.
+**2.4** Advanced logic (`UX.md`, "Building logic"): presets, the logic pop-up with instant steps, the script view with completion, inline errors and conversion both ways, Validate, then timed steps. Build in that order.
+- Done when: "send rush orders to the shortest queue, otherwise the nearest" is drawn as a flowchart, saved, reopened and edited without typing code, and the script generated from it gives the same trace hash and converts back to the same diagram. A process flow that seizes a worker, waits and releases passes the same tests as the Service block.
 
 **2.5** Experiments: worker pool, replications, warm-up, intervals, sweeps, Monte Carlo, paired comparison, cancel and resume.
 **2.6** Entity inspector, breakpoints, trace viewer, model tests, CSV, HTML report.
@@ -98,11 +102,11 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 
 ## Phase 3: Layout, 3D and material flow
 
-**3.1** Layout editor: grid, snapping, paths, nodes, areas, plan underlay, links between layout and blocks.
-**3.2** 3D view, `.glb` import with triangle report and simplification, starter asset set with clear licences (CC0 or our own), heatmaps.
+**3.1** Layout tools on the floor: path networks, nodes, areas, dimensions, plan underlay.
+**3.2** Picture and `.glb` import with triangle report and simplification, starter asset set with clear licences (CC0 or our own), heatmaps.
 **3.3** Transport kernel: free movement, networks, fleets, dispatch rules, charging.
 **3.4** Conveyor kernel.
-**3.5** Storage kernel.
+**3.5** Storage kernel, with the Storage, Store and Retrieve objects.
 **3.6** Traffic reservation, deadlock detection and display.
 **3.7** Warehousing and manufacturing packs, made only from kernels and blocks.
 - Phase done when: the warehouse template (receiving, putaway, picking, packing, shipping, 30 vehicles, 10,000 stored loads plus moving entities) meets the frame-rate and determinism budgets, the whole template contains no scripts, and someone new to the tool changes the fleet size and compares results in under five minutes.
@@ -123,7 +127,7 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 **5.1** Desktop: native file access, `TauriHost`, Rayon experiments, signing, updates.
 **5.2** Optimisation and calibration with noisy objectives: replication-aware search, constraints, multi-objective front, sensitivity and design of experiments.
 **5.3** Results explorer: DuckDB-WASM on demand with self-hosted extensions, Parquet, Excel, distribution fitting.
-**5.4** Record, scrub, video export, read-only player.
+**5.4** Record, scrub runs too large to replay, video export, read-only player.
 **5.5** Supply-chain pack, map view, DXF underlay.
 **5.6** Documentation review with real users, example gallery, accessibility audit, format frozen at `schemaVersion` 1 with a compatibility promise.
 - Phase done when: every row in `FEATURES.md` marked 1 to 5 is demonstrated by an example, and all budgets pass.
@@ -141,6 +145,9 @@ Community packs, Python bindings, reinforcement-learning environment, databases 
 | Decision | Needed by | Default if undecided |
 | :-- | :-- | :-- |
 | Trademark search for "Jamlong" | 0.1 alpha release | Keep the name; web, npm and crates.io searches on 27 Dec 2026 found no software using it |
-| Contribution terms | First outside contribution | Developer Certificate of Origin, no CLA |
+| Lawyer's review of the licence choice and of `CLA.md` (ADR 0006) | First outside contribution or paid service | No outside code is merged |
+| MPL-2.0 packages inside Tauri, not on the allowed list (`CLAUDE.md`, invariant 10) | 5.1 | Accept them for the desktop app; MPL covers changes to its own files only |
 | UI languages beyond English | 0.5 beta | English only, strings ready for translation |
+| Changing a setting during a run, and dragging the timeline back: replay the day from the start with the same seed, or apply changes from this moment | 1.5 | Replay, as in the prototype. If a replay takes over a second, the change waits for the next run and the app says so |
+| Interface font: Barlow uses the SIL Open Font License, which is not on the allowed list (`CLAUDE.md`, invariant 10) | 1.4 | The system font |
 | First real model to rebuild as the reference case | Phase 3 | A generic pick-and-pack warehouse |

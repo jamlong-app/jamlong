@@ -22,7 +22,7 @@ The document is for people and Git: names, hierarchy, optional fields. The progr
 ```ts
 interface EngineHost {
   load(doc: ModelDocument, opts: RunOptions): Promise<Diagnostics>;
-  command(cmd: "run" | "pause" | "step" | "stop" | SetSpeed | SetParameter): void;
+  command(cmd: "run" | "pause" | "step" | "stop" | "fastForward" | JumpTo | SetSpeed | SetParameter): void;
   onFrame(cb: (motion: ArrayBuffer, metrics: ArrayBuffer) => void): Unsubscribe;
   inspect(target: ElementId | EntityHandle): Promise<Inspection>;
   runExperiment(spec: ExperimentSpec, onProgress: ProgressFn): Promise<ResultHandle>;
@@ -43,12 +43,13 @@ interface EngineHost {
 | D6 | Parameters are a typed `ValueSource`. Logic slots take a preset, a flow or a script | No code required, code always allowed; presets and flows skip the interpreter |
 | D7 | Algorithm-heavy libraries are native kernels; packs only compose | Conveyors, traffic and crowds need speed and proper tests |
 | D8 | Moving things are described as motion segments | Exact corners, tiny data volume, independent of run speed |
-| D9 | One Three.js scene for 2D and 3D | One layout editor, one picking system, no drift between views |
+| D9 | One Three.js scene for 2D and 3D | One editor, one picking system, no drift between views |
 | D10 | Statistics in Rust; DuckDB is an optional explorer | Same numbers everywhere; small first load |
 | D11 | JSON is the only canonical format | One serialiser, one diff format. YAML adds ambiguity for no gain |
-| D12 | JSON Schema from `schemars`; TypeScript generated from it | One pipeline also drives inspector forms and file validation |
+| D12 | JSON Schema from `schemars`; TypeScript generated from it | One pipeline also drives Details forms and file validation |
 | D13 | Tauri v2 stable | v3 is in alpha (checked: 3.0.0-alpha.7). Revisit when stable |
 | D14 | Luau for scripts, with Rhai as fallback if milestone 0.2 fails | Speed, optional types, large Lua community (section 6) |
+| D15 | The floor is the only canvas for process models: objects are placed, linked, run and dressed in one scene (ADR 0004) | Nothing to keep in step between a flowchart and a layout; distance is part of the model from the start |
 
 ## 3. Document format
 
@@ -69,6 +70,11 @@ my-model/
 - The serialiser sorts keys and elements, so a one-field change is a one-line diff.
 - `schemaVersion` is an integer. Each bump ships a migration and an old fixture that must still load.
 - Quantities are stored as value and unit: `{ "value": 90, "unit": "s" }`. The compiler converts and checks dimensions.
+- A connection stores its distance as `drawn` or as a typed length, plus speed and an optional limit on how many travel at once. **The compiler measures drawn links** from the positions in `layout.json`, never the renderer, so moving an object changes the result the same way on every platform. A link runs from the OUT node of one block, through its turning points in order, to the IN node of the next. Between those points it is `straight` (default), `grid` (right angles) or `curve`. Lengths use only addition, multiplication and `sqrt`, which IEEE 754 rounds exactly, so they match on every platform. A curve is measured and drawn as the same fixed number of straight pieces.
+- Node places (offsets from the back left corner of the block; absent means the middle of the edge) and turning points (floor positions) are in `layout.json`, beside the positions they belong to.
+- `model.json` holds the start and stop time of the run. Event times count from the start; the clock on screen adds the start time.
+- `layout.json` also holds each object's size and look: model, colour, picture or `.glb` reference, how many waiting entities to draw, notes shown or not. Size reaches the engine only through link lengths; the look, including the drawn width of a link, never does. Imported files go in `assets/`.
+- A block can be turned off. The compiler then replaces it with a pass-through, so its settings and links stay in the document.
 - Storage in the browser: OPFS for projects, assets and results; the File System Access API where available, otherwise import and export.
 
 `ValueSource`, used by every parameter:
@@ -77,13 +83,32 @@ my-model/
 constant | distribution | attribute | parameter | table lookup | schedule | logic flow | script expression
 ```
 
-**Logic flows** (`UX.md`, "Building logic") are stored as a typed graph of steps plus layout, never as generated script text, so they always reopen as flowcharts. The compiler checks types, unreachable steps and missing branches, then lowers the graph to a compact instruction list run natively.
+**Logic flows** (`UX.md`, "Building logic") are attached to fixed hooks of a block: `on_create`, `on_arrive`, `on_start`, `on_finish`, `on_leave`. The steps between the hooks belong to the block and are not stored; `BlockSpec` lists them for the diagram.
+
+- The document keeps one form, the one the user applied last: a typed graph of steps, or script text. Never both, so they cannot disagree.
+- The other view is generated on demand. A script opens as a diagram only if every statement matches a step; otherwise it stays a script. Diagram to script and back must give the same graph.
+- The compiler checks types, unreachable steps and missing branches, then lowers a graph to a compact instruction list run natively. A graph and the script generated from it must give the same trace hash.
 
 - A *decision flow* runs to completion inside one event and returns a value.
 - A *process flow* is a suspendable instance: instruction position, local values and held resources. `Wait` and `Seize` park it and an event resumes it. An interrupted instance releases what it holds. This is the same mechanism that agents use, so build it once in `sim-core`.
-- Scripts are instant. They run as a logic slot or as a step inside a flow.
+- Scripts are instant. They run at a hook or as a step inside a flow.
 
 Named policies (dispatch, queue order, picking) are enums with parameters.
+
+**Block definitions.** `BlockSpec` is written once per block, in Rust next to the document types in `sim-schema`, and exported with the generated types. It holds everything the UI, validation and reference docs need:
+
+| Part | Content |
+| :-- | :-- |
+| Identity | Kind, display name, one-line description, search words |
+| Library | Group and symbol name. The group decides the tile shape and colour |
+| Footprint | Size in metres: incoming zone, model, outgoing zone |
+| Ports | How many links in and out, and whether their order matters |
+| Settings | Section, label, type, unit, default, limits, help text, when to show it |
+| References | Settings that point at another block, and which kinds they accept |
+| Live values | The counts on the label and the facts in Details |
+| Logic | Which hooks it offers, and the built-in steps between them |
+
+The drawing of each symbol lives in `packages/renderer`, found by name. A test fails if a symbol is missing.
 
 ## 4. Engine core
 
@@ -96,6 +121,10 @@ Named policies (dispatch, queue order, picking) are enums with parameters.
 1. A block with a finished entity offers it to its output port.
 2. The downstream block accepts, or refuses if it is full.
 3. After a refusal the entity stays put and its block is *blocked*. The downstream block records the waiter and wakes it, first come first served, when space appears.
+
+A Service has an incoming queue, workers and an outgoing area. Both waiting places have a capacity the user can see and set; with an outgoing capacity of 0 the finished entity stays with its worker.
+
+A connection with travel time is part of this protocol: an entity enters the link only when the downstream block has accepted it, so its place is reserved while it travels.
 
 No block buffers silently. State time (idle, busy, blocked, starved, failed, setup) falls out of this protocol and feeds every utilisation chart. Write this contract as tests before writing the second block.
 
@@ -180,6 +209,8 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 
 - Paced run: simulate just ahead of the display and send new segments.
 - Max speed: send one full position keyframe per displayed frame and drop the rest.
+- Fast-forward: send no motion until the stop time, then one full position keyframe.
+- Jump to a time: compute from the start with the same seed, without motion, and stop at exactly that time. Whether later versions keep checkpoints depends on the open decision in `ROADMAP.md`.
 
 **Buffers.** WASM memory cannot be transferred. Copy once from WASM memory into an `ArrayBuffer` from a small pool, transfer it, and have the receiver send it back. Each buffer starts with a header: magic, protocol version, sequence number, base time (`f64`), counts. Record times are `f32` offsets from the base time. Entity references carry a generation so a reused slot is never mistaken for the old entity.
 
@@ -194,8 +225,10 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 - `BatchedMesh` on the WebGL 2 path ran at half the speed of the alternatives in one public test at 100,000 objects (https://digitalgarden.si/benchmarks/threejs-webgpu-vs-webgl-instancing/), so prefer `InstancedMesh`.
 - Instancing cuts draw calls, not triangles. In that test 100,000 plants of 6,056 triangles ran at about 20 FPS on an RTX 5070 Ti. Budget for moving entities: 1,500 triangles near, 300 mid, a box or sprite far. The importer reports triangle counts and offers simplification.
 - Skinned characters do not instance simply. Use rigid parts or baked vertex animation.
-- 2D is the same scene with an orthographic top camera and flat materials.
-- Process flow uses `@xyflow/react`. Keep one level under about 300 nodes by using subsystems, memoise nodes, and keep live values out of React Flow's node state: draw them on an overlay refreshed at most 10 times a second.
+- Plan is the same scene with an orthographic top camera and flat materials. 3D uses a raised camera that turns in steps.
+- The floor is where models are built, so the renderer also draws links, nodes, turning points, zones, default tiles and the selection, and answers "what is under the pointer". It takes plain data and returns element IDs; it never edits the document.
+- Labels are HTML over the scene, so they stay sharp and reachable by keyboard. Update their live counts at most 10 times a second.
+- `@xyflow/react` is for diagrams that have no place on the floor: logic flows, statecharts, stock-and-flow. Memoise nodes, and keep live values out of React Flow's node state: draw them on an overlay.
 
 ## 9. Results
 
@@ -207,6 +240,8 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 - Confidence intervals **across independent replications** using Student's t. Observations inside one run are correlated, so an interval built from them is misleadingly narrow.
 - Scenario comparison: paired differences under common random numbers.
 - How many replications are needed for a requested precision.
+
+**Output log.** For an interactive run the engine can record what happened: time, element ID, kind (event, calculation, logic, written, warning, error) and values. The records are data, and the host turns them into text, so the engine formats nothing. Recording is off for experiments, has a size limit, and never changes the trace hash.
 
 DuckDB-WASM arrives in Phase 5 and loads only when the SQL explorer opens. Checked facts that drive this:
 
@@ -265,7 +300,7 @@ Versions seen as stable on 27 Dec 2026, as a starting point. Pin exact versions 
 | Area | Choice | Version |
 | :-- | :-- | :-- |
 | UI | React, TypeScript, Vite | 19.3, 7.1, 8.4 |
-| Flow canvas | `@xyflow/react` | 13.1 |
+| Logic-flow and diagram editors | `@xyflow/react` | 13.1 |
 | Rendering | `three` | 0.188 |
 | Styling | Tailwind, shadcn/ui | 4.3 |
 | State | Zustand; document edits as patches (Immer) for undo | 5.1, 11.2 |
