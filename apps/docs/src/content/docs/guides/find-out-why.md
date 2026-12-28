@@ -30,4 +30,6 @@ The **Output** tab lists everything that happened, to the millisecond.
 2. Search for an order, for example `order 7`.
 3. Click a line. The clock goes to that moment, and you see the floor as it was.
 
+During a quick run the lines wait until it pauses or ends. Then all of them are there, page by page.
+
 A line such as *Order 7 is done, but cannot leave yet* means that the worker is blocked: there is no space after them. Look at the next object, not at this one.

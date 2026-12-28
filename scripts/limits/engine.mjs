@@ -214,17 +214,24 @@ const parts = {
     run.free();
   },
 
-  /** The time until the worker can look at a Pause, for its first piece. */
+  /** The longest time until the worker can look at a Pause, as it goes on. */
   pause() {
     const rows = [];
     for (const every of [1e-2, 1e-3, 1e-4, 1e-5]) {
       const texted = texts(lines({ every, work: every / 2, hours: 1 }));
       const run = new StudioRun(...texted, 42);
-      // The first piece of the worker is 60 simulated seconds.
-      const ms = time(() => run.runFor(every < 1e-4 ? 6 : 60, ANY));
+      let [piece, longest] = [16, 0];
+      const end = performance.now() + 1000;
+      while (performance.now() < end && !run.runFor(3600, 0)) {
+        const ms = time(() => run.runFor(3600, piece));
+        longest = Math.max(longest, ms);
+        // As in `engine.worker.ts`.
+        if (ms < 4) piece *= 2;
+        else if (ms > 12) piece = Math.max(16, (piece * 8) / ms);
+      }
       rows.push({
         "orders per second": 1 / every,
-        "first piece, ms": Math.round(every < 1e-4 ? ms * 10 : ms),
+        "longest piece, ms": round(longest),
       });
       run.free();
     }

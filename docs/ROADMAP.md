@@ -219,6 +219,7 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
   - [x] Heatmaps of waiting, busy and trips, from the live numbers of the engine
   - [x] Pictures and models of the open project in IndexedDB, because the local storage is too small
   - [x] Lesson 8, Find the bottleneck, with its examples, and a guide
+  - [x] Limits on drawing, output and computing, so that the studio never freezes, with measurements ([`LIMITS.md`](LIMITS.md)); added at the owner's request
 - Textures become colours at the corners of triangles. Models for types of orders and for workers are not done; they can come with the vehicles of 3.3.
 
 **3.3** Transport kernel: free movement, networks, fleets, dispatch rules, charging.

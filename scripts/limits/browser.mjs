@@ -3,8 +3,9 @@
 // `node scripts/limits/browser.mjs [moving|objects|log|results] [--slow=4]`
 // runs in the Chromium of Playwright, where `--slow` makes the page as slow as
 // on a weaker computer. With `--serve`, open the address in any browser.
-// `--only=300,999` leaves out other sizes, and `--profile` shows what takes the
-// time. Needs `pnpm build` first.
+// `--only=300,999` leaves out other sizes, `--most` sets the hard caps for
+// drawing, `--warm=12000` waits longer before it measures moving orders, and
+// `--profile` shows what takes the time. Needs `pnpm build` first.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -24,7 +25,11 @@ const hashOf = (made) => {
   return `#open=${text}`;
 };
 const labels = option("labels") !== "off";
-const base = { dark: false, tab: "results", speed: 600, labels };
+// The hard caps for drawing, in place of the standard.
+const limits = args.includes("--most")
+  ? { gliding: 50_000, shown: 100_000, labels: 1000 }
+  : {};
+const base = { dark: false, tab: "results", speed: 600, labels, limits };
 const TRAVEL = 1000;
 
 const groups = {
@@ -37,7 +42,8 @@ const groups = {
         name: `${count} moving`,
         hash: hashOf(lines({ ...made, hours: 23, steady: true })),
         preferences: base,
-        warm: 4500,
+        // Without a graphics card, the studio needs some seconds to adapt.
+        warm: Number(option("warm") ?? 4500),
       };
     }),
   /** Orders that stand in full waiting lines, up to 18 at each object. */

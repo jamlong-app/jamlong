@@ -135,6 +135,10 @@ Not asked for by name. They came with the design and were in the versions the ow
 | [x] | Tables as CSV from Results, Output, Runs and Experiment, and the times of a Schedule from CSV | `CsvButton`, `TimesField` | 2.6 |
 | [x] | A report as one page with the floor, results, comparison, tests and settings | File menu | 2.6 |
 | [x] | Templates for a call centre and a production line | `EmptyFloor`, `MenuBar` | 2.6 |
+| [x] | Limits keep the studio quick, each with a standard and a hard cap, and can be changed | `LimitsWindow`, `ShownNote` | 3.2 |
+| [x] | A run pauses when a model grows too large, and says where; it can go on | `MessageBar` | 3.2 |
+| [x] | An engine that crashes or gets stuck starts again, and the model stays | `MessageBar` | 3.2 |
+| [x] | Every line of a run can be read, searched and saved, however long it was | `OutputPages`, `CsvButton` | 3.2 |
 | [x] | One problem at a time above the floor, with a button that fixes it | `MessageBar` | 1.4 |
 | [x] | Search in the object library, also by everyday words | `ObjectsPanel` | 1.4 |
 | [x] | Undo and redo | `MenuBar` | 1.4 |

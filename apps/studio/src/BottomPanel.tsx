@@ -594,6 +594,14 @@ function OutputTab() {
       <span>{say}</span>
     </button>
   );
+  // Whoever goes forward reads on from the top of the page.
+  const box = useRef<HTMLDivElement>(null);
+  const isForwards = page.after !== undefined;
+  useEffect(() => {
+    const it = box.current;
+    if (it) it.scrollTop = isForwards ? -it.scrollHeight : 0;
+  }, [isForwards, page, shown]);
+
   const visible = isReadableNow ? lines : [];
   const isEmpty = visible.length + found.length === 0;
   const why = !isReadableNow
@@ -605,6 +613,7 @@ function OutputTab() {
       : o.noMatch;
   const list = (
     <div
+      ref={box}
       className="output code"
       role="log"
       aria-label={text.panels.output}

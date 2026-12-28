@@ -43,6 +43,14 @@ test("tries more after a while, and less often if that was too much", () => {
   expect(pace.most).toBeNull();
 });
 
+test("adapts while a run still fills up", () => {
+  const pace = new Pace();
+  for (let orders = 1000; orders <= 20_000; orders += 1000) {
+    draw(pace, 0.5, { base: 75, each: 24, orders });
+  }
+  expect(pace.most).toBeLessThanOrEqual(1250);
+});
+
 test("does not take orders away if something else is slow", () => {
   const pace = new Pace();
   // The screen itself shows only 30 frames per second.

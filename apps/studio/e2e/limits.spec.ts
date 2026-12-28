@@ -22,35 +22,30 @@ const always = (value: number) => ({
 
 /** Separate lines from a Source to a Sink. */
 function linesOf(count: number, { every = 1, work = 0.5, atATime = 1 } = {}) {
-  const model: ModelDocument = {
-    schemaVersion: 1,
-    name: "Limits",
-    run: { start: "08:00", stop: "16:00" },
-    blocks: {},
-    connections: {},
-  };
-  const layout: LayoutDocument = {
-    schemaVersion: 1,
-    ...{ blocks: {}, connections: {} },
-  };
+  const blocks: NonNullable<ModelDocument["blocks"]> = {};
+  const connections: NonNullable<ModelDocument["connections"]> = {};
+  const places: NonNullable<LayoutDocument["blocks"]> = {};
   const wide = Math.ceil(Math.sqrt(count));
   for (let i = 0; i < count; i++) {
     const [x, y] = [(i % wide) * 60, Math.floor(i / wide) * 12];
-    model.blocks[`in${i}`] = {
+    blocks[`in${i}`] = {
       name: `In ${i}`,
       settings: { kind: "source", every: always(every), atATime },
     };
-    model.blocks[`work${i}`] = {
+    blocks[`work${i}`] = {
       name: `Work ${i}`,
       settings: { kind: "service", time: always(work), workers: 1 },
     };
-    model.blocks[`out${i}`] = { name: `Out ${i}`, settings: { kind: "sink" } };
-    layout.blocks[`in${i}`] = { x, y };
-    layout.blocks[`work${i}`] = { x: x + 20, y };
-    layout.blocks[`out${i}`] = { x: x + 45, y };
-    model.connections[`a${i}`] = { from: `in${i}`, to: `work${i}` };
-    model.connections[`b${i}`] = { from: `work${i}`, to: `out${i}` };
+    blocks[`out${i}`] = { name: `Out ${i}`, settings: { kind: "sink" } };
+    places[`in${i}`] = { x, y };
+    places[`work${i}`] = { x: x + 20, y };
+    places[`out${i}`] = { x: x + 45, y };
+    connections[`a${i}`] = { from: `in${i}`, to: `work${i}` };
+    connections[`b${i}`] = { from: `work${i}`, to: `out${i}` };
   }
+  const run = { start: "08:00", stop: "16:00" };
+  const model = { schemaVersion: 1, name: "Limits", run, blocks, connections };
+  const layout = { schemaVersion: 1, blocks: places, connections: {} };
   return { model, layout };
 }
 
@@ -203,6 +198,9 @@ test("the output waits while a run is too fast, then has every line", async ({
   await expect(
     pages(page).getByRole("button", { name: "Older" }),
   ).toBeDisabled();
+  if (process.env.SHOTS) {
+    await page.screenshot({ path: `${process.env.SHOTS}/output.png` });
+  }
   await press(page, "Newer");
   await expect(part).toHaveText(`Lines 151 to 300 of ${all}`);
   await press(page, "Older");
@@ -235,8 +233,11 @@ test("only an even part of many orders shows, and few names", async ({
   expect(await page.locator(".plate").count()).toBeLessThanOrEqual(30);
   await run(page);
   await expect(page.locator(".shown")).toContainText(
-    /Showing [\d,]+ of [\d,]+ orders/,
+    /Showing [\d,]+ of [\d,]+ moving orders/,
   );
+  if (process.env.SHOTS) {
+    await page.screenshot({ path: `${process.env.SHOTS}/shown.png` });
+  }
 });
 
 test("limits are changed in their window, up to the hard cap", async ({

@@ -942,7 +942,7 @@ const english = {
       "The engine has not answered for some seconds. It may be busy with something large.",
     restart: "Stop the engine",
     drawn: (shown: number, all: number) =>
-      `Showing ${count(shown)} of ${count(all)} orders`,
+      `Showing ${count(shown)} of ${count(all)} moving orders`,
     slow: "as many as this computer draws smoothly",
     zoomIn: "Zoom in to see all names",
   },

@@ -8,7 +8,7 @@ description: Take results to a spreadsheet, bring times from one, and send a rep
 **CSV** at the top of the lower panel saves what the open tab shows, for Excel or any other spreadsheet:
 
 - **Results**: every total of the last run, also those of each object.
-- **Output**: what happened, with the filters that are on.
+- **Output**: every line of the run, with the filters that are on. It can be [very long](../large-models/).
 - **Runs**: one line for each run.
 
 The experiment window saves two tables: the averages of each scenario with their intervals, and every number of every run.
