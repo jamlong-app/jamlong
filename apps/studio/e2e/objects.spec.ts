@@ -21,18 +21,20 @@ const open = (page: Page, name: string) => {
 };
 const status = (page: Page) => page.getByTestId("status");
 
-test("every example runs in the studio, to the end", async ({ page }) => {
-  for (const name of readdirSync(examples)) {
-    await page.goto("about:blank");
+// One test each, so that more examples do not run into the time limit of one.
+for (const name of readdirSync(examples)) {
+  test(`the example ${name} runs in the studio, to the end`, async ({
+    page,
+  }) => {
     await open(page, name);
-    await expect(status(page), name).toHaveText("Ready");
+    await expect(status(page)).toHaveText("Ready");
     await page.getByRole("button", { name: "Fast-forward" }).click();
-    await expect(status(page), name).toHaveText(/^Finished/);
+    await expect(status(page)).toHaveText(/^Finished/);
     if (process.env.SHOTS) {
       await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
     }
-  }
-});
+  });
+}
 
 test("exits have numbers, and Details changes them", async ({ page }) => {
   await open(page, "rework");
