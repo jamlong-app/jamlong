@@ -176,3 +176,11 @@ The models you build are yours. The file format ([Rust](crates/sim-schema), [Typ
 Jamlong™ and the Jamlong logo are trademarks of Supawish Kanokpongsakorn, and are not covered by these licences (AGPL-3.0, section 7(e)). You may use them to refer to Jamlong and to pass on unmodified copies. A changed version that you give to others needs its own name and logo: see the [trademark policy](TRADEMARK.md) and the [logo licence](docs/design/brand/LICENSE).
 
 [Why these licences](docs/adr/0006-licence.md) · [Contributing](CONTRIBUTING.md) · For other licence terms, contact the maintainer.
+
+## No warranty and responsible use
+
+Jamlong comes as it is, without warranty. As far as the law allows, its authors are not liable for damage that comes from using it: see sections 15 and 16 of the [licence](LICENSE).
+
+A simulation is a simplified picture of the real world, and its results can be wrong. Check your model and its results before you base a decision on them, above all where safety or a lot of money is at stake.
+
+You are responsible for how you use Jamlong, and for following the law. The project does not support or endorse using it to harm people. This is a statement of our position, and adds no condition to the licence.
