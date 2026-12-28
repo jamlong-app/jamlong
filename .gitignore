@@ -11,6 +11,7 @@ playwright-report/
 .claude/settings.local.json
 apps/studio/public/licences.txt
 apps/docs/src/content/docs/reference/objects/
+apps/docs/src/content/docs/reference/packs/
 apps/docs/src/content/docs/reference/file-format.md
 apps/docs/src/content/docs/reference/command-line.md
 apps/docs/.astro/

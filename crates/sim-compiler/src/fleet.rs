@@ -4,7 +4,7 @@ use crate::geometry;
 use crate::roads::Streets;
 use crate::route::Network;
 use crate::{At, Compiler};
-use sim_core::program::{self, Battery, Kind, Program, Ride, Way};
+use sim_core::program::{self, Battery, Kind, Program, Ride, Step, Way};
 use sim_core::time::SimTime;
 use sim_schema::diagnostics::Diagnostic;
 use sim_schema::layout::{Line, Point};
@@ -259,8 +259,22 @@ impl Compiler<'_> {
         Some((ride, speed))
     }
 
-    /// Vehicles that serve no link are probably forgotten.
+    /// Vehicles that serve no link are probably forgotten. And a line that forms
+    /// where only the first one can call a vehicle is easy to miss.
     pub(crate) fn check_fleets(&mut self, program: &Program) {
+        for link in program.links.iter().filter(|link| link.ride.is_some()) {
+            let calls_one = match &program.blocks[link.from as usize].kind {
+                Kind::PassThrough => true,
+                Kind::Step { step, .. } => !matches!(step, Step::Retrieve(_)),
+                _ => false,
+            };
+            if calls_one {
+                let message = "Only one order at a time can call a vehicle here, and the others wait behind it. A Queue before this link lets all of them call";
+                let mut problem = Diagnostic::warning(&link.id, message.to_owned());
+                problem.setting = Some("movedBy".to_owned());
+                self.diagnostics.push(problem);
+            }
+        }
         for (i, block) in (0..).zip(&program.blocks) {
             let serves = |link: &program::Link| link.ride.is_some_and(|ride| ride.fleet == i);
             if matches!(block.kind, Kind::Fleet(_)) && !program.links.iter().any(serves) {

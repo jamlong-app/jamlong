@@ -14,7 +14,13 @@ import {
   viewOf,
 } from "@jamlong/document";
 import type { EngineHost, Frame } from "@jamlong/engine-host";
-import { extent, fit, toScreen, type View } from "@jamlong/renderer";
+import {
+  extent,
+  fit,
+  namesWithRoom,
+  toScreen,
+  type View,
+} from "@jamlong/renderer";
 import type { FloorScene } from "@jamlong/renderer/scene";
 import type {
   ExperimentsDocument,
@@ -206,6 +212,14 @@ export function LiveModel({
         ["Orders waiting", `${waiting}`],
       ];
 
+  const nameOf = (id: string) => doc.model.blocks[id]?.name ?? "";
+  const named = namesWithRoom(
+    floor.blocks,
+    nameOf,
+    (point) => toScreen(view, point),
+    { letter: 7.4, padding: 12, height: 22 },
+  );
+
   return (
     <figure className="jl jl-model not-content">
       <div className="jl-floor" ref={box}>
@@ -213,6 +227,7 @@ export function LiveModel({
         {isDrawn && <span className="jl-hidden">{description}</span>}
         {isDrawn &&
           floor.blocks.map(({ id, place: p }) => {
+            if (!named.has(id)) return null;
             const at = toScreen(view, {
               x: p.x + p.width / 2,
               y: p.y + p.length,
@@ -223,7 +238,7 @@ export function LiveModel({
                 className="jl-label"
                 style={{ left: at.x, top: at.y + 6 }}
               >
-                {doc.model.blocks[id]?.name}
+                {nameOf(id)}
               </span>
             );
           })}

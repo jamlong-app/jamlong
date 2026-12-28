@@ -68,17 +68,17 @@ One drop-down list of commands. Code: `apps/studio`.
 The library of everything that can be placed on the floor. Code: `apps/studio`.
 
 - **On screen:** Objects.
-- **Contains:** Search, expand or collapse all, seven ObjectGroups, LinkTool, collapse to a strip.
+- **Contains:** Search, expand or collapse all, seven ObjectGroups, one more for each pack, LinkTool, collapse to a strip.
 - **States:** Open (184 px wide), collapsed strip, searching, nothing found.
 - **Behaviour:** Search looks at names, descriptions and other words people use (wait, worker, split) and opens every group with a match.
-- **Data:** All BlockSpecs, grouped, and the subsystems of the model. Way in and Way out show only inside a subsystem.
+- **Data:** All BlockSpecs, grouped, the subsystems of the model, and the parts of the packs from `packages/domain-packs`. A part of a pack is not listed again under Subsystems until somebody changes it. Way in and Way out show only inside a subsystem.
 
 ### ObjectGroup
 
 One family of object types, with its own colour and tile shape. Code: `apps/studio`.
 
-- **On screen:** Flow, Routing, Grouping, Resources, Timing and limits, Storage, Subsystems. Subsystems changed its colour in 3.5, because the agreed one for Storage was nearly the same.
-- **Contains:** Header with colour, name, count and arrow; three ObjectTiles in a row.
+- **On screen:** Flow, Routing, Grouping, Resources, Timing and limits, Storage, Subsystems, Warehousing, Manufacturing. Subsystems changed its colour in 3.5, because the agreed one for Storage was nearly the same.
+- **Contains:** Header with colour, name, count and arrow; three ObjectTiles in a row, or two where the names are longer, for subsystems and packs.
 - **States:** Open or collapsed, remembered per person. Search opens it.
 - **Behaviour:** Click the header to collapse or expand.
 - **Data:** Group name, colour, list of BlockSpecs.
@@ -233,7 +233,7 @@ Names an object and shows its live counts. Code: `apps/studio`.
 - **On screen:** Name with three numbers.
 - **Contains:** Name, problem word (Full, Starved…), orders waiting, being worked on and leaving.
 - **States:** Normal, selected (yellow), problem.
-- **Behaviour:** Click selects, drag moves the object, double-click opens Property.
+- **Behaviour:** Click selects, drag moves the object, double-click opens Property. A name that would cover another one is left out until there is room: what is selected comes first, then large objects. Pointing at an object shows its name.
 - **Data:** Name, live counts.
 
 ### LinkTag
@@ -243,7 +243,7 @@ Shows the length of a link and, with a limit, how many orders are on it. Code: `
 - **On screen:** 7.4 m.
 - **Contains:** Exit or input number where the order matters, distance, orders / limit.
 - **States:** Normal, selected (yellow).
-- **Behaviour:** Click selects the link. It moves along the line to stay clear of objects.
+- **Behaviour:** Click selects the link. It moves along the line to stay clear of objects. Where names have no room, those of links go first.
 - **Data:** Distance, limit, live count.
 
 ### ResizeHandles
@@ -429,7 +429,7 @@ The times of a Schedule. Code: `apps/studio`.
 What one copy of a subsystem sets for itself. Code: `apps/studio`.
 
 - **On screen:** Details of a subsystem, Settings.
-- **Contains:** Which subsystem it is, and a field for each setting that is shown. Inside a subsystem, a button beside each setting shows it on every copy, or hides it again.
+- **Contains:** Which subsystem it is, and a field for each setting that is shown, with its name above if the value varies. Inside a subsystem, a button beside each setting shows it on every copy, or hides it again.
 - **States:** No settings shown (a sentence says how to choose some), standard value, changed.
 - **Behaviour:** A value that equals the one inside is not kept, so the copy follows the inside. With nothing selected inside, Details lists the shown settings to rename or hide them. On the main floor it lists all subsystems; one without copies can be removed.
 - **Data:** Shown settings of the subsystem, values of the copy.
@@ -767,7 +767,7 @@ Changes the chosen scenario. Code: `apps/studio`.
 - **On screen:** Name, one part for each changed setting, Change a setting.
 - **Contains:** The same field as in DetailsPanel for each setting, and its value in the model; Add one like this; Delete scenario.
 - **States:** Normal, wrong value.
-- **Behaviour:** Choose an object and then a setting to add it. × leaves the setting as it is.
+- **Behaviour:** Choose an object and then a setting to add it. Settings that other scenarios change have a button of their own. × leaves the setting as it is.
 - **Data:** `BlockSpec` of the object.
 
 ### RangeForm

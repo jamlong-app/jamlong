@@ -156,7 +156,7 @@ Every new object starts with a default model, so a model is readable before anyo
 
 - A user can swap the tile for a starter model, a picture or their own 3D model (`.glb`) in Details. View > Show standard tiles turns every object back into its tile.
 - Symbols are our own. Do not copy another product's icons.
-- The Objects panel shows the same tiles, three in a row, in groups that collapse one by one or all at once, with search that also matches everyday words ("wait", "worker").
+- The Objects panel shows the same tiles, three in a row (two for subsystems and the parts of packs, whose names are longer), in groups that collapse one by one or all at once, with search that also matches everyday words ("wait", "worker").
 
 ### Details
 

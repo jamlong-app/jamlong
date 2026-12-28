@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "receiving": {
+      "x": 0,
+      "y": 0
+    },
+    "racks": {
+      "x": 18,
+      "y": 0.5
+    },
+    "small": {
+      "x": 0,
+      "y": 9
+    },
+    "large": {
+      "x": 0,
+      "y": 17
+    },
+    "batches": {
+      "x": 12,
+      "y": 8
+    },
+    "waves": {
+      "x": 12,
+      "y": 16
+    },
+    "packing": {
+      "x": 28,
+      "y": 12
+    },
+    "shipping": {
+      "x": 44,
+      "y": 12
+    }
+  },
+  "connections": {},
+  "subsystems": {
+    "warehousing-receivingDock": {
+      "blocks": {
+        "trucks": {
+          "x": 0,
+          "y": 0
+        },
+        "unload": {
+          "x": 12,
+          "y": 0
+        },
+        "check": {
+          "x": 32,
+          "y": 0
+        },
+        "out": {
+          "x": 52,
+          "y": 0
+        }
+      },
+      "connections": {}
+    },
+    "warehousing-wavePicking": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "waves": {
+          "x": 8,
+          "y": 0
+        },
+        "pick": {
+          "x": 22,
+          "y": 0
+        },
+        "out": {
+          "x": 42,
+          "y": 0
+        }
+      },
+      "connections": {}
+    },
+    "warehousing-batchPicking": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "collect": {
+          "x": 8,
+          "y": 0
+        },
+        "tour": {
+          "x": 22,
+          "y": 0
+        },
+        "unpack": {
+          "x": 42,
+          "y": 0
+        },
+        "sort": {
+          "x": 54,
+          "y": 0
+        },
+        "out": {
+          "x": 74,
+          "y": 0
+        }
+      },
+      "connections": {}
+    },
+    "warehousing-packing": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "pack": {
+          "x": 8,
+          "y": 0
+        },
+        "weigh": {
+          "x": 28,
+          "y": 0
+        },
+        "out": {
+          "x": 48,
+          "y": 0
+        }
+      },
+      "connections": {}
+    },
+    "warehousing-shippingDock": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "fill": {
+          "x": 8,
+          "y": 0
+        },
+        "load": {
+          "x": 22,
+          "y": 0
+        },
+        "count": {
+          "x": 42,
+          "y": 0
+        },
+        "road": {
+          "x": 54,
+          "y": 0
+        }
+      },
+      "connections": {}
+    }
+  }
+}

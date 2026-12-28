@@ -885,6 +885,170 @@ export const lessons: Lesson[] = [
     ],
   },
   {
+    id: "build-a-warehouse",
+    title: "Build a warehouse",
+    minutes: 15,
+    goal: "Fetch pallets from racks, let forklifts carry them, and find out how many forklifts you need.",
+    start: "small-warehouse",
+    steps: [
+      {
+        title: "Racks that fill up",
+        say: [
+          "A pallet arrives about every 3 minutes, and a crane puts it into the racks. Orders leave with the Truck, but nobody brings them a pallet yet.",
+          "Press Fast-forward, and look at the racks.",
+        ],
+        point: "fast-forward",
+        checks: [{ check: "finished" }],
+        hint: "Fast-forward is at the bottom. The name plate of Racks says how many places are in use.",
+        solve: [{ do: "fastForward" }],
+        why: [
+          "There are 80 places: 2 racks, 10 next to each other, 4 above each other. They are full around noon, and after that pallets wait at Put away.",
+        ],
+      },
+      {
+        title: "Take pallets out",
+        say: [
+          "Right-click the link from Orders to the Truck, and choose Insert an object…. Take Retrieve: it fetches a pallet for each order.",
+          "An order in the morning needs a pallet too, so select Racks, and set In stock to 40. Then press Fast-forward.",
+        ],
+        point: "stock",
+        checks: [
+          { check: "names", kind: "retrieve", key: "storage", of: "storage" },
+          { check: "link", from: "source", to: "retrieve" },
+          { check: "link", from: "retrieve", to: "sink" },
+          { check: "setting", kind: "storage", key: "stock", min: 20 },
+          { check: "finished" },
+        ],
+        hint: "You can also type in the menu that opens, such as retr. In stock is in the Details of Racks.",
+        solve: [
+          {
+            ...{ do: "add", kind: "retrieve", at: { x: 24, y: 15.5 } },
+            into: ["source", "sink"],
+          },
+          { do: "set", kind: "storage", key: "stock", value: 40 },
+          { do: "fastForward" },
+        ],
+        why: [
+          "The Retrieve has found the racks by itself, because there is only one Storage. An order now takes about 1 minute, half of it at the racks.",
+          "But pallets do not move over a floor by themselves.",
+        ],
+      },
+      {
+        title: "Forklifts carry them",
+        say: [
+          "Select the link from the Dock to Put away. In Details, under Moved by, choose A new Fleet…: two forklifts.",
+          "Select the link from the Retrieve to the Truck, and choose the same Fleet there. Then press Fast-forward.",
+        ],
+        checks: [
+          { check: "carried", from: "queue", to: "store" },
+          { check: "carried", from: "retrieve", to: "sink" },
+          { check: "finished" },
+        ],
+        hint: "Click the line itself, or the metres on it. Moved by is in Details, under Settings.",
+        solve: [
+          { do: "add", kind: "fleet", at: { x: 13, y: 7 } },
+          { do: "carry", from: "queue", to: "store" },
+          { do: "carry", from: "retrieve", to: "sink" },
+          { do: "fastForward" },
+        ],
+        why: [
+          "An order now takes nearly 2 minutes, because it waits for a forklift, and loading takes time too.",
+        ],
+      },
+      {
+        title: "Draw a path",
+        say: [
+          "Forklifts drive straight across the floor, through racks and all. Draw the way that they really take.",
+          "Choose Path at the bottom of the Objects panel. Click beside the Dock, and again beside the Truck, so the path runs between Put away and the Retrieve. Escape ends it.",
+          "Then select each of the two links with forklifts, and choose Along the paths as its Line.",
+        ],
+        checks: [{ check: "onPaths", min: 2 }],
+        hint: "The path should be about 45 m long, from left to right. Line is in the Details of a link.",
+        solve: [
+          {
+            do: "path",
+            points: [
+              { x: 4, y: 10 },
+              { x: 48, y: 10 },
+            ],
+          },
+        ],
+        why: [
+          "The metres on the links have changed: they are measured along the path now, and the forklifts need that long.",
+        ],
+      },
+      {
+        title: "Look at it",
+        say: [
+          "Press 3D above the floor, on the right. Then press Run, and watch for a while.",
+        ],
+        point: "run",
+        checks: [{ check: "in3d" }, { check: "started" }],
+        hint: "Drag with the right mouse button to turn the floor, and use the wheel to come closer.",
+        solve: [{ do: "look" }, { do: "run" }],
+        why: [
+          "The crane drives and lifts at the same time, and always takes the free place that is fastest to reach. So the racks fill from the front.",
+        ],
+      },
+      {
+        title: "How many forklifts?",
+        say: [
+          "Would a third forklift help? Open the Run menu and choose Experiment. Press Add a scenario. Under Change a setting, choose Fleet and then How many, and set it to 3.",
+          "Set Runs of each to 50, and press Run experiment.",
+        ],
+        point: "run-experiment",
+        checks: [
+          { check: "scenario", kind: "fleet", key: "size", min: 3 },
+          { check: "compared", min: 50 },
+        ],
+        hint: "The scenario As it is has the two forklifts that you have now.",
+        solve: [
+          {
+            ...{ do: "scenario", name: "3 forklifts" },
+            ...{ kind: "fleet", key: "size", value: 3 },
+          },
+          { do: "experiment", runs: 50 },
+        ],
+        why: [
+          "With two forklifts, an order takes about 121 seconds on average. A third one saves about 7 of them.",
+        ],
+      },
+      {
+        title: "Decide",
+        say: [
+          "The difference is clear: it is not by chance. But a forklift costs money every day.",
+        ],
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "Should you get the third one?",
+          options: [
+            {
+              text: "Yes, the difference is clear",
+              why: "Clear only means that it is real. It does not say that it is large enough to pay for.",
+            },
+            {
+              text: "It depends on what the time is worth",
+              right: true,
+              why: "Right. The model says what you get for it. Whether that is worth a forklift is your decision.",
+            },
+            {
+              text: "No, two are always enough",
+              why: "Today they are. With more pallets each hour, the answer can change. Try it.",
+            },
+          ],
+        },
+      },
+    ],
+    learned: [
+      "A Storage has the places, a Store fills them, and a Retrieve empties them.",
+      "A Fleet makes orders wait for somebody who carries them.",
+      "Paths decide how far vehicles drive, so draw them as they are.",
+      "Compare fleets with an experiment. Clear does not mean worth it.",
+      "For a large one to start from, open the template Warehouse in the File menu.",
+    ],
+  },
+  {
     id: "find-the-bottleneck",
     title: "Find the bottleneck",
     minutes: 10,

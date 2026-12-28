@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 2.3.** 0.4, 0.5 and 1.5 are finished but stay open for measurements on real machines, and 1.6 for three people who try lesson 1. Update this line when a milestone closes.
+**Current milestone: Release 0.5 beta.** Phases 1 to 3 are built. What is left needs other computers or other people: measurements on real machines (0.4, 0.5, 1.5, 3.7), three people who try lesson 1 (1.6), somebody new who compares fleets in the warehouse (3.7), and release 0.1 alpha. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -275,6 +275,18 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 - The new settings, the lights and marks on the floor were built before a design in Claude Design.
 
 **3.7** Warehousing and manufacturing packs, made only from kernels and blocks.
+
+- Tasks:
+  - [x] A pack is a model file whose subsystems are its parts, so it runs and is tested like any example
+  - [x] Warehousing: receiving dock, wave picking, batch picking, packing, shipping dock
+  - [x] Manufacturing: workstation, machine with an operator, work cell, inspection with rework, assembly station
+  - [x] Parts in the Objects panel and in search; one that was added belongs to the model and can be changed
+  - [x] The template Warehouse, with an experiment and tests, and a warning where only one order at a time can call a vehicle
+  - [x] Names on the floor that do not cover each other, and stored orders that are drawn again only when they change
+  - [x] Every part checked against results worked out by hand; lesson 7 with its examples, a guide, and a page for each pack made from the pack itself
+- Of the phase test below: the template has no scripts, gives the same results natively and in WASM, and runs at the full rate of a 180 Hz screen on a fast computer ([`LIMITS.md`](LIMITS.md)). **Not done:** a measurement on the reference laptop, and somebody new with a clock.
+- Robots and a bill of materials with several levels are not in the manufacturing pack.
+- The groups of the packs, their wider tiles and the names that hide were built before a design in Claude Design.
 - Phase done when: the warehouse template (receiving, putaway, picking, packing, shipping, 30 vehicles, 10,000 stored loads plus moving entities) meets the frame-rate and determinism budgets, the whole template contains no scripts, and someone new to the tool changes the fleet size and compares results in under five minutes.
 
 **Release 0.5 beta.** Get feedback from at least five practising analysts before Phase 4.

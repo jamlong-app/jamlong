@@ -19,6 +19,7 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.5",
     "@jamlong/document": "workspace:*",
+    "@jamlong/domain-packs": "workspace:*",
     "@jamlong/engine-host": "workspace:*",
     "@jamlong/learn": "workspace:*",
     "@jamlong/renderer": "workspace:*",

@@ -1,0 +1,23 @@
+---
+title: Build a warehouse
+description: Fetch pallets from racks, let forklifts carry them, and find out how many forklifts you need.
+sidebar:
+  order: 7
+---
+
+import Guess from "../../../components/Guess.astro";
+import LessonText from "../../../components/LessonText.astro";
+
+<LessonText id="build-a-warehouse" />
+
+## Test yourself
+
+<Guess
+  example="small-warehouse-paths"
+  of="timeInSystem"
+  question="As long as pallets move by themselves, an order takes about 1 minute, half of it at the racks. Now two forklifts carry the pallets, along a path. How long does an order take?"
+  min={1}
+  max={6}
+  step={0.5}
+  explain="The second minute is the wait for a forklift, the loading, and the way along the path. The racks and the crane are the same as before."
+/>

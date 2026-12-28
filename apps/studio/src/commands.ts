@@ -28,6 +28,7 @@ import {
   whyNotGroup,
   withPools,
 } from "@jamlong/document";
+import type { Part } from "@jamlong/domain-packs";
 import {
   along,
   distance,
@@ -47,6 +48,7 @@ import type {
   ValueSource,
 } from "@jamlong/schema-types";
 import { removeDrawn } from "./drawing";
+import { isPart, partOf } from "./offers";
 import { goTo } from "./scope";
 import {
   type Clip,
@@ -273,8 +275,11 @@ export function addObject(
   } = {},
   step?: string,
 ) {
-  // A subsystem of this model is "subsystem:" with its ID.
-  const [kind = "", known] = wanted.split(":");
+  // A subsystem of this model is "subsystem:" with its ID, and a part of a pack
+  // is "pack:" with its own.
+  const [what = "", known] = wanted.split(":");
+  const part = what === "pack" ? partOf(known) : undefined;
+  const kind = part ? "subsystem" : what;
   const { footprint, defaults, name, hasIn, hasOut } = specOf(kind);
   const id = newId();
   const { doc, preferences } = get();
@@ -287,7 +292,9 @@ export function addObject(
   edit(({ model, layout }) => {
     const settings = { ...defaults, kind } as Settings;
     if (settings.kind === "subsystem") {
-      settings.of = known ?? newSubsystem(model, layout);
+      settings.of = part
+        ? bringPart(part, model, layout)
+        : (known ?? newSubsystem(model, layout));
       settings.values = {};
     }
     for (const { key, kinds, empty } of references(settings)) {
@@ -310,7 +317,8 @@ export function addObject(
         Object.assign(other.settings, { [key]: id });
       }
     }
-    const title = model.subsystems?.[known ?? ""]?.name ?? name;
+    const own = settings.kind === "subsystem" && settings.of;
+    const title = model.subsystems?.[own || ""]?.name ?? name;
     model.blocks[id] = { name: freeName(doc, title), settings };
     layout.blocks[id] = place;
     const old = into ? model.connections[into] : undefined;
@@ -366,6 +374,28 @@ function newSubsystem(model: Doc["model"], layout: Doc["layout"]) {
     blocks: { [wayIn]: { x: 0, y: 0 }, [wayOut]: { x: 20, y: 0 } },
     connections: {},
   };
+  return of;
+}
+
+/**
+ * Puts a part of a pack into the model, unless it is there already. One that
+ * somebody changed stays as it is, and is another subsystem from then on.
+ */
+function bringPart(part: Part, model: Doc["model"], layout: Doc["layout"]) {
+  const { doc, path } = get();
+  const open = path.at(-1)?.of;
+  const there = Object.keys(doc.model.subsystems ?? {}).find(
+    (of) =>
+      isPart(doc, of, part) &&
+      // One that contains itself would never end.
+      !(open && contains(doc, of, open)),
+  );
+  if (there) return there;
+  model.subsystems ??= {};
+  layout.subsystems ??= {};
+  const of = part.id in model.subsystems ? newId() : part.id;
+  model.subsystems[of] = structuredClone(part.subsystem);
+  layout.subsystems[of] = structuredClone(part.places);
   return of;
 }
 

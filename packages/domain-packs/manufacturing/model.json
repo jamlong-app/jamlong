@@ -1,0 +1,908 @@
+{
+  "schemaVersion": 1,
+  "name": "Manufacturing",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "blanks": {
+      "name": "Blanks",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 6,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "cut": {
+      "name": "Workstation",
+      "settings": {
+        "kind": "subsystem",
+        "of": "manufacturing-workstation",
+        "values": {}
+      }
+    },
+    "mill": {
+      "name": "Machine with an operator",
+      "settings": {
+        "kind": "subsystem",
+        "of": "manufacturing-operatedMachine",
+        "values": {}
+      }
+    },
+    "cell": {
+      "name": "Work cell",
+      "settings": {
+        "kind": "subsystem",
+        "of": "manufacturing-workCell",
+        "values": {}
+      }
+    },
+    "check": {
+      "name": "Inspection with rework",
+      "settings": {
+        "kind": "subsystem",
+        "of": "manufacturing-inspection",
+        "values": {}
+      }
+    },
+    "screws": {
+      "name": "Screws",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 5,
+            "unit": "min"
+          }
+        },
+        "atATime": 4
+      }
+    },
+    "build": {
+      "name": "Assembly station",
+      "settings": {
+        "kind": "subsystem",
+        "of": "manufacturing-assemblyStation",
+        "values": {}
+      }
+    },
+    "ready": {
+      "name": "Products",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "a": {
+      "from": "blanks",
+      "to": "cut",
+      "toWay": "in"
+    },
+    "b": {
+      "from": "cut",
+      "to": "mill",
+      "fromWay": "out",
+      "toWay": "in"
+    },
+    "c": {
+      "from": "mill",
+      "to": "cell",
+      "fromWay": "out",
+      "toWay": "in"
+    },
+    "d": {
+      "from": "cell",
+      "to": "check",
+      "fromWay": "out",
+      "toWay": "in"
+    },
+    "e": {
+      "from": "check",
+      "to": "build",
+      "fromWay": "out",
+      "toWay": "base"
+    },
+    "f": {
+      "from": "screws",
+      "to": "build",
+      "toWay": "parts"
+    },
+    "g": {
+      "from": "build",
+      "to": "ready",
+      "fromWay": "out"
+    }
+  },
+  "subsystems": {
+    "manufacturing-workstation": {
+      "name": "Workstation",
+      "notes": "A machine with space in front and behind. It breaks down, and needs a setup when the type of the parts changes.",
+      "settings": {
+        "time": {
+          "name": "Time for each part",
+          "block": "machine",
+          "key": "time"
+        },
+        "machines": {
+          "name": "Machines",
+          "block": "machine",
+          "key": "workers"
+        },
+        "before": {
+          "name": "Space in front",
+          "block": "machine",
+          "key": "maxWaiting"
+        },
+        "after": {
+          "name": "Space behind",
+          "block": "machine",
+          "key": "maxFinished"
+        },
+        "setup": {
+          "name": "Setup for another type",
+          "block": "machine",
+          "key": "setup"
+        },
+        "runs": {
+          "name": "Works between breakdowns",
+          "block": "breakdown",
+          "key": "every"
+        },
+        "repair": {
+          "name": "A breakdown takes",
+          "block": "breakdown",
+          "key": "lasts"
+        }
+      },
+      "blocks": {
+        "in": {
+          "name": "Parts",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "machine": {
+          "name": "Machine",
+          "settings": {
+            "kind": "service",
+            "workers": 1,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 2,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 3,
+                "unit": "min"
+              },
+              "max": {
+                "value": 5,
+                "unit": "min"
+              }
+            },
+            "setup": {
+              "value": 10,
+              "unit": "min"
+            },
+            "setupWhen": "typeChanges",
+            "maxWaiting": 8,
+            "maxFinished": 4
+          }
+        },
+        "breakdown": {
+          "name": "Breakdown",
+          "settings": {
+            "kind": "downtime",
+            "stops": "machine",
+            "every": {
+              "from": "exponential",
+              "mean": {
+                "value": 6,
+                "unit": "h"
+              }
+            },
+            "counts": "working",
+            "work": "goOn",
+            "lasts": {
+              "from": "triangular",
+              "min": {
+                "value": 5,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 15,
+                "unit": "min"
+              },
+              "max": {
+                "value": 45,
+                "unit": "min"
+              }
+            }
+          }
+        },
+        "out": {
+          "name": "Done",
+          "settings": {
+            "kind": "wayOut"
+          }
+        }
+      },
+      "connections": {
+        "in-machine": {
+          "from": "in",
+          "to": "machine",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "machine-out": {
+          "from": "machine",
+          "to": "out",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        }
+      }
+    },
+    "manufacturing-operatedMachine": {
+      "name": "Machine with an operator",
+      "notes": "An operator loads a machine and takes the part out again. While it runs, the operator is free for the other machines.",
+      "settings": {
+        "machines": {
+          "name": "Machines",
+          "block": "free",
+          "key": "most"
+        },
+        "operators": {
+          "name": "Operators",
+          "block": "operators",
+          "key": "size"
+        },
+        "load": {
+          "name": "Loading",
+          "block": "load",
+          "key": "time"
+        },
+        "runs": {
+          "name": "The machine runs",
+          "block": "run",
+          "key": "time"
+        },
+        "unload": {
+          "name": "Taking out",
+          "block": "unload",
+          "key": "time"
+        }
+      },
+      "blocks": {
+        "in": {
+          "name": "Parts",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "free": {
+          "name": "Free machine",
+          "settings": {
+            "kind": "zoneStart",
+            "most": 3
+          }
+        },
+        "load": {
+          "name": "Load",
+          "settings": {
+            "kind": "service",
+            "pool": "operators",
+            "perOrder": 1,
+            "time": {
+              "from": "constant",
+              "value": {
+                "value": 1,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "run": {
+          "name": "Machine runs",
+          "settings": {
+            "kind": "delay",
+            "time": {
+              "from": "constant",
+              "value": {
+                "value": 5,
+                "unit": "min"
+              }
+            }
+          }
+        },
+        "unload": {
+          "name": "Take out",
+          "settings": {
+            "kind": "service",
+            "pool": "operators",
+            "perOrder": 1,
+            "time": {
+              "from": "constant",
+              "value": {
+                "value": 0.5,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "done": {
+          "name": "Machine is free",
+          "settings": {
+            "kind": "zoneEnd",
+            "start": "free"
+          }
+        },
+        "operators": {
+          "name": "Operators",
+          "settings": {
+            "kind": "resourcePool",
+            "size": 1
+          }
+        },
+        "out": {
+          "name": "Done",
+          "settings": {
+            "kind": "wayOut"
+          }
+        }
+      },
+      "connections": {
+        "in-free": {
+          "from": "in",
+          "to": "free",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "free-load": {
+          "from": "free",
+          "to": "load",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "load-run": {
+          "from": "load",
+          "to": "run",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "run-unload": {
+          "from": "run",
+          "to": "unload",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "unload-done": {
+          "from": "unload",
+          "to": "done",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "done-out": {
+          "from": "done",
+          "to": "out",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        }
+      }
+    },
+    "manufacturing-workCell": {
+      "name": "Work cell",
+      "notes": "Three steps that share the same people. Whoever is free goes where a part waits.",
+      "settings": {
+        "people": {
+          "name": "People",
+          "block": "people",
+          "key": "size"
+        },
+        "most": {
+          "name": "Parts in the cell at once",
+          "block": "free",
+          "key": "most"
+        },
+        "first": {
+          "name": "First step",
+          "block": "first",
+          "key": "time"
+        },
+        "second": {
+          "name": "Second step",
+          "block": "second",
+          "key": "time"
+        },
+        "third": {
+          "name": "Third step",
+          "block": "third",
+          "key": "time"
+        }
+      },
+      "blocks": {
+        "in": {
+          "name": "Parts",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "free": {
+          "name": "Free place",
+          "settings": {
+            "kind": "zoneStart",
+            "most": 4
+          }
+        },
+        "first": {
+          "name": "First step",
+          "settings": {
+            "kind": "service",
+            "pool": "people",
+            "perOrder": 1,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 1,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 2,
+                "unit": "min"
+              },
+              "max": {
+                "value": 3,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "second": {
+          "name": "Second step",
+          "settings": {
+            "kind": "service",
+            "pool": "people",
+            "perOrder": 1,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 2,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 3,
+                "unit": "min"
+              },
+              "max": {
+                "value": 4,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "third": {
+          "name": "Third step",
+          "settings": {
+            "kind": "service",
+            "pool": "people",
+            "perOrder": 1,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 1,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 1.5,
+                "unit": "min"
+              },
+              "max": {
+                "value": 2,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "done": {
+          "name": "Place is free",
+          "settings": {
+            "kind": "zoneEnd",
+            "start": "free"
+          }
+        },
+        "people": {
+          "name": "People",
+          "settings": {
+            "kind": "resourcePool",
+            "size": 2
+          }
+        },
+        "out": {
+          "name": "Done",
+          "settings": {
+            "kind": "wayOut"
+          }
+        }
+      },
+      "connections": {
+        "in-free": {
+          "from": "in",
+          "to": "free",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "free-first": {
+          "from": "free",
+          "to": "first",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "first-second": {
+          "from": "first",
+          "to": "second",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "second-third": {
+          "from": "second",
+          "to": "third",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "third-done": {
+          "from": "third",
+          "to": "done",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "done-out": {
+          "from": "done",
+          "to": "out",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        }
+      }
+    },
+    "manufacturing-inspection": {
+      "name": "Inspection with rework",
+      "notes": "Parts that are not good are repaired and inspected again.",
+      "settings": {
+        "inspectors": {
+          "name": "Inspectors",
+          "block": "inspect",
+          "key": "workers"
+        },
+        "time": {
+          "name": "Inspecting each part",
+          "block": "inspect",
+          "key": "time"
+        },
+        "good": {
+          "name": "Good parts",
+          "block": "sort",
+          "key": "share"
+        },
+        "repairers": {
+          "name": "People who repair",
+          "block": "repair",
+          "key": "workers"
+        },
+        "repair": {
+          "name": "Repairing each part",
+          "block": "repair",
+          "key": "time"
+        }
+      },
+      "blocks": {
+        "in": {
+          "name": "Parts",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "inspect": {
+          "name": "Inspect",
+          "settings": {
+            "kind": "service",
+            "workers": 1,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 0.5,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 1,
+                "unit": "min"
+              },
+              "max": {
+                "value": 2,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "sort": {
+          "name": "Good?",
+          "settings": {
+            "kind": "select",
+            "rule": "chance",
+            "share": 90
+          }
+        },
+        "repair": {
+          "name": "Repair",
+          "settings": {
+            "kind": "service",
+            "workers": 1,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 5,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 10,
+                "unit": "min"
+              },
+              "max": {
+                "value": 20,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "out": {
+          "name": "Good parts",
+          "settings": {
+            "kind": "wayOut"
+          }
+        }
+      },
+      "connections": {
+        "in-inspect": {
+          "from": "in",
+          "to": "inspect",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "inspect-sort": {
+          "from": "inspect",
+          "to": "sort",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "sort-out": {
+          "from": "sort",
+          "to": "out",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "sort-repair": {
+          "from": "sort",
+          "to": "repair",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          },
+          "exitOrder": 1
+        },
+        "repair-inspect": {
+          "from": "repair",
+          "to": "inspect",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        }
+      }
+    },
+    "manufacturing-assemblyStation": {
+      "name": "Assembly station",
+      "notes": "Builds a product from a base and the parts that go into it. If one of them is missing, it waits.",
+      "settings": {
+        "parts": {
+          "name": "Parts for each product",
+          "block": "build",
+          "key": "parts"
+        },
+        "workers": {
+          "name": "Workers",
+          "block": "build",
+          "key": "workers"
+        },
+        "time": {
+          "name": "Building each product",
+          "block": "build",
+          "key": "time"
+        }
+      },
+      "blocks": {
+        "base": {
+          "name": "Bases",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "parts": {
+          "name": "Parts",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "build": {
+          "name": "Assembly",
+          "settings": {
+            "kind": "assemble",
+            "parts": 4,
+            "workers": 1,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 3,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 4,
+                "unit": "min"
+              },
+              "max": {
+                "value": 6,
+                "unit": "min"
+              }
+            },
+            "maxFinished": 4
+          }
+        },
+        "out": {
+          "name": "Products",
+          "settings": {
+            "kind": "wayOut"
+          }
+        }
+      },
+      "connections": {
+        "base-build": {
+          "from": "base",
+          "to": "build",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "parts-build": {
+          "from": "parts",
+          "to": "build",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          },
+          "entranceOrder": 1
+        },
+        "build-out": {
+          "from": "build",
+          "to": "out",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        }
+      }
+    }
+  }
+}

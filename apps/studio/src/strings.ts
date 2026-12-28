@@ -13,8 +13,9 @@ const english = {
     help: "Help",
   },
   templates: {
-    "call-centre-teams": "Call centre",
+    warehouse: "Warehouse",
     "production-line": "Production line",
+    "call-centre-teams": "Call centre",
   },
   commands: {
     newModel: "New",
@@ -751,6 +752,7 @@ const english = {
     take: (setting: string) => `Leave ${setting} as it is`,
     now: (value: string) => `As it is: ${value}`,
     changeOne: "Change a setting",
+    alsoChange: (object: string, setting: string) => `${object}: ${setting}`,
     copy: "Add one like this",
     remove: "Delete scenario",
     runs: "Runs of each",

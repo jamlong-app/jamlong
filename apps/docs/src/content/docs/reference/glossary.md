@@ -35,6 +35,8 @@ description: The words of the studio and of simulation.
 
 **Heatmap.** Colours on the floor that show how much goes on at each place.
 
+**Pack.** Ready-made parts for one kind of business, such as warehousing. Each part is a subsystem that you can open and change.
+
 **Path.** A way on the floor that links can follow, such as an aisle. It can be one way, or too narrow for two vehicles that meet.
 
 **Preemption.** Urgent work that interrupts other work. The studio says *interrupt*.

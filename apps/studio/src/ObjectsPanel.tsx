@@ -1,4 +1,5 @@
 import { floorIds, floorItem, specs, titleOf } from "@jamlong/document";
+import { packs } from "@jamlong/domain-packs";
 import { groupColors, icon } from "@jamlong/renderer";
 import type { BlockSpec, Group } from "@jamlong/schema-types";
 import { useState } from "react";
@@ -9,7 +10,19 @@ import { prefer, set, toggleFold, togglePanel, useStudio } from "./store";
 import { text } from "./strings";
 
 export const DRAG_TYPE = "application/x-jamlong-object";
-const groups = Object.keys(text.groups) as Group[];
+/** Of the objects, and then a pack each. */
+const groups = [
+  ...(Object.keys(text.groups) as Group[]).map((id) => ({
+    ...{ id: id as string, name: text.groups[id], color: groupColors[id] },
+  })),
+  ...packs.map(({ id, name }) => ({
+    ...{ id, name, color: groupColors.subsystems },
+  })),
+];
+
+/** Subsystems and parts have names of any length. */
+const hasNames = (group: string) =>
+  group === "subsystems" || packs.some(({ id }) => id === group);
 
 export const Arrow = ({ d, size = 10 }: { d: string; size?: number }) => (
   <svg
@@ -97,7 +110,7 @@ export function ObjectsPanel() {
   if (!preferences.panels.objects) return <SideButton panel="objects" />;
 
   const { folded } = preferences;
-  const names = groups.map((group) => `group.${group}`);
+  const names = groups.map(({ id }) => `group.${id}`);
   const anyOpen = names.some((it) => !folded.includes(it));
   const foldLabel = anyOpen ? text.objects.foldAll : text.objects.unfoldAll;
   const foldAll = () => {
@@ -106,9 +119,9 @@ export function ObjectsPanel() {
   };
   const shown = groups
     .map((group) => ({
-      group,
+      ...group,
       items: offers().filter(
-        (offer) => offer.spec.group === group && matches(offer, find),
+        (offer) => offer.group === group.id && matches(offer, find),
       ),
     }))
     .filter(({ items }) => items.length > 0);
@@ -141,26 +154,23 @@ export function ObjectsPanel() {
         />
       </div>
       <div className="scroll">
-        {shown.map(({ group, items }) => {
-          const open = find.trim() !== "" || !folded.includes(`group.${group}`);
+        {shown.map(({ id, name, color, items }) => {
+          const open = find.trim() !== "" || !folded.includes(`group.${id}`);
           return (
-            <section key={group}>
+            <section key={id}>
               <button
                 type="button"
                 className="section"
                 aria-expanded={open}
-                onClick={() => toggleFold(`group.${group}`)}
+                onClick={() => toggleFold(`group.${id}`)}
               >
-                <span
-                  className="swatch"
-                  style={{ background: groupColors[group] }}
-                />
-                <strong className="grow">{text.groups[group]}</strong>
+                <span className="swatch" style={{ background: color }} />
+                <strong className="grow">{name}</strong>
                 <span className="mute">{items.length}</span>
                 <Arrow d={open ? arrows.up : arrows.down} />
               </button>
               {open && (
-                <div className="tiles">
+                <div className={hasNames(id) ? "tiles wide" : "tiles"}>
                   {items.map((offer) => (
                     <ObjectTile
                       key={offer.kind}

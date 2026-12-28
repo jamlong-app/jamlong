@@ -1,0 +1,44 @@
+---
+title: Start with ready-made parts
+description: Use docks, picking, packing, machines and work cells as they come, and change them where yours are different.
+---
+import Live from "../../../components/Live.astro";
+
+You don't have to build a loading dock from single objects. Two packs have the parts that most models need: [Warehousing](../../reference/packs/warehousing/) and [Manufacturing](../../reference/packs/manufacturing/).
+
+## Add a part
+
+1. Open the group **Warehousing** or **Manufacturing** in the Objects panel, or type a word such as *dock* or *machine* in the search field.
+2. Click a part, or drag it to the floor, and link it like any other object.
+3. In Details, set its numbers: doors, people, times.
+
+All parts of a kind share their inside, but each has its own numbers. So one Packing can have two packers, and another one five.
+
+## Change what is inside
+
+Each part is a [subsystem](../subsystems/) made of the objects that you know. Double-click it to see how it works, and change what is different in your building. That changes your model only. The next one that you add from the pack is as it was.
+
+If you miss a setting in Details, go inside, select the object, and press the button beside the setting.
+
+## Start from a whole warehouse
+
+Choose **Warehouse** from the templates in the **File** menu. It has everything from receiving to shipping: docks, six aisles of racks with a crane each, 30 forklifts, and a line for small orders.
+
+<Live
+  example="warehouse"
+  description="Forklifts bring pallets from the dock to six aisles of racks, and take others to wrapping and shipping. Small orders are picked, packed, and leave on a conveyor."
+/>
+
+To see how many forklifts it needs:
+
+1. Press E to open the experiment. It compares 24, 27, 30 and 36 forklifts.
+2. For another number, press **Add a scenario**, then **Forklifts: how many**, and type it.
+3. Press **Run experiment**.
+
+With 30 forklifts, a full pallet is on its truck about 48 minutes after the order. With 24 it takes more than two hours, because orders come faster than the forklifts can carry them. Six more than 30 save only 2 minutes.
+
+## Give forklifts a place to call from
+
+A Select, a Batch or a part from a pack passes its orders on one at a time. Only the first one calls a vehicle, and the others wait behind it. Then forklifts stand free although many pallets wait. Put a **Queue** in front of the link, like the area behind a real dock, and all of its orders call at once. If you forget it, a warning at the link says so.
+
+The template does this twice: at **Pallets to put away** and at **Pallets to load**.

@@ -1,8 +1,15 @@
 // Writes the reference pages that follow from the code: one page for each
-// object, the file format and the command line. They are never edited by hand.
+// object and each pack, the file format and the command line. They are never
+// edited by hand.
 // Each object also needs src/blocks/<kind>.mdx: when to use it, and a live
 // model. Without that file, this stops.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { must, root } from "../../scripts/lib.mjs";
 
@@ -10,7 +17,9 @@ const here = import.meta.dirname;
 const reference = join(here, "src/content/docs/reference");
 const types = join(root, "packages/schema-types/src");
 const json = (name) => JSON.parse(readFileSync(join(types, name), "utf8"));
-mkdirSync(join(reference, "objects"), { recursive: true });
+for (const folder of ["objects", "packs"]) {
+  mkdirSync(join(reference, folder), { recursive: true });
+}
 
 /** Text inside a table or MDX, where these letters mean something. */
 const safe = (text) =>
@@ -128,6 +137,65 @@ specs.forEach((spec, order) => {
   );
 });
 if (problems.length > 0) throw new Error(problems.join("\n"));
+
+/* Packs */
+
+const folder = join(root, "packages/domain-packs");
+const packs = readdirSync(folder)
+  .filter((name) => existsSync(join(folder, name, "model.json")))
+  .sort()
+  .reverse();
+const specOf = (kind) => specs.find((spec) => spec.kind === kind);
+packs.forEach((id, order) => {
+  const read = (file) =>
+    JSON.parse(readFileSync(join(folder, id, `${file}.json`), "utf8"));
+  const model = read("model");
+  const part = ({ name, notes, settings, blocks }) => {
+    const rows = Object.values(settings ?? {}).map((it) => {
+      const block = blocks[it.block];
+      const { kind } = block.settings;
+      const all = specOf(kind).settings;
+      const setting = all.find(({ key }) => key === it.key);
+      // Two settings may have the same name in different sections.
+      const isOnly = all.filter((s) => s.label === setting.label).length === 1;
+      const label = isOnly
+        ? setting.label
+        : `${setting.section}, ${setting.label.toLowerCase()}`;
+      const value = block.settings[it.key] ?? specOf(kind).defaults[it.key];
+      return [
+        `**${safe(it.name)}**`,
+        `${safe(block.name)}: ${safe(label)}`,
+        safe(expects(setting.type)),
+        safe(shown(value)),
+      ];
+    });
+    const inside = Object.values(blocks).map(({ name: own, settings: s }) => {
+      const link = `[${specOf(s.kind).name}](../../objects/${s.kind.toLowerCase()}/)`;
+      return own === specOf(s.kind).name ? link : `${safe(own)} (${link})`;
+    });
+    return [
+      `## ${name}`,
+      safe(notes),
+      table(["Setting", "Inside", "What it takes", "At first"], rows),
+      `Made of: ${inside.join(", ")}.`,
+    ].join("\n\n");
+  };
+  const body = [
+    'import Live from "../../../../components/Live.astro";',
+    `Parts from the group ${model.name} in the Objects panel. Each is a [subsystem](../../../guides/subsystems/), made of the objects that you know, so you can open and change it. How to use them: [Start with ready-made parts](../../../guides/ready-made-parts/).`,
+    "This model uses each of them once.",
+    `<Live example="${id}" description="Every part of ${model.name}, one after the other." />`,
+    ...Object.values(model.subsystems).map(part),
+  ];
+  writeFileSync(
+    join(reference, "packs", `${id}.mdx`),
+    page(
+      model.name,
+      `Ready-made parts of the pack ${model.name}, and their settings.`,
+      body.join("\n\n"),
+    ).replace("editUrl: false", `editUrl: false\nsidebar:\n  order: ${order}`),
+  );
+});
 
 /* File format */
 
@@ -257,4 +325,4 @@ ${output.trimEnd()}
 `,
   ),
 );
-console.log(`Wrote ${specs.length + 2} reference pages`);
+console.log(`Wrote ${specs.length + packs.length + 2} reference pages`);

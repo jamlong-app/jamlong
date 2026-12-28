@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "name": "A small warehouse with forklifts on a path",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "entityTypes": {
+    "pallets": {
+      "name": "Pallets",
+      "color": "#8a6d4b"
+    },
+    "orders": {
+      "name": "Orders",
+      "color": "#2b6cab"
+    }
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 3,
+            "unit": "min"
+          }
+        },
+        "entityType": "orders"
+      }
+    },
+    "pallets": {
+      "name": "Pallets arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 3,
+            "unit": "min"
+          }
+        },
+        "entityType": "pallets"
+      }
+    },
+    "dock": {
+      "name": "Dock",
+      "settings": {
+        "kind": "queue"
+      }
+    },
+    "putAway": {
+      "name": "Put away",
+      "settings": {
+        "kind": "store",
+        "storage": "racks"
+      }
+    },
+    "racks": {
+      "name": "Racks",
+      "settings": {
+        "bays": 10,
+        "handling": {
+          "from": "constant",
+          "value": {
+            "unit": "s",
+            "value": 10
+          }
+        },
+        "kind": "storage",
+        "levelHeight": {
+          "unit": "m",
+          "value": 1.5
+        },
+        "levels": 4,
+        "liftSpeed": {
+          "unit": "m/s",
+          "value": 0.5
+        },
+        "lifts": "moving",
+        "machines": 1,
+        "movedBy": "machines",
+        "next": "oldest",
+        "placeWidth": {
+          "unit": "m",
+          "value": 1
+        },
+        "put": "nearest",
+        "sides": "both",
+        "speed": {
+          "unit": "m/s",
+          "value": 2
+        },
+        "stock": 40,
+        "take": "oldest"
+      }
+    },
+    "truck": {
+      "name": "Truck",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "retrieve": {
+      "name": "Retrieve",
+      "settings": {
+        "goesOn": "order",
+        "kind": "retrieve",
+        "maxFinished": 3,
+        "order": "firstCome",
+        "route": "shortestQueue",
+        "wants": "any",
+        "when": "forOrders",
+        "storage": "racks"
+      }
+    },
+    "fleet": {
+      "name": "Fleet",
+      "settings": {
+        "charge": {
+          "unit": "h",
+          "value": 2
+        },
+        "chargeBelow": 20,
+        "drives": "paths",
+        "energy": "endless",
+        "kind": "fleet",
+        "lasts": {
+          "unit": "h",
+          "value": 6
+        },
+        "load": {
+          "from": "constant",
+          "value": {
+            "unit": "s",
+            "value": 20
+          }
+        },
+        "loadedSpeed": {
+          "unit": "m/s",
+          "value": 1.5
+        },
+        "meet": "pass",
+        "next": "oldest",
+        "room": {
+          "unit": "m",
+          "value": 3
+        },
+        "sends": "nearest",
+        "size": 2,
+        "speed": {
+          "unit": "m/s",
+          "value": 2
+        },
+        "unload": {
+          "from": "constant",
+          "value": {
+            "unit": "s",
+            "value": 20
+          }
+        },
+        "whenFree": "stay"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "pallets",
+      "to": "dock"
+    },
+    "l2": {
+      "from": "dock",
+      "to": "putAway",
+      "movedBy": "fleet"
+    },
+    "sourceretrieve": {
+      "from": "orders",
+      "to": "retrieve"
+    },
+    "retrievesink": {
+      "from": "retrieve",
+      "to": "truck",
+      "movedBy": "fleet"
+    }
+  }
+}
