@@ -281,11 +281,16 @@ export function removePlan() {
   dropUnused();
 }
 
-/** Takes away files that no floor shows any more, as part of the last step. */
-function dropUnused() {
+/** Takes away files that nothing shows any more, as part of the last step. */
+export function dropUnused() {
   const { root } = get();
   const floors = [root.layout, ...Object.values(root.layout.subsystems ?? {})];
-  const used = floors.map((it) => it.floor?.picture?.file);
+  const used = floors.flatMap((it) => [
+    it.floor?.picture?.file,
+    ...Object.values(it.blocks ?? {}).map(
+      ({ look }) => look?.from === "file" && look.file,
+    ),
+  ]);
   const { assets = {} } = root;
   const kept = Object.entries(assets).filter(([file]) => used.includes(file));
   if (kept.length === Object.keys(assets).length) return;

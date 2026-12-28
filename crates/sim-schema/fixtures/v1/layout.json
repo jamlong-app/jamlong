@@ -3,7 +3,12 @@
   "blocks": {
     "buffer": {
       "x": 12.0,
-      "y": 0.0
+      "y": 0.0,
+      "look": {
+        "from": "supplied",
+        "name": "rack",
+        "turn": 90
+      }
     },
     "crew": {
       "x": 22.0,
@@ -21,7 +26,11 @@
     "orders": {
       "x": 0.0,
       "y": 0.0,
-      "color": "#3d6fa3"
+      "color": "#3d6fa3",
+      "look": {
+        "from": "file",
+        "file": "gate.glb"
+      }
     },
     "packing": {
       "x": 22.0,

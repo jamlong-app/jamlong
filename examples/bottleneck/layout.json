@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "parts": {
+      "x": 0,
+      "y": 0,
+      "look": {
+        "from": "supplied",
+        "name": "door"
+      }
+    },
+    "cut": {
+      "x": 12,
+      "y": 0,
+      "look": {
+        "from": "supplied",
+        "name": "machine"
+      }
+    },
+    "weld": {
+      "x": 26,
+      "y": 7,
+      "look": {
+        "from": "supplied",
+        "name": "machine"
+      },
+      "color": "#c9572b"
+    },
+    "paint": {
+      "x": 40,
+      "y": 0,
+      "look": {
+        "from": "supplied",
+        "name": "machine"
+      },
+      "color": "#3a8043"
+    },
+    "ship": {
+      "x": 54,
+      "y": 0,
+      "look": {
+        "from": "supplied",
+        "name": "truck"
+      }
+    }
+  },
+  "connections": {}
+}

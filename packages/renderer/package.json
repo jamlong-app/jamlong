@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@jamlong/schema-types": "workspace:*",
+    "meshoptimizer": "1.1.1",
     "three": "0.188.0"
   },
   "devDependencies": {

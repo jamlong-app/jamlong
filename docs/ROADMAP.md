@@ -212,6 +212,15 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 - Vehicles and people that move freely over the paths come with the transport kernel (3.3).
 
 **3.2** Picture and `.glb` import with triangle report and simplification, starter asset set with clear licences (CC0 or our own), heatmaps.
+
+- Tasks:
+  - [x] Pictures and `.glb` models for objects, read in a worker, with a report of their triangles and a choice of detail
+  - [x] Ten starter models of our own, made of boxes, so they need no files and no other licence
+  - [x] Heatmaps of waiting, busy and trips, from the live numbers of the engine
+  - [x] Pictures and models of the open project in IndexedDB, because the local storage is too small
+  - [x] Lesson 8, Find the bottleneck, with its examples, and a guide
+- Textures become colours at the corners of triangles. Models for types of orders and for workers are not done; they can come with the vehicles of 3.3.
+
 **3.3** Transport kernel: free movement, networks, fleets, dispatch rules, charging.
 **3.4** Conveyor kernel.
 **3.5** Storage kernel, with the Storage, Store and Retrieve objects.

@@ -136,6 +136,29 @@ export type Severity =
   | "error";
 export type Unit = "ms" | "s" | "min" | "h" | "d" | "cm" | "m" | "km" | "ft" | "m/s" | "km/h" | "";
 /**
+ * A model or a picture in place of the standard tile.
+ */
+export type Look =
+  /**
+   * One of the models that come with Jamlong, such as `rack`.
+   */
+  | {
+      from: "supplied";
+      name: string;
+      /**
+       * Degrees clockwise, in steps of 90.
+       */
+      turn?: number;
+    }
+  /**
+   * The name of a file in `assets/`: a `.glb` model, or a picture.
+   */
+  | {
+      file: string;
+      from: "file";
+      turn?: number;
+    };
+/**
  * How a link runs between its nodes and turning points.
  */
 export type Line =
@@ -1152,6 +1175,10 @@ export interface BlockLayout {
    */
   length?: number | null;
   locked?: boolean;
+  /**
+   * What it looks like instead of its standard tile.
+   */
+  look?: Look | null;
   /**
    * Where entities leave. Absent means the middle of the right edge.
    */

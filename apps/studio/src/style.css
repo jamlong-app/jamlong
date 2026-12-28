@@ -1665,3 +1665,24 @@ dialog::backdrop {
 .message .field {
   width: 90px;
 }
+
+/* Heatmap */
+.heat {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 270px;
+  padding: 6px 8px;
+  border-radius: var(--radius-panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.view-row,
+.heat-scale {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.heat-scale .grow {
+  height: 10px;
+  border-radius: 3px;
+}

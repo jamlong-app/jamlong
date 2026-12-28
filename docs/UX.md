@@ -106,6 +106,7 @@ Smallest supported window: 1280 x 720. Tablets get running and results only; pho
 - **Turning points.** Dragging a selected link bends it there. A link can have any number of turning points; each can be dragged, typed in Details, or removed with a double-click.
 - Between its nodes and turning points a link runs **straight** by default. The user can choose **right angles**, **curved** or **along the paths** for each link. Nodes, turning points and line type all change the length, so they also change travel time.
 - **Drawing on the floor.** Path, Area and Measure are tools below the object library, like Link. A path grows with each click; clicking on another path makes a crossing. A message says what to do next, Escape ends the tool, and Enter uses it in the middle of the view. Areas are selected by their edge or name, so the floor inside can still be dragged.
+- **Heatmap.** A switch beside 3D and Plan colours the floor by waiting, busy or trips, with a legend that says what the darkest colour stands for. One hue, from light to dark, so it also works without seeing colours.
 - **Plan picture.** A picture of the building lies below everything. The user drags along something whose length they know, types that length, and the picture has its scale.
 - Dragging a corner of a selected object resizes it. The size covers the waiting areas too. People and orders keep their real size, so a bigger object holds more of them on show. Size does not change capacity.
 - An object that holds orders shows them in taped zones: **IN** (blue) for waiting, **OUT** (green) for finished but not yet collected. Workers stand at the object with a ring showing progress. A solid outline with marked spaces means a limit; a dashed outline means none.
@@ -149,7 +150,7 @@ Every new object starts with a default model, so a model is readable before anyo
 | Timing and limits | Tag | Schedule, Start timer, Stop timer, Zone start, Zone end |
 | Storage | House | Storage, Store, Retrieve |
 
-- A user can swap the tile for a starter model, a picture or their own 3D model (`.glb`) in Details. View > Show default models turns every object back into its tile.
+- A user can swap the tile for a starter model, a picture or their own 3D model (`.glb`) in Details. View > Show standard tiles turns every object back into its tile.
 - Symbols are our own. Do not copy another product's icons.
 - The Objects panel shows the same tiles, three in a row, in groups that collapse one by one or all at once, with search that also matches everyday words ("wait", "worker").
 

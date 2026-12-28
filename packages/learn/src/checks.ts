@@ -72,12 +72,15 @@ function holds(check: Check, situation: Situation): boolean {
           kindOf(from) === check.from && kindOf(to) === check.to,
       );
     case "setting": {
-      const { kind, key, min = -Infinity, max = Infinity } = check;
-      return some(kind, key, (value) => {
+      const { kind, key, id, min = -Infinity, max = Infinity } = check;
+      const isIn = (value: unknown) => {
         const number = numberOf(value);
         // A little room, because 4.2 min is not a round number of seconds.
         return number !== null && number >= min - 1e-6 && number <= max + 1e-6;
-      });
+      };
+      if (id === undefined) return some(kind, key, isIn);
+      const own = doc.model.blocks[id]?.settings;
+      return own?.kind === kind && isIn(settingOf(own, key));
     }
     case "variation":
       return some(

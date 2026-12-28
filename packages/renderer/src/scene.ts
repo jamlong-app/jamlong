@@ -10,6 +10,8 @@ import { Batch } from "./batch";
 import { angles, toFloor, toScreen, type View } from "./camera";
 import { cornersOf, type Floor, type FloorBlock } from "./floor";
 import { along, distance, lengthOf, standardWidth } from "./geometry";
+import { type HeatSpot, heatColor } from "./heat";
+import { Looks } from "./looks";
 import { Picture } from "./picture";
 import { grid } from "./spots";
 import {
@@ -54,6 +56,8 @@ export class FloorScene {
   readonly #camera = new OrthographicCamera();
   readonly #picture = new Picture(() => this.#draw());
   readonly #areas = new Batch(-1, false, 0.22);
+  readonly #heat = new Batch(0, false, 0.78);
+  readonly #looks = new Looks(() => this.#draw());
   readonly #ground = new Batch(0);
   readonly #blocks = new Batch(1);
   readonly #overlay = new Batch(2, true);
@@ -77,6 +81,7 @@ export class FloorScene {
     this.#scene.add(
       ...[this.#picture.mesh, this.#areas.mesh],
       ...[this.#ground.mesh, this.#blocks.mesh, this.#overlay.mesh],
+      ...[this.#heat.mesh, this.#looks.group],
       this.#traffic.group,
     );
     this.#camera.matrixAutoUpdate = false;
@@ -106,6 +111,15 @@ export class FloorScene {
   /** New places for everything that moves, or null when there is no run. */
   move(motion: Motion | null) {
     this.#traffic.setMotion(motion);
+    if (this.#floor) this.#draw();
+  }
+
+  /** Colours for places on the floor, or an empty list. */
+  heat(spots: HeatSpot[], isDark: boolean) {
+    for (const spot of spots) {
+      this.#heat.polygon(cornersOf(spot), 0.014, heatColor(spot.share, isDark));
+    }
+    this.#heat.finish();
     if (this.#floor) this.#draw();
   }
 
@@ -143,7 +157,7 @@ export class FloorScene {
     cancelAnimationFrame(this.#frame);
     for (const b of [
       ...[this.#areas, this.#ground, this.#blocks, this.#overlay],
-      this.#picture,
+      ...[this.#picture, this.#heat, this.#looks],
     ])
       b.dispose();
     this.#traffic.dispose();
@@ -178,13 +192,17 @@ export class FloorScene {
   }
 
   #drawBlocks(floor: Floor) {
-    for (const block of floor.blocks) this.#drawBlock(block, floor.dark);
+    const failed = this.#looks.show(floor.blocks);
+    for (const block of floor.blocks) {
+      this.#drawBlock(block, floor.dark, failed.has(block.id));
+    }
     this.#blocks.finish();
   }
 
   #drawBlock(
-    { spec, place, height, color, off, limits }: FloorBlock,
+    { spec, place, height, color, off, limits, look }: FloorBlock,
     dark: boolean,
+    isLost: boolean,
   ) {
     const colors = palettes[dark ? "dark" : "light"];
     const batch = this.#blocks;
@@ -238,6 +256,8 @@ export class FloorScene {
       colors.out,
       limits.outgoing,
     );
+
+    if (look && !isLost) return;
 
     const tile = tileOf(spec.kind);
     const fill = off ? OFF : (color ?? groupColors[spec.group]);

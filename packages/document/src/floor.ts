@@ -2,6 +2,8 @@
 import { distance, type FloorDrawing } from "@jamlong/renderer";
 import type {
   Area,
+  BlockLayout,
+  ConnectionLayout,
   FloorPlan,
   MeasuredLine,
   Path,
@@ -34,21 +36,34 @@ export function floorItem(doc: Doc, id: string | null): FloorItem | null {
 
 /**
  * The layout without what is only for people to look at, so that marking an area
- * does not make another scenario.
+ * or choosing a colour does not make another scenario.
  */
-export function countingLayout({ floor, subsystems, ...rest }: Doc["layout"]) {
+export function countingLayout(layout: Doc["layout"]) {
+  const { floor, subsystems, blocks, connections, ...rest } = layout;
+  const places = (all: Record<string, BlockLayout> = {}) =>
+    map(all, ({ x, y, width, length, inNode, outNode }) => ({
+      ...{ x, y, width, length, inNode, outNode },
+    }));
+  const lines = (all: Record<string, ConnectionLayout> = {}) =>
+    map(all, ({ line, turns }) => ({ line, turns }));
   const only = (it: FloorPlan | undefined) => {
     const { points = {}, paths = {} } = it ?? {};
     return Object.keys(paths).length > 0 ? { floor: { points, paths } } : {};
   };
-  const inside = Object.entries(subsystems ?? {}).map(
-    ([id, { floor: own, ...it }]) => [id, { ...it, ...only(own) }] as const,
-  );
   return {
     ...{ ...rest, ...only(floor) },
-    ...(subsystems && { subsystems: Object.fromEntries(inside) }),
+    ...{ blocks: places(blocks), connections: lines(connections) },
+    ...(subsystems && {
+      subsystems: map(subsystems, (it) => ({
+        ...only(it.floor),
+        ...{ blocks: places(it.blocks), connections: lines(it.connections) },
+      })),
+    }),
   };
 }
+
+const map = <T, U>(all: Record<string, T>, change: (it: T) => U) =>
+  Object.fromEntries(Object.entries(all).map(([id, it]) => [id, change(it)]));
 
 /** The IDs of everything on the floor that can be selected. */
 export const floorIds = ({ layout }: Doc) => {

@@ -2,6 +2,7 @@
 // which measures it: both are tested with the same fixture.
 import type {
   BlockLayout,
+  BlockSpec,
   ConnectionLayout,
   FloorPlan,
   Footprint,
@@ -26,6 +27,17 @@ export interface Place {
 
 export const standardWidth = (f: Footprint) =>
   f.incoming + f.model + f.outgoing;
+
+/** Where the tile or the model of an object goes, between its zones. */
+export function modelArea(it: { place: Place; spec: BlockSpec }) {
+  const { footprint } = it.spec;
+  const { x, y, width, length } = it.place;
+  const size = width / standardWidth(footprint);
+  return {
+    ...{ y, length, x: x + footprint.incoming * size },
+    width: footprint.model * size,
+  };
+}
 
 export function place(layout: BlockLayout, footprint: Footprint): Place {
   const { x, y } = layout;

@@ -65,6 +65,8 @@ import {
 import { DrawnGrips, DrawnLabels, ToolMessage } from "./Drawings";
 import { addBetween, addPathPoint, placeDrawn } from "./drawing";
 import { followMover } from "./follow";
+import { HeatPanel } from "./Heatmap";
+import { heatOn } from "./heat";
 import { openTemplate, startLesson, templates } from "./lesson";
 import { DRAG_TYPE, ObjectTile } from "./ObjectsPanel";
 import { matches, offers } from "./offers";
@@ -85,7 +87,7 @@ export function FloorView() {
   const state = useStudio();
   const { doc, path, selected, also, view, linking, popup, preferences } =
     state;
-  const { tool } = state;
+  const { tool, heat } = state;
   const { dark } = preferences;
   const box = useRef<HTMLElement>(null);
   const scene = useRef<FloorScene>(null);
@@ -97,9 +99,16 @@ export function FloorView() {
   const [pulling, setPulling] = useState<Floor["pulling"]>(null);
   /** What a drag with Shift takes in, on the screen. */
   const [area, setArea] = useState<[Point, Point] | null>(null);
-  const floor = useMemo(
-    () => toFloorData(doc, selected, dark, pulling, also),
-    [doc, selected, dark, pulling, also],
+  const { tiles } = preferences;
+  const floor = useMemo(() => {
+    const all = toFloorData(doc, selected, dark, pulling, also);
+    if (!tiles) return all;
+    return { ...all, blocks: all.blocks.map((it) => ({ ...it, look: null })) };
+  }, [doc, selected, dark, pulling, also, tiles]);
+  const { frame } = state;
+  const heated = useMemo(
+    () => heat && heatOn(heat, floor, frame, doc, path),
+    [heat, floor, frame, doc, path],
   );
 
   useEffect(() => {
@@ -174,6 +183,10 @@ export function FloorView() {
     if (ready && state.size.width > 0)
       scene.current?.show(floor, view, state.size);
   }, [ready, floor, view, state.size]);
+
+  useEffect(() => {
+    if (ready) scene.current?.heat(heated?.spots ?? [], dark);
+  }, [ready, heated, dark]);
 
   const local = (event: { clientX: number; clientY: number }) =>
     localOf(event, box.current);
@@ -462,6 +475,7 @@ export function FloorView() {
       <PathBar />
       <MessageBar />
       <ViewControls />
+      {heat && <HeatPanel kind={heat} most={heated?.most ?? 0} />}
     </main>
   );
 }
@@ -1260,7 +1274,7 @@ const icons = {
 };
 
 function ViewControls() {
-  const { view } = useStudio();
+  const { view, heat } = useStudio();
   const c = text.commands;
   const button = (label: string, d: string, run: () => void) => (
     <button
@@ -1298,6 +1312,15 @@ function ViewControls() {
       <div className="panel view" style={{ top: 10 }}>
         {camera(c.threeD, false)}
         {camera(c.plan, true)}
+        <button
+          type="button"
+          className="button"
+          data-tour="heatmap"
+          aria-pressed={heat !== null}
+          onClick={() => set({ heat: heat ? null : "waiting" })}
+        >
+          {text.heat.title}
+        </button>
       </div>
       <div className="panel view" style={{ bottom: 10 }}>
         {!view.plan &&

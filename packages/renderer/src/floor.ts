@@ -49,6 +49,10 @@ export interface FloorBlock {
   spec: BlockSpec;
   place: Place;
   height: number;
+  /** The height that somebody chose. */
+  tall: number | null;
+  /** Null for the standard tile. */
+  look: FloorLook | null;
   color: string | null;
   off: boolean;
   /** Places in its zones. A solid outline has a limit, a dashed one has none. */
@@ -63,6 +67,12 @@ export interface FloorBlock {
   /** The object that a Downtime stops. */
   stops: string | null;
 }
+
+/** `turn` is in degrees clockwise, in steps of 90. */
+export type FloorLook =
+  | { is: "supplied"; name: string; turn: number }
+  /** A .glb file that Jamlong wrote, or a picture, as a data URL. */
+  | { is: "model" | "picture"; url: string; turn: number };
 
 export interface FloorLink {
   id: string;

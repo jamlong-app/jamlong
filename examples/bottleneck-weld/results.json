@@ -1,0 +1,176 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 238.06666666666666,
+    "halfWidth": 6.436982633113323
+  },
+  "left": {
+    "mean": 234.13333333333333,
+    "halfWidth": 6.363966472304821
+  },
+  "timeInSystem": {
+    "mean": 931.1857130491089,
+    "halfWidth": 40.98006836286877
+  },
+  "mostWaiting": {
+    "mean": 7.166666666666666,
+    "halfWidth": 0.8150497006246741
+  },
+  "utilisation": {
+    "mean": 0.6015434081648632,
+    "halfWidth": 0.01640859584810174
+  },
+  "blocks": [
+    {
+      "id": "cut",
+      "entered": {
+        "mean": 238.03333333333336,
+        "halfWidth": 6.421689654395291
+      },
+      "left": {
+        "mean": 236.16666666666666,
+        "halfWidth": 6.425132812846989
+      },
+      "averageWaiting": {
+        "mean": 1.0981945057100482,
+        "halfWidth": 0.15626396244802312
+      },
+      "mostWaiting": {
+        "mean": 7.166666666666666,
+        "halfWidth": 0.8150497006246741
+      },
+      "waitingTime": {
+        "mean": 262.137991104352,
+        "halfWidth": 33.32312277459955
+      },
+      "utilisation": {
+        "mean": 0.7392396816766506,
+        "halfWidth": 0.02037402062966557
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "paint",
+      "entered": {
+        "mean": 235.23333333333332,
+        "halfWidth": 6.316913474855645
+      },
+      "left": {
+        "mean": 234.16666666666669,
+        "halfWidth": 6.352888690680191
+      },
+      "averageWaiting": {
+        "mean": 0.24976283461306306,
+        "halfWidth": 0.04474935277044058
+      },
+      "mostWaiting": {
+        "mean": 2.3000000000000003,
+        "halfWidth": 0.19976596536597965
+      },
+      "waitingTime": {
+        "mean": 60.470753821659045,
+        "halfWidth": 10.283181729281987
+      },
+      "utilisation": {
+        "mean": 0.7344801020082499,
+        "halfWidth": 0.02042070351026572
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "parts",
+      "entered": {
+        "mean": 238.06666666666666,
+        "halfWidth": 6.436982633113323
+      },
+      "left": {
+        "mean": 238.06666666666666,
+        "halfWidth": 6.436982633113323
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "ship",
+      "entered": {
+        "mean": 234.13333333333333,
+        "halfWidth": 6.363966472304821
+      },
+      "left": {
+        "mean": 234.13333333333333,
+        "halfWidth": 6.363966472304821
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "weld",
+      "entered": {
+        "mean": 236.1333333333333,
+        "halfWidth": 6.412136452981464
+      },
+      "left": {
+        "mean": 235.23333333333332,
+        "halfWidth": 6.316913474855645
+      },
+      "averageWaiting": {
+        "mean": 0.0000609479138396991,
+        "halfWidth": 0.00005812321338416932
+      },
+      "mostWaiting": {
+        "mean": 0.30000000000000004,
+        "halfWidth": 0.17404146361915523
+      },
+      "waitingTime": {
+        "mean": 0.015376440629949278,
+        "halfWidth": 0.015068580310065907
+      },
+      "utilisation": {
+        "mean": 0.466226924487276,
+        "halfWidth": 0.012596955854702082
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": []
+}

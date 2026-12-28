@@ -884,4 +884,143 @@ export const lessons: Lesson[] = [
       "Fewer things on the floor make a model easier to read, and a change is made once.",
     ],
   },
+  {
+    id: "find-the-bottleneck",
+    title: "Find the bottleneck",
+    minutes: 10,
+    goal: "Find the one machine that holds up all the others, and see why it is not where the line is.",
+    start: "bottleneck",
+    steps: [
+      {
+        title: "Half an hour for ten minutes of work",
+        say: [
+          "Parts are cut, welded and painted. Each machine needs 3 to 4 minutes, so a part has about 10 minutes of work.",
+          "Press Fast-forward, and look at the average time to finish.",
+        ],
+        point: "fast-forward",
+        checks: [{ check: "finished" }],
+        solve: [{ do: "fastForward" }],
+        why: [
+          "Over 30 days, a part takes about 30 minutes. Most of that is waiting. But where, and for what?",
+        ],
+      },
+      {
+        title: "Where do parts wait?",
+        say: [
+          "Press Heatmap, at the top right of the floor. The darker the colour, the more parts wait there on average.",
+        ],
+        point: "heatmap",
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "The longest line is at Cut. What happens if you buy a second cutter?",
+          options: [
+            {
+              text: "Parts are finished much sooner",
+              why: "It looks that way, because the longest line is there. Try it in the next step.",
+            },
+            {
+              text: "Almost nothing changes",
+              right: true,
+              why: "Right, and the next step shows it.",
+            },
+            {
+              text: "Parts take longer",
+              why: "No, more machines do not slow anybody down here. Try it in the next step.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Try the second cutter",
+        say: [
+          "Select Cut, and set Workers to 2. Then press Fast-forward again.",
+        ],
+        point: "workers",
+        checks: [
+          {
+            check: "setting",
+            kind: "service",
+            key: "workers",
+            id: "cut",
+            min: 2,
+          },
+          { check: "finished" },
+        ],
+        solve: [
+          { do: "set", kind: "service", key: "workers", id: "cut", value: 2 },
+          { do: "fastForward" },
+        ],
+        why: [
+          "Still about 30 minutes. A machine was bought, and nobody gets a part sooner.",
+        ],
+      },
+      {
+        title: "Who has no time to spare?",
+        say: [
+          "In the heatmap, choose Busy. Now the colour shows how much of the day each machine works.",
+          "Then open Output, and look for lines that say Cut is blocked.",
+        ],
+        point: "heatmap",
+        checks: [{ check: "answered" }],
+        solve: [{ do: "answer" }],
+        question: {
+          ask: "Why was there a line at Cut, although Cut had time to spare?",
+          options: [
+            {
+              text: "Weld was full, so Cut could not hand over its parts",
+              right: true,
+              why: "Right. Weld works more than 90% of the time and has room for 4 parts. When that is full, Cut has to stop, and the line grows there.",
+            },
+            {
+              text: "Cut is the slowest machine",
+              why: "No, Cut needs 3 minutes and Weld almost 4. Look at who is busiest.",
+            },
+            {
+              text: "Paint takes the parts too late",
+              why: "No, almost nothing waits at Paint. Look at the machine between the two.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Help the right machine",
+        say: [
+          "Set the Workers of Cut back to 1, and those of Weld to 2. Then press Fast-forward.",
+        ],
+        point: "workers",
+        checks: [
+          {
+            check: "setting",
+            kind: "service",
+            key: "workers",
+            id: "cut",
+            max: 1,
+          },
+          {
+            check: "setting",
+            kind: "service",
+            key: "workers",
+            id: "weld",
+            min: 2,
+          },
+          { check: "finished" },
+        ],
+        solve: [
+          { do: "set", kind: "service", key: "workers", id: "cut", value: 1 },
+          { do: "set", kind: "service", key: "workers", id: "weld", value: 2 },
+          { do: "fastForward" },
+        ],
+        why: [
+          "About 16 minutes instead of 30, with the same number of machines as in your first try.",
+          "The line at Cut is much shorter too, although you changed nothing there.",
+        ],
+      },
+    ],
+    learned: [
+      "The bottleneck is the machine with the least time to spare, not the one with the longest line.",
+      "When a place is full, the one before it stops. So a line can be far from its cause.",
+      "Help anywhere else changes almost nothing.",
+    ],
+  },
 ];

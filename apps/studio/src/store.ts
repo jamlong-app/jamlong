@@ -37,6 +37,7 @@ import type {
 import { type Draft, produce } from "immer";
 import { create } from "zustand";
 import type { Progress as ExperimentProgress } from "./experiment";
+import type { HeatKind } from "./heat";
 import type { Progress } from "./lesson";
 import type { History, Run } from "./runs";
 
@@ -88,6 +89,8 @@ export interface Preferences {
   folded: string[];
   recent: string[];
   speed: number;
+  /** Shows tiles, whatever objects should look like. */
+  tiles: boolean;
   /** Of the panel at the bottom. */
   tab: Tab;
   lesson: Progress | null;
@@ -117,6 +120,8 @@ export interface Studio {
   /** The link tool: `from` is absent until the first object is chosen. */
   linking: { from?: string } | null;
   tool: Tool | null;
+  /** What the colours on the floor show, if any. */
+  heat: HeatKind | null;
   notice: string;
   view: View;
   size: { width: number; height: number };
@@ -157,7 +162,7 @@ export interface Studio {
 
 export const noFrame: Frame = {
   ...{ status: "ready", time: 0, problems: [] },
-  ...{ blocks: {}, links: {}, pools: {} },
+  ...{ blocks: {}, links: {}, trips: {}, pools: {} },
 };
 
 const KEY = "jamlong.preferences";
@@ -168,6 +173,7 @@ const standard: Preferences = {
   folded: [],
   recent: ["source", "service", "sink"],
   speed: 60,
+  tiles: false,
   tab: "results",
   lesson: null,
 };
@@ -191,7 +197,7 @@ export const useStudio = create<Studio>(() => ({
   opened: 0,
   ...{ past: [], future: [], editing: null, engineHash: "" },
   ...{ selected: null, popup: null, linking: null, notice: "", clip: null },
-  tool: null,
+  ...{ tool: null, heat: null },
   view: { plan: true, turn: 14, zoom: 24, x: 60, y: 120 },
   size: { width: 0, height: 0 },
   ...{ current: null, runs: [], scenarios: {}, picked: null },

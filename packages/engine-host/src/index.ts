@@ -155,6 +155,8 @@ export interface LiveBlock {
   blockedShare: number | null;
   /** Average seconds between entering and the start of work. */
   waitingTime: number | null;
+  /** How many waited so far, as an average over time. */
+  averageWaiting: number;
   /** Average seconds that a Stop timer measured. */
   timed: number | null;
   /** Those that waited too long. */
@@ -266,6 +268,8 @@ export interface Frame {
   blocks: Record<string, LiveBlock>;
   /** Orders on their way. */
   links: Record<string, number>;
+  /** How many set out on each link so far. */
+  trips: Record<string, number>;
   pools: Record<string, LivePool>;
   /** Computing without a pause up to this time, for a jump or an edit. */
   goal?: number;
