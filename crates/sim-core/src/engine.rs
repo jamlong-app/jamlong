@@ -58,6 +58,38 @@ const RECENT_MOVES: u32 = 1000;
 /// How many pass-throughs in a row the shortest queue looks through.
 const MOST_DOORS: usize = 32;
 
+/// How large a run may become. It counts entities and events, not memory or
+/// time, so a run ends at the same event on every computer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Limits {
+    /// In the model at once, with loads and what is inside them.
+    pub entities: u64,
+    pub events: u64,
+}
+
+impl Limits {
+    /// Above these a run fails. A line of 10 million takes 1.7 GB, and WASM has
+    /// 4 GB (`docs/LIMITS.md`).
+    pub const MOST: Self = Self {
+        entities: 5_000_000,
+        events: 5_000_000_000,
+    };
+    const NONE: Self = Self {
+        entities: u64::MAX,
+        events: u64::MAX,
+    };
+}
+
+/// A run came to one of the limits where it should pause.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Full {
+    /// Whether it had that many events. Otherwise it is about entities.
+    pub events: bool,
+    /// Where most entities are, or where most of them came in. Blocks first and
+    /// then links, as in events.
+    pub element: u32,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct RunKey {
     pub seed: u64,
@@ -207,6 +239,11 @@ impl Entities {
             extra.timers.clear();
         }
         self.free.push(handle as u32);
+    }
+
+    /// The most there were at once. A slot is only added when all are in use.
+    fn most(&self) -> u64 {
+        self.slots.len() as u64
     }
 
     /// Without loads, because what is inside them counts.
@@ -528,6 +565,12 @@ pub struct Simulation {
     watch: Option<Box<Watch>>,
     /// An error in logic, which ends the run after this event.
     failed: Option<RunError>,
+    most: Limits,
+    /// Where the run pauses, before it fails at `most`.
+    pause_at: Limits,
+    full: Option<Full>,
+    /// See [`Self::run_for`].
+    work: u64,
 }
 
 impl Simulation {
@@ -545,11 +588,12 @@ impl Simulation {
     }
 
     fn build(program: Program, key: RunKey, watch: Option<Box<Watch>>) -> Self {
+        let downtimes = hours::downtimes(&program);
         let blocks = program
             .blocks
             .iter()
             .zip(0..)
-            .map(|(b, i)| State::new(i, b, key, &program))
+            .map(|(b, i)| State::new(i, b, key, &program, &downtimes))
             .collect();
         let mut simulation = Self {
             clock: Clock::default(),
@@ -584,6 +628,10 @@ impl Simulation {
             time_in_system: Observations::default(),
             watch,
             failed: None,
+            most: Limits::MOST,
+            pause_at: Limits::NONE,
+            full: None,
+            work: 0,
             program,
         };
         for block in 0..simulation.program.blocks.len() as u32 {
@@ -616,13 +664,75 @@ impl Simulation {
 
     /// Runs every event before `time`, and leaves the clock there.
     pub fn run_until(&mut self, time: SimTime) -> Result<(), RunError> {
+        self.run_for(time, u64::MAX).map(|_| ())
+    }
+
+    /// Like [`Self::run_until`], but it also ends after about this much work: one
+    /// for each move of an entity, and more for scripts that take long. False if
+    /// it ended before `time`. It always runs at least one event, if there is one.
+    pub fn run_for(&mut self, time: SimTime, most: u64) -> Result<bool, RunError> {
         let end = time.min(self.program.length);
+        let enough = self.work().saturating_add(most);
         while self.step_before(end)? {
-            if self.is_stopped() {
-                break;
+            if self.is_stopped() || self.work() >= enough {
+                return Ok(false);
             }
         }
-        Ok(())
+        Ok(true)
+    }
+
+    /// How much there was to do so far, in the unit of [`Self::run_for`].
+    #[must_use]
+    pub fn work(&self) -> u64 {
+        self.work + self.entities.made
+    }
+
+    /// How many events there were so far.
+    #[must_use]
+    pub fn events(&self) -> u64 {
+        self.clock.events()
+    }
+
+    /// Lets the run pause there. It still fails at [`Limits::MOST`].
+    pub fn pause_at(&mut self, limits: Limits) {
+        self.pause_at = limits;
+    }
+
+    /// Lets the run fail earlier than at [`Limits::MOST`].
+    pub fn fail_at(&mut self, limits: Limits) {
+        self.most = limits;
+    }
+
+    /// Why it paused, if that was because of a limit. After this it can go on.
+    pub fn take_full(&mut self) -> Option<Full> {
+        let full = self.full.take()?;
+        if full.events {
+            self.pause_at.events = u64::MAX;
+        } else {
+            self.pause_at.entities = u64::MAX;
+        }
+        Some(full)
+    }
+
+    /// Keeps every line of the log until [`Self::forget_lines`], for whoever
+    /// reads all of them.
+    pub fn keep_lines(&mut self) {
+        if let Some(watch) = &mut self.watch {
+            watch.keep_all();
+        }
+    }
+
+    pub fn forget_lines(&mut self) {
+        if let Some(watch) = &mut self.watch {
+            watch.forget_lines();
+        }
+    }
+
+    /// The number of the first line of the log that is still there, and of the
+    /// one that comes next.
+    #[must_use]
+    pub fn line_numbers(&self) -> (usize, usize) {
+        (self.watch.as_ref()).map_or((0, 0), |watch| watch.line_numbers())
     }
 
     /// Where a watched run stops by itself. Replaces those from before.
@@ -635,7 +745,7 @@ impl Simulation {
     /// Whether it stopped, and nobody asked why yet.
     #[must_use]
     pub fn is_stopped(&self) -> bool {
-        self.watch.as_ref().is_some_and(|watch| watch.is_stopped())
+        self.full.is_some() || self.watch.as_ref().is_some_and(|watch| watch.is_stopped())
     }
 
     /// Why it stopped. After this it can go on.
@@ -721,6 +831,11 @@ impl Simulation {
             }
         }
         self.settle()?;
+        if self.clock.events() >= self.pause_at.events.min(self.most.events)
+            || self.entities.most() > self.pause_at.entities
+        {
+            self.reach_limit()?;
+        }
         if event.kind == WORK_ENDS
             && self.blocks[event.element as usize].held.back() == Some(&event.entity)
         {
@@ -960,17 +1075,76 @@ impl Simulation {
         }
     }
 
+    /// Pauses, or ends the run.
+    #[cold]
+    fn reach_limit(&mut self) -> Result<(), RunError> {
+        let events = self.clock.events();
+        if events >= self.most.events {
+            let message = format!(
+                "This run has {} events, the most there can be. \
+                 Shorten the run, or let fewer orders arrive",
+                grouped(self.most.events)
+            );
+            return Err(self.error_at(self.fullest(true), message));
+        }
+        let events = events >= self.pause_at.events;
+        self.full = Some(Full {
+            events,
+            element: self.fullest(events),
+        });
+        Ok(())
+    }
+
+    #[cold]
+    fn too_many(&self) -> RunError {
+        let message = format!(
+            "More than {} orders are in the model at once, and most of them are here. \
+             Let fewer arrive, or let them leave faster",
+            grouped(self.most.entities)
+        );
+        self.error_at(self.fullest(false), message)
+    }
+
+    fn error_at(&self, element: u32, message: String) -> RunError {
+        RunError {
+            elements: vec![self.id_of(element)],
+            message,
+            line: None,
+        }
+    }
+
+    /// The element where most entities are, or where most of them came in.
+    fn fullest(&self, ever: bool) -> u32 {
+        let blocks = self.blocks.iter().map(|state| {
+            let lines = state.waiting.len() + state.second.len();
+            let others = state.held.len() + state.finished.len() + state.in_steps as usize;
+            match ever {
+                true => state.entered,
+                false => u64::from(lines + state.working) + others as u64,
+            }
+        });
+        let links = self.links.iter().map(|link| match ever {
+            true => 0,
+            false => u64::from(link.moving.value()),
+        });
+        let all = (0..).zip(blocks.chain(links));
+        // The first one, if some are equal.
+        let most = all.max_by_key(|&(i, count): &(u32, u64)| (count, std::cmp::Reverse(i)));
+        most.map_or(0, |(i, _)| i)
+    }
+
+    fn id_of(&self, element: u32) -> String {
+        let element = element as usize;
+        match element.checked_sub(self.blocks.len()) {
+            Some(link) => self.program.links[link].id.clone(),
+            None => self.program.blocks[element].id.clone(),
+        }
+    }
+
     /// `elements` count blocks first and then links, as in events.
     fn stands_still(&self, elements: impl Iterator<Item = u32>, moves: u32) -> RunError {
-        let ids = |element: u32| {
-            let element = element as usize;
-            match element.checked_sub(self.blocks.len()) {
-                Some(link) => self.program.links[link].id.clone(),
-                None => self.program.blocks[element].id.clone(),
-            }
-        };
         RunError {
-            elements: elements.map(ids).collect(),
+            elements: elements.map(|element| self.id_of(element)).collect(),
             message: format!(
                 "Time stands still: {moves} things happened at the same moment. \
                  Look for orders that go round without taking any time"
@@ -1178,6 +1352,9 @@ impl Simulation {
                 if let Some(error) = self.failed.take() {
                     return Err(error);
                 }
+                if self.entities.most() > self.most.entities {
+                    return Err(self.too_many());
+                }
                 moves += 1;
                 if moves > MOST_MOVES - RECENT_MOVES {
                     recent.insert(block);
@@ -1197,6 +1374,7 @@ impl Simulation {
             self.record(block);
             self.let_in(block);
         }
+        self.work += u64::from(moves);
         self.failed.take().map_or(Ok(()), Err)
     }
 
@@ -1583,7 +1761,13 @@ impl Simulation {
 }
 
 impl State {
-    fn new(index: u32, block: &Block, key: RunKey, program: &Program) -> Self {
+    fn new(
+        index: u32,
+        block: &Block,
+        key: RunKey,
+        program: &Program,
+        downtimes: &hours::Downtimes,
+    ) -> Self {
         let stream = |purpose: &str| {
             Some(Stream::new(StreamKey {
                 seed: key.seed,
@@ -1632,7 +1816,7 @@ impl State {
             Kind::PassThrough => Role::PassThrough,
             Kind::Schedule(_) | Kind::Downtime(_) => Role::Aside,
         };
-        let can_stop = hours::can_stop(index, block, program);
+        let can_stop = hours::can_stop(index, block, downtimes);
         let is_downtime = matches!(block.kind, Kind::Downtime(_));
         let (is_source, works) = (role == Role::Source, matches!(role, Role::Work { .. }));
         let has_type = matches!(&block.kind, Kind::Source(source) if source.of.is_some());
@@ -1659,7 +1843,7 @@ impl State {
             paused: Vec::new(),
             changes_over: rules.changeover,
             tools: VecDeque::new(),
-            counters: hours::counters(index, program),
+            counters: hours::counters(index, program, downtimes),
             outage: Outage::default(),
             level: 0.0,
             held: VecDeque::new(),
@@ -1731,6 +1915,20 @@ fn users_of(pool: u32, program: &Program) -> Vec<u32> {
         .filter(|(_, b)| takes_from(b))
         .map(|(i, _)| i)
         .collect()
+}
+
+/// With commas, for messages.
+#[must_use]
+pub fn grouped(number: u64) -> String {
+    let digits = number.to_string();
+    let mut text = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    text
 }
 
 fn duration(seconds: f64) -> SimTime {

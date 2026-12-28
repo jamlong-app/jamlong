@@ -593,6 +593,8 @@ impl Simulation {
         let before = values.clone();
         let host = &script.host;
         let result = (host.scripts).call_with_record(function, &script.order, &mut values);
+        // A move takes about 0.2 microseconds, a call 1, and 75 checks 1.
+        self.work += 5 + host.scripts.last_checks() / 16;
         let done = {
             let mut context = host.context.borrow_mut();
             context.stream = None;

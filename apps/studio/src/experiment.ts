@@ -28,6 +28,7 @@ import type {
   Quantity,
   What,
 } from "@jamlong/schema-types";
+import { limitOf } from "./limits";
 import { recordsTime } from "./logic";
 import { showValue } from "./runs";
 import { editAll, engine, get, set, useStudio } from "./store";
@@ -174,6 +175,7 @@ export async function runExperiment() {
     ...{ model: JSON.stringify(root.model), tasks },
     layout: JSON.stringify(root.layout),
     experiments: JSON.stringify(it),
+    memory: limitOf(get().preferences.limits, "memory") * 2 ** 20,
     done: ({ scenario, replication }, outcome) => {
       const list = lists[scenario];
       if (list) list[replication] = outcome;

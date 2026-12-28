@@ -39,6 +39,7 @@ import { create } from "zustand";
 import type { Progress as ExperimentProgress } from "./experiment";
 import type { HeatKind } from "./heat";
 import type { Progress } from "./lesson";
+import type { LimitKey } from "./limits";
 import type { History, Run } from "./runs";
 
 export interface Clip {
@@ -78,6 +79,7 @@ export type Popup =
   /** The logic of an object, at a step or a line if one is named. */
   | { type: "logic"; id: string; line?: number | undefined }
   | { type: "experiment" }
+  | { type: "limits" }
   | { type: "about" };
 
 /** Kept for each person, not in the model. */
@@ -93,6 +95,8 @@ export interface Preferences {
   tiles: boolean;
   /** Of the panel at the bottom. */
   tab: Tab;
+  /** What people chose in place of the standard. Read it with `limitOf`. */
+  limits: Partial<Record<LimitKey, number>>;
   lesson: Progress | null;
 }
 export type Tab = "results" | "output" | "runs";
@@ -158,6 +162,10 @@ export interface Studio {
   about: About | null;
   /** From the self-check of the engine. */
   engineHash: string;
+  /** The engine has not answered for some seconds. */
+  isSilent: boolean;
+  /** How many orders this computer can draw smoothly. Null for all. */
+  pace: number | null;
 }
 
 export const noFrame: Frame = {
@@ -175,6 +183,7 @@ const standard: Preferences = {
   speed: 60,
   tiles: false,
   tab: "results",
+  limits: {},
   lesson: null,
 };
 
@@ -207,6 +216,7 @@ export const useStudio = create<Studio>(() => ({
   experiment: { is: "idle", done: 0, total: 0, problems: [], results: null },
   ...{ stops: [], followed: null, about: null },
   ...{ problems: [], frame: noFrame, preferences: loadPreferences() },
+  ...{ isSilent: false, pace: null },
 }));
 
 export const get = useStudio.getState;
@@ -349,6 +359,14 @@ export const engine: {
   /** Forgets the run, but not the list of runs. */
   clear: () => void;
   log: (query: LogQuery) => Promise<LogLine[]>;
+  readLog: (
+    query: LogQuery,
+    take: (lines: LogLine[]) => void,
+  ) => Promise<boolean>;
+  cancelReading: () => void;
+  onReading: (listener: (share: number | null) => void) => () => void;
+  /** Ends whatever the engine does. The run is gone. */
+  restart: () => void;
   onMotion: (listener: (motion: Motion | null) => void) => () => void;
   describeLogic: (
     model: ModelDocument,
@@ -373,6 +391,10 @@ export const engine: {
   send: () => {},
   clear: () => {},
   log: async () => [],
+  readLog: async () => false,
+  cancelReading: () => {},
+  onReading: () => () => {},
+  restart: () => {},
   onMotion: () => () => {},
   describeLogic: async () => null,
   tryOut: async () => null,

@@ -10,6 +10,7 @@ use crate::program::{AtStop, Block, Downtime, Kind, Program, Rules, Stops};
 use crate::queue::EventHandle;
 use crate::time::SimTime;
 use sim_stats::Level;
+use std::collections::BTreeMap;
 
 /// Takes away every worker, however many there are.
 pub(super) const ALL: u64 = 1 << 32;
@@ -109,26 +110,35 @@ enum Place {
 }
 
 /// Whether the work of a block can end other than by itself.
-pub(super) fn can_stop(index: u32, block: &Block, program: &Program) -> bool {
+pub(super) fn can_stop(index: u32, block: &Block, downtimes: &Downtimes) -> bool {
     let has_rules = matches!(&block.kind, Kind::Service { rules, .. }
         if rules.interrupts.is_some() || rules.schedule.is_some());
-    has_rules || stoppers(index, program).next().is_some()
+    has_rules || downtimes.contains_key(&index)
 }
 
-fn stoppers(block: u32, program: &Program) -> impl Iterator<Item = u32> {
-    (0..).zip(&program.blocks).filter_map(move |(i, it)| {
-        let Kind::Downtime(Downtime { stops, .. }) = &it.kind else {
-            return None;
-        };
-        (*stops == Stops::Block(block)).then_some(i)
-    })
+/// Every Downtime, by the block that it stops.
+pub(super) type Downtimes = BTreeMap<u32, Vec<u32>>;
+
+pub(super) fn downtimes(program: &Program) -> Downtimes {
+    let mut all = Downtimes::new();
+    for (i, block) in (0..).zip(&program.blocks) {
+        if let Kind::Downtime(Downtime {
+            stops: Stops::Block(stopped),
+            ..
+        }) = block.kind
+        {
+            all.entry(stopped).or_default().push(i);
+        }
+    }
+    all
 }
 
 /// Downtime of a block that only counts the time it works.
-pub(super) fn counters(block: u32, program: &Program) -> Vec<u32> {
+pub(super) fn counters(block: u32, program: &Program, downtimes: &Downtimes) -> Vec<u32> {
     let counts =
         |&i: &u32| matches!(&program.blocks[i as usize].kind, Kind::Downtime(d) if d.while_working);
-    stoppers(block, program).filter(counts).collect()
+    let stops = downtimes.get(&block).into_iter().flatten();
+    stops.copied().filter(counts).collect()
 }
 
 fn rules_of(kind: &Kind) -> Rules {

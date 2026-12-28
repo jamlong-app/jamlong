@@ -10,7 +10,9 @@ pub mod route;
 mod steps;
 
 use clock_time::parse_clock_time;
+use expand::MOST_BLOCKS;
 use geometry::Place;
+use sim_core::engine::grouped;
 use sim_core::program::{self, Kind, Program, Sampler, Waiting, Workers};
 use sim_core::time::SimTime;
 use sim_schema::diagnostics::{Diagnostic, Severity};
@@ -23,6 +25,11 @@ use sim_schema::spec::{BlockSpec, spec_of};
 use sim_schema::units::{Dimension, Quantity};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// A Source or a Split makes at most this many entities at once, and above the
+/// second number it brings a warning.
+const MOST_AT_ONCE: u32 = 100_000;
+const MANY_AT_ONCE: u32 = 10_000;
+
 /// Without errors there is a program, possibly with warnings.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Compiled {
@@ -33,8 +40,15 @@ pub struct Compiled {
 /// Compiles the text of `model.json` and `layout.json`.
 #[must_use]
 pub fn compile_text(model: &str, layout: &str) -> Compiled {
+    compile_text_up_to(model, layout, MOST_BLOCKS)
+}
+
+/// The same for a host that cannot do much with a very large model. `most` is
+/// how many objects it may have, with all copies of subsystems.
+#[must_use]
+pub fn compile_text_up_to(model: &str, layout: &str, most: usize) -> Compiled {
     match (load_model(model), load_layout(layout)) {
-        (Ok(model), Ok(layout)) => compile(&model, &layout),
+        (Ok(model), Ok(layout)) => compile_up_to(&model, &layout, most),
         (model, layout) => Compiled {
             program: None,
             diagnostics: [model.err(), layout.err()]
@@ -48,10 +62,25 @@ pub fn compile_text(model: &str, layout: &str) -> Compiled {
 
 #[must_use]
 pub fn compile(model: &ModelDocument, layout: &LayoutDocument) -> Compiled {
+    compile_up_to(model, layout, MOST_BLOCKS)
+}
+
+fn compile_up_to(model: &ModelDocument, layout: &LayoutDocument, most: usize) -> Compiled {
+    let too_large = || Compiled {
+        program: None,
+        diagnostics: vec![Diagnostic::error(None, None, expand::too_large(most))],
+    };
+    if model.blocks.len() > most {
+        return too_large();
+    }
     if expand::is_plain(model, layout) {
         return compile_plain(model, layout);
     }
-    let expanded = expand::expand(model, layout);
+    let expanded = expand::expand(model, layout, most);
+    if expanded.is_too_large {
+        // Parts are missing, so other problems would mislead.
+        return too_large();
+    }
     let mut compiled = compile_plain(&expanded.model, &expanded.layout);
     // What is wrong with a copy comes first: other problems often follow from it.
     let mut diagnostics = expanded.diagnostics;
@@ -230,7 +259,7 @@ impl<'a> Compiler<'a> {
         // it on again never brings a surprise.
         let (kind, route) = match &block.settings {
             Settings::Source(s) => {
-                self.at_least_one(id, "atATime", s.at_a_time);
+                self.entities_at_once(id, "atATime", s.at_a_time);
                 if let Some(count) = s.stop_after {
                     self.at_least_one(id, "stopAfter", count);
                 }
@@ -578,6 +607,26 @@ impl<'a> Compiler<'a> {
     fn at_least_one(&mut self, element: &str, setting: &str, count: u32) {
         if count == 0 {
             self.error(At { element, setting }, "This must be at least 1");
+        }
+    }
+
+    /// For what makes this many entities in one moment, which nothing can
+    /// interrupt.
+    fn entities_at_once(&mut self, element: &str, setting: &str, count: u32) {
+        self.at_least_one(element, setting, count);
+        let at = At { element, setting };
+        if count > MOST_AT_ONCE {
+            let most = grouped(MOST_AT_ONCE.into());
+            self.error(at, format!("This can be at most {most}"));
+        } else if count > MANY_AT_ONCE {
+            let name = &self.model.blocks[element].name;
+            let count = grouped(count.into());
+            let mut warning = Diagnostic::warning(
+                element,
+                format!("{name} makes {count} orders at once, which can be slow"),
+            );
+            warning.setting = Some(setting.to_owned());
+            self.diagnostics.push(warning);
         }
     }
 

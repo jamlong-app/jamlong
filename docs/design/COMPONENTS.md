@@ -9,16 +9,16 @@ AppHeader
 MenuBar            Menu
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool, FloorTools
 FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
-                   AddButton, QuickAdd, PathBar, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote,
+                   AddButton, QuickAdd, PathBar, MessageBar, ShownNote, ViewControls, RenameField, EmptyFloor, StickyNote,
                    DrawnLabels, DrawnGrips, HeatPanel
 LessonPanel
-BottomPanel        ResultsTab, OutputTab, RunsTab
+BottomPanel        ResultsTab, OutputTab > OutputPages, RunsTab
 DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, TimesField, CopySettings,
                    NodeFields, TurningPointList, VisualizationSection > LookFields, LogicSection,
                    StopSection, StopList, DrawnDetails, PlanSection, or OrderPanel in place of all
 TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
 StatusBar
-On top             AboutWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
+On top             AboutWindow, LimitsWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
                    ExperimentWindow > ScenarioTable, ScenarioPictures, ExperimentTests, ScenarioDetails, RangeForm, ExperimentControls
 ```
 
@@ -266,8 +266,18 @@ Says what stops the model from running, one problem at a time, or what to do nex
 - **On screen:** Strip at the top left of the floor.
 - **Contains:** Text, a button that fixes it, a button that shows where.
 - **States:** Problem (red), advice, instruction, hidden.
-- **Behaviour:** Never blocks work. The first problem shows with a count of the rest. The full list is in OutputTab.
+- **Behaviour:** Never blocks work. The first problem shows with a count of the rest. The full list is in OutputTab. It also says why a run paused at a limit, and offers to stop an engine that has not answered for 2 seconds.
 - **Data:** Problems from the compiler, each with the ID of its object.
+
+### ShownNote
+
+Says so when the floor does not show everything. Code: `apps/studio`.
+
+- **On screen:** Showing 20,000 of 64,000 moving orders.
+- **Contains:** How many orders show, and why if the computer is slow. Zoom in to see all names.
+- **States:** Hidden, fewer orders, fewer names, both.
+- **Behaviour:** At the bottom left of the floor. It lets clicks through.
+- **Data:** Counts from the engine, LimitsWindow, and how quickly this computer draws.
 
 ### ViewControls
 
@@ -487,9 +497,18 @@ Lists everything the engine did up to the current time. For finding out why. Cod
 
 - **On screen:** Output.
 - **Contains:** Time, kind, object, text. Filters for events, calculations, warnings and errors, Only selected, search. Logic has a filter of its own, for decisions and written lines.
-- **States:** No run, lines, nothing matches.
-- **Behaviour:** Newest at the bottom. Click a line to jump to that time and select the object. Problems found before the run come first.
+- **States:** No run, lines, nothing matches, too fast to read.
+- **Behaviour:** Newest at the bottom. During a run that is too fast to read it waits, and says so. Click a line to jump to that time and select the object. Problems found before the run come first.
 - **Data:** Trace of the run, compiler problems, print from scripts.
+
+### OutputPages
+
+Leads to every line of a run, however long it was. Code: `apps/studio`.
+
+- **On screen:** Lines 1 to 150 of 503,838. Oldest, Older, Newer, Newest.
+- **States:** Number of lines during a run, one page, reading older lines with a percentage and Cancel.
+- **Behaviour:** Above the lines of OutputTab. Older lines are computed again, which takes a moment in a long run. Oldest and Newer start at the top of the page, the others at the bottom. A new filter goes back to the newest.
+- **Data:** The log of the engine, and a second run of the same model for what the engine has dropped.
 
 ### CsvButton
 
@@ -497,7 +516,7 @@ Saves the table of the open tab. Code: `apps/studio`.
 
 - **On screen:** CSV.
 - **States:** Ready, nothing to save yet.
-- **Behaviour:** Saves what the filters let through, not only the lines on screen.
+- **Behaviour:** Saves what the filters let through, not only the lines on screen. For OutputTab that is every line of the run.
 - **Data:** That of the tab, with times in seconds and shares from 0 to 1.
 
 ### OrderPanel
@@ -593,6 +612,16 @@ Says what is open, what is being run, and whether the model can run. Code: `apps
 ## Menus and logic editor
 
 What opens on top of the workspace.
+
+### LimitsWindow
+
+How much the studio takes on, and how far that can go. Code: `apps/studio`.
+
+- **On screen:** Limits, from the View menu.
+- **Contains:** One row for each limit: its name, what happens above it, the value now, the standard, and the hard cap. Back to standard.
+- **States:** All standard, changed, a number that is too high or too low.
+- **Behaviour:** A good number counts at once. A wrong one is explained below the name, and the old one stays. The values belong to the person, not the model, and never change a result.
+- **Data:** Preferences in the browser. The numbers and reasons are in [`LIMITS.md`](../LIMITS.md).
 
 ### AboutWindow
 

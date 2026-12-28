@@ -5,7 +5,7 @@ import {
   placeOf,
   starterDoc,
 } from "@jamlong/document";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import {
   addAttribute,
   addLink,
@@ -19,6 +19,7 @@ import {
   goOut,
   groupChosen,
   linkProblem,
+  newId,
   openCopy,
   openDoc,
   paste,
@@ -355,4 +356,16 @@ test("a new subsystem has a way through and links to what is before it", () => {
   const link = links().at(-1);
   expect(link?.from).toBe(orders);
   expect(link?.toWay).toBeTruthy();
+});
+
+test("a new object comes last, whatever its random ID is", () => {
+  const random = vi.spyOn(crypto, "getRandomValues");
+  for (const first of [0, 0x12, 0x5f, 0x60, 0x99, 0xff]) {
+    random.mockImplementation((bytes) => {
+      (bytes as Uint8Array).set([first, 0x34, 0x56, 0x78, 0x90]);
+      return bytes;
+    });
+    expect(newId()).toMatch(/^[a-f][0-9a-f]{9}$/);
+  }
+  random.mockRestore();
 });

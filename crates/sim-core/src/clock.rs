@@ -44,6 +44,7 @@ pub struct Clock {
     queue: EventQueue<Event>,
     now: SimTime,
     trace: TraceHash,
+    events: u64,
     max_events_at_once: u32,
     events_at_once: u32,
     recent_elements: BTreeSet<u32>,
@@ -63,6 +64,7 @@ impl Clock {
             queue: EventQueue::default(),
             now: SimTime::default(),
             trace: TraceHash::new(),
+            events: 0,
             max_events_at_once,
             events_at_once: 0,
             recent_elements: BTreeSet::new(),
@@ -78,6 +80,12 @@ impl Clock {
     #[must_use]
     pub fn trace_hash(&self) -> u64 {
         self.trace.finish()
+    }
+
+    /// How many events there were so far.
+    #[must_use]
+    pub fn events(&self) -> u64 {
+        self.events
     }
 
     pub fn schedule(&mut self, delay: SimTime, priority: i32, event: Event) -> EventHandle {
@@ -101,6 +109,7 @@ impl Clock {
         if self.events_at_once + REPORTED_EVENTS > self.max_events_at_once {
             self.check_livelock(event)?;
         }
+        self.events += 1;
         self.trace.record(TraceEvent {
             time: time.0,
             element: event.element,

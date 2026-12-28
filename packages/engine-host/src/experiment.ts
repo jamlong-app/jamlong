@@ -20,8 +20,12 @@ export type ToRunner =
 
 export type FromRunner = Task &
   (
-    | { outcome: string; problems?: undefined }
-    | { outcome?: undefined; problems: Diagnostic[] }
+    | { outcome: string }
+    | { problems: Diagnostic[] }
+    /** How much memory its engine has now, while it runs. */
+    | { bytes: number }
+    /** Then this worker is of no use any more. */
+    | { crash: string }
   );
 
 export interface Job {
@@ -30,6 +34,8 @@ export interface Job {
   experiments: string;
   /** In the order in which they begin. */
   tasks: Task[];
+  /** Bytes for all engines together. With more, fewer of them run at once. */
+  memory: number;
   /** Called for each run that is done, in any order, with its outcome as JSON. */
   done: (task: Task, outcome: string) => void;
 }
@@ -38,70 +44,149 @@ export interface Job {
 export type Ending =
   null | "cancelled" | (Diagnostic[] & { scenario?: number });
 
+type Module = Promise<WebAssembly.Module>;
 /** Compiled once, and shared by all workers. */
-let compiled: Promise<WebAssembly.Module> | null = null;
+let compiled: Module | null = null;
 const wasm = new URL("./generated/wasm/sim_wasm_bg.wasm", import.meta.url);
-const load = async () =>
+const compile = async () =>
   WebAssembly.compile(await (await fetch(wasm)).arrayBuffer());
+function loadOnce(): Module {
+  compiled ??= compile();
+  return compiled;
+}
 
 /** The studio itself needs one core. */
 export const coresFor = (tasks: number) =>
   Math.max(1, Math.min(tasks, (navigator.hardwareConcurrency || 2) - 1));
 
-export function runJob(job: Job): {
+interface Runner {
+  worker: Worker;
+  task: Task | null;
+  bytes: number;
+}
+
+const openRunner = () =>
+  new Worker(new URL("./experiment.worker.ts", import.meta.url), {
+    type: "module",
+  });
+
+export function runJob(
+  job: Job,
+  { open, load }: { open: () => Worker; load: () => Module } = {
+    open: openRunner,
+    load: loadOnce,
+  },
+): {
   ended: Promise<Ending>;
   cancel: () => void;
 } {
   let finish = (_: Ending) => {};
-  const workers: Worker[] = [];
   const ended = new Promise<Ending>((resolve) => {
-    finish = (ending) => {
-      // A run cannot be interrupted, so whoever is busy is ended.
-      for (const worker of workers) worker.terminate();
-      resolve(ending);
-    };
+    finish = resolve;
   });
+  const { model, layout, experiments } = job;
+  const runners = new Set<Runner>();
+  const waiting = [...job.tasks];
+  /** Those that crashed once. The next try is alone, with all the memory. */
+  const again: Task[] = [];
+  let most = coresFor(job.tasks.length);
   let isOver = false;
-  const end = (ending: Ending) => {
-    if (!isOver) finish(ending);
-    isOver = true;
+
+  const drop = (runner: Runner) => {
+    // A run cannot be interrupted, so whoever is busy is ended.
+    runner.worker.terminate();
+    runners.delete(runner);
   };
+  const end = (ending: Ending) => {
+    if (isOver) return;
+    isOver = true;
+    for (const runner of runners) drop(runner);
+    finish(ending);
+  };
+
+  const add = (module: WebAssembly.Module): Runner => {
+    const runner: Runner = { worker: open(), task: null, bytes: 0 };
+    runners.add(runner);
+    const { worker } = runner;
+    const send = (message: ToRunner) => worker.postMessage(message);
+    worker.onmessage = ({ data }: MessageEvent<FromRunner>) => {
+      if (isOver || !runners.has(runner)) return;
+      const { scenario, replication } = data;
+      if ("bytes" in data) {
+        runner.bytes = data.bytes;
+        makeRoom();
+        return;
+      }
+      if ("crash" in data) {
+        lose(runner, data.crash);
+        return share(module);
+      }
+      if ("problems" in data) {
+        return end(Object.assign(data.problems, { scenario }));
+      }
+      runner.task = null;
+      job.done({ scenario, replication }, data.outcome);
+      share(module);
+    };
+    worker.onerror = (event) => {
+      if (isOver || !runners.has(runner)) return;
+      end([{ severity: "error", message: event.message }]);
+    };
+    send({ type: "job", module, model, layout, experiments });
+    return runner;
+  };
+
+  /** Too much memory: whoever began last starts again later. */
+  const makeRoom = () => {
+    const used = [...runners].reduce((sum, { bytes }) => sum + bytes, 0);
+    const last = [...runners].at(-1);
+    if (used <= job.memory || !last || runners.size === 1) return;
+    drop(last);
+    if (last.task) waiting.unshift(last.task);
+    most = Math.max(1, runners.size);
+  };
+
+  /** A crash. Fewer at once may help. */
+  const lose = (runner: Runner, why: string) => {
+    const { task } = runner;
+    drop(runner);
+    most = Math.max(1, Math.floor(most / 2));
+    if (!task) return;
+    if (again.includes(task)) {
+      const message = `A run of the experiment crashed, also when it ran alone. It may need too much memory (${why})`;
+      const problems: Diagnostic[] = [{ severity: "error", message }];
+      return end(Object.assign(problems, { scenario: task.scenario }));
+    }
+    again.push(task);
+    waiting.push(task);
+  };
+
+  /** Gives everybody something to do, or ends. */
+  const share = (module: WebAssembly.Module) => {
+    if (isOver) return;
+    // Fewer are allowed than before.
+    for (const runner of runners) {
+      if (runners.size > most && !runner.task) drop(runner);
+    }
+    const busy = () => [...runners].filter(({ task }) => task).length;
+    while (busy() < most) {
+      const [task] = waiting;
+      // Those that crashed are at the end, so nobody else is left to begin.
+      if (!task || (again.includes(task) && busy() > 0)) break;
+      waiting.shift();
+      const free = [...runners].find(({ task }) => !task) ?? add(module);
+      free.task = task;
+      const message: ToRunner = { type: "run", ...task };
+      free.worker.postMessage(message);
+    }
+    if (waiting.length === 0 && busy() === 0) end(null);
+  };
+
   const begin = async () => {
     if (!canRunEngine()) {
       return end([{ severity: "error", message: oldBrowserMessage }]);
     }
-    compiled ??= load();
-    const module = await compiled;
-    if (isOver) return;
-    const { model, layout, experiments, tasks } = job;
-    let next = 0;
-    let left = tasks.length;
-    if (left === 0) return end(null);
-    for (let i = coresFor(tasks.length); i > 0; i--) {
-      const worker = new Worker(
-        new URL("./experiment.worker.ts", import.meta.url),
-        { type: "module" },
-      );
-      workers.push(worker);
-      const send = (message: ToRunner) => worker.postMessage(message);
-      const take = () => {
-        const task = tasks[next++];
-        if (task) send({ type: "run", ...task });
-      };
-      worker.onmessage = ({ data }: MessageEvent<FromRunner>) => {
-        if (isOver) return;
-        const { scenario, replication, outcome, problems } = data;
-        if (problems) return end(Object.assign(problems, { scenario }));
-        job.done({ scenario, replication }, outcome);
-        left--;
-        if (left === 0) end(null);
-        else take();
-      };
-      worker.onerror = (event) =>
-        end([{ severity: "error", message: event.message }]);
-      send({ type: "job", module, model, layout, experiments });
-      take();
-    }
+    share(await load());
   };
   begin().catch((error) => {
     // The next try downloads it again.

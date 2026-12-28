@@ -190,12 +190,14 @@ Nothing in Visualization changes a result.
 - **Start and stop time** are part of the model, because they change the results. A stop time at or before the start is on the next day. Changing one clears the current run and is one undo step.
 - **Speed.** x0.1, x0.25, x0.5, x1, x1.5, x2, x5, or any typed value. **x1 is real time**: one simulated second each second, so an 8-hour day takes 8 hours. The speed list says that x60 shows a minute each second. Speed belongs to the person, not the model, and never changes a result.
 - Changing a setting during a run shows its effect without a manual reset. How: see the open decision in `ROADMAP.md`.
-- **Output**, a tab beside Results just above the timeline, lists what the model did up to the current time, newest at the bottom: events, calculations (a drawn work time, a chosen exit), logic, text written by logic, warnings and errors. Each kind can be hidden, and the list can be searched or limited to the selected object. Clicking a line goes to that moment and selects the object. Problems that stop the model from running are listed first, and the tab shows how many errors there are.
+- **Output**, a tab beside Results just above the timeline, lists what the model did up to the current time, newest at the bottom: events, calculations (a drawn work time, a chosen exit), logic, text written by logic, warnings and errors. Each kind can be hidden, and the list can be searched or limited to the selected object. Clicking a line goes to that moment and selects the object. Problems that stop the model from running are listed first, and the tab shows how many errors there are. When a run is too fast to read, the lines wait until it pauses or ends; then all of them are there, page by page.
 - **Results** shows the most recent run only. A single run is always labelled as one simulated run, not a forecast.
 - **Runs**, a tab beside Output, lists every run, newest first: when it started (real date and time), its ID, its scenario, what changed since the run before, the main totals and how it ended. The ID is seven random hex digits, like a short git commit hash.
 - **A scenario is a model with its settings.** Runs of the same model share one scenario name; a changed model gets a new one. Renaming a scenario renames it in every run.
 - **Replay** brings back the model, settings and seed of a chosen run and plays it from the start. The results and the ID are the same, and no new run is listed. Undo returns to the model that was open.
 - **Status bar**, a thin line under the bottom bar. Left: the model, and the scenario and ID of the current run. Right: whether the model can run, as "Ready" or the number of errors and warnings, or what the run is doing. Clicking the status opens Output, where the problems are listed. An order that has to wait is normal behaviour and is not counted as a warning.
+
+- **Limits** keep the studio from freezing (View, Limits). A run that grows too large pauses and says where, a floor with too many orders shows an even part of them and says so, and nothing is ever cut without a word. Numbers and reasons: `LIMITS.md`.
 
 ## Interaction requirements
 

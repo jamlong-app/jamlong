@@ -26,7 +26,8 @@ interface EngineHost {
   command(cmd: "run" | "pause" | "stop" | "fastForward" | "step" | "clear" | Speed | Jump): void;
   onFrame(cb: (frame: Frame) => void): Unsubscribe;
 }
-// Joined by motion buffers in 1.5, checkExperiment and evaluate in 2.5, and stopAt, about and numberOf in 2.6.
+// Joined by motion buffers in 1.5, checkExperiment and evaluate in 2.5, stopAt, about and numberOf in 2.6,
+// and log, readLog, limit, onSilence and restart with the limits of docs/LIMITS.md.
 // The runs of an experiment have workers of their own: runJob(job) in the same package.
 ```
 
@@ -213,7 +214,11 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 
 ## 7. Running in the browser
 
-**Loop.** Without shared memory, a worker cannot receive "pause" while it is busy. The worker computes in slices of at most about 30 ms, in pieces of simulated time that adapt to the model, and looks at new messages between two slices.
+**Loop.** Without shared memory, a worker cannot receive "pause" while it is busy. The worker computes in slices of at most about 30 ms, in pieces of work that adapt to the model, and looks at new messages between two slices. A piece counts what the engine does and not simulated time, so one busy second cannot hold up a pause.
+
+**Limits.** [`LIMITS.md`](LIMITS.md) has all of them, with measurements. They count entities and events, so a run pauses at the same event everywhere, and they never change a trace hash.
+
+**Crashes.** The engine reports problems as text. Anything else that it throws is a crash, after which its memory cannot be trusted: `WorkerHost` ends that worker, opens another one, tells it what the old one knew, and answers every open question. While the engine is busy it also has to answer a ping, so the studio can say when it does not.
 
 **Pacing.** Output follows wall-clock time, never simulated time; otherwise a 1000x run floods the UI.
 
@@ -223,9 +228,9 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 
 **Buffers.** WASM memory cannot be transferred. Copy once from WASM memory into an `ArrayBuffer` and transfer it. The rate and the names of the elements travel beside it in the same message. Times are `f32` offsets from now. Entity references carry a generation so a reused slot is never mistaken for the old entity.
 
-**Experiments.** A pool of `hardwareConcurrency - 1` workers, one engine each. Compile the WASM module once and post the `WebAssembly.Module` to each worker. Aggregate by replication index, not by arrival order. Replication 0 of every scenario runs first, then 1 and so on, so pairs are there from the start. Workers return one `Outcome` for each run; `sim-experiments` evaluates them in the engine worker, the same code as the CLI. Cancelling ends the workers and keeps the finished outcomes. An outcome is kept for as long as its model, settings, seed and warm-up are the same, so only missing runs are made.
+**Experiments.** A pool of `hardwareConcurrency - 1` workers, one engine each. Compile the WASM module once and post the `WebAssembly.Module` to each worker. Aggregate by replication index, not by arrival order. Replication 0 of every scenario runs first, then 1 and so on, so pairs are there from the start. Workers return one `Outcome` for each run; `sim-experiments` evaluates them in the engine worker, the same code as the CLI. How many run side by side also depends on the memory that finished runs needed; a run whose worker crashed is tried once more alone. Cancelling ends the workers and keeps the finished outcomes. An outcome is kept for as long as its model, settings, seed and warm-up are the same, so only missing runs are made.
 
-**Memory.** Event logging has levels: `off` (default), `summary`, `sampled`, `full`. Ten million events at 40 bytes is 400 MB, so `full` warns before starting.
+**Memory.** The engine keeps the last 100,000 lines of the log. Ten million events at 40 bytes would be 400 MB, so older lines are computed again when somebody asks for them (section 9).
 
 ## 8. Rendering
 
@@ -236,7 +241,8 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 - Skinned characters do not instance simply. Use rigid parts or baked vertex animation.
 - Plan is the same scene with an orthographic top camera and flat materials. 3D uses a raised camera that turns in steps.
 - The floor is where models are built, so the renderer also draws links, nodes, turning points, zones, default tiles and the selection, and answers "what is under the pointer". It takes plain data and returns element IDs; it never edits the document.
-- Labels are HTML over the scene, so they stay sharp and reachable by keyboard. Update their live counts at most 10 times a second.
+- Labels are HTML over the scene, so they stay sharp and reachable by keyboard. Update their live counts at most 10 times a second. Each is an element of the page, so only a few hundred show at once.
+- `Pace` measures how long frames take and asks for fewer entities on a slow computer. Those beyond a limit move 10 times a second instead of gliding.
 - Logic flows are plain HTML and SVG in the studio (`LogicDiagram.tsx`): the app places every step, so there is nothing to drag. The code field is CodeMirror 6 and loads only when a script opens.
 - `@xyflow/react` is for diagrams that have no place on the floor and that people arrange themselves: statecharts, stock-and-flow. Memoise nodes, and keep live values out of React Flow's node state: draw them on an overlay.
 
@@ -251,9 +257,9 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 - Scenario comparison: paired differences under common random numbers, each with the model as it is. With several scenarios the intervals are wider (Bonferroni), so that all of them hold together with 95%.
 - How many replications are needed for a requested precision.
 
-**Output log.** For an interactive run the engine can record what happened: time, element ID, kind (event, calculation, logic, written, warning, error) and values. The records are data, and the host turns them into text, so the engine formats nothing. Recording is off for experiments, has a size limit, and never changes the trace hash.
+**Output log.** For an interactive run the engine can record what happened: time, element ID, kind (event, calculation, logic, written, warning, error) and values. The records are data, and the host turns them into text, so the engine formats nothing. Recording is off for experiments, has a size limit, and never changes the trace hash. Lines beyond that limit come from running the same model and seed again in a worker of its own.
 
-**Stops and following an entity** use the same records. A stop names an element, kinds of events, an entity or a step of a diagram; the engine ends `run_until` right after the first event that fits, so a run goes on exactly as it would have. Catching up with a time (a jump, a replay after an edit) ignores stops. Stops belong to the session, not to the model.
+**Stops and following an entity** use the same records. A stop names an element, kinds of events, an entity or a step of a diagram; the engine ends `run_for` right after the first event that fits, so a run goes on exactly as it would have. Catching up with a time (a jump, a replay after an edit) ignores stops. Stops belong to the session, not to the model.
 
 **Model tests** compare averages over the runs of the experiment with a range (`tests.json`). They have no runs of their own: `check_tests` reads the evaluation, so the studio and `jamlong test` agree. A test of something that is gone fails.
 

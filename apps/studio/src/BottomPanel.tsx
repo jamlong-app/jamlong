@@ -20,6 +20,7 @@ import type { Diagnostic } from "@jamlong/schema-types";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { openProperty } from "./commands";
 import { saveOutput, saveResults, saveRuns } from "./export";
+import { isReadable, limitOf } from "./limits";
 import { recordsTime } from "./logic";
 import { Arrow, arrows } from "./ObjectsPanel";
 import {
@@ -391,7 +392,8 @@ const kindOf = (kind: LogKind): LineKind =>
     : fromLogic.includes(kind)
       ? "logic"
       : "event";
-const MOST_LINES = 150;
+/** Lines on one page. */
+const PAGE = 150;
 
 const onlyOf = () => {
   const { output, selected, doc } = get();
@@ -406,7 +408,7 @@ const queryOf = (): LogQuery => {
   const { output } = get();
   return {
     kinds: logKinds.filter((kind) => shows(kindOf(kind))),
-    ...{ element: onlyOf(), find: output.find, most: MOST_LINES },
+    ...{ element: onlyOf(), find: output.find, most: PAGE + 1 },
     number: output.number ?? undefined,
   };
 };
@@ -486,17 +488,67 @@ export const goToLine = ({ time }: LogLine) => {
   engine.send({ do: "jump", time: time + 1e-6 });
 };
 
+type Page = Pick<LogQuery, "before" | "after">;
+interface Lines {
+  /** The newest first. */
+  lines: LogLine[];
+  /** Whether nothing comes before them, or after them. */
+  isOldest: boolean;
+  isNewest: boolean;
+}
+
+/** The engine gives one line more than a page has, if there is one. */
+function toLines(found: LogLine[], { before, after }: Page): Lines {
+  const isMore = found.length > PAGE;
+  if (after !== undefined) {
+    return {
+      lines: isMore ? found.slice(1) : found,
+      ...{ isOldest: after < 0, isNewest: !isMore },
+    };
+  }
+  return {
+    lines: found.slice(0, PAGE),
+    ...{ isOldest: !isMore, isNewest: before === undefined },
+  };
+}
+
 /** What the engine did up to now, the newest at the bottom. */
 function OutputTab() {
-  const { output, frame, doc, problems } = useStudio();
-  const [lines, setLines] = useState<LogLine[]>([]);
+  const { output, frame, doc, problems, preferences } = useStudio();
+  const [shown, setShown] = useState(toLines([], {}));
+  const [paged, setPaged] = useState<{ of: string; page: Page } | null>(null);
+  const { lines } = shown;
   const o = text.output;
   const only = onlyOf();
-  const query = queryOf();
+  const isForward = frame.goal !== undefined;
+  const isGoing = frame.status === "running" || isForward;
+  const { count = 0, rate = 0 } = frame.log ?? {};
+  // While it is too fast, nobody could read the lines, and they cost time.
+  const wasReadable = useRef(true);
+  const isReadableNow =
+    !isGoing ||
+    (!isForward &&
+      isReadable(
+        rate,
+        limitOf(preferences.limits, "log"),
+        wasReadable.current,
+      ));
+  wasReadable.current = isReadableNow;
+  // A page is only about the run as it was, with the same filters.
+  const about = JSON.stringify([frame.run, count, only, output]);
+  const page = !isGoing && paged?.of === about ? paged.page : newest;
+  const go = (to: Page) => setPaged({ of: about, page: to });
+  const query = { ...queryOf(), ...page, all: !isGoing };
   // One question at a time, and always the latest one.
   const asked = useRef({ query, busy: false, again: false });
   useEffect(() => {
     const now = asked.current;
+    if (!isReadableNow) {
+      now.again = false;
+      return;
+    }
+    // It may look through a whole run for an answer that nobody needs now.
+    if (now.busy && now.query.all) engine.cancelReading();
     now.query = query;
     now.again = true;
     if (now.busy) return;
@@ -504,11 +556,13 @@ function OutputTab() {
     (async () => {
       while (now.again) {
         now.again = false;
-        setLines(await engine.log(now.query));
+        const it = now.query;
+        const found = await engine.log(it);
+        if (!now.again) setShown(toLines(found, it));
       }
       now.busy = false;
     })();
-  }, [frame, only, output]);
+  }, [frame, only, output, page, isReadableNow]);
 
   const word = output.find.trim().toLowerCase();
   const found = [...problems, ...frame.problems].filter(
@@ -540,18 +594,33 @@ function OutputTab() {
       <span>{say}</span>
     </button>
   );
-  const isEmpty = lines.length + found.length === 0;
-  return (
+  // Whoever goes forward reads on from the top of the page.
+  const box = useRef<HTMLDivElement>(null);
+  const isForwards = page.after !== undefined;
+  useEffect(() => {
+    const it = box.current;
+    if (it) it.scrollTop = isForwards ? -it.scrollHeight : 0;
+  }, [isForwards, page, shown]);
+
+  const visible = isReadableNow ? lines : [];
+  const isEmpty = visible.length + found.length === 0;
+  const why = !isReadableNow
+    ? isForward
+      ? o.isForward
+      : o.tooFast(Math.round(rate))
+    : frame.status === "ready"
+      ? o.noRun
+      : o.noMatch;
+  const list = (
     <div
+      ref={box}
       className="output code"
       role="log"
       aria-label={text.panels.output}
       aria-live="off"
     >
-      {isEmpty && (
-        <p className="mute">{frame.status === "ready" ? o.noRun : o.noMatch}</p>
-      )}
-      {lines.map((line) =>
+      {(isEmpty || !isReadableNow) && <p className="mute">{why}</p>}
+      {visible.map((line) =>
         row(
           `${line.line}`,
           showClock(start + line.time),
@@ -579,6 +648,66 @@ function OutputTab() {
         ),
       )}
     </div>
+  );
+  return (
+    <div className="output-tab">
+      <OutputPages {...{ shown, count, isGoing, go }} />
+      {list}
+    </div>
+  );
+}
+
+const newest: Page = {};
+
+/** Which lines these are, and the way to all others. */
+function OutputPages(props: {
+  shown: Lines;
+  /** Of the whole run. */
+  count: number;
+  isGoing: boolean;
+  go: (page: Page) => void;
+}) {
+  const { shown, count, isGoing, go } = props;
+  const { lines, isOldest, isNewest } = shown;
+  /** How much of the run was read, while that goes on. */
+  const [share, setShare] = useState<number | null>(null);
+  useEffect(() => engine.onReading(setShare), []);
+  const o = text.output;
+  const [last, first] = [lines[0]?.line, lines.at(-1)?.line];
+  const isPart = !isGoing && first !== undefined && last !== undefined;
+  const button = (name: string, isEnd: boolean, page: Page) => (
+    <button
+      type="button"
+      className="button"
+      disabled={isGoing || isEnd || lines.length === 0}
+      onClick={() => go(page)}
+    >
+      {name}
+    </button>
+  );
+  return (
+    <nav className="output-pages" aria-label={o.pages}>
+      <span className="mute grow" role="status">
+        {share !== null
+          ? o.reading(share)
+          : isPart
+            ? o.part(first + 1, last + 1, count)
+            : count > 0 && o.total(count)}
+      </span>
+      {share !== null && (
+        <button
+          type="button"
+          className="button soft"
+          onClick={() => engine.cancelReading()}
+        >
+          {o.cancel}
+        </button>
+      )}
+      {button(o.oldest, isOldest, { after: -1 })}
+      {button(o.older, isOldest, { before: first })}
+      {button(o.newer, isNewest, { after: last })}
+      {button(o.newest, isNewest, newest)}
+    </nav>
   );
 }
 

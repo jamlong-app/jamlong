@@ -14,6 +14,14 @@ pub fn start() {
     sim_script::init_runtime();
 }
 
+/// How much memory the engine has, in bytes. It never gets smaller.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(js_name = usedMemory)]
+#[must_use]
+pub fn used_memory() -> f64 {
+    core::arch::wasm32::memory_size(0) as f64 * 65_536.0
+}
+
 /// Hash of the first events of the determinism model. The studio shows it.
 #[wasm_bindgen(js_name = selfCheckHash)]
 #[must_use]

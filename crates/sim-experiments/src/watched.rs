@@ -1,6 +1,6 @@
 //! One run that people watch: it also keeps how full everything was over time.
 
-use sim_core::engine::{Hit, RunError, RunKey, Simulation, Stop};
+use sim_core::engine::{Full, Hit, Limits, RunError, RunKey, Simulation, Stop};
 use sim_core::program::Program;
 use sim_core::time::SimTime;
 
@@ -43,14 +43,39 @@ impl Watched {
     /// Runs every event before `time`, and leaves the clock there. Ends early at
     /// a stop.
     pub fn run_until(&mut self, time: SimTime) -> Result<(), RunError> {
+        self.run_for(time, u64::MAX).map(|_| ())
+    }
+
+    /// Like [`Self::run_until`], but it also ends after about this much work, see
+    /// [`Simulation::run_for`]. False if it ended before `time`.
+    pub fn run_for(&mut self, time: SimTime, most: u64) -> Result<bool, RunError> {
+        let enough = self.simulation.work().saturating_add(most);
+        let left = |simulation: &Simulation| enough.saturating_sub(simulation.work());
         while let Some(next) = self.next_sample().filter(|&next| next <= time) {
-            self.simulation.run_until(next)?;
-            if self.simulation.is_stopped() {
-                return Ok(());
+            let left = left(&self.simulation);
+            if !self.simulation.run_for(next, left)? {
+                return Ok(false);
             }
             self.history.extend(row_of(&self.simulation));
         }
-        self.simulation.run_until(time)
+        let left = left(&self.simulation);
+        self.simulation.run_for(time, left)
+    }
+
+    pub fn pause_at(&mut self, limits: Limits) {
+        self.simulation.pause_at(limits);
+    }
+
+    pub fn take_full(&mut self) -> Option<Full> {
+        self.simulation.take_full()
+    }
+
+    pub fn keep_lines(&mut self) {
+        self.simulation.keep_lines();
+    }
+
+    pub fn forget_lines(&mut self) {
+        self.simulation.forget_lines();
     }
 
     /// Runs one event. False when the run has reached its end.
@@ -119,6 +144,14 @@ mod tests {
         }
         pieces.run_until(length).unwrap();
         assert_eq!(pieces.history, whole.history);
+
+        let mut small = packing();
+        let mut count = 0;
+        while !small.run_for(length, 7).unwrap() {
+            count += 1;
+        }
+        assert!(count > 100, "{count}");
+        assert_eq!(small.history, whole.history);
         assert_eq!(
             pieces.history(SAMPLES),
             &whole.history[SAMPLES * whole.row.len()..]

@@ -6,10 +6,13 @@ import type {
   ModelDocument,
   TestsDocument,
 } from "@jamlong/schema-types";
-
 import type { Evaluation } from "./experiment";
+import type { EngineLimits } from "./limits";
+import type { LogKind } from "./log-kinds";
 
 export * from "./experiment";
+export * from "./limits";
+export * from "./log-kinds";
 
 /** The only way the UI talks to an engine (`docs/ARCHITECTURE.md` section 1). */
 export interface EngineHost {
@@ -24,8 +27,30 @@ export interface EngineHost {
   onFrame(listener: (frame: Frame) => void): () => void;
   /** Where everybody is, for the renderer. Null when there is no run. */
   onMotion(listener: (motion: Motion | null) => void): () => void;
-  /** What happened in the run so far, the newest first. */
+  /**
+   * What happened in the run so far, the newest first. The engine keeps only the
+   * last lines of a long run. With `query.all`, older ones come from running it
+   * again, which can take a while.
+   */
   log(query: LogQuery): Promise<LogLine[]>;
+  /**
+   * Hands over every line that fits, the oldest first and part by part. False if
+   * it was cancelled or failed.
+   */
+  readLog(query: LogQuery, take: (lines: LogLine[]) => void): Promise<boolean>;
+  /** Ends what `log` and `readLog` do with older lines. */
+  cancelReading(): void;
+  /** How far it is with older lines, from 0 to 1. Null when it is done. */
+  onReading(listener: (share: number | null) => void): () => void;
+  /** How much the engine takes on. */
+  limit(limits: EngineLimits): void;
+  /**
+   * Tells when the engine has not answered for some seconds, and when it answers
+   * again. It may be busy with something large.
+   */
+  onSilence(listener: (isSilent: boolean) => void): () => void;
+  /** Ends whatever the engine does, and opens another one. The run is gone. */
+  restart(): void;
   /** Resolves to the hash of a short built-in run, the same on every platform. */
   readonly selfCheck: Promise<string>;
   /** Both views of some logic for a block, and its problems. */
@@ -85,6 +110,16 @@ export interface Hit {
   /** Of the order, or 0. */
   number: number;
   load: boolean;
+}
+
+/** A limit of `EngineLimits` that a run came to. */
+export interface Full {
+  what: "orders" | "events";
+  most: number;
+  /** Where most orders are, or where most of them came in. */
+  element: string;
+  /** Whether it was a fast-forward. */
+  wasFast: boolean;
 }
 
 export interface About {
@@ -201,37 +236,6 @@ export interface Motion {
   values: Float32Array;
 }
 
-/** As in `sim_core::engine::What`, in the same order. */
-export const logKinds = [
-  "arrives",
-  "nextArrival",
-  "enters",
-  "starts",
-  "workTime",
-  "done",
-  "blocked",
-  "leaves",
-  "copied",
-  "packed",
-  "unpacked",
-  "usedUp",
-  "pickedUp",
-  "putDown",
-  "timed",
-  "opens",
-  "closes",
-  "givesUp",
-  "stops",
-  "goesOn",
-  "changes",
-  "breaks",
-  "repaired",
-  "writes",
-  "yes",
-  "no",
-] as const;
-export type LogKind = (typeof logKinds)[number];
-
 export interface LogQuery {
   kinds: LogKind[];
   /** Only this block, or everything inside this subsystem. */
@@ -241,6 +245,12 @@ export interface LogQuery {
   /** Only about this order. */
   number?: number | undefined;
   most: number;
+  /** Only lines before this one. */
+  before?: number | undefined;
+  /** Only lines after this one, and the first of them. */
+  after?: number | undefined;
+  /** Also those that the engine has dropped. */
+  all?: boolean;
 }
 
 export interface LogLine {
@@ -281,6 +291,18 @@ export interface Frame {
   problems: Diagnostic[];
   /** Why the run stopped by itself, until it goes on. */
   hit?: Hit;
+  /** The limit at which it paused, until it goes on. */
+  full?: Full;
+  /** Present if there are too many moving orders to show all. */
+  drawn?: { moving: number; shown: number };
+  log?: {
+    /** Number of the oldest line that the engine still has. */
+    first: number;
+    /** How many lines there were. */
+    count: number;
+    /** Events in each real second. */
+    rate: number;
+  };
   /** Real milliseconds that the last fast-forward took. */
   took?: number;
 }
@@ -372,7 +394,9 @@ export type ToWorker =
   | { type: "stops"; stops: Stop[] }
   | { type: "about"; id: number; number: number }
   | { type: "number"; id: number; slot: number; generation: number }
-  | { type: "command"; command: Command };
+  | { type: "command"; command: Command }
+  | { type: "limits"; limits: EngineLimits }
+  | { type: "ping" };
 
 export type FromWorker =
   /** The hash of a short built-in run, to compare engines. */
@@ -380,153 +404,10 @@ export type FromWorker =
   /** To a question with this ID. */
   | { type: "answer"; id: number; answer: unknown }
   | { type: "motion"; motion: Motion | null }
-  | { type: "frame"; frame: Frame };
-
-/** The engine as WASM in a Web Worker. */
-export class WorkerHost implements EngineHost {
-  readonly #worker: Worker;
-  readonly #listeners = new Set<(frame: Frame) => void>();
-  readonly #watchers = new Set<(motion: Motion | null) => void>();
-  /** Kept for a floor that opens later. */
-  #motion: Motion | null = null;
-  readonly #waiting = new Map<number, (answer: never) => void>();
-  #next = 0;
-  readonly selfCheck: Promise<string>;
-
-  constructor(worker: Worker) {
-    this.#worker = worker;
-    let ready = (_hash: string) => {};
-    this.selfCheck = new Promise((resolve) => {
-      ready = resolve;
-    });
-    worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
-      if (data.type === "frame") {
-        for (const listener of this.#listeners) listener(data.frame);
-      } else if (data.type === "ready") {
-        ready(data.hash);
-      } else if (data.type === "motion") {
-        this.#motion = data.motion;
-        for (const watcher of this.#watchers) watcher(data.motion);
-      } else {
-        this.#waiting.get(data.id)?.(data.answer as never);
-        this.#waiting.delete(data.id);
-      }
-    };
-  }
-
-  check(model: ModelDocument, layout: LayoutDocument) {
-    return this.#ask<Diagnostic[]>((id) => ({
-      ...{ type: "check", id },
-      ...texts(model, layout),
-    }));
-  }
-
-  log(query: LogQuery) {
-    return this.#ask<LogLine[]>((id) => ({ type: "log", id, query }));
-  }
-
-  describeLogic(model: ModelDocument, block: string, logic: Logic) {
-    return this.#ask<LogicDescription | null>((id) => ({
-      ...{ type: "logic", id, block },
-      model: JSON.stringify(model),
-      logic: JSON.stringify(logic),
-    }));
-  }
-
-  tryOut(model: ModelDocument, layout: LayoutDocument, block: string) {
-    return this.#ask<Trial>((id) => ({
-      ...{ type: "try", id, block },
-      ...texts(model, layout),
-    }));
-  }
-
-  branches(block: string) {
-    return this.#ask<number[]>((id) => ({ type: "branches", id, block }));
-  }
-
-  checkExperiment(
-    model: ModelDocument,
-    layout: LayoutDocument,
-    experiments: ExperimentsDocument,
-  ) {
-    return this.#ask<Diagnostic[][]>((id) => ({
-      ...{ type: "scenarios", id },
-      ...texts(model, layout),
-      experiments: JSON.stringify(experiments),
-    }));
-  }
-
-  evaluate(
-    experiments: ExperimentsDocument,
-    tests: TestsDocument | undefined,
-    outcomes: string,
-  ) {
-    return this.#ask<Evaluation | null>((id) => ({
-      ...{ type: "evaluate", id, outcomes },
-      experiments: JSON.stringify(experiments),
-      tests: JSON.stringify(tests ?? { schemaVersion: 1 }),
-    }));
-  }
-
-  stopAt(stops: Stop[]) {
-    this.#send({ type: "stops", stops });
-  }
-
-  about(number: number) {
-    return this.#ask<About | null>((id) => ({ type: "about", id, number }));
-  }
-
-  numberOf(slot: number, generation: number) {
-    return this.#ask<number>((id) => {
-      return { type: "number", id, slot, generation };
-    });
-  }
-
-  #ask<T>(message: (id: number) => ToWorker) {
-    const id = this.#next++;
-    this.#send(message(id));
-    return new Promise<T>((resolve) => this.#waiting.set(id, resolve));
-  }
-
-  load(model: ModelDocument, layout: LayoutDocument, run: string) {
-    this.#send({ type: "load", run, ...texts(model, layout) });
-  }
-
-  command(command: Command) {
-    this.#send({ type: "command", command });
-  }
-
-  onFrame(listener: (frame: Frame) => void) {
-    this.#listeners.add(listener);
-    return () => void this.#listeners.delete(listener);
-  }
-
-  onMotion(watcher: (motion: Motion | null) => void) {
-    this.#watchers.add(watcher);
-    watcher(this.#motion);
-    return () => void this.#watchers.delete(watcher);
-  }
-
-  close() {
-    this.#worker.terminate();
-  }
-
-  #send(message: ToWorker) {
-    this.#worker.postMessage(message);
-  }
-}
-
-const texts = (model: ModelDocument, layout: LayoutDocument) => ({
-  model: JSON.stringify(model),
-  layout: JSON.stringify(layout),
-});
-
-/** Starts the engine in a worker of its own. */
-export const openEngine = (): EngineHost =>
-  new WorkerHost(
-    new Worker(new URL("./engine.worker.ts", import.meta.url), {
-      type: "module",
-    }),
-  );
+  | { type: "frame"; frame: Frame }
+  | { type: "pong" }
+  /** Nothing works any more. `bytes` is the memory that it had. */
+  | { type: "crashed"; message: string; bytes: number };
 
 export { describe } from "./words";
+export * from "./worker-host";

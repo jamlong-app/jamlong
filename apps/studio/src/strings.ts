@@ -49,6 +49,7 @@ const english = {
     labels: "Show labels",
     dark: "Dark theme",
     tiles: "Show standard tiles",
+    limits: "Limits…",
     heat: (kind: string) => `Heatmap: ${kind.toLowerCase()}`,
     link: "Link",
     path: "Path",
@@ -544,6 +545,21 @@ const english = {
     search: "Search the output",
     noRun: "Run the model to see every step it takes.",
     noMatch: "Nothing matches these filters yet.",
+    tooFast: (rate: number) =>
+      `${count(rate)} events each second are too many to read. Every line shows here once the run pauses or ends.`,
+    isForward:
+      "Every line shows here once the fast-forward ends, or when you pause it.",
+    total: (n: number) => (n === 1 ? "1 line" : `${count(n)} lines`),
+    part: (from: number, to: number, of: number) =>
+      `Lines ${count(from)} to ${count(to)} of ${count(of)}`,
+    reading: (share: number) =>
+      `Reading all lines, ${Math.floor(share * 100)}%`,
+    cancel: "Cancel",
+    pages: "Older and newer lines",
+    oldest: "Oldest",
+    older: "Older",
+    newer: "Newer",
+    newest: "Newest",
     goTo: "Go to this moment",
   },
   runs: {
@@ -880,6 +896,56 @@ const english = {
   },
   graphics:
     "The graphics of this computer stopped. Save a copy and reload the page.",
+  limits: {
+    title: "Limits",
+    about:
+      "They keep the studio quick on this computer. None of them changes a result, and a run pauses at the same event on every computer.",
+    limit: "Limit",
+    value: "Now",
+    standard: "Standard",
+    most: "At most",
+    reset: "Back to standard",
+    close: "Close",
+    number: (value: number) => count(value),
+    wrong: "Type a whole number.",
+    tooMany: (most: number) => `This can be ${count(most)} at most.`,
+    tooFew: (least: number) => `This has to be ${count(least)} or more.`,
+    of: {
+      gliding: ["Orders that glide", "The others move ten times each second."],
+      shown: [
+        "Orders on the floor",
+        "An even part of them shows if there are more.",
+      ],
+      labels: [
+        "Names on the floor",
+        "Of objects and links in view. With more, zoom in to see them.",
+      ],
+      objects: ["Objects in a model", "Brings advice, and never stops you."],
+      log: [
+        "Output during a run, events each second",
+        "With more, the lines show once the run pauses or ends.",
+      ],
+      orders: ["Orders in the model at once", "The run pauses there."],
+      events: ["Events in a run", "The run pauses there."],
+      memory: [
+        "Memory for an experiment, MB",
+        "Fewer runs go on side by side if they need more.",
+      ],
+    } satisfies Record<LimitKey, [string, string]>,
+    paused: {
+      orders: (most: number, name: string, next: string) =>
+        `Paused with ${count(most)} orders in the model. Most of them are at ${name}. ${next} goes on.`,
+      events: (most: number, name: string, next: string) =>
+        `Paused after ${count(most)} events. Most orders came in at ${name}. ${next} goes on.`,
+    },
+    silent:
+      "The engine has not answered for some seconds. It may be busy with something large.",
+    restart: "Stop the engine",
+    drawn: (shown: number, all: number) =>
+      `Showing ${count(shown)} of ${count(all)} moving orders`,
+    slow: "as many as this computer draws smoothly",
+    zoomIn: "Zoom in to see all names",
+  },
   about: {
     origin: "From Thai จำลอง, “to simulate”.",
     licence:
@@ -892,6 +958,7 @@ const english = {
   csv: {
     save: "CSV",
     saveTip: "Saves this as a table for a spreadsheet",
+    notRead: "Nothing was saved, because not all lines were read.",
     object: "Object",
     model: "Whole model",
     result: "Result",
@@ -966,6 +1033,7 @@ const english = {
 };
 
 import type { What } from "@jamlong/schema-types";
+import type { LimitKey } from "./limits";
 
 const count = (value: number) => value.toLocaleString("en");
 

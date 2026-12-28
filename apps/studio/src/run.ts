@@ -2,6 +2,7 @@
 
 import { countingLayout, type Doc } from "@jamlong/document";
 import { openEngine } from "@jamlong/engine-host";
+import { limitOf } from "./limits";
 import { addSamples, begin, record } from "./runs";
 import { engine, get, noFrame, set, useStudio } from "./store";
 
@@ -55,6 +56,10 @@ export function connect(): () => void {
 
   engine.clear = clear;
   engine.log = (query) => host.log(query);
+  engine.readLog = (...of) => host.readLog(...of);
+  engine.cancelReading = () => host.cancelReading();
+  engine.onReading = (listener) => host.onReading(listener);
+  engine.restart = () => host.restart();
   engine.describeLogic = (...of) => host.describeLogic(...of);
   engine.tryOut = ({ model, layout }, block) =>
     host.tryOut(model, layout, block);
@@ -82,6 +87,17 @@ export function connect(): () => void {
     host.command(command);
   };
 
+  const limit = () => {
+    const { preferences, pace } = get();
+    const shown = limitOf(preferences.limits, "shown");
+    host.limit({
+      shown: Math.min(shown, pace ?? shown),
+      objects: limitOf(preferences.limits, "objects"),
+      orders: limitOf(preferences.limits, "orders"),
+      events: limitOf(preferences.limits, "events"),
+    });
+  };
+  const stopSilence = host.onSilence((isSilent) => set({ isSilent }));
   const stopFrames = host.onFrame((frame) => {
     const { samples } = frame;
     if (samples && frame.run !== undefined) {
@@ -95,6 +111,10 @@ export function connect(): () => void {
     }
   });
   const stopDocs = useStudio.subscribe((now, before) => {
+    const isOther = now.preferences.limits !== before.preferences.limits;
+    if (isOther || now.pace !== before.pace) limit();
+    // One of them brings a warning about the model.
+    if (isOther) check();
     if (now.root === before.root) return;
     // Scenarios of an experiment are not part of the run.
     if (isSame(now.root, before.root)) {
@@ -123,10 +143,12 @@ export function connect(): () => void {
   });
   host.selfCheck.then((engineHash) => set({ engineHash }));
   host.command({ do: "speed", speed: get().preferences.speed });
+  limit();
   check();
   return () => {
     clearTimeout(timer);
     stopFrames();
+    stopSilence();
     stopDocs();
     host.close();
   };

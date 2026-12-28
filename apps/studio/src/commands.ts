@@ -56,11 +56,16 @@ import { text } from "./strings";
 
 export const snap = (value: number) => Math.round(value * 2) / 2;
 
-/** Random, so models can be merged and pasted without clashes. */
-export const newId = () =>
-  [...crypto.getRandomValues(new Uint8Array(5))]
+/**
+ * Random, so models can be merged and pasted without clashes. It starts with a
+ * letter, since JavaScript lists keys of only digits before all others.
+ */
+export const newId = () => {
+  const [first = 0, ...others] = crypto.getRandomValues(new Uint8Array(5));
+  return [0xa0 + (first % 0x60), ...others]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
+};
 
 /** The number after the last link at one side of an object. */
 function nextOrder(doc: Doc, block: string, side: "exit" | "entrance") {

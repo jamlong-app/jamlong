@@ -80,7 +80,7 @@ impl<'a> Compiler<'a> {
             }
             Settings::Unbatch(s) => (first_come(s.max_waiting), Step::Unbatch, s.route),
             Settings::Split(s) => {
-                self.at_least_one(id, "copies", s.copies);
+                self.entities_at_once(id, "copies", s.copies);
                 let copies = s.copies;
                 (
                     first_come(s.max_waiting),

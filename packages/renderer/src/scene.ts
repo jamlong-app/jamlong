@@ -12,6 +12,7 @@ import { cornersOf, type Floor, type FloorBlock } from "./floor";
 import { along, distance, lengthOf, standardWidth } from "./geometry";
 import { type HeatSpot, heatColor } from "./heat";
 import { Looks } from "./looks";
+import { Pace } from "./pace";
 import { Picture } from "./picture";
 import { grid } from "./spots";
 import {
@@ -58,6 +59,7 @@ export class FloorScene {
   readonly #areas = new Batch(-1, false, 0.22);
   readonly #heat = new Batch(0, false, 0.78);
   readonly #looks = new Looks(() => this.#draw());
+  readonly #grid = new Batch(0);
   readonly #ground = new Batch(0);
   readonly #blocks = new Batch(1);
   readonly #overlay = new Batch(2, true);
@@ -70,8 +72,21 @@ export class FloorScene {
   #frame = 0;
   #closed = false;
 
-  /** `onLost` is called when the graphics stop, such as after a driver crash. */
-  constructor(onLost: () => void) {
+  readonly #pace = new Pace();
+  readonly #onPace: (most: number | null) => void;
+  /** When the last frame was drawn, if this one follows right after it. */
+  #before: number | null = null;
+
+  /**
+   * `onLost` is called when the graphics stop, such as after a driver crash.
+   * `onPace` gets how many orders this computer can draw, when that changes, or
+   * null for all.
+   */
+  constructor(
+    onLost: () => void,
+    onPace: (most: number | null) => void = () => {},
+  ) {
+    this.#onPace = onPace;
     const { canvas } = this;
     this.#renderer = new WebGPURenderer({ canvas, antialias: true });
     this.#renderer.onDeviceLost = () => {
@@ -80,7 +95,8 @@ export class FloorScene {
     this.#ready = this.#renderer.init();
     this.#scene.add(
       ...[this.#picture.mesh, this.#areas.mesh],
-      ...[this.#ground.mesh, this.#blocks.mesh, this.#overlay.mesh],
+      ...[this.#grid.mesh, this.#ground.mesh],
+      ...[this.#blocks.mesh, this.#overlay.mesh],
       ...[this.#heat.mesh, this.#looks.group],
       this.#traffic.group,
     );
@@ -94,7 +110,11 @@ export class FloorScene {
       this.#traffic.setFloor(floor);
     }
     if (floor !== this.#floor || view !== this.#view || size !== this.#size) {
-      this.#drawGround(floor, view, size);
+      this.#drawGrid(floor, view, size);
+    }
+    // Lines keep their width on the screen. To move the view changes nothing.
+    if (floor !== this.#floor || view.zoom !== this.#view?.zoom) {
+      this.#drawGround(floor, view);
       this.#drawOverlay(floor, view);
     }
     if (size !== this.#size) {
@@ -112,6 +132,11 @@ export class FloorScene {
   move(motion: Motion | null) {
     this.#traffic.setMotion(motion);
     if (this.#floor) this.#draw();
+  }
+
+  /** How many orders may glide. The others move ten times each second. */
+  glide(most: number) {
+    this.#traffic.gliding = most;
   }
 
   /** Colours for places on the floor, or an empty list. */
@@ -146,9 +171,19 @@ export class FloorScene {
       await this.#ready;
       this.#frame = 0;
       if (this.#closed) return;
+      const start = performance.now();
       this.#traffic.draw();
       this.#renderer.render(this.#scene, this.#camera);
-      if (this.#traffic.isMoving) this.#draw();
+      if (this.#before !== null) {
+        const work = performance.now() - start;
+        const { count } = this.#traffic;
+        if (this.#pace.add(start - this.#before, work, count)) {
+          this.#onPace(this.#pace.most);
+        }
+      }
+      const { isMoving } = this.#traffic;
+      this.#before = isMoving ? start : null;
+      if (isMoving) this.#draw();
     });
   }
 
@@ -156,7 +191,8 @@ export class FloorScene {
     this.#closed = true;
     cancelAnimationFrame(this.#frame);
     for (const b of [
-      ...[this.#areas, this.#ground, this.#blocks, this.#overlay],
+      ...[this.#areas, this.#grid, this.#ground],
+      ...[this.#blocks, this.#overlay],
       ...[this.#picture, this.#heat, this.#looks],
     ])
       b.dispose();
@@ -303,11 +339,7 @@ export class FloorScene {
     });
   }
 
-  #drawGround(
-    floor: Floor,
-    view: View,
-    size: { width: number; height: number },
-  ) {
+  #drawGrid(floor: Floor, view: View, size: { width: number; height: number }) {
     const colors = palettes[floor.dark ? "dark" : "light"];
     const pixel = 1 / view.zoom;
     this.#renderer.setClearColor(colors.floor);
@@ -325,13 +357,18 @@ export class FloorScene {
     const rule = (a: Point, b: Point, value: number) => {
       const strong = value % 5 === 0;
       const color = strong ? colors.metres5 : colors.grid;
-      this.#ground.ribbon([a, b], pixel, strong ? -0.02 : -0.03, color);
+      this.#grid.ribbon([a, b], pixel, strong ? -0.02 : -0.03, color);
     };
     for (let x = left; x <= right; x += step)
       rule({ x, y: back }, { x, y: front }, x);
     for (let y = back; y <= front; y += step)
       rule({ x: left, y }, { x: right, y }, y);
+    this.#grid.finish();
+  }
 
+  #drawGround(floor: Floor, view: View) {
+    const colors = palettes[floor.dark ? "dark" : "light"];
+    const pixel = 1 / view.zoom;
     this.#drawPlan(floor, pixel);
     for (const link of floor.links) {
       const selected = link.id === floor.selected;

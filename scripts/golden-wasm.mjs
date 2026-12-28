@@ -23,7 +23,14 @@ function experiment() {
   const { replications = 10, scenarios = [] } = JSON.parse(files[2]);
   const outcomes = [null, ...scenarios].map((_, number) => {
     const runs = new ScenarioRuns(...files, number);
-    return Array.from({ length: replications }, (_, i) => runs.run(i));
+    // In pieces, as in the studio. The CLI does each run at once.
+    return Array.from({ length: replications }, (_, i) => {
+      const run = runs.begin(i);
+      for (;;) {
+        const outcome = run.goOn(1000);
+        if (outcome !== undefined) return outcome;
+      }
+    });
   });
   const lists = outcomes.map((list) => `[${list.join()}]`);
   return `${evaluateExperiment(files[2], '{"schemaVersion":1}', `[${lists.join()}]`)}\n`;

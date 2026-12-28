@@ -1,5 +1,4 @@
-import { namesOf, toDoc } from "@jamlong/document";
-import type { Diagnostic, ModelDocument } from "@jamlong/schema-types";
+import type { Diagnostic } from "@jamlong/schema-types";
 import { canRunEngine, oldBrowserMessage } from "./browser-support";
 import init, {
   checkExperiment,
@@ -13,24 +12,25 @@ import {
   type Command,
   type Frame,
   type FromWorker,
+  type Full,
   type Hit,
-  type LogLine,
-  type LogQuery,
   logKinds,
   type RunStatus,
   type ToWorker,
   type Trial,
 } from "./index";
-import { describe } from "./words";
+import { standardLimits } from "./limits";
+import { namesFrom, reader, search } from "./search";
+import { SEED } from "./seed";
 
 const FRAME_MS = 100;
 /** The renderer goes on by itself between two of these. */
 const MOTION_MS = 33;
 /** How long the engine may work before it looks at new commands. */
 const SLICE_MS = 30;
-/** Most entities to draw in each waiting line. */
-const MOST_IN_LINE = 300;
-const SEED = 42;
+/** Work to do at once at first, as `StudioRun.runFor` counts it. Little, because
+ * a script can take 13 ms for each order. */
+const FIRST_PIECE = 16;
 
 /** Computes up to a time without pausing, and then takes a status. */
 interface Goal {
@@ -44,11 +44,23 @@ let run: StudioRun | null = null;
 let source = { model: "", layout: "", run: "" };
 let names: Record<string, string> = {};
 let ids = { blocks: [""], links: [""], pools: [""], types: [""] };
+let limits = { ...standardLimits };
+/** Limits that the run passed, because somebody let it go on. */
+let passed = { orders: false, events: false };
+let full: Full | undefined;
+/** Events in each real second, and what that was counted from. */
+let rate = 0;
+let counted = { time: 0, events: 0 };
+/** After a crash nothing works any more, until the host opens another one. */
+let isDead = false;
+let memory: WebAssembly.Memory | undefined;
 let status: RunStatus = "ready";
 let speed = 1;
 let problems: Diagnostic[] = [];
 let goal: Goal | null = null;
 let took: number | undefined;
+/** How many moving orders were in the last motion. */
+let drawn = Number.POSITIVE_INFINITY;
 /** Real time of the last tick, frame and motion. */
 let last = 0;
 let sent = 0;
@@ -60,29 +72,59 @@ let hit: Hit | undefined;
 let samples = 0;
 let runs = 0;
 let timer = 0;
-/** Simulated seconds to compute at once. It adapts to the model. */
-let piece = 60;
+/** Work to do before the engine looks at the clock. It adapts to the model. */
+let piece = FIRST_PIECE;
 
 const reply = (message: FromWorker, move: Transferable[] = []) =>
   self.postMessage(message, { transfer: move });
 
 const engine = canRunEngine()
-  ? init().then(() => {
+  ? init().then((engine) => {
+      memory = engine.memory;
       reply({ type: "ready", hash: selfCheckHash() });
       return null;
     })
   : Promise.resolve(oldBrowserMessage);
 const failure = engine.catch((e: unknown) => `The engine failed to load: ${e}`);
 
+/**
+ * The engine says with a text what is wrong with a model. Anything else is a
+ * crash, after which no call works any more.
+ */
+function crash(error: unknown) {
+  if (isDead) return;
+  isDead = true;
+  clearTimeout(timer);
+  const bytes = memory?.buffer.byteLength ?? 0;
+  reply({ type: "crashed", message: String(error), bytes });
+}
+
 self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   const why = await failure;
-  if (data.type === "check") {
+  if (isDead) return;
+  try {
+    answer(data, why);
+  } catch (error) {
+    crash(error);
+  }
+};
+
+function answer(data: ToWorker, why: string | null) {
+  if (data.type === "ping") {
+    reply({ type: "pong" });
+  } else if (data.type === "limits") {
+    limits = data.limits;
+    if (run) applyLimits(run);
+  } else if (data.type === "check") {
     const found: Diagnostic[] = why
       ? [{ severity: "error", message: why }]
-      : JSON.parse(checkModel(data.model, data.layout));
+      : JSON.parse(checkModel(data.model, data.layout, limits.objects));
     reply({ type: "answer", id: data.id, answer: found });
   } else if (data.type === "log") {
-    reply({ type: "answer", id: data.id, answer: search(data.query) });
+    const found = run
+      ? search(run, ids, names, data.query)
+      : { lines: [], isAll: true };
+    reply({ type: "answer", id: data.id, answer: found });
   } else if (data.type === "logic") {
     const { id, model, block, logic } = data;
     const answer = why ? null : JSON.parse(describeLogic(model, block, logic));
@@ -103,8 +145,9 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
     let answer = null;
     try {
       answer = JSON.parse(evaluateExperiment(experiments, tests, outcomes));
-    } catch {
+    } catch (error) {
       // Without an engine there are no outcomes either.
+      if (!why && typeof error !== "string") throw error;
     }
     reply({ type: "answer", id, answer });
   } else if (data.type === "stops") {
@@ -129,14 +172,23 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
     else command(data.command);
     // Short ways are done at once, so nothing flickers.
     if (goal) tick();
-    else send();
+    // The speed says nothing about a run. After a crash it is the first command,
+    // and a frame would take the message away.
+    else if (data.type === "load" || data.command.do !== "speed") send();
   }
-};
+}
 
-const problemsOf = (error: unknown): Diagnostic[] =>
-  typeof error === "string"
-    ? JSON.parse(error)
-    : [{ severity: "error", message: String(error) }];
+function problemsOf(error: unknown): Diagnostic[] {
+  if (typeof error !== "string") throw error;
+  return JSON.parse(error);
+}
+
+/** Pauses a run before it becomes too large, unless somebody let it go on. */
+function applyLimits(to: StudioRun) {
+  const at = (key: "orders" | "events") =>
+    passed[key] ? Number.POSITIVE_INFINITY : limits[key];
+  to.pauseAt(at("orders"), at("events"));
+}
 
 const DAY = 86400;
 /** The most time for a trial, in milliseconds. */
@@ -157,9 +209,11 @@ function tryOut(
     one = new StudioRun(model, layout, SEED);
     trial.began = true;
     const end = Math.min(DAY, one.length());
+    one.pauseAt(limits.orders, limits.events);
     const start = performance.now();
-    while (one.now() < end && performance.now() - start < TRIAL_MS) {
-      one.runUntil(Math.min(end, one.now() + 600));
+    let isDone = false;
+    while (!isDone && performance.now() - start < TRIAL_MS) {
+      isDone = one.runFor(end, 1000) || one.takeFull() !== undefined;
     }
   } catch (error) {
     trial.problems = problemsOf(error);
@@ -191,8 +245,7 @@ function load(next: typeof source) {
   const began = goal?.began;
   clear();
   source = next;
-  const model: ModelDocument = JSON.parse(next.model);
-  names = namesOf(toDoc(model));
+  names = namesFrom(next.model);
   attempt(() => {
     start();
     if (after !== "ready" && after !== "failed") {
@@ -208,7 +261,10 @@ function start() {
   run = null;
   run = new StudioRun(source.model, source.layout, SEED);
   ids = JSON.parse(run.ids());
-  [samples, piece, applied, hit] = [0, 60, "[]", undefined];
+  [samples, piece, applied] = [0, FIRST_PIECE, "[]"];
+  [hit, full, rate] = [undefined, undefined, 0];
+  counted = { time: performance.now(), events: 0 };
+  applyLimits(run);
   runs++;
 }
 
@@ -220,10 +276,13 @@ function clear() {
   goal = null;
   took = undefined;
   hit = undefined;
+  full = undefined;
+  passed = { orders: false, events: false };
 }
 
 function resume() {
   last = performance.now();
+  counted = { time: last, events: run?.events() ?? 0 };
   status = "running";
   again(0);
 }
@@ -238,7 +297,7 @@ function command(command: Command) {
   if (command.do === "clear") clear();
   const now = run;
   if (!now || status === "failed") return;
-  if (command.do !== "speed") hit = undefined;
+  if (command.do !== "speed") [hit, full] = [undefined, undefined];
   switch (command.do) {
     case "run":
       if (goal) goal.after = "running";
@@ -265,6 +324,7 @@ function command(command: Command) {
       attempt(() => {
         status = now.step() ? "paused" : "finished";
         now.takeHit();
+        now.takeFull();
       });
       break;
     case "jump": {
@@ -279,6 +339,15 @@ function command(command: Command) {
 }
 
 function tick() {
+  if (isDead) return;
+  try {
+    goOn();
+  } catch (error) {
+    crash(error);
+  }
+}
+
+function goOn() {
   if (!run || (status !== "running" && !goal)) return;
   const now = run;
   const began = performance.now();
@@ -289,32 +358,25 @@ function tick() {
     const wanted = goal && goal.began === undefined ? "[]" : stops;
     if (wanted !== applied) now.stopAt(wanted);
     applied = wanted;
-    let time = now.now();
-    while (time < target && performance.now() - began < SLICE_MS) {
+    let isThere = now.now() >= target;
+    while (!isThere && performance.now() - began < SLICE_MS) {
       const start = performance.now();
-      time = Math.min(target, time + piece);
-      now.runUntil(time);
-      const found = now.takeHit();
-      if (found) {
-        const [stop = 0, at = 0, element = 0, number = 0, load] = found;
-        const elements = [...ids.blocks, ...ids.links];
-        hit = {
-          ...{ stop, time: at, number, load: load === 1 },
-          element: elements[element] ?? "",
-        };
+      isThere = now.runFor(target, piece);
+      if (tookStop(now)) {
         [status, goal] = ["paused", null];
         return;
       }
       const ms = performance.now() - start;
-      if (ms < 4) piece *= 2;
-      else if (ms > 12) piece = Math.max(1e-3, piece / 2);
+      if (ms < 4) piece = Math.min(piece * 2, 2 ** 40);
+      else if (ms > 12) piece = Math.max(FIRST_PIECE, (piece * 8) / ms);
     }
-    if (goal && time >= target) {
+    if (!isThere) return;
+    if (goal) {
       status = goal.after;
       if (goal.began !== undefined) took = performance.now() - goal.began;
       goal = null;
     }
-    if (time >= now.length() && !goal) status = "finished";
+    if (target >= now.length()) status = "finished";
   });
   last = began;
   const goesOn = status === "running" || goal !== null;
@@ -324,15 +386,38 @@ function tick() {
   if (goesOn) again(goal ? 0 : 8);
 }
 
-/** Numbers in groups, from one flat list. */
-function reader(list: ArrayLike<number>) {
-  let at = 0;
-  const next = () => list[at++] ?? 0;
-  const share = () => {
-    const value = next();
-    return Number.isNaN(value) ? null : value;
-  };
-  return { next, share, more: () => at < list.length };
+/** Whether the run stopped by itself, at a stop or at a limit. */
+function tookStop(now: StudioRun): boolean {
+  const elements = () => [...ids.blocks, ...ids.links];
+  const found = now.takeHit();
+  if (found) {
+    const [stop = 0, at = 0, element = 0, number = 0, load] = found;
+    hit = {
+      ...{ stop, time: at, number, load: load === 1 },
+      element: elements()[element] ?? "",
+    };
+  }
+  const reached = now.takeFull();
+  if (reached) {
+    const [isEvents, element = 0] = reached;
+    const what = isEvents === 1 ? "events" : "orders";
+    full = {
+      ...{ what, most: limits[what], element: elements()[element] ?? "" },
+      wasFast: goal?.began !== undefined,
+    };
+    passed[what] = true;
+  }
+  return found !== undefined || reached !== undefined;
+}
+
+/** Events in each real second, evened out over some frames. */
+function countEvents(now: StudioRun) {
+  const [time, events] = [performance.now(), now.events()];
+  const seconds = (time - counted.time) / 1000;
+  if (seconds < 0.05) return;
+  const latest = (events - counted.events) / seconds;
+  rate = rate === 0 ? latest : rate + (latest - rate) * 0.3;
+  counted = { time, events };
 }
 
 function send() {
@@ -343,9 +428,13 @@ function send() {
     ...{ blocks: {}, links: {}, trips: {}, pools: {} },
     ...(goal && { goal: goal.time }),
     ...(hit && { hit }),
+    ...(full && { full }),
   };
   if (run) {
     frame.run = source.run;
+    countEvents(run);
+    const [first = 0, count = 0] = run.lineNumbers();
+    frame.log = { first, count, rate };
     const { next, share } = reader(run.live());
     const heat = reader(run.heat());
     for (const id of ids.blocks) {
@@ -365,7 +454,13 @@ function send() {
         level: next(),
       };
     }
-    for (const id of ids.links) frame.links[id] = next();
+    let moving = 0;
+    for (const id of ids.links) {
+      const count = next();
+      frame.links[id] = count;
+      moving += count;
+    }
+    if (moving > drawn) frame.drawn = { moving, shown: drawn };
     for (const id of ids.links) frame.trips[id] = heat.next();
     const used = ids.pools.map(next);
     const shares = ids.pools.map(() => share() ?? 0);
@@ -392,7 +487,8 @@ function send() {
 function sendMotion() {
   moved = performance.now();
   if (!run) return reply({ type: "motion", motion: null });
-  const values = run.motion(MOST_IN_LINE) as Float32Array<ArrayBuffer>;
+  const values = run.motion(limits.shown) as Float32Array<ArrayBuffer>;
+  drawn = run.drawn();
   const { next, share } = reader(run.staff());
   const staff: Record<string, number> = {};
   const inUse: Record<string, number> = {};
@@ -415,47 +511,4 @@ function sendMotion() {
     values,
   };
   reply({ type: "motion", motion }, [values.buffer]);
-}
-
-function search({
-  kinds,
-  element,
-  find,
-  most,
-  number = 0,
-}: LogQuery): LogLine[] {
-  const elements = [...ids.blocks, ...ids.links];
-  const only = element === null ? -1 : elements.indexOf(element);
-  // A subsystem is not in the run itself, but what is inside it is.
-  const inside = only < 0 && element !== null ? `${element}/` : "";
-  if (!run || !elements.some((id) => id.startsWith(inside))) return [];
-  let bits = 0;
-  for (const kind of kinds) bits |= 1 << logKinds.indexOf(kind);
-  const word = find.trim().toLowerCase();
-  const found: LogLine[] = [];
-  let before = Number.MAX_SAFE_INTEGER;
-  while (found.length < most) {
-    const part = run.log(
-      before,
-      bits,
-      only,
-      number,
-      word || inside ? 2000 : most,
-    );
-    if (part.length === 0) break;
-    const { next, more } = reader(part);
-    while (more() && found.length < most) {
-      const line: LogLine = {
-        ...{ line: next(), time: next(), element: elements[next()] ?? "" },
-        ...{ kind: logKinds[next()] ?? "enters", number: next() },
-        ...{ seconds: next(), load: next() === 1 },
-      };
-      before = line.line;
-      if (line.kind === "writes") line.text = run.written(line.line) ?? "";
-      if (!line.element.startsWith(inside)) continue;
-      const words = () => `${names[line.element] ?? ""} ${describe(line)}`;
-      if (!word || words().toLowerCase().includes(word)) found.push(line);
-    }
-  }
-  return found;
 }

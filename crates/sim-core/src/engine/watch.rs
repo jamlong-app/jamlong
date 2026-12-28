@@ -7,7 +7,8 @@ use super::Handle;
 use crate::time::SimTime;
 use std::collections::{BTreeMap, VecDeque};
 
-/// Older lines are dropped, so a long run does not fill the memory.
+/// Older lines are dropped, so a long run does not fill the memory. The same run
+/// again gives them back, see [`super::Simulation::keep_lines`].
 const MOST_LINES: usize = 100_000;
 const EMPTY: Handle = Handle::MAX;
 
@@ -163,6 +164,8 @@ pub(super) struct Watch {
     inside: Vec<Inside>,
     created: u64,
     lines: VecDeque<Line>,
+    /// How many lines to keep.
+    most: usize,
     dropped: usize,
     /// What logic wrote, by line.
     texts: BTreeMap<usize, String>,
@@ -183,6 +186,7 @@ impl Watch {
             inside: vec![Inside::default(); elements],
             created: 0,
             lines: VecDeque::new(),
+            most: MOST_LINES,
             dropped: 0,
             texts: BTreeMap::new(),
             stops: Vec::new(),
@@ -287,12 +291,27 @@ impl Watch {
 
     fn push(&mut self, line: Line) {
         self.look_for_stop(&line, None);
-        if self.lines.len() == MOST_LINES {
+        if self.lines.len() == self.most {
             self.lines.pop_front();
             self.texts.remove(&self.dropped);
             self.dropped += 1;
         }
         self.lines.push_back(line);
+    }
+
+    pub fn keep_all(&mut self) {
+        self.most = usize::MAX;
+    }
+
+    pub fn forget_lines(&mut self) {
+        self.dropped += self.lines.len();
+        self.lines.clear();
+        self.texts.clear();
+    }
+
+    /// The number of the first line that is still here, and of the next one.
+    pub fn line_numbers(&self) -> (usize, usize) {
+        (self.dropped, self.dropped + self.lines.len())
     }
 
     /// Work or a trip begins.

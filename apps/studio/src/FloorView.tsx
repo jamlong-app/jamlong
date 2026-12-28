@@ -15,6 +15,7 @@ import {
   toFloorData,
   viewOf,
 } from "@jamlong/document";
+import type { Frame } from "@jamlong/engine-host";
 import { lessons } from "@jamlong/learn";
 import {
   along,
@@ -67,7 +68,9 @@ import { addBetween, addPathPoint, placeDrawn } from "./drawing";
 import { followMover } from "./follow";
 import { HeatPanel } from "./Heatmap";
 import { heatOn } from "./heat";
+import { labelsFor } from "./labels";
 import { openTemplate, startLesson, templates } from "./lesson";
+import { limitOf } from "./limits";
 import { DRAG_TYPE, ObjectTile } from "./ObjectsPanel";
 import { matches, offers } from "./offers";
 import { motionOnFloor, useLive } from "./scope";
@@ -120,10 +123,13 @@ export function FloorView() {
     let closed = false;
     import("@jamlong/renderer/scene").then(({ FloorScene }) => {
       if (closed || !box.current) return;
-      const now = new FloorScene(() => {
-        if (starts < MOST_STARTS) setStarts(starts + 1);
-        else set({ notice: text.graphics });
-      });
+      const now = new FloorScene(
+        () => {
+          if (starts < MOST_STARTS) setStarts(starts + 1);
+          else set({ notice: text.graphics });
+        },
+        (pace) => set({ pace }),
+      );
       scene.current = now;
       box.current.prepend(now.canvas);
       setReady(true);
@@ -183,6 +189,17 @@ export function FloorView() {
     if (ready && state.size.width > 0)
       scene.current?.show(floor, view, state.size);
   }, [ready, floor, view, state.size]);
+
+  const gliding = limitOf(preferences.limits, "gliding");
+  useEffect(() => {
+    if (ready) scene.current?.glide(gliding);
+  }, [ready, gliding]);
+
+  const mostLabels = limitOf(preferences.limits, "labels");
+  const labels = useMemo(() => {
+    const ids = selected ? [selected, ...also] : also;
+    return labelsFor(floor, view, state.size, mostLabels, ids);
+  }, [floor, view, state.size, mostLabels, selected, also]);
 
   useEffect(() => {
     if (ready) scene.current?.heat(heated?.spots ?? [], dark);
@@ -439,14 +456,16 @@ export function FloorView() {
       />
       {preferences.labels && (
         <>
-          {floor.links.map((link) => (
-            <LinkTag
-              key={link.id}
-              {...{ link, floor }}
-              onContextMenu={openMenu}
-            />
-          ))}
-          {floor.blocks.map(({ id }) => (
+          {floor.links
+            .filter(({ id }) => labels.links.has(id))
+            .map((link) => (
+              <LinkTag
+                key={link.id}
+                {...{ link, floor }}
+                onContextMenu={openMenu}
+              />
+            ))}
+          {[...labels.blocks].map((id) => (
             <NamePlate
               key={id}
               id={id}
@@ -475,6 +494,7 @@ export function FloorView() {
       <PathBar />
       <MessageBar />
       <ViewControls />
+      <ShownNote isCut={preferences.labels && labels.isCut} />
       {heat && <HeatPanel kind={heat} most={heated?.most ?? 0} />}
     </main>
   );
@@ -574,6 +594,25 @@ const plateAt = (doc: Doc, id: string): Point | null => {
   return p && { x: p.x + p.width / 2, y: p.y + p.length };
 };
 
+let down: { doc: Doc; frame: Frame; ids: Set<string> } | null = null;
+
+/** Each Downtime that goes on, and the object that it stops. */
+function downIn(doc: Doc, frame: Frame): Set<string> {
+  // Every name plate asks, so the answer is kept.
+  if (down?.doc !== doc || down.frame !== frame) {
+    const ids = new Set<string>();
+    for (const [id, { settings }] of Object.entries(doc.model.blocks)) {
+      if (settings.kind !== "downtime" || frame.blocks[id]?.level !== 1) {
+        continue;
+      }
+      ids.add(id);
+      if (settings.stops) ids.add(settings.stops);
+    }
+    down = { doc, frame, ids };
+  }
+  return down.ids;
+}
+
 function NamePlate(props: {
   id: string;
   onPointerDown: (event: PointerEvent) => void;
@@ -589,13 +628,7 @@ function NamePlate(props: {
   const live = frame.blocks[id];
   const pool = frame.pools[id];
   const { settings } = block;
-  // A Downtime says so itself, and so does the object that it stops.
-  const isDown = Object.entries(doc.model.blocks).some(
-    ([key, { settings: it }]) =>
-      it.kind === "downtime" &&
-      (key === id || it.stops === id) &&
-      frame.blocks[key]?.level === 1,
-  );
+  const isDown = downIn(doc, frame).has(id);
   const spec = specOf(settings.kind);
   const t = text.floor;
   const of = (count: number, key: string, now?: number | null) => {
@@ -689,21 +722,24 @@ function LinkTag(props: {
   const { link, floor } = props;
   const { doc, selected, view, linking } = useStudio();
   const frame = useLive();
+  // Slides along the line until it covers no object, or stays in the middle.
+  const spot = useMemo(() => {
+    const free = [0.5, 0.4, 0.6, 0.3, 0.7].map((share) =>
+      along(link.points, share),
+    );
+    const clear = (p: Point) =>
+      floor.blocks.every(
+        ({ place: q }) =>
+          p.x < q.x ||
+          p.x > q.x + q.width ||
+          p.y < q.y ||
+          p.y > q.y + q.length + 2,
+      );
+    return free.find(clear) ?? along(link.points, 0.5);
+  }, [link, floor]);
   const data = doc.model.connections[link.id];
   if (!data) return null;
-  // Slides along the line until it covers no object, or stays in the middle.
-  const free = [0.5, 0.4, 0.6, 0.3, 0.7].map((share) =>
-    along(link.points, share),
-  );
-  const clear = (p: Point) =>
-    floor.blocks.every(
-      ({ place: q }) =>
-        p.x < q.x ||
-        p.x > q.x + q.width ||
-        p.y < q.y ||
-        p.y > q.y + q.length + 2,
-    );
-  const place = toScreen(view, free.find(clear) ?? along(link.points, 0.5));
+  const place = toScreen(view, spot);
   const length = linkLength(doc, link.id);
   const { exit, entrance } = numbersOf(doc, link.id);
   const moving = frame.links[link.id];
@@ -737,27 +773,33 @@ function LinkTag(props: {
 
 function StickyNotes() {
   const { doc, view } = useStudio();
+  const isShown = ([, { showNotes }]: [string, { showNotes?: boolean }]) =>
+    showNotes === true;
   const notes = [
-    ...Object.entries(doc.layout.blocks).map(([id, layout]) => {
-      const p = placeOf(doc, id);
-      return {
-        ...{ id, shown: layout.showNotes, note: doc.model.blocks[id]?.notes },
-        place: p && { x: p.x + p.width / 2, y: p.y },
-      };
-    }),
-    ...Object.entries(doc.layout.connections).map(([id, layout]) => {
-      const link = toFloorData(doc, null, false, null).links.find(
-        (l) => l.id === id,
-      );
-      return {
-        ...{
-          id,
-          shown: layout.showNotes,
-          note: doc.model.connections[id]?.notes,
-        },
-        place: link ? along(link.points, 0.5) : null,
-      };
-    }),
+    ...Object.entries(doc.layout.blocks)
+      .filter(isShown)
+      .map(([id, layout]) => {
+        const p = placeOf(doc, id);
+        return {
+          ...{ id, shown: layout.showNotes, note: doc.model.blocks[id]?.notes },
+          place: p && { x: p.x + p.width / 2, y: p.y },
+        };
+      }),
+    ...Object.entries(doc.layout.connections)
+      .filter(isShown)
+      .map(([id, layout]) => {
+        const link = toFloorData(doc, null, false, null).links.find(
+          (l) => l.id === id,
+        );
+        return {
+          ...{
+            id,
+            shown: layout.showNotes,
+            note: doc.model.connections[id]?.notes,
+          },
+          place: link ? along(link.points, 0.5) : null,
+        };
+      }),
   ];
   return notes.map(({ id, shown, note, place }) => {
     if (!shown || !note || !place) return null;
@@ -943,8 +985,18 @@ function AddButtons({
   pull: (door: Door, event: PointerEvent) => void;
 }) {
   const { doc, selected, view, linking, tool } = useStudio();
+  const { connections } = doc.model;
+  const linked = useMemo(
+    () =>
+      new Set(
+        Object.values(connections).flatMap(({ from, fromWay }) => [
+          from,
+          `${from} ${fromWay}`,
+        ]),
+      ),
+    [connections],
+  );
   if (linking || tool) return null;
-  const links = Object.values(doc.model.connections);
   return floor.blocks
     .flatMap(({ id, spec, place }): (Door & { id: string; node: Point })[] =>
       place.ways
@@ -957,8 +1009,7 @@ function AddButtons({
     )
     .filter(
       ({ id, way }) =>
-        id === selected ||
-        !links.some((l) => l.from === id && (!way || l.fromWay === way)),
+        id === selected || !linked.has(way ? `${id} ${way}` : id),
     )
     .map(({ id, way, node }) => {
       const p = toScreen(view, node);
@@ -1184,9 +1235,46 @@ function EmptyFloor() {
 }
 
 /** What to do next, or the first problem with a way to solve it. */
+/** Says so if not everything is on the floor. */
+function ShownNote({ isCut }: { isCut: boolean }) {
+  const { frame, pace, preferences } = useStudio();
+  const t = text.limits;
+  const { drawn } = frame;
+  const isSlow = pace !== null && pace < limitOf(preferences.limits, "shown");
+  const says = [
+    drawn && t.drawn(drawn.shown, drawn.moving),
+    drawn && isSlow && t.slow,
+  ].filter(Boolean);
+  if (says.length === 0 && !isCut) return null;
+  return (
+    <div className="panel shown">
+      {says.length > 0 && <span>{says.join(", ")}</span>}
+      {isCut && <span>{t.zoomIn}</span>}
+    </div>
+  );
+}
+
 function MessageBar() {
   const { notice, linking, problems, frame, root: doc, path } = useStudio();
-  const { tool } = useStudio();
+  const { tool, isSilent } = useStudio();
+  if (isSilent) {
+    return (
+      <div
+        className="panel message error"
+        data-below={path.length > 0 || undefined}
+        role="alert"
+      >
+        <span>{text.limits.silent}</span>
+        <button
+          type="button"
+          className="button soft"
+          onClick={() => engine.restart()}
+        >
+          {text.limits.restart}
+        </button>
+      </div>
+    );
+  }
   if (tool && !notice) return <ToolMessage tool={tool} />;
   if (notice || linking) {
     const say = notice || (linking?.from ? text.link.second : text.link.first);
