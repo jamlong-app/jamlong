@@ -3,9 +3,11 @@
 import type {
   BlockLayout,
   ConnectionLayout,
+  FloorPlan,
   Footprint,
   Point,
 } from "@jamlong/schema-types";
+import { route } from "./route";
 
 const CURVE_PIECES = 24;
 const SAME = 0.05;
@@ -44,7 +46,13 @@ export function line(
   from: Place,
   to: Place,
   { line: type = "straight", turns = [] }: ConnectionLayout,
+  floor: FloorPlan = {},
 ): Point[] {
+  if (type === "paths") {
+    // Without a way it cannot run, and the engine says so.
+    const ends = [from.outNode, to.inNode] as const;
+    return route(floor, ...ends) ?? [...ends];
+  }
   const stops = [from.outNode, ...turns, to.inNode];
   if (type === "straight") return stops;
   if (type === "curve") return curve(stops);

@@ -38,6 +38,46 @@
     "blockSpecs"
   ],
   "$defs": {
+    "Area": {
+      "description": "A marked part of the floor. It never changes a result.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "length": {
+          "type": "number",
+          "format": "double"
+        },
+        "name": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number",
+          "format": "double"
+        },
+        "x": {
+          "description": "The back left corner.",
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "x",
+        "y",
+        "width",
+        "length"
+      ]
+    },
     "AtStop": {
       "description": "What happens to work when its worker has to stop.",
       "oneOf": [
@@ -695,6 +735,89 @@
         "key"
       ]
     },
+    "FloorPicture": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The name of a file in `assets/`.",
+          "type": "string"
+        },
+        "length": {
+          "type": "number",
+          "format": "double"
+        },
+        "strength": {
+          "description": "From 0, which cannot be seen, to 1.",
+          "type": "number",
+          "format": "double",
+          "default": 0.5
+        },
+        "width": {
+          "type": "number",
+          "format": "double"
+        },
+        "x": {
+          "description": "The back left corner.",
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "x",
+        "y",
+        "width",
+        "length"
+      ]
+    },
+    "FloorPlan": {
+      "description": "Paths, areas and measurements on one floor.",
+      "type": "object",
+      "properties": {
+        "areas": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Area"
+          }
+        },
+        "measures": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/MeasuredLine"
+          }
+        },
+        "paths": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Path"
+          }
+        },
+        "picture": {
+          "description": "A drawing of the building, below everything else.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FloorPicture"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "points": {
+          "description": "Where paths begin, end and meet.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/PathPoint"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "Footprint": {
       "description": "Standard size in metres. The width is the sum of the three parts.",
       "type": "object",
@@ -787,6 +910,10 @@
           },
           "default": {}
         },
+        "floor": {
+          "description": "What is drawn on the floor itself.",
+          "$ref": "#/$defs/FloorPlan"
+        },
         "schemaVersion": {
           "description": "Same number as in `model.json`.",
           "type": "integer",
@@ -820,6 +947,11 @@
           "description": "Right angles.",
           "type": "string",
           "const": "grid"
+        },
+        {
+          "description": "The shortest way over the paths of the floor. Turning points do not count.",
+          "type": "string",
+          "const": "paths"
         }
       ]
     },
@@ -1142,6 +1274,23 @@
         "what"
       ]
     },
+    "MeasuredLine": {
+      "description": "A line that shows how long it is.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Point"
+        },
+        "to": {
+          "$ref": "#/$defs/Point"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ]
+    },
     "ModelDocument": {
       "description": "The contents of `model.json`.\n\nElements are stored by ID in sorted order, so a small change is a small diff.",
       "type": "object",
@@ -1265,6 +1414,60 @@
       "required": [
         "name",
         "value"
+      ]
+    },
+    "Path": {
+      "description": "A straight way between two points, such as an aisle.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "The ID of a point.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "oneWay": {
+          "description": "Only in the direction from `from` to `to`.",
+          "type": "boolean"
+        },
+        "to": {
+          "type": "string"
+        },
+        "width": {
+          "description": "In metres. Absent means 2. It only changes the drawing.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "PathPoint": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
       ]
     },
     "Point": {
@@ -2913,6 +3116,9 @@
             "$ref": "#/$defs/ConnectionLayout"
           },
           "default": {}
+        },
+        "floor": {
+          "$ref": "#/$defs/FloorPlan"
         }
       },
       "additionalProperties": false

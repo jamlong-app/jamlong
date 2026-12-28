@@ -7,14 +7,15 @@ The eight parts that are always on screen, and what they hold:
 ```text
 AppHeader
 MenuBar            Menu
-ObjectsPanel       ObjectGroup > ObjectTile, LinkTool
+ObjectsPanel       ObjectGroup > ObjectTile, LinkTool, FloorTools
 FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
-                   AddButton, QuickAdd, PathBar, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote
+                   AddButton, QuickAdd, PathBar, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote,
+                   DrawnLabels, DrawnGrips
 LessonPanel
 BottomPanel        ResultsTab, OutputTab, RunsTab
 DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, TimesField, CopySettings,
                    NodeFields, TurningPointList, VisualizationSection, LogicSection,
-                   StopSection, StopList, or OrderPanel in place of all
+                   StopSection, StopList, DrawnDetails, PlanSection, or OrderPanel in place of all
 TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
 StatusBar
 On top             AboutWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
@@ -91,6 +92,31 @@ One object type, small enough for three in a row. Code: `apps/studio`.
 - **States:** Normal, pointed at (shows what it does), being dragged.
 - **Behaviour:** Drag to the floor to place it there. Click to place it in the nearest free spot of the view.
 - **Data:** BlockSpec: name, one-line description, default model.
+
+### FloorTools
+
+Draws on the floor itself. Code: `apps/studio`.
+
+- **On screen:** Path, Area, Measure, Plan.
+- **States:** Each tool off or on; one at a time, also with LinkTool.
+- **Behaviour:** MessageBar says what to do next and ends the tool. Keys P, A and M; Enter draws in the middle of the view. Plan asks for a picture.
+- **Data:** `floor` in `layout.json`.
+
+### DrawnLabels and DrawnGrips
+
+Names of areas, lengths of measurements, and the handles of the selected one. Code: `apps/studio`; the drawing is in `packages/renderer`.
+
+- **On screen:** Area 1; 12.5 m.
+- **Behaviour:** A drag on a name moves it, a drag on a handle changes its size. Below the names of objects.
+- **Data:** `floor` in `layout.json`.
+
+### DrawnDetails and PlanSection
+
+Fields for a path, a path point, an area or a measurement; and for the picture of the building, while nothing is selected. Code: `apps/studio`.
+
+- **On screen:** Direction, Turn around, Width; Set the scale, Strength, Remove the picture.
+- **States:** Picture or none; wrong value.
+- **Data:** `floor` in `layout.json`, and the files in `assets/`.
 
 ### LinkTool
 

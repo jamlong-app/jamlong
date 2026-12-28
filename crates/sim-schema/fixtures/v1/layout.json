@@ -43,8 +43,60 @@
       ]
     },
     "l4": {
-      "line": "grid",
+      "line": "paths",
       "laneWidth": 1.5
+    }
+  },
+  "floor": {
+    "points": {
+      "p1": {
+        "x": 0.0,
+        "y": 8.0,
+        "name": "Gate"
+      },
+      "p2": {
+        "x": 40.0,
+        "y": 8.0
+      }
+    },
+    "paths": {
+      "w1": {
+        "from": "p1",
+        "to": "p2",
+        "name": "Main aisle",
+        "oneWay": true,
+        "width": 3.0
+      }
+    },
+    "areas": {
+      "a1": {
+        "name": "Packing area",
+        "x": 20.0,
+        "y": -2.0,
+        "width": 12.0,
+        "length": 8.0,
+        "color": "#38804a"
+      }
+    },
+    "measures": {
+      "m1": {
+        "from": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "to": {
+          "x": 3.0,
+          "y": 4.0
+        }
+      }
+    },
+    "picture": {
+      "file": "plan.webp",
+      "x": -2.0,
+      "y": -3.0,
+      "width": 60.0,
+      "length": 40.0,
+      "strength": 0.4
     }
   }
 }

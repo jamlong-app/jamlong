@@ -12,6 +12,7 @@ import {
   toFloorData,
   viewOf,
 } from "@jamlong/document";
+import type { Floor } from "@jamlong/renderer";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { showValue } from "./runs";
 import { get, useStudio } from "./store";
@@ -19,6 +20,14 @@ import { text } from "./strings";
 
 const KEY = "jamlong.autosave";
 const MAX_BYTES = 32 * 1024 * 1024;
+const ASSETS = "assets/";
+/** Pictures that every browser reads. SVG can hold scripts, so it is not here. */
+const PICTURES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  webp: "image/webp",
+};
+const endingOf = (name: string) => name.split(".").at(-1) ?? "";
 const NAMES = ["model.json", "layout.json", "experiments.json", "tests.json"];
 
 const pretty = (value: unknown) =>
@@ -32,13 +41,31 @@ function sorted(value: unknown): unknown {
   return Object.fromEntries(entries.map(([key, v]) => [key, sorted(v)]));
 }
 
-export const pack = ({ model, layout, experiments, tests }: Doc) =>
+export const pack = ({ model, layout, experiments, tests, assets }: Doc) =>
   zipSync({
     "model.json": strToU8(pretty(model)),
     "layout.json": strToU8(pretty(layout)),
     ...(experiments && { "experiments.json": strToU8(pretty(experiments)) }),
     ...(tests && { "tests.json": strToU8(pretty(tests)) }),
+    ...Object.fromEntries(
+      Object.entries(assets ?? {}).map(([name, url]) => [
+        ASSETS + name,
+        // Pictures are packed already.
+        [bytesOf(url), { level: 0 }] as const,
+      ]),
+    ),
   });
+
+const bytesOf = (url: string) =>
+  Uint8Array.from(atob(url.split(",")[1] ?? ""), (it) => it.charCodeAt(0));
+
+function urlOf(name: string, bytes: Uint8Array) {
+  let letters = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    letters += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return `data:${PICTURES[endingOf(name)]};base64,${btoa(letters)}`;
+}
 
 /** Throws a message for the user when the file is not a model. */
 export function unpack(bytes: Uint8Array): Doc {
@@ -47,7 +74,7 @@ export function unpack(bytes: Uint8Array): Doc {
     // Anything else in the archive is never unpacked.
     files = unzipSync(bytes, {
       filter: ({ name, originalSize }) =>
-        NAMES.includes(name) && originalSize <= MAX_BYTES,
+        (NAMES.includes(name) || isPicture(name)) && originalSize <= MAX_BYTES,
     });
   } catch {
     throw new Error(text.files.notAModel);
@@ -65,8 +92,19 @@ export function unpack(bytes: Uint8Array): Doc {
     read("layout.json"),
     read("experiments.json"),
     read("tests.json"),
+    Object.fromEntries(
+      Object.entries(files)
+        .filter(([name]) => isPicture(name))
+        .map(([name, bytes]) => [
+          name.slice(ASSETS.length),
+          urlOf(name, bytes),
+        ]),
+    ),
   );
 }
+
+const isPicture = (name: string) =>
+  name.startsWith(ASSETS) && endingOf(name) in PICTURES;
 
 /**
  * Refuses what the floor cannot draw. The engine checks everything else, and
@@ -77,13 +115,20 @@ function check(
   layout?: Doc["layout"],
   experiments?: Doc["experiments"],
   tests?: Doc["tests"],
+  assets?: Doc["assets"],
 ): Doc {
   if (typeof model?.name !== "string") throw new Error(text.files.notAModel);
   if (model.schemaVersion !== emptyDoc().model.schemaVersion) {
     throw new Error(text.files.otherVersion);
   }
   try {
-    const doc = toDoc(model, layout, experiments, tests);
+    const all = Object.entries(assets ?? {});
+    const isData = ([, url]: [string, string]) =>
+      /^data:image\/(png|jpeg|webp);base64,/.test(url);
+    const doc = toDoc(
+      ...([model, layout, experiments, tests] as const),
+      all.length > 0 && all.every(isData) ? assets : null,
+    );
     if (!(doc.tests?.tests ?? []).every(({ measure }) => measure?.what)) {
       throw new Error(text.files.notAModel);
     }
@@ -97,6 +142,7 @@ function check(
     const numbers = [
       ...blocks.flatMap(({ place: p }) => [p.x, p.y, p.width, p.length]),
       ...links.flatMap(({ points }) => points.flatMap((p) => [p.x, p.y])),
+      ...drawn.flatMap(numbersOn),
     ];
     const { scenarios, factors } = experimentsOf(doc);
     for (const { values } of scenarios) {
@@ -122,6 +168,16 @@ function check(
   }
   throw new Error(text.files.notAModel);
 }
+
+/** Every number of what is drawn on a floor. */
+const numbersOn = ({ points, paths, areas, measures, picture }: Floor) => [
+  ...points.flatMap(({ at }) => [at.x, at.y]),
+  ...paths.map((it) => it.width),
+  ...[...areas, ...(picture ? [picture] : [])].flatMap((it) => [
+    ...[it.x, it.y, it.width, it.length],
+  ]),
+  ...measures.flatMap(({ from, to }) => [from.x, from.y, to.x, to.y]),
+];
 
 const TYPES = {
   jamlong: "application/zip",
@@ -166,6 +222,32 @@ export async function pickTable(): Promise<string[][] | null> {
   return file && parseCsv(await file.text());
 }
 
+/** More would only fill the storage of the browser. */
+const MOST_PIXELS = 2048;
+
+/** A picture as small as it can be, without anything else that was in the file. */
+export async function pickPicture() {
+  const file = await pick(Object.values(PICTURES).join(","));
+  if (!file) return null;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error(text.drawing.wrongPicture);
+  }
+  const { width, height } = bitmap;
+  const size = Math.min(1, MOST_PIXELS / Math.max(width, height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width * size));
+  canvas.height = Math.max(1, Math.round(height * size));
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  // A browser that cannot write WebP gives a PNG.
+  const url = canvas.toDataURL("image/webp", 0.85);
+  const ending = url.startsWith("data:image/webp") ? "webp" : "png";
+  return { url, ending, ratio: height / width };
+}
+
 export async function pickFile(): Promise<Doc | null> {
   const file = await pick(".jamlong,.zip");
   return file && unpack(new Uint8Array(await file.arrayBuffer()));
@@ -173,10 +255,10 @@ export async function pickFile(): Promise<Doc | null> {
 
 export function loadAutosave(): Doc | null {
   try {
-    const { model, layout, experiments, tests } = JSON.parse(
+    const { model, layout, experiments, tests, assets } = JSON.parse(
       localStorage.getItem(KEY) ?? "",
     );
-    return check(model, layout, experiments, tests);
+    return check(model, layout, experiments, tests, assets);
   } catch {
     return null;
   }

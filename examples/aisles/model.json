@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "name": "Warehouse with one-way aisles",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "goods": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 5,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "small": {
+      "name": "Pick small parts",
+      "settings": {
+        "kind": "delay",
+        "time": {
+          "from": "triangular",
+          "min": {
+            "value": 1,
+            "unit": "min"
+          },
+          "mode": {
+            "value": 2,
+            "unit": "min"
+          },
+          "max": {
+            "value": 5,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "packing": {
+      "name": "Packing",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 3.5,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "truck": {
+      "name": "Truck",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "goods",
+      "to": "small"
+    },
+    "l2": {
+      "from": "small",
+      "to": "packing"
+    },
+    "l3": {
+      "from": "packing",
+      "to": "truck"
+    }
+  }
+}

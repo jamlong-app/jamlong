@@ -1,6 +1,7 @@
 import {
   allFloors,
   type Doc,
+  floorItem,
   linkLength,
   nodeOf,
   numbersOf,
@@ -61,6 +62,8 @@ import {
   zoom,
   zoomToFit,
 } from "./commands";
+import { DrawnGrips, DrawnLabels, ToolMessage } from "./Drawings";
+import { addBetween, addPathPoint, placeDrawn } from "./drawing";
 import { followMover } from "./follow";
 import { openTemplate, startLesson, templates } from "./lesson";
 import { DRAG_TYPE, ObjectTile } from "./ObjectsPanel";
@@ -70,7 +73,7 @@ import { edit, endStep, engine, get, prefer, set, useStudio } from "./store";
 import { text } from "./strings";
 
 /** Follows the pointer until it is released. `start` says what moving does. */
-type Drag = {
+export type Drag = {
   move: (at: Point, screen: Point) => void;
   end?: (at: Point, moved: boolean) => void;
 };
@@ -82,6 +85,7 @@ export function FloorView() {
   const state = useStudio();
   const { doc, path, selected, also, view, linking, popup, preferences } =
     state;
+  const { tool } = state;
   const { dark } = preferences;
   const box = useRef<HTMLElement>(null);
   const scene = useRef<FloorScene>(null);
@@ -97,6 +101,10 @@ export function FloorView() {
     () => toFloorData(doc, selected, dark, pulling, also),
     [doc, selected, dark, pulling, also],
   );
+
+  useEffect(() => {
+    if (tool?.is !== "path" || !tool.from) setPulling(null);
+  }, [tool]);
 
   // Three.js loads on its own, so the panels show without waiting for it.
   useEffect(() => {
@@ -226,6 +234,16 @@ export function FloorView() {
     });
   };
 
+  const moveDrawn = (id: string, event: PointerEvent) => {
+    const from = under(event);
+    const before = get().doc.layout.floor;
+    if (!before) return;
+    follow(event, {
+      move: (to) =>
+        placeDrawn(id, before, { x: to.x - from.x, y: to.y - from.y }),
+    });
+  };
+
   /** Selects an object, and keeps the others if it is one of them. */
   const pick = (id: string, event: PointerEvent) => {
     if (event.shiftKey) return toggleChosen(id);
@@ -266,13 +284,33 @@ export function FloorView() {
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0) return;
     const at = under(event);
+    if (tool?.is === "path") return addPathPoint(at);
+    if (tool) {
+      const { is } = tool;
+      const from = is === "area" ? { x: snap(at.x), y: snap(at.y) } : at;
+      return follow(event, {
+        move: (to, screen) => {
+          if (is === "area") setArea([toScreen(view, from), screen]);
+          else setPulling([from, to]);
+        },
+        end: (to, moved) => {
+          setArea(null);
+          setPulling(null);
+          if (!moved) return;
+          if (is === "scale") set({ tool: { is, line: [from, to] } });
+          else addBetween(is, from, to);
+        },
+      });
+    }
     const id = hit(floor, at, view.zoom);
     if (pickEnd(id)) return;
     const wasSelected = id !== null && id === selected;
     if (id && id in doc.model.blocks) return pick(id, event);
     if (!id && event.shiftKey) return pickArea(event);
     set({ selected: id, popup: null, notice: "" });
-    if (id && wasSelected) {
+    if (id && floorItem(doc, id)) return moveDrawn(id, event);
+    const isOwnWay = id && doc.layout.connections[id]?.line === "paths";
+    if (id && wasSelected && !isOwnWay) {
       let index = -1;
       return follow(event, {
         move: (to) => {
@@ -350,7 +388,13 @@ export function FloorView() {
         className="surface"
         role="presentation"
         data-testid="floor"
-        style={{ cursor: linking ? "crosshair" : "default" }}
+        style={{ cursor: linking || tool ? "crosshair" : "default" }}
+        onPointerMove={(event) => {
+          // The next piece of a path, until its end is chosen.
+          const last = tool?.is === "path" && tool.from;
+          const start = last && doc.layout.floor?.points?.[last];
+          if (start) setPulling([start, under(event)]);
+        }}
         onPointerDown={(event) => {
           down.current = local(event);
           onPointerDown(event);
@@ -360,16 +404,25 @@ export function FloorView() {
           const at = local(event);
           const from = down.current;
           const isClick = from && distance(from, at) < CLICK_PIXELS;
-          if (!isClick || event.shiftKey || linking) return;
+          if (!isClick || event.shiftKey || linking || tool) return;
           const mover = scene.current?.entityAt(at);
           if (mover) followMover(mover);
         }}
         onDoubleClick={(event) => {
+          if (tool) return;
           const at = under(event);
           const id = hit(floor, at, view.zoom);
           if (id) openObject(id);
           else set({ popup: { type: "quick", floor: at } });
         }}
+      />
+      <DrawnLabels
+        move={(id, event) => {
+          if (event.button !== 0) return;
+          set({ selected: id, popup: null, notice: "" });
+          moveDrawn(id, event);
+        }}
+        menu={openMenu}
       />
       {preferences.labels && (
         <>
@@ -483,7 +536,7 @@ function PathBar() {
   );
 }
 
-const at = ({ x, y }: Point): CSSProperties => ({ left: x, top: y });
+export const at = ({ x, y }: Point): CSSProperties => ({ left: x, top: y });
 
 function moveTurn(id: string, index: number, to: Point, step: string) {
   changeLinkLayout(
@@ -496,7 +549,7 @@ function moveTurn(id: string, index: number, to: Point, step: string) {
   );
 }
 
-type OpenMenu = (
+export type OpenMenu = (
   event: { clientX: number; clientY: number; preventDefault: () => void },
   id: string | null,
 ) => void;
@@ -703,7 +756,7 @@ function StickyNotes() {
   });
 }
 
-function Grip(props: {
+export function Grip(props: {
   place: Point;
   title: string;
   className?: string;
@@ -811,10 +864,11 @@ function Handles(props: {
       hasOut && !place.ways && node("outNode", "OUT"),
     ];
   }
+  if (floorItem(doc, id)) return <DrawnGrips {...{ id, follow, menu }} />;
   const link = toFloorData(doc, null, false, null).links.find(
     (l) => l.id === id,
   );
-  if (!link) return null;
+  if (!link || doc.layout.connections[id]?.line === "paths") return null;
   const { points, turns } = link;
   const stops = [points[0], ...turns, points.at(-1)] as Point[];
   const dots = turns.map((turn, i) => (
@@ -874,8 +928,8 @@ function AddButtons({
   floor: Floor;
   pull: (door: Door, event: PointerEvent) => void;
 }) {
-  const { doc, selected, view, linking } = useStudio();
-  if (linking) return null;
+  const { doc, selected, view, linking, tool } = useStudio();
+  if (linking || tool) return null;
   const links = Object.values(doc.model.connections);
   return floor.blocks
     .flatMap(({ id, spec, place }): (Door & { id: string; node: Point })[] =>
@@ -1118,6 +1172,8 @@ function EmptyFloor() {
 /** What to do next, or the first problem with a way to solve it. */
 function MessageBar() {
   const { notice, linking, problems, frame, root: doc, path } = useStudio();
+  const { tool } = useStudio();
+  if (tool && !notice) return <ToolMessage tool={tool} />;
   if (notice || linking) {
     const say = notice || (linking?.from ? text.link.second : text.link.first);
     return (

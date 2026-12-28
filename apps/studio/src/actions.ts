@@ -1,6 +1,13 @@
 // The one list of commands behind the menus, the right-click menu and the keys.
 
-import { emptyDoc, specOf, starterDoc, titleOf } from "@jamlong/document";
+import {
+  emptyDoc,
+  type FloorItem,
+  floorItem,
+  specOf,
+  starterDoc,
+  titleOf,
+} from "@jamlong/document";
 import { lessons } from "@jamlong/learn";
 import type { Line, Point } from "@jamlong/schema-types";
 import {
@@ -27,6 +34,13 @@ import {
   zoom,
   zoomToFit,
 } from "./commands";
+import {
+  changeDrawn,
+  choosePlan,
+  splitPath,
+  startTool,
+  turnAround,
+} from "./drawing";
 import { openExperiment } from "./experiment";
 import { download, pickFile } from "./files";
 import { openTemplate, startLesson, templates } from "./lesson";
@@ -169,7 +183,8 @@ export function linkActions(id: string, at?: Point): Action[] {
   const { doc } = get();
   const layout = doc.layout.connections[id] ?? {};
   const near = at ? turnNear(id, at) : -1;
-  const lines: Line[] = ["straight", "grid", "curve"];
+  const lines = ["straight", "grid", "curve", "paths"] satisfies Line[];
+  const isPath = layout.line === "paths";
   const list: (Action | false | undefined)[] = [
     {
       label: c.rename,
@@ -189,16 +204,18 @@ export function linkActions(id: string, at?: Point): Action[] {
         }),
     })),
     at &&
+      !isPath &&
       near < 0 && {
         label: c.addTurn,
         gap: true,
         run: () => void addTurn(id, at),
       },
-    near >= 0 && {
-      label: c.removeTurn,
-      gap: true,
-      run: () => removeTurn(id, near),
-    },
+    near >= 0 &&
+      !isPath && {
+        label: c.removeTurn,
+        gap: true,
+        run: () => removeTurn(id, near),
+      },
     {
       label: c.removeTurns,
       disabled: !layout.turns?.length,
@@ -223,6 +240,39 @@ export function linkActions(id: string, at?: Point): Action[] {
   ];
   return list.filter((it) => it !== false && it !== undefined);
 }
+
+/** Commands for something that is drawn on the floor. */
+function drawnActions(id: string, { is, it }: FloorItem, at?: Point): Action[] {
+  const list: (Action | false | undefined)[] = [
+    { label: c.property, keys: "/", run: () => openProperty(id) },
+    is === "path" && {
+      ...{ label: c.oneWay, gap: true, ticked: it.oneWay ?? false },
+      run: () =>
+        changeDrawn("path", id, (path) => {
+          path.oneWay = !path.oneWay;
+        }),
+    },
+    is === "path" && { label: c.reverse, run: () => turnAround(id) },
+    is === "path" && at && { label: c.addPoint, run: () => splitPath(id, at) },
+    is === "point" && {
+      ...{ label: c.pathFrom, gap: true },
+      run: () => set({ tool: { is: "path", from: id }, notice: "" }),
+    },
+    { label: c.zoomTo, keys: "F", gap: true, run: () => zoomToFit(id) },
+    {
+      ...{ label: c.delete, keys: "Del", gap: true, danger: true },
+      run: () => remove(id),
+    },
+  ];
+  return list.filter((action) => action !== false && action !== undefined);
+}
+
+const tools: Action[] = [
+  { label: c.path, keys: "P", run: () => startTool("path") },
+  { label: c.area, keys: "A", run: () => startTool("area") },
+  { label: c.measure, keys: "M", run: () => startTool("measure") },
+  { label: c.plan2d, run: () => void choosePlan() },
+];
 
 export const floorActions = (at: Point): Action[] => [
   {
@@ -258,7 +308,10 @@ const labels = (): Action => {
 
 export const itemActions = (id: string | null, at?: Point): Action[] => {
   if (!id) return [];
-  return id in get().doc.model.blocks ? objectActions(id) : linkActions(id, at);
+  const { doc } = get();
+  const drawn = floorItem(doc, id);
+  if (drawn) return drawnActions(id, drawn, at);
+  return id in doc.model.blocks ? objectActions(id) : linkActions(id, at);
 };
 
 export function runActions() {
@@ -378,6 +431,7 @@ export function menus(): Record<MenuName, Action[]> {
         run: () => addObject(kind),
       })),
       { label: c.link, gap: true, run: () => set({ linking: {}, notice: "" }) },
+      ...tools,
     ],
     run: [
       ...Object.values(run),

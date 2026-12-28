@@ -6,6 +6,7 @@ mod expand;
 pub mod geometry;
 mod hours;
 pub mod logic;
+pub mod route;
 mod steps;
 
 use clock_time::parse_clock_time;
@@ -47,7 +48,7 @@ pub fn compile_text(model: &str, layout: &str) -> Compiled {
 
 #[must_use]
 pub fn compile(model: &ModelDocument, layout: &LayoutDocument) -> Compiled {
-    if expand::is_plain(model) {
+    if expand::is_plain(model, layout) {
         return compile_plain(model, layout);
     }
     let expanded = expand::expand(model, layout);

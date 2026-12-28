@@ -1,6 +1,7 @@
 import {
   type Doc,
   emptyDoc,
+  floorItem,
   followBlocks,
   followNames,
   followTests,
@@ -48,6 +49,15 @@ export interface Clip {
   /** `opened` of the model that it was copied in, in this window. */
   from?: number;
 }
+
+/** What draws on the floor. */
+export type Tool =
+  /** `from` is the last point, to go on from there. */
+  | { is: "path"; from?: string }
+  | { is: "area" }
+  | { is: "measure" }
+  /** A line on the plan whose length somebody knows. */
+  | { is: "scale"; line?: [Point, Point] };
 
 /** What opens over the floor. Only one of these at a time. */
 export type Popup =
@@ -106,6 +116,7 @@ export interface Studio {
   popup: Popup | null;
   /** The link tool: `from` is absent until the first object is chosen. */
   linking: { from?: string } | null;
+  tool: Tool | null;
   notice: string;
   view: View;
   size: { width: number; height: number };
@@ -180,6 +191,7 @@ export const useStudio = create<Studio>(() => ({
   opened: 0,
   ...{ past: [], future: [], editing: null, engineHash: "" },
   ...{ selected: null, popup: null, linking: null, notice: "", clip: null },
+  tool: null,
   view: { plan: true, turn: 14, zoom: 24, x: 60, y: 120 },
   size: { width: 0, height: 0 },
   ...{ current: null, runs: [], scenarios: {}, picked: null },
@@ -205,6 +217,11 @@ useStudio.subscribe((now, before) => {
 useStudio.subscribe((now, before) => {
   const isOther = now.selected !== before.selected && now.also === before.also;
   if (isOther && now.also.length > 0) set({ also: [] });
+});
+
+// Only one tool at a time.
+useStudio.subscribe((now, before) => {
+  if (now.linking && !before.linking && now.tool) set({ tool: null });
 });
 
 const MAX_UNDO = 500;
@@ -268,16 +285,20 @@ export function redo() {
 }
 
 function show(root: Doc, past: Doc[], future: Doc[]) {
-  set(({ selected, path, popup }) => {
+  set(({ selected, path, popup, tool }) => {
     const floor = onFloor(root, path);
     const { blocks, connections } = floor.doc.model;
     const exists =
       floor.path === path &&
       selected !== null &&
-      (selected in blocks || selected in connections);
+      (selected in blocks ||
+        selected in connections ||
+        floorItem(floor.doc, selected) !== null);
     return {
       ...floor,
       ...{ past, future, editing: null, linking: null },
+      // The next point begins a new path.
+      tool: tool?.is === "path" ? { is: "path" as const } : null,
       // Its table shows what was undone.
       popup: popup?.type === "experiment" ? popup : null,
       ...{ selected: exists ? selected : null, also: [] },
@@ -290,7 +311,7 @@ export const openPath = (path: Path, selected: string | null = null) =>
   set(({ root }) => ({
     ...onFloor(root, path),
     ...{ selected, also: [], editing: null },
-    ...{ popup: null, linking: null, notice: "" },
+    ...{ popup: null, linking: null, tool: null, notice: "" },
   }));
 
 export function prefer(change: Partial<Preferences>) {

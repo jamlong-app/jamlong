@@ -16,12 +16,14 @@ export class Batch {
   #colors: number[] = [];
   readonly #known = new Map<string, Color>();
 
-  constructor(order: number, onTop = false) {
+  /** `opacity` below 1 lets what is underneath shine through. */
+  constructor(order: number, onTop = false, opacity = 1) {
     const material = new MeshBasicMaterial({
       vertexColors: true,
       side: DoubleSide,
       depthTest: !onTop,
-      depthWrite: !onTop,
+      depthWrite: !onTop && opacity === 1,
+      ...{ transparent: opacity < 1, opacity },
     });
     this.mesh = new Mesh(new BufferGeometry(), material);
     this.mesh.renderOrder = order;

@@ -8,8 +8,9 @@ import {
 } from "three/webgpu";
 import { Batch } from "./batch";
 import { angles, toFloor, toScreen, type View } from "./camera";
-import type { Floor, FloorBlock } from "./floor";
+import { cornersOf, type Floor, type FloorBlock } from "./floor";
 import { along, distance, lengthOf, standardWidth } from "./geometry";
+import { Picture } from "./picture";
 import { grid } from "./spots";
 import {
   drawSymbol,
@@ -28,6 +29,7 @@ const palettes = {
       metres5: "#c0c0b8",
       ink: "#3a3c36",
     },
+    ...{ path: "#c9c9bf", edge: "#a3a499", mark: "#6d7068" },
     ...{ in: "#1f5a94", out: "#2c6b3b", base: "#d6d8cf", panel: "#f3f3ef" },
   },
   dark: {
@@ -37,6 +39,7 @@ const palettes = {
       metres5: "#42463f",
       ink: "#c6c8bd",
     },
+    ...{ path: "#3b3f38", edge: "#666b61", mark: "#9ea297" },
     ...{ in: "#86b8ea", out: "#86cc95", base: "#4a4e46", panel: "#1c1e1b" },
   },
 };
@@ -49,6 +52,8 @@ export class FloorScene {
   readonly canvas = document.createElement("canvas");
   readonly #scene = new Scene();
   readonly #camera = new OrthographicCamera();
+  readonly #picture = new Picture(() => this.#draw());
+  readonly #areas = new Batch(-1, false, 0.22);
   readonly #ground = new Batch(0);
   readonly #blocks = new Batch(1);
   readonly #overlay = new Batch(2, true);
@@ -70,6 +75,7 @@ export class FloorScene {
     };
     this.#ready = this.#renderer.init();
     this.#scene.add(
+      ...[this.#picture.mesh, this.#areas.mesh],
       ...[this.#ground.mesh, this.#blocks.mesh, this.#overlay.mesh],
       this.#traffic.group,
     );
@@ -79,6 +85,7 @@ export class FloorScene {
   show(floor: Floor, view: View, size: { width: number; height: number }) {
     if (floor !== this.#floor) {
       this.#drawBlocks(floor);
+      this.#picture.show(floor.picture);
       this.#traffic.setFloor(floor);
     }
     if (floor !== this.#floor || view !== this.#view || size !== this.#size) {
@@ -134,7 +141,11 @@ export class FloorScene {
   close() {
     this.#closed = true;
     cancelAnimationFrame(this.#frame);
-    for (const b of [this.#ground, this.#blocks, this.#overlay]) b.dispose();
+    for (const b of [
+      ...[this.#areas, this.#ground, this.#blocks, this.#overlay],
+      this.#picture,
+    ])
+      b.dispose();
     this.#traffic.dispose();
     this.#ready.then(() => this.#renderer.dispose());
     this.canvas.remove();
@@ -301,6 +312,7 @@ export class FloorScene {
     for (let y = back; y <= front; y += step)
       rule({ x: left, y }, { x: right, y }, y);
 
+    this.#drawPlan(floor, pixel);
     for (const link of floor.links) {
       const selected = link.id === floor.selected;
       const color = link.color ?? colors.ink;
@@ -319,6 +331,65 @@ export class FloorScene {
       this.#arrows(link.points, pixel, color);
     }
     this.#ground.finish();
+  }
+
+  /** Areas and paths. They lie below the links. */
+  #drawPlan(floor: Floor, pixel: number) {
+    const colors = palettes[floor.dark ? "dark" : "light"];
+    const ground = this.#ground;
+    for (const area of floor.areas) {
+      const outline = cornersOf(area);
+      const color = area.color ?? colors.mark;
+      const closed = [...outline, ...outline.slice(0, 1)];
+      this.#areas.polygon(outline, -0.05, color);
+      if (area.id === floor.selected) {
+        ground.ribbon(closed, 6 * pixel, -0.012, YELLOW);
+      }
+      ground.ribbon(closed, Math.max(0.1, 2 * pixel), -0.011, color);
+    }
+    this.#areas.finish();
+    // All edges first, so that crossings are open.
+    for (const { id, ends, width } of floor.paths) {
+      const edge = id === floor.selected ? YELLOW : colors.edge;
+      const more = id === floor.selected ? 6 : 2;
+      ground.ribbon(ends, width + more * pixel, -0.01, edge);
+    }
+    for (const { ends, width } of floor.paths) {
+      ground.ribbon(ends, width, -0.008, colors.path);
+    }
+    for (const { ends, width, oneWay } of floor.paths) {
+      const total = distance(...ends);
+      if (!oneWay || total === 0) continue;
+      const size = Math.min(width * 0.32, total / 4);
+      const count = Math.max(1, Math.floor(total / (width * 3)));
+      for (let i = 0; i < count; i++) {
+        const p = along(ends, (i + 0.5) / count);
+        const at = (on: number, side: number) => ({
+          x: p.x + p.dx * on * size - p.dy * side * size,
+          y: p.y + p.dy * on * size + p.dx * side * size,
+        });
+        const chevron = [at(-0.5, -1), at(0.5, 0), at(-0.5, 1)];
+        ground.ribbon(chevron, size * 0.35, -0.006, colors.edge);
+      }
+    }
+    for (const { id, from, to } of floor.measures) {
+      const color = id === floor.selected ? YELLOW : colors.ink;
+      const wide = (id === floor.selected ? 3 : 1.6) * pixel;
+      ground.ribbon([from, to], wide, 0.012, color);
+      const total = distance(from, to);
+      if (total === 0) continue;
+      const [x, y] = [
+        ((from.y - to.y) / total) * 7 * pixel,
+        ((to.x - from.x) / total) * 7 * pixel,
+      ];
+      for (const p of [from, to]) {
+        const tick = [
+          { x: p.x - x, y: p.y - y },
+          { x: p.x + x, y: p.y + y },
+        ];
+        ground.ribbon(tick, wide, 0.012, color);
+      }
+    }
   }
 
   #arrows(points: Point[], pixel: number, color: string) {
@@ -399,6 +470,10 @@ export class FloorScene {
       }
       if (spec.hasIn) node(p.inNode, colors.in);
       if (spec.hasOut) node(p.outNode, colors.out);
+    }
+    for (const { id, at } of floor.points) {
+      const selected = id === floor.selected;
+      dot(at, selected ? 6.5 : 4, colors.ink, selected ? YELLOW : colors.path);
     }
     for (const link of floor.links) {
       const selected = link.id === floor.selected;

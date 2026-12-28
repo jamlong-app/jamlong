@@ -1,8 +1,37 @@
 import type { BlockSpec, Point } from "@jamlong/schema-types";
-import { distanceToLine, type Place } from "./geometry";
+import {
+  distance,
+  distanceToLine,
+  distanceToSegment,
+  type Place,
+} from "./geometry";
+
+/** What is drawn on the floor itself. */
+export interface FloorDrawing {
+  points: { id: string; at: Point }[];
+  paths: { id: string; ends: [Point, Point]; oneWay: boolean; width: number }[];
+  areas: FloorArea[];
+  measures: { id: string; from: Point; to: Point }[];
+  picture: FloorPicture | null;
+}
+
+interface Rectangle {
+  x: number;
+  y: number;
+  width: number;
+  length: number;
+}
+export interface FloorArea extends Rectangle {
+  id: string;
+  color: string | null;
+}
+export interface FloorPicture extends Rectangle {
+  url: string;
+  strength: number;
+}
 
 /** What is on the floor, as plain data. The renderer never edits it. */
-export interface Floor {
+export interface Floor extends FloorDrawing {
   blocks: FloorBlock[];
   links: FloorLink[];
   /** Colours of the types of entities, by their ID. */
@@ -64,8 +93,44 @@ export function hit(floor: Floor, at: Point, zoom: number): string | null {
     }))
     .filter((link) => link.far <= 0)
     .sort((a, b) => a.far - b.far);
-  return near[0]?.id ?? null;
+  return near[0]?.id ?? hitDrawing(floor, at, zoom);
 }
+
+/** The point, path, line or edge of an area at a place. */
+export function hitDrawing(
+  { points, paths, measures, areas }: FloorDrawing,
+  at: Point,
+  zoom: number,
+): string | null {
+  const reach = LINK_REACH_PIXELS / zoom;
+  const point = points.find((it) => distance(it.at, at) < 1.6 * reach);
+  if (point) return point.id;
+  const line = measures.find(
+    (it) => distanceToSegment(at, it.from, it.to) < reach,
+  );
+  if (line) return line.id;
+  const path = paths
+    .map(({ id, ends, width }) => ({
+      id,
+      far: distanceToSegment(at, ...ends) - Math.max(reach, width / 2),
+    }))
+    .filter((it) => it.far <= 0)
+    .sort((a, b) => a.far - b.far)[0];
+  if (path) return path.id;
+  // Inside an area, a drag still moves the floor.
+  const area = areas.findLast((it) => {
+    const outline = cornersOf(it);
+    return distanceToLine(at, [...outline, ...outline.slice(0, 1)]) < reach;
+  });
+  return area?.id ?? null;
+}
+
+export const cornersOf = ({ x, y, width, length }: Rectangle): Point[] => [
+  { x, y },
+  { x: x + width, y },
+  { x: x + width, y: y + length },
+  { x, y: y + length },
+];
 
 /** The corners of everything, to fit the view. */
 export const extent = (floor: Floor, only?: string): Point[] => [
@@ -78,4 +143,11 @@ export const extent = (floor: Floor, only?: string): Point[] => [
       { x: p.x + p.width, y: p.y + p.length },
     ]),
   ...floor.links.filter((l) => !only || l.id === only).flatMap((l) => l.points),
+  ...floor.points.filter((p) => !only || p.id === only).map((p) => p.at),
+  ...floor.areas.filter((a) => !only || a.id === only).flatMap(cornersOf),
+  ...floor.measures
+    .filter((m) => !only || m.id === only)
+    .flatMap((m) => [m.from, m.to]),
+  ...floor.paths.filter((p) => p.id === only).flatMap((p) => p.ends),
+  ...(floor.picture && !only ? cornersOf(floor.picture) : []),
 ];

@@ -1,8 +1,10 @@
+import { floorItem } from "@jamlong/document";
 import { useEffect, useRef } from "react";
 import { itemActions, keysOf, menus, runActions } from "./actions";
 import { BottomPanel } from "./BottomPanel";
 import { chosen, move, openDoc, paste, readClipboard } from "./commands";
 import { DetailsPanel } from "./DetailsPanel";
+import { placeDrawn, useToolHere } from "./drawing";
 import { ExperimentWindow } from "./ExperimentWindow";
 import { watchExperiment } from "./experiment";
 import { FloorView } from "./FloorView";
@@ -41,7 +43,7 @@ function onKeyDown(event: KeyboardEvent) {
   }
   if (event.key === "Escape") {
     if (typing) (target as HTMLElement).blur();
-    set({ popup: null, linking: null, notice: "" });
+    set({ popup: null, linking: null, tool: null, notice: "" });
     return;
   }
   // In a field, only undo and redo are ours, so both always mean the model.
@@ -51,7 +53,15 @@ function onKeyDown(event: KeyboardEvent) {
   const step = arrowKeys[event.key];
   if (step && selected && !target.matches("[type=range]")) {
     event.preventDefault();
-    return move(chosen(), ...step, `arrows.${selected}`);
+    const [x, y] = step;
+    const { floor } = get().doc.layout;
+    if (floor && floorItem(get().doc, selected)) {
+      return placeDrawn(selected, floor, { x, y });
+    }
+    return move(chosen(), x, y, `arrows.${selected}`);
+  }
+  if (event.key === "Enter" && get().tool && !target.closest("button, a")) {
+    return useToolHere();
   }
   if (keys === "Space") {
     if (target.closest("button, input")) return;

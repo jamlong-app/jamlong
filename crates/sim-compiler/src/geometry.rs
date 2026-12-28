@@ -14,8 +14,8 @@ const SAME: f64 = 0.05;
 /// The parts of a block that a link needs to know.
 #[derive(Clone, Copy, Debug)]
 pub struct Place {
-    in_node: Point,
-    out_node: Point,
+    pub in_node: Point,
+    pub out_node: Point,
     /// Its front edge.
     front: f64,
 }
@@ -66,7 +66,8 @@ pub fn line(from: Place, to: Place, link: &ConnectionLayout) -> Vec<Point> {
     stops.extend(&link.turns);
     stops.push(to.in_node);
     match link.line {
-        Line::Straight => stops,
+        // The way over the paths is measured before, in `expand.rs`.
+        Line::Straight | Line::Paths => stops,
         Line::Grid if link.turns.is_empty() => around(from, to),
         Line::Grid => corners(&stops),
         Line::Curve => curve(&stops),

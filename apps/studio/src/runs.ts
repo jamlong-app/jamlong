@@ -2,6 +2,7 @@
 // same model share one scenario and one name.
 
 import {
+  countingLayout,
   type Doc,
   settingOf,
   shownOf,
@@ -53,7 +54,7 @@ export function keyOf(doc: Doc): string {
   let key = keys.get(doc);
   if (key === undefined) {
     const { name: _, ...model } = doc.model;
-    key = JSON.stringify([model, doc.layout]);
+    key = JSON.stringify([model, countingLayout(doc.layout)]);
     keys.set(doc, key);
   }
   return key;
@@ -210,6 +211,9 @@ function changesOn(was: Doc, is: Doc): string[] {
   for (const key of ["entityTypes", "attributes"] as const) {
     if (!same(was.model[key], is.model[key])) list.push(c[key]);
   }
+
+  const paths = ({ layout }: Doc) => countingLayout(layout).floor;
+  if (!same(paths(was), paths(is))) list.push(c.paths);
 
   for (const [id, block] of Object.entries(is.model.blocks)) {
     const old = was.model.blocks[id];

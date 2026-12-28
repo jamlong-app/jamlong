@@ -3,6 +3,7 @@
 export * from "./csv";
 export * from "./document";
 export * from "./experiments";
+export * from "./floor";
 export * from "./logic";
 export * from "./quantity";
 export * from "./subsystems";

@@ -5,6 +5,7 @@
 import {
   type Changeable,
   changeableOf,
+  countingLayout,
   type Doc,
   type Experiments,
   experimentsOf,
@@ -59,7 +60,10 @@ function keyOfScenario(doc: Doc, it: Experiments, number: number): string {
     return id in values && !isSame ? [[place, value]] : [];
   });
   const { seed, warmUp = null } = it;
-  return JSON.stringify([model, doc.layout, seed, warmUp, changes]);
+  return JSON.stringify([
+    ...[model, countingLayout(doc.layout)],
+    ...[seed, warmUp, changes],
+  ]);
 }
 
 function outcomesOf(doc: Doc) {

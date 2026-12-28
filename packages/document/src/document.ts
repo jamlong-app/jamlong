@@ -26,6 +26,7 @@ import type {
 import blockSpecs from "@jamlong/schema-types/block-specs.json" with {
   type: "json",
 };
+import { drawnOn, floorNameOf } from "./floor";
 import { parseClock } from "./quantity";
 import { findIn, viewOf } from "./subsystems";
 
@@ -48,6 +49,8 @@ export interface Doc {
   experiments?: ExperimentsDocument;
   /** Absent if nothing is expected of the model. */
   tests?: TestsDocument;
+  /** Pictures by their file name, as data URLs. */
+  assets?: Record<string, string>;
 }
 
 const VERSION = 1;
@@ -57,10 +60,12 @@ export function toDoc(
   layout?: LayoutDocument,
   experiments?: ExperimentsDocument | null,
   tests?: TestsDocument | null,
+  assets?: Record<string, string> | null,
 ): Doc {
   return {
     ...(experiments && { experiments }),
     ...(tests && { tests }),
+    ...(assets && { assets }),
     model: {
       ...model,
       blocks: model.blocks ?? {},
@@ -72,6 +77,7 @@ export function toDoc(
       blocks: layout?.blocks ?? {},
       connections: layout?.connections ?? {},
       ...(layout?.subsystems && { subsystems: layout.subsystems }),
+      ...(layout?.floor && { floor: layout.floor }),
     },
   };
 }
@@ -162,6 +168,7 @@ export function lineOf(doc: Doc, id: string) {
     { ...from, outNode },
     { ...to, inNode },
     doc.layout.connections[id] ?? {},
+    doc.layout.floor,
   );
 }
 
@@ -243,7 +250,8 @@ export function toFloorData(
     const layout = doc.layout.connections[id];
     return points
       ? {
-          ...{ id, points, turns: layout?.turns ?? [] },
+          ...{ id, points },
+          turns: (layout?.line !== "paths" && layout?.turns) || [],
           color: layout?.color ?? null,
           laneWidth: layout?.laneWidth ?? null,
         }
@@ -251,7 +259,8 @@ export function toFloorData(
   });
   const types = Object.entries(doc.model.entityTypes ?? {});
   const colors = Object.fromEntries(types.map(([id, it]) => [id, it.color]));
-  return { blocks, links, colors, selected, also, pulling, dark };
+  const drawn = drawnOn(doc);
+  return { blocks, links, colors, selected, also, pulling, dark, ...drawn };
 }
 
 export const linkLength = (doc: Doc, id: string) => {
@@ -313,7 +322,13 @@ export const titleOf = (doc: Doc, id: string): string => {
   if (block) return block.name;
   const link = doc.model.connections[id];
   const { attributes, entityTypes } = doc.model;
-  if (!link) return (entityTypes?.[id] ?? attributes?.[id])?.name ?? "";
+  if (!link) {
+    return (
+      (entityTypes?.[id] ?? attributes?.[id])?.name ??
+      floorNameOf(doc, id) ??
+      ""
+    );
+  }
   const end = (at: string) => doc.model.blocks[at]?.name ?? "?";
   return link.name || `${end(link.from)} → ${end(link.to)}`;
 };
