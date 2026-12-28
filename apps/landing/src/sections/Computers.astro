@@ -1,0 +1,152 @@
+---
+const computers = [
+  { name: "Linux", kind: "x86-64" },
+  { name: "Windows", kind: "x86-64" },
+  { name: "macOS", kind: "Apple silicon" },
+  { name: "Browser", kind: "WebAssembly" },
+];
+---
+
+<section id="same">
+  <div class="wrap band stack">
+    <div class="intro">
+      <h2 data-rise="1">Four computers. One answer. Every digit.</h2>
+      <p data-rise="2">
+        Run the same day on your laptop, on a colleague's and in a browser. One
+        finishes sooner, but every order waits exactly as long. So when a result
+        changes, it was the model, not the machine.
+      </p>
+    </div>
+    <div class="pair">
+      {
+        computers.map(({ name, kind }) => (
+          <div class="computer">
+            <div class="row number">
+              <span>
+                <strong>{name}</strong> <span class="kind">{kind}</span>
+              </span>
+              <span class="time">08:00</span>
+            </div>
+            <canvas
+              role="img"
+              aria-label={`The packing table, as simulated with ${name}`}
+            />
+            <div class="way" aria-hidden="true">
+              <div />
+            </div>
+            <div class="row">
+              <span class="kind">Average wait, in minutes</span>
+              <span class="mean number">0.00</span>
+            </div>
+          </div>
+        ))
+      }
+    </div>
+    <div class="again">
+      <button class="button dark" type="button">Run another day</button>
+      <p class="note">
+        This page acts the four computers out. The project's own test does it for
+        real: ten million events on Linux, Windows and macOS, each natively and
+        as WebAssembly. One difference fails the build.
+      </p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { PackingTable } from "../scenes/packing-table";
+  import { top } from "../scenes/sprites";
+  import { clock, find, findAll, say } from "../scripts/dom";
+  import { drawWhileVisible, whenNear } from "../scripts/motion";
+  import { WORKDAY, workday } from "../simulation/workday";
+
+  /** Minutes of the day for each second, one for each computer. */
+  const PACES = [30, 24, 34, 19];
+  const computers = findAll("#same .computer").map((card, i) => ({
+    card,
+    canvas: find<HTMLCanvasElement>("canvas", card),
+    time: find(".time", card),
+    way: find(".way div", card),
+    mean: find(".mean", card),
+    table: new PackingTable(PACES[i]),
+  }));
+
+  let seed = 7;
+  function start() {
+    const orders = workday(seed);
+    for (const { table } of computers) table.play(orders);
+  }
+  start();
+  find("#same button").addEventListener("click", () => {
+    seed = (seed * 13 + 5) % 997;
+    start();
+  });
+
+  whenNear([find("#same")], () => top.load());
+  for (const { card, canvas, time, way, mean, table } of computers) {
+    drawWhileVisible(card, (dt, still) => {
+      const inView = canvas.getBoundingClientRect().bottom < innerHeight + 40;
+      if (still) table.finish();
+      else if (table.minute > 0 || inView) table.step(dt);
+      table.draw(canvas, dt, still);
+      const { done, minute, wait } = table;
+      say(time, done ? "16:00, done" : clock(8 * 60 + minute));
+      say(mean, done ? wait : wait.toFixed(2));
+      card.classList.toggle("done", done);
+      way.style.transform = `scaleX(${minute / WORKDAY})`;
+    });
+  }
+</script>
+
+<style>
+  .computer {
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--paper);
+    box-shadow: 0 0 0 1px rgb(29 31 27 / 16%);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 16px;
+    padding: 12px 20px;
+  }
+  .kind {
+    color: var(--ink-soft);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    background: var(--floor);
+    aspect-ratio: 13.4 / 3.6;
+  }
+  .way {
+    height: 6px;
+    background: var(--line);
+  }
+  .way div {
+    height: 6px;
+    background: var(--ink);
+    transform: scaleX(0);
+    transform-origin: 0 0;
+  }
+  .mean {
+    font: 600 clamp(24px, 2.4vw, 32px) / 1.1 var(--display);
+    font-variant-numeric: tabular-nums;
+  }
+  .done .mean {
+    color: var(--green);
+  }
+  .again {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 24px;
+  }
+  .again p {
+    flex: 1 1 420px;
+    max-width: 760px;
+  }
+</style>

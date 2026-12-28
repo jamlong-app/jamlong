@@ -1,0 +1,348 @@
+---
+import {
+  BUILT_WITH,
+  diffOf,
+  fleets,
+  inMinutes,
+  SHOWN_FIRST,
+  testsOf,
+} from "../fleets";
+
+const shown = fleets[SHOWN_FIRST];
+// One panel for each fleet. The script shows the one that is chosen.
+const panels = Object.entries(fleets).map(([key, fleet]) => {
+  const size = Number(key);
+  const tests = testsOf(fleet);
+  return {
+    ...{ size, tests, says: fleet.says, hidden: size !== SHOWN_FIRST },
+    diff: diffOf(size),
+    exit: tests.every(({ passes }) => passes) ? 0 : 1,
+  };
+});
+---
+
+<section id="diff">
+  <div class="wrap band stack">
+    <div class="intro">
+      <h2 data-rise="1">Your warehouse, as a pull request.</h2>
+      <p data-rise="2">
+        A Jamlong model is plain, sorted JSON. Git shows the one line that
+        changed. Tests that travel with the model show what the change does to
+        the floor.
+      </p>
+    </div>
+    <div class="choices" role="group" aria-label="Number of forklifts">
+      <strong>Forklifts in the Warehouse template</strong>
+      {
+        panels.map(({ size, hidden }) => (
+          <button
+            class="choice"
+            type="button"
+            data-size={size}
+            aria-pressed={hidden ? "false" : "true"}
+          >
+            {size}
+          </button>
+        ))
+      }
+    </div>
+
+    <div>
+      <div class="hall">
+        <canvas role="img" aria-label="The warehouse with its forklifts"
+        ></canvas>
+        <div class="plate" data-spot="putAway">
+          <strong>To put away</strong>
+          <span class="waits number">{shown.toPutAway}</span>
+        </div>
+        <div class="plate" data-spot="load">
+          <strong>To load</strong>
+          <span class="works number">{shown.toLoad}</span>
+        </div>
+        <div class="plate far" data-spot="cranes">
+          <strong>Orders in line for the cranes</strong>
+          <span class="number">{shown.forTheCranes}</span>
+        </div>
+        <div class="plate far" data-spot="parked">
+          <strong>Parked</strong>
+          <span class="number">{shown.parked}</span>
+        </div>
+        <div class="tally">
+          <div class="big number"><span>{inMinutes(shown)}</span> min</div>
+          <p>
+            <span class="for">for a pallet to get through.</span>
+            {
+              panels.map(({ size, says, hidden }) => (
+                <span data-fleet={size} {hidden}>
+                  {says}
+                </span>
+              ))
+            }
+          </p>
+        </div>
+      </div>
+      <p class="average">
+        Forklifts, pallets and orders as they stand on average, over 20
+        simulated days of 16 hours.
+      </p>
+    </div>
+
+    <div class="pair">
+      <div class="file" data-rise="1">
+        <div class="title">
+          model.json
+          {
+            panels.map(({ size, hidden }) => (
+              <span data-fleet={size} {hidden}>
+                {size === BUILT_WITH ? "no changes" : "1 line changed"}
+              </span>
+            ))
+          }
+        </div>
+        {
+          panels.map(({ size, diff, hidden }) => (
+            <div class="code" data-fleet={size} {hidden}>
+              {diff.map(({ sign, text }) => (
+                <div
+                  class:list={{ gone: sign === "-", new: sign === "+" }}
+                  set:text={sign + text}
+                />
+              ))}
+            </div>
+          ))
+        }
+      </div>
+      <div class="file terminal" data-rise="2">
+        <div class="title">
+          jamlong test model.json <span>20 runs, seed 42</span>
+        </div>
+        {
+          panels.map(({ size, tests, exit, hidden }) => (
+            <div class="tests" data-fleet={size} {hidden}>
+              {tests.map(({ passes, text }) => (
+                <div>
+                  <strong class:list={{ passes }}>
+                    {passes ? "ok" : "FAIL"}
+                  </strong>
+                  {text}
+                </div>
+              ))}
+              <div class="exit">exit {exit}</div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { fleets, inMinutes, SHOWN_FIRST } from "../fleets";
+  import { iso, warehouse } from "../scenes/sprites";
+  import { WarehouseFloor } from "../scenes/warehouse-floor";
+  import { find, findAll, pin, press, say } from "../scripts/dom";
+  import { drawWhileVisible, isCalm, whenNear } from "../scripts/motion";
+
+  const section = find("#diff");
+  const canvas = find<HTMLCanvasElement>("canvas", section);
+  const buttons = findAll("[data-size]", section);
+  const plate = (name: string) => find(`[data-spot="${name}"]`, section);
+  const plates = {
+    putAway: plate("putAway"),
+    load: plate("load"),
+    cranes: plate("cranes"),
+    parked: plate("parked"),
+  };
+  const floor = new WarehouseFloor();
+
+  function show(size: number) {
+    const fleet = fleets[size];
+    floor.show(size, fleet);
+    press(
+      buttons,
+      buttons.find(({ dataset }) => dataset.size === String(size)),
+    );
+    for (const part of findAll("[data-fleet]", section)) {
+      part.hidden = part.dataset.fleet !== String(size);
+    }
+    say(find(".number", plates.putAway), fleet.toPutAway);
+    say(find(".number", plates.load), fleet.toLoad);
+    say(find(".number", plates.cranes), fleet.forTheCranes);
+    say(find(".number", plates.parked), fleet.parked);
+    plates.parked.hidden = fleet.parked === 0;
+    canvas.setAttribute(
+      "aria-label",
+      `The warehouse with ${size} forklifts: ${fleet.toPutAway} pallets wait to be put away and ${fleet.toLoad} to be loaded`,
+    );
+  }
+
+  const big = find(".big span", section);
+  let counting = 0;
+  function count(to: number) {
+    cancelAnimationFrame(counting);
+    const from = Number(big.textContent);
+    const start = performance.now();
+    const step = (now: number) => {
+      const part = isCalm() ? 1 : Math.min(1, (now - start) / 600);
+      say(big, Math.round(from + (to - from) * (1 - (1 - part) ** 3)));
+      if (part < 1) counting = requestAnimationFrame(step);
+    };
+    counting = requestAnimationFrame(step);
+  }
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      const size = Number(button.dataset.size);
+      show(size);
+      count(inMinutes(fleets[size]));
+    });
+  }
+  show(SHOWN_FIRST);
+
+  whenNear([section], () => {
+    iso.load();
+    warehouse.load();
+  });
+  drawWhileVisible(canvas, (dt, still) => {
+    floor.draw(canvas, dt, still);
+    if (!floor.spots || !iso.ready) return;
+    for (const name of ["putAway", "load", "cranes", "parked"] as const) {
+      pin(plates[name], canvas, floor.spots[name]);
+      plates[name].style.visibility = "visible";
+    }
+  });
+</script>
+
+<style>
+  section {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .intro p {
+    color: var(--on-dark);
+  }
+  .choices strong {
+    margin-right: 4px;
+  }
+  .choice {
+    --choice-line: #7b7d74;
+    --choice-pressed-line: var(--yellow);
+    min-width: 60px;
+  }
+
+  .hall {
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px 8px 0;
+    background: var(--floor);
+    color: var(--ink);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    min-height: 330px;
+    aspect-ratio: 51 / 27;
+  }
+  .plate {
+    visibility: hidden;
+  }
+  .tally {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: min(400px, 40%);
+    padding: 22px 26px 20px;
+    border-radius: 8px 0 0;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .big {
+    color: var(--yellow);
+    font: 600 clamp(60px, 6.4vw, 92px) / 0.9 var(--display);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .tally p {
+    margin-top: 10px;
+    line-height: 1.4;
+  }
+  .for {
+    color: var(--on-dark);
+  }
+  .average {
+    margin-top: 12px;
+    color: var(--on-dark-soft);
+    font-size: 15px;
+  }
+
+  .file {
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .title {
+    padding: 12px 20px;
+    border-bottom: 1px solid #d5d5cd;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .title span {
+    color: var(--ink-soft);
+    font-weight: 400;
+  }
+  .code,
+  .tests {
+    margin: 0;
+    padding: 16px 0;
+    overflow-x: auto;
+    font: 15px / 1.75 var(--code);
+  }
+  .code div {
+    width: max-content;
+    min-width: 100%;
+    padding: 0 20px;
+    white-space: pre;
+  }
+  .gone {
+    background: #f6d5d0;
+    color: #7a1710;
+  }
+  .new {
+    background: #cfe6d3;
+    color: #174a24;
+  }
+  .terminal {
+    background: #2a2d27;
+    color: var(--paper);
+  }
+  .terminal .title {
+    border-color: #44483f;
+  }
+  .terminal .title span,
+  .exit {
+    color: var(--on-dark-soft);
+  }
+  .tests {
+    padding: 16px 20px;
+  }
+  .tests strong {
+    display: inline-block;
+    width: 5ch;
+    color: #ffb0a6;
+    font-weight: 700;
+  }
+  .tests .passes {
+    color: #8fd6a0;
+  }
+
+  @media (max-width: 900px) {
+    .hall {
+      border-radius: 8px 8px 0 0;
+    }
+    .tally {
+      position: static;
+      width: auto;
+      border-radius: 0;
+    }
+  }
+</style>

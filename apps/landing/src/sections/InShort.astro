@@ -1,0 +1,60 @@
+---
+const facts = [
+  {
+    name: "100% free",
+    text: "Fully open source, under AGPL-3.0. Every feature is in it, and you may use it at work. No trial, no seats, no paid edition.",
+  },
+  {
+    name: "Rust inside",
+    text: "One engine in Rust, compiled to WebAssembly for your browser and to native code for the command line. React and Three.js draw the floor. Rules can be written in Luau.",
+  },
+  {
+    name: "Bit for bit",
+    text: "The same model and seed give the same result on Linux, Windows, macOS and in the browser.",
+  },
+  {
+    name: "AI-ready",
+    text: "A model is plain text with a published schema. Ask the coding agent you already use to build one, change it, run it and test it.",
+  },
+];
+---
+
+<section aria-label="In short">
+  <div class="wrap columns">
+    {
+      facts.map(({ name, text }, i) => (
+        <div data-rise={i + 1}>
+          <h2>{name}</h2>
+          <p>{text}</p>
+        </div>
+      ))
+    }
+    <p class="speed">
+      The engine handles 7.5 million events a second in a browser tab: a small
+      test model, on a desktop PC with an Intel Core i7-14700.
+    </p>
+  </div>
+</section>
+
+<style>
+  section {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .columns {
+    padding-block: 56px 60px;
+  }
+  h2 {
+    margin-bottom: 12px;
+    color: var(--yellow);
+    font-size: clamp(44px, 4.4vw, 62px);
+  }
+  div p {
+    line-height: 1.45;
+  }
+  .speed {
+    grid-column: 1 / -1;
+    color: var(--on-dark-soft);
+    font-size: 15px;
+  }
+</style>

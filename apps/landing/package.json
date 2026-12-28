@@ -1,0 +1,19 @@
+{
+  "name": "@jamlong/landing",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "typecheck": "astro sync && tsc --noEmit",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "astro": "7.5.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

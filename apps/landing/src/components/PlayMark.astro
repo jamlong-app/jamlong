@@ -1,0 +1,10 @@
+---
+interface Props {
+  color?: string;
+}
+const { color = "currentColor" } = Astro.props;
+---
+
+<svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true">
+  <path d="M1 1l14 8-14 8z" fill={color}></path>
+</svg>

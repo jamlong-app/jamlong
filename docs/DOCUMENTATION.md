@@ -7,6 +7,7 @@ Documentation ships with each feature, in the same commit. It is interactive by 
 | Where | For | What it does |
 | :-- | :-- | :-- |
 | Lessons in the studio | New users | Teach by building. The app checks each step and offers hints |
+| Landing page (`apps/landing`) | Visitors who do not know Jamlong yet | What it is, why to simulate, and the way into the studio and the docs |
 | Docs website (`apps/docs`) | Everyone | Guides, reference and concepts, with live models in the page |
 | Help panel in the studio | Someone mid-task | The reference page for the selected block, readable offline |
 
@@ -90,7 +91,7 @@ lesson: id, title, minutes, goal, starting model
 
 ## Hosting
 
-GitHub Pages, one site at **jamlong.app**: `/` home page and docs, `/studio/` the app. It is free for a public repository and needs no special headers (invariant 9). `.app` domains only work over HTTPS, which GitHub Pages provides.
+GitHub Pages, one site at **jamlong.app**: `/` the landing page ([`apps/landing`](../apps/landing/README.md)), `/docs/` the start of the documentation, whose other pages are next to it, and `/studio/` the app. It is free for a public repository and needs no special headers (invariant 9). `.app` domains only work over HTTPS, which GitHub Pages provides.
 
 - Keep every path relative or built from one base-URL setting, so previews and the default `github.io` address also work.
 - Limit the service worker to `/studio/`, so an old cached app never hides new documentation.

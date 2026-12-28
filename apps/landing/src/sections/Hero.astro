@@ -1,0 +1,332 @@
+---
+import heroPicture from "../assets/films/hero.jpg";
+import heroFilm from "../assets/films/hero.mp4?url";
+import planPicture from "../assets/films/plan.jpg";
+import planFilm from "../assets/films/plan.mp4?url";
+import Film from "../components/Film.astro";
+import PlayMark from "../components/PlayMark.astro";
+import { links } from "../site";
+---
+
+<section class="hero" aria-labelledby="hero">
+  <div class="stage">
+    <Film
+      first
+      film={heroFilm}
+      picture={heroPicture}
+      text="A warehouse in 3D: forklifts unload trailers, a crane fills the racks, and cartons ride a conveyor to a robot that stacks them on pallets"
+    />
+    <Film
+      class="plan"
+      film={planFilm}
+      picture={planPicture}
+      text="The same warehouse from above"
+    />
+    <div class="veil" aria-hidden="true"></div>
+    <div class="plate" data-spot="queue">
+      <strong>Palletising</strong><br />
+      <span class="waits">Waiting <span class="number">11</span></span>
+    </div>
+    <div class="plate far" data-spot="rack">
+      <strong>High racks</strong><br />Crane 1: <span class="crane"
+        >Storing</span
+      >
+    </div>
+    <div class="plate far" data-spot="dock">
+      <strong>Dock 3</strong><br /><span class="works">Unloading</span>
+    </div>
+  </div>
+
+  <div class="wrap pitch">
+    <div class="say">
+      <div>
+        <p class="kind">
+          Open-source simulation software for warehouses and factories
+        </p>
+        <h1 id="hero">Run the warehouse before you build it.</h1>
+      </div>
+      <p class="what">
+        Lay out the floor in Jamlong, press&nbsp;Run, and see where orders pile
+        up. Then change it, and run the day again.
+      </p>
+      <div class="buttons">
+        <a class="button go large" href={links.studio}><PlayMark />Try it now</a>
+        <a class="button large" href={links.repository}>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"></path>
+          </svg>GitHub</a
+        >
+      </div>
+      <p class="note">
+        Free. No account. Works offline. In early development.
+      </p>
+    </div>
+  </div>
+
+  <div class="bar">
+    <button class="button dark play" type="button" aria-label="Pause">
+      <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true">
+        <path class="pause" d="M1 0h4v16H1zM9 0h4v16H9z"></path>
+        <path class="go-on" d="M1 0l13 8-13 8z"></path>
+      </svg>
+    </button>
+    <input
+      class="slider"
+      type="range"
+      min="0"
+      max="16"
+      step="0.02"
+      value="0"
+      aria-label="Move through the film"
+    />
+    <div class="views" role="group" aria-label="View">
+      <button type="button" data-view="3d" aria-pressed="true">3D</button>
+      <button type="button" data-view="plan" aria-pressed="false">Plan</button>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { find, findAll, press, say } from "../scripts/dom";
+  import {
+    craneAt,
+    FILM_SECONDS,
+    placeOnFilm,
+    spots,
+    waitingAt,
+  } from "../scripts/film-facts";
+  import {
+    drawWhileVisible,
+    isPlaying,
+    onPlaying,
+    playFilm,
+    setPlaying,
+  } from "../scripts/motion";
+
+  const stage = find(".hero .stage");
+  const plan = find(".plan", stage);
+  const films = {
+    "3d": find<HTMLVideoElement>(".film:not(.plan) video", stage),
+    plan: find<HTMLVideoElement>("video", plan),
+  };
+  let view: keyof typeof films = "3d";
+  const updates = [
+    playFilm(films["3d"], () => view === "3d"),
+    playFilm(films.plan, () => view === "plan"),
+  ];
+
+  /** A paused film shows another moment only once it is loaded. */
+  function moveTo(seconds: number) {
+    const film = films[view];
+    film.preload = "auto";
+    film.currentTime = Math.min(FILM_SECONDS - 0.05, seconds);
+  }
+
+  const views = findAll<HTMLButtonElement>(".hero [data-view]");
+  for (const button of views) {
+    button.addEventListener("click", () => {
+      const seconds = films[view].currentTime;
+      const next = button.dataset.view === "plan" ? "plan" : "3d";
+      if (next === view) return;
+      view = next;
+      press(views, button);
+      moveTo(seconds);
+      plan.classList.toggle("shown", view === "plan");
+      for (const update of updates) update();
+    });
+  }
+
+  const play = find(".hero .play");
+  play.addEventListener("click", () => setPlaying(!isPlaying()));
+  onPlaying(() => {
+    play.setAttribute("aria-label", isPlaying() ? "Pause" : "Play");
+    play.classList.toggle("paused", !isPlaying());
+  });
+
+  const slider = find<HTMLInputElement>(".hero .slider");
+  let held = false;
+  slider.addEventListener("input", () => moveTo(Number(slider.value)));
+  slider.addEventListener("pointerdown", () => {
+    held = true;
+  });
+  for (const end of ["pointerup", "pointercancel"]) {
+    addEventListener(end, () => {
+      held = false;
+    });
+  }
+
+  const plates = findAll("[data-spot]", stage);
+  const waiting = find(".number", stage);
+  const crane = find(".crane", stage);
+  drawWhileVisible(stage, () => {
+    const seconds = films[view].currentTime;
+    // The same part of the film as in the styles below.
+    const side = innerWidth <= 1020 ? 0.88 : 1;
+    for (const plate of plates) {
+      const spot = spots[view][plate.dataset.spot ?? ""];
+      placeOnFilm(plate, stage, spot, [side, 0.5]);
+      plate.style.visibility = "visible";
+    }
+    say(waiting, waitingAt(seconds));
+    say(crane, craneAt(seconds));
+    if (!held) slider.value = String(seconds);
+  });
+</script>
+
+<style>
+  .hero {
+    --side: max(0px, 30vw - 432px);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: clamp(700px, 52vw, 1010px);
+    overflow: hidden;
+  }
+  .stage {
+    --position: 100% 50%;
+    position: absolute;
+    inset: 0;
+  }
+  .stage :global(.plan) {
+    opacity: 0;
+    transition: opacity 0.7s;
+  }
+  .stage :global(.plan.shown) {
+    opacity: 1;
+  }
+  .plate {
+    visibility: hidden;
+  }
+  .veil {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      var(--floor) calc(max(22.4vw, 340px) + var(--side)),
+      rgb(220 219 214 / 0%) calc(max(56vw, 660px) + var(--side))
+    );
+    pointer-events: none;
+  }
+  .pitch {
+    position: relative;
+    width: 100%;
+    padding-block: clamp(40px, 6vw, 96px) 140px;
+    pointer-events: none;
+  }
+  .say {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    max-width: min(560px, 42vw);
+    pointer-events: auto;
+  }
+  .kind {
+    max-width: 430px;
+    margin-bottom: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+  h1 {
+    max-width: 5.6em;
+    font: 600 clamp(46px, 6vw, 84px) / 0.96 var(--display);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  .what {
+    max-width: 430px;
+    font-size: clamp(18px, 1.5vw, 21px);
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .bar {
+    position: absolute;
+    right: 24px;
+    bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: min(560px, calc(100% - 48px));
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--paper);
+    box-shadow: 0 6px 24px rgb(29 31 27 / 16%);
+  }
+  .play {
+    flex: none;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .play path {
+    fill: var(--yellow);
+  }
+  .play:not(.paused) .go-on,
+  .play.paused .pause {
+    display: none;
+  }
+  .bar .slider {
+    flex: 1;
+    min-width: 60px;
+  }
+  .views {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 6px;
+    background: #e2e1db;
+  }
+  .views button {
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 5px;
+    background: transparent;
+    font-size: 16px;
+  }
+  .views [aria-pressed="true"] {
+    background: #fff;
+  }
+
+  @media (max-width: 1020px) {
+    .hero {
+      min-height: 0;
+    }
+    .stage {
+      --position: 88% 50%;
+      position: relative;
+      order: 2;
+      height: min(78vw, 640px);
+    }
+    .veil {
+      display: none;
+    }
+    .pitch {
+      padding-bottom: 28px;
+    }
+    .say {
+      max-width: 640px;
+    }
+    h1 {
+      max-width: none;
+    }
+    .bar {
+      position: relative;
+      right: auto;
+      bottom: auto;
+      order: 3;
+      width: auto;
+      margin: 0 16px 20px;
+    }
+  }
+  @media (max-width: 560px) {
+    .buttons .button {
+      flex: 1;
+    }
+  }
+</style>

@@ -17,7 +17,7 @@ const fact = (page: Page, name: string) =>
 test("a model on the page runs, changes and opens in the studio", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/docs/");
   await model(page).getByRole("button", { name: "Whole day" }).click();
   const time = fact(page, "Average time to finish");
   await expect(time).toHaveText("12.7 min");
@@ -98,7 +98,7 @@ test("every page fits a phone, and works without scripts", async ({
     javaScriptEnabled: false,
   });
   const page = await context.newPage();
-  await page.goto("/");
+  await page.goto("/docs/");
   await expect(
     page.getByRole("img", { name: /a line builds up/ }),
   ).toBeVisible();

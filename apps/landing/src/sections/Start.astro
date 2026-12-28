@@ -1,0 +1,102 @@
+---
+import PlayMark from "../components/PlayMark.astro";
+import { buildCommands, links } from "../site";
+---
+
+<section id="start">
+  <div class="wrap">
+    <div class="last">
+      <h2 data-rise="1">Press Run before you pour concrete.</h2>
+      <a class="button dark large" href={links.studio}
+        ><PlayMark color="var(--yellow)" />Try it now</a
+      >
+    </div>
+    <div class="source">
+      <div class="title">
+        Or build it from source
+        <button type="button" data-text={buildCommands}>Copy</button>
+      </div>
+      <pre>{buildCommands}</pre>
+      <p>Needs Rust, Node.js 26, pnpm 12 and a C compiler.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { find, say } from "../scripts/dom";
+
+  const button = find("#start button");
+  button.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(button.dataset.text ?? "");
+    say(button, "Copied");
+    setTimeout(() => say(button, "Copy"), 1600);
+  });
+</script>
+
+<style>
+  section {
+    background: var(--yellow);
+  }
+  .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 48px 80px;
+    padding-block: clamp(80px, 10vw, 150px);
+  }
+  .last {
+    flex: 999 1 520px;
+    min-width: 0;
+  }
+  h2 {
+    margin-bottom: 48px;
+    font-size: clamp(50px, 7.6vw, 112px);
+    line-height: 0.92;
+    letter-spacing: -0.02em;
+  }
+  .button {
+    min-height: 60px;
+    padding: 0 32px;
+    font-size: 21px;
+  }
+  .source {
+    flex: 1 1 440px;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 8px 8px 20px;
+    border-bottom: 1px solid #44483f;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .title button {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 5px;
+    background: #34372f;
+    font-size: 16px;
+  }
+  pre {
+    margin: 0;
+    padding: 18px 20px;
+    overflow-x: auto;
+    font: 14px / 1.9 var(--code);
+  }
+  .source p {
+    padding: 0 20px 18px;
+    color: var(--on-dark-soft);
+    font-size: 15px;
+  }
+  @media (max-width: 560px) {
+    .button {
+      width: 100%;
+    }
+  }
+</style>

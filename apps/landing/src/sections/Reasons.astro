@@ -1,0 +1,269 @@
+---
+import heroPicture from "../assets/films/hero.jpg";
+import liftPicture from "../assets/films/lift.jpg";
+import liftFilm from "../assets/films/lift.mp4?url";
+import planPicture from "../assets/films/plan.jpg";
+import robotPicture from "../assets/films/robot.jpg";
+import robotFilm from "../assets/films/robot.mp4?url";
+import checkoutsPicture from "../assets/pictures/checkouts.jpg";
+import studioPicture from "../assets/pictures/studio-production-line.jpg";
+import Film from "../components/Film.astro";
+
+const reasons = [
+  {
+    name: "Find the real bottleneck",
+    film: robotFilm,
+    picture: robotPicture,
+    alt: "Cartons queue on a conveyor in front of a robot arm that stacks them on pallets",
+    text: "This robot gets eight cartons and stacks eight cartons, so a spreadsheet says it keeps up. On the floor there are always eight to eleven waiting. Averages hide queues. A run shows where they start.",
+  },
+  {
+    name: "Buy the right number of machines",
+    film: liftFilm,
+    picture: liftPicture,
+    alt: "A forklift takes a pallet from a trailer to the racks",
+    text: "In our warehouse model a pallet takes 139 minutes with 24 forklifts, and 48 with 30. Six more save only two minutes. You know that before you sign the order.",
+  },
+  {
+    name: "Try a layout before you move a rack",
+    picture: planPicture,
+    style:
+      "object-position: 100% 50%; transform: scale(1.3); transform-origin: 100% 60%",
+    alt: "The floor plan of a warehouse from above: racks, conveyors, packing tables and docks",
+    text: "The floor is drawn to scale, and every path has a real length. Move the packing tables closer to the docks, run the day again, and read what it saves.",
+  },
+  {
+    name: "Plan staff for the rush, not the average",
+    picture: checkoutsPicture,
+    alt: "Shoppers with full carts wait in line at supermarket checkouts",
+    text: "Shifts, breaks and busy hours are part of the model. See when the line starts, how many people it takes to stop it, and when they would stand idle.",
+  },
+  {
+    name: "Be ready for a bad day",
+    picture: heroPicture,
+    style:
+      "object-position: 100% 0; transform: scale(1.7); transform-origin: 100% 12%",
+    alt: "Forklifts unload trailers at the docks",
+    text: "Let a machine break down, or let the forklift batteries run low. Then run thirty different days instead of one average day, and see how far they are apart.",
+  },
+  {
+    name: "Get a yes with evidence",
+    picture: studioPicture,
+    style: "object-position: 50% 0",
+    alt: "The Jamlong studio with a production line in 3D and its results",
+    text: "Show the run in 3D instead of a slide. Your manager sees the line form, opens the same model, and gets the same numbers as you.",
+  },
+];
+---
+
+<section id="why">
+  <div class="wrap">
+    <div class="intro">
+      <h2 data-rise="1">Make the mistake in the model, not on the floor.</h2>
+      <p data-rise="2">
+        A simulation plays a working day in seconds, so you can try an idea
+        before you pay for it. Six reasons to run one first:
+      </p>
+    </div>
+    <ol>
+      {
+        reasons.map(({ name, film, picture, style, alt, text }, i) => (
+          <li>
+            <h3>
+              <button
+                type="button"
+                aria-expanded={i === 0 ? "true" : "false"}
+                aria-controls={`reason-${i + 1}`}
+              >
+                {name}
+              </button>
+            </h3>
+            <div class="tell" id={`reason-${i + 1}`}>
+              <div class="picture">
+                {film ? (
+                  <Film {film} {picture} text={alt} />
+                ) : (
+                  <img
+                    src={picture.src}
+                    {alt}
+                    {style}
+                    width={picture.width}
+                    height={picture.height}
+                    loading="lazy"
+                  />
+                )}
+                {i === 0 && (
+                  <div class="plate">
+                    <strong>Palletising</strong>
+                    <br />
+                    Waiting <strong class="number">11</strong>
+                  </div>
+                )}
+              </div>
+              <p>{text}</p>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>
+
+<noscript>
+  <style is:inline>
+    #why ol li {
+      width: auto;
+    }
+    #why .tell {
+      position: static;
+      display: block;
+      width: auto;
+      max-width: 700px;
+      padding-bottom: 32px;
+      visibility: visible;
+      opacity: 1;
+    }
+  </style>
+</noscript>
+
+<script>
+  import { find, findAll, say } from "../scripts/dom";
+  import {
+    placeOnFilm,
+    robotSpot,
+    waitingAt,
+  } from "../scripts/film-facts";
+  import { drawWhileVisible, playFilm } from "../scripts/motion";
+
+  const buttons = findAll<HTMLButtonElement>("#why li button");
+  const isOpen = (button: Element) =>
+    button.getAttribute("aria-expanded") === "true";
+  const updates = buttons.flatMap((button) => {
+    const film = button.closest("li")?.querySelector("video");
+    return film ? [playFilm(film, () => isOpen(button))] : [];
+  });
+  function open(chosen: Element) {
+    if (isOpen(chosen)) return;
+    for (const button of buttons) {
+      button.setAttribute("aria-expanded", String(button === chosen));
+    }
+    for (const update of updates) update();
+  }
+  for (const button of buttons) {
+    button.addEventListener("click", () => open(button));
+    button.addEventListener("focus", () => open(button));
+    button.addEventListener("pointerenter", ({ pointerType }) => {
+      if (pointerType === "mouse") open(button);
+    });
+  }
+
+  const picture = find("#why .picture");
+  const plate = find(".plate", picture);
+  const film = find<HTMLVideoElement>("video", picture);
+  drawWhileVisible(picture, () => {
+    placeOnFilm(plate, picture, robotSpot);
+    plate.style.visibility = "visible";
+    say(find(".number", plate), waitingAt(film.currentTime));
+  });
+</script>
+
+<style>
+  section {
+    background: var(--paper);
+  }
+  .wrap {
+    padding-block: clamp(72px, 8vw, 120px) clamp(32px, 4vw, 56px);
+  }
+  .intro {
+    margin-bottom: clamp(32px, 4vw, 56px);
+  }
+  ol {
+    position: relative;
+    min-height: min(47.5vw, 630px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    width: 42%;
+    border-top: 1px solid var(--line);
+  }
+  li:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  h3 {
+    font: inherit;
+  }
+  button {
+    display: block;
+    width: 100%;
+    padding: clamp(18px, 2vw, 29px) 18px;
+    background: transparent;
+    font: 600 clamp(23px, 2.1vw, 30px) / 1.15 var(--display);
+    text-align: left;
+    transition: background 0.15s;
+  }
+  button[aria-expanded="true"] {
+    background: var(--yellow);
+  }
+  .tell {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 54%;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 0.25s,
+      visibility 0.25s;
+  }
+  li:has([aria-expanded="true"]) .tell {
+    visibility: visible;
+    opacity: 1;
+  }
+  .picture {
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--line);
+    aspect-ratio: 16 / 9.6;
+  }
+  .picture > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .plate {
+    border: 2px solid var(--ink);
+    border-radius: 6px;
+    background: var(--yellow);
+    box-shadow: none;
+    font-size: 16px;
+    visibility: hidden;
+  }
+  .tell p {
+    max-width: 640px;
+    margin-top: 18px;
+    font-size: 20px;
+    line-height: 1.45;
+  }
+  @media (max-width: 900px) {
+    ol {
+      min-height: 0;
+    }
+    li {
+      width: auto;
+    }
+    .tell {
+      position: static;
+      display: none;
+      width: auto;
+      padding: 4px 0 26px;
+    }
+    li:has([aria-expanded="true"]) .tell {
+      display: block;
+    }
+  }
+</style>

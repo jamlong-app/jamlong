@@ -352,5 +352,5 @@ Community packs, Python bindings, reinforcement-learning environment, databases 
 | MPL-2.0 packages inside Tauri, not on the allowed list (`CLAUDE.md`, invariant 10) | 5.1 | Accept them for the desktop app; MPL covers changes to its own files only |
 | UI languages beyond English | 0.5 beta | English only, strings ready for translation |
 | Changing a setting during a run, and dragging the timeline back: replay the day from the start with the same seed, or apply changes from this moment | 1.5 | Replay, as in the prototype. A replay that takes long shows that it is catching up, and can be interrupted |
-| Interface font: Barlow uses the SIL Open Font License, which is not on the allowed list (`CLAUDE.md`, invariant 10) | 1.4 | The system font |
+| Interface font: Barlow uses the SIL Open Font License, which is not on the allowed list (`CLAUDE.md`, invariant 10) | 1.4 | The system font. For the landing page alone, Barlow is agreed (ADR 0001) |
 | First real model to rebuild as the reference case | Phase 3 | A generic pick-and-pack warehouse |

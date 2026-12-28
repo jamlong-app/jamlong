@@ -1,0 +1,96 @@
+---
+import liftPicture from "../assets/films/lift.jpg";
+import liftFilm from "../assets/films/lift.mp4?url";
+import Film from "../components/Film.astro";
+
+const uses = [
+  {
+    name: "Storage",
+    text: "How high, how many aisles, how many cranes? Racks have places, and rules for where to put a pallet and which to take.",
+  },
+  {
+    name: "Shipping and docks",
+    text: "Forklifts and robots share narrow aisles, keep their distance and charge. If they block each other for good, you see which ones.",
+  },
+  {
+    name: "Production lines",
+    text: "Conveyors, breakdowns, repair crews, shifts, setups and rework. Find the machine that holds up the rest.",
+  },
+  {
+    name: "Desks and call centres",
+    text: "People who give up, urgent cases that jump the line, lunch breaks at the worst time.",
+  },
+];
+---
+
+<section id="uses">
+  <div class="wrap">
+    <h2 data-rise="1">If it can wait in line, you can run it.</h2>
+  </div>
+  <div class="film-box">
+    <Film
+      film={liftFilm}
+      picture={liftPicture}
+      position="50% 60%"
+      text="The camera follows a forklift as it takes a pallet from a trailer to the racks and drives back"
+    />
+  </div>
+  <div class="wrap columns">
+    {
+      uses.map(({ name, text }, i) => (
+        <div data-rise={i + 1}>
+          <h3>{name}</h3>
+          <p>{text}</p>
+        </div>
+      ))
+    }
+  </div>
+</section>
+
+<script>
+  import { find } from "../scripts/dom";
+  import { playFilm } from "../scripts/motion";
+
+  playFilm(find<HTMLVideoElement>("#uses video"));
+</script>
+
+<style>
+  h2 {
+    max-width: 900px;
+    padding-block: clamp(72px, 8vw, 128px) 56px;
+  }
+  .film-box {
+    position: relative;
+    min-height: 300px;
+    overflow: hidden;
+    background: var(--line);
+    aspect-ratio: 16 / 7;
+  }
+  .columns {
+    padding-block: 56px clamp(72px, 8vw, 120px);
+  }
+  @media (max-width: 700px) {
+    .film-box {
+      min-height: 0;
+      aspect-ratio: 16 / 9;
+    }
+  }
+  /* The film opens up to the full width as it comes into view. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .film-box {
+        animation: open linear both;
+        animation-timeline: view();
+        animation-range: entry 10% cover 42%;
+      }
+    }
+  }
+  @keyframes open {
+    from {
+      clip-path: inset(6% 9% round 14px);
+    }
+    to {
+      clip-path: inset(0 round 0);
+    }
+  }
+</style>

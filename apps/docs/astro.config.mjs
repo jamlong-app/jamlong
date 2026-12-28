@@ -33,7 +33,7 @@ export default defineConfig({
         },
       ],
       sidebar: [
-        { label: "Start", items: ["index", "quick-start"] },
+        { label: "Start", items: ["docs", "quick-start"] },
         {
           label: "Lessons",
           items: [{ autogenerate: { directory: "lessons" } }],
