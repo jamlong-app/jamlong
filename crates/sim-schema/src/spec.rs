@@ -235,6 +235,10 @@ const DRIVES: &[ChoiceOption] = &[
     option("paths", "Over the paths"),
     option("straight", "Straight"),
 ];
+const MEET: &[ChoiceOption] = &[
+    option("pass", "Pass each other"),
+    option("keepApart", "Keep apart"),
+];
 const ENERGY: &[ChoiceOption] = &[
     option("endless", "No limit"),
     option("battery", "A battery"),
@@ -940,6 +944,34 @@ fn fleet() -> BlockSpec {
                 "Drives",
                 SettingKind::Choice { options: DRIVES },
                 "The way without a load. If the floor has no paths, it is straight. With a load, vehicles follow the link.",
+            ),
+            when_one_of(
+                setting(
+                    VEHICLES,
+                    "meet",
+                    "On a path, they",
+                    SettingKind::Choice { options: MEET },
+                    "Vehicles that keep apart wait for each other on the paths and where paths meet. Beside a path, where they load and unload, nobody is in the way.",
+                ),
+                "drives",
+                &["paths"],
+            ),
+            when_one_of(
+                when_one_of(
+                    setting(
+                        VEHICLES,
+                        "room",
+                        "Room for each",
+                        SettingKind::Quantity {
+                            dimension: Dimension::Length,
+                        },
+                        "The length of a vehicle, with the space that it keeps to the next one.",
+                    ),
+                    "drives",
+                    &["paths"],
+                ),
+                "meet",
+                &["keepApart"],
             ),
             // With a section of its own, it is clear which time varies how.
             setting("Loading", "load", "Loading", TIME, TIMES),

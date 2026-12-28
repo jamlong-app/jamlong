@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "replications": 50,
+  "seed": 42,
+  "factors": [
+    {
+      "id": "f1",
+      "block": "carts",
+      "key": "size"
+    },
+    {
+      "id": "f2",
+      "block": "carts",
+      "key": "meet"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "s1",
+      "name": "5 carts",
+      "values": {
+        "f1": 5
+      }
+    },
+    {
+      "id": "s2",
+      "name": "8 carts",
+      "values": {
+        "f1": 8
+      }
+    },
+    {
+      "id": "s3",
+      "name": "12 carts",
+      "values": {
+        "f1": 12
+      }
+    },
+    {
+      "id": "s4",
+      "name": "12 carts that pass each other",
+      "values": {
+        "f1": 12,
+        "f2": "pass"
+      }
+    }
+  ]
+}

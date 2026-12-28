@@ -232,7 +232,7 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
   - [x] Vehicles on the floor with their loads, in 2D and 3D, with models of a forklift, a robot and a person with a cart
   - [x] Results of each Fleet, measures for experiments and tests, and lines in the output
   - [x] Checks against hand-worked trips and a closed-form answer, two examples and a guide
-- Vehicles have one speed and pass through each other until 3.6. A Fleet has no Schedule and no Downtime yet, and works on one floor.
+- Vehicles have one speed. They pass through each other unless they keep apart (3.6). A Fleet has no Schedule and no Downtime yet, and works on one floor.
 - The Fleet's form and the vehicles were built before a design in Claude Design.
 
 **3.4** Conveyor kernel.
@@ -261,6 +261,19 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 - Tiles, colour and symbols are from the design. The racks, the machines and the forms were built before a design in Claude Design. In the prototype a Store has a way out; here orders stay in the Storage until a Retrieve takes them.
 
 **3.6** Traffic reservation, deadlock detection and display.
+
+- Tasks:
+  - [x] A Fleet whose vehicles keep apart, with the room that each needs
+  - [x] Path sections, crossings and narrow aisles that a vehicle gets before it drives in, all at once or not at all
+  - [x] Vehicles that take turns in a narrow aisle, and let others go first who waited longer
+  - [x] Deadlocks found the moment they arise, with the vehicles by number, in a run and in an experiment
+  - [x] Lanes, vehicles that are held up, and vehicles that are stuck, on the floor in 2D and 3D
+  - [x] The share of time held up, in results, experiments, tests and the CLI
+  - [x] Checks against hand-worked traces, a known rule for traffic on a ring, and an independent search on random roads; an example and a guide
+- Vehicles do not take another way around a jam. Nobody is in the way beside a path, and who gets on or off a path does not hold up the other lane. All Fleets of a floor keep the largest room of them.
+- A deadlock ends the run. It is found, not avoided, except that vehicles which only let others go first go themselves.
+- The new settings, the lights and marks on the floor were built before a design in Claude Design.
+
 **3.7** Warehousing and manufacturing packs, made only from kernels and blocks.
 - Phase done when: the warehouse template (receiving, putaway, picking, packing, shipping, 30 vehicles, 10,000 stored loads plus moving entities) meets the frame-rate and determinism budgets, the whole template contains no scripts, and someone new to the tool changes the fleet size and compares results in under five minutes.
 

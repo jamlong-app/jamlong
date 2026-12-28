@@ -41,6 +41,8 @@ export interface Progress {
   total: number;
   /** Why it failed. */
   problems: Diagnostic[];
+  /** The scenario and the run in which it failed, if it was a run. */
+  failedIn: string | null;
   results: Evaluation | null;
 }
 
@@ -151,7 +153,7 @@ export async function runExperiment() {
   running?.cancel();
   const say = (change: Partial<Progress>) =>
     set((s) => ({ experiment: { ...s.experiment, ...change } }));
-  say({ is: "running", problems: [], ...count(root) });
+  say({ is: "running", problems: [], failedIn: null, ...count(root) });
   const token = { cancel: () => {}, about: aboutOf(root) };
   running = token;
   const found = await engine.checkExperiment(root, it);
@@ -186,9 +188,15 @@ export async function runExperiment() {
   const ending = await job.ended;
   if (running !== token) return;
   running = null;
-  const why = Array.isArray(ending) ? ending : [];
+  const why: Exclude<typeof ending, null | "cancelled"> = Array.isArray(ending)
+    ? ending
+    : [];
   const is = why.length > 0 ? "failed" : "idle";
-  say({ is, problems: why, ...count(get().root) });
+  const { scenario, replication = 0 } = why;
+  const name = scenario ? it.scenarios[scenario - 1]?.name : x.asItIs;
+  const failedIn =
+    scenario === undefined ? null : x.inRun(name ?? "", replication + 1);
+  say({ is, problems: why, failedIn, ...count(get().root) });
   await evaluate();
 }
 
@@ -209,7 +217,9 @@ export function watchExperiment(): () => void {
       // A new name changes nothing for the runs.
       if (running?.about !== aboutOf(now.root)) cancelExperiment();
     } else if (now.experiment.is === "failed") {
-      set({ experiment: { ...now.experiment, is: "idle", problems: [] } });
+      const { done, total, results } = now.experiment;
+      const nothing = { problems: [], failedIn: null };
+      set({ experiment: { is: "idle", done, total, results, ...nothing } });
     }
     if (now.popup?.type === "experiment") {
       const { root } = now;
@@ -358,7 +368,7 @@ export function wordsOf(root: Doc) {
   const shares: What[] = [
     ...(["utilisation", "blockUtilisation"] as const),
     ...(["poolUtilisation", "beltBlocked", "down"] as const),
-    "machinesBusy",
+    ...(["machinesBusy", "heldUp"] as const),
   ];
   const times: What[] = [
     ...(["timeInSystem", "typeTime", "waitingTime"] as const),

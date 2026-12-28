@@ -131,7 +131,7 @@ Names of areas, lengths of measurements, and the handles of the selected one. Co
 
 Fields for a path, a path point, an area or a measurement; and for the picture of the building, while nothing is selected. Code: `apps/studio`.
 
-- **On screen:** Direction, Turn around, Width; Set the scale, Strength, Remove the picture.
+- **On screen:** Direction, Turn around, Vehicles that meet, Width; Set the scale, Strength, Remove the picture.
 - **States:** Picture or none; wrong value.
 - **Data:** `floor` in `layout.json`, and the files in `assets/`.
 
@@ -173,9 +173,9 @@ Shows an object, and how full and how busy it is. Code: `packages/renderer`.
 
 The vehicles or people of a Fleet. Code: `packages/renderer`. Built in 3.3 without a design first; it still needs one.
 
-- **On screen:** One model for each vehicle, with its load, a green light while it charges, and a grey one while it waits for a charger.
-- **States:** Parked beside its Fleet, on the way, loading, carrying, unloading, waiting where it is, charging.
-- **Behaviour:** Drives over the paths, and turns into its way. Vehicles at the same place stand side by side. Vehicles that do not fit beside the Fleet are not drawn.
+- **On screen:** One model for each vehicle, with its load, a green light while it charges, a grey one while it waits for a charger, an amber one while others hold it up, and a red light and a red mark on the floor when it is stuck. A dashed line in the middle of paths with two lanes, if a Fleet keeps apart.
+- **States:** Parked beside its Fleet, on the way, loading, carrying, unloading, waiting where it is, charging, held up, stuck.
+- **Behaviour:** Drives over the paths, and turns into its way. Vehicles that keep apart drive on the right of a path for both directions. Vehicles at the same place stand side by side. Vehicles that do not fit beside the Fleet are not drawn.
 - **Data:** Motion straight from the engine, never through React; the look of the Fleet.
 
 ### Racks

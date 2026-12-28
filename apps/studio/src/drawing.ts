@@ -65,10 +65,9 @@ export function addPathPoint(at: Point) {
   }));
   const paths = Object.entries(floor.paths ?? {}).flatMap(([id, path]) => {
     const [a, b] = [floor.points?.[path.from], floor.points?.[path.to]];
-    const { width = 0, oneWay = false } = path;
-    return a && b
-      ? [{ id, ends: [a, b] as [Point, Point], width: width ?? 0, oneWay }]
-      : [];
+    const { width = 0, oneWay = false, narrow = false } = path;
+    const ends = [a, b] as [Point, Point];
+    return a && b ? [{ id, ends, width: width ?? 0, oneWay, narrow }] : [];
   });
   const under = hitDrawing({ ...only, points, paths }, at, view.zoom);
   const from = tool.from;

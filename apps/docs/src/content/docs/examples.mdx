@@ -175,6 +175,18 @@ The same floor. The forklifts drive for two hours, and share one charger.
   description="The same forklifts with batteries, and one charger for both."
 />
 
+## Carts and one narrow aisle
+
+Carts keep apart, and take turns in the aisle between the warehouse and assembly. Its experiment shows that more carts finish less.
+
+<Live
+  example="one-aisle"
+  description="Carts bring parts from the warehouse to assembly, and take goods back, through one narrow aisle."
+  controls={[
+    { block: "carts", setting: "size", label: "Carts", min: 3, max: 16 },
+  ]}
+/>
+
 ## Sorting line with conveyors
 
 Parcels are scanned and sorted by size, on conveyors all the way. When the packer for large parcels falls behind, everybody waits. Its experiment adds a second one.

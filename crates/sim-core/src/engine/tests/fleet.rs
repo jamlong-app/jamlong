@@ -19,6 +19,7 @@ fn fleet(pool: u32, stops: &[f64]) -> Fleet {
         battery: None,
         stops: stops.iter().map(|&x| (x, 0.0)).collect(),
         distances: far.collect(),
+        ways: None,
     }
 }
 
@@ -31,6 +32,7 @@ fn with_fleet(mut program: Program, size: u32, fleet: Fleet, rides: &[(u32, u32,
             fleet: at,
             pick_up,
             put_down,
+            on_paths: true,
         });
     }
     program.pools.push(Pool {
@@ -95,6 +97,7 @@ fn one_vehicle_by_hand() {
     assert_eq!(fleet.metres, (10.0 + 20.0, 20.0 + 20.0));
     // Idle, without a load, loading, with a load, charging.
     assert_eq!(fleet.shares, [0.35, 0.15, 0.1, 0.4, 0.0]);
+    assert_eq!(fleet.held_up, None);
     assert_eq!(report.pools[0].in_use, 0.65);
 }
 

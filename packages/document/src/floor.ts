@@ -109,8 +109,10 @@ export function drawnOn({ layout, assets }: Doc): FloorDrawing {
     })),
     paths: Object.entries(paths).flatMap(([id, path]) => {
       const ends = endsOf(floor, path);
-      const { oneWay = false, width } = path;
-      return ends ? [{ id, ends, oneWay, width: width ?? PATH_WIDTH }] : [];
+      const { oneWay = false, narrow = false, width } = path;
+      return ends
+        ? [{ id, ends, oneWay, narrow, width: width ?? PATH_WIDTH }]
+        : [];
     }),
     areas: Object.entries(areas).map(([id, area]) => ({
       ...{ id, ...area, color: area.color ?? null },

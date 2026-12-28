@@ -5,12 +5,13 @@ import {
   distanceToSegment,
   type Place,
 } from "./geometry";
+import type { FloorPath } from "./lanes";
 import type { Rack } from "./racks";
 
 /** What is drawn on the floor itself. */
 export interface FloorDrawing {
   points: { id: string; at: Point }[];
-  paths: { id: string; ends: [Point, Point]; oneWay: boolean; width: number }[];
+  paths: FloorPath[];
   areas: FloorArea[];
   measures: { id: string; from: Point; to: Point }[];
   picture: FloorPicture | null;
@@ -68,7 +69,12 @@ export interface FloorBlock {
   /** The object that a Downtime stops. */
   stops: string | null;
   /** Of a Fleet: what they look like, and the paths they follow, if any. */
-  vehicles: { look: FloorLook | null; plan: FloorPlan | null } | null;
+  vehicles: {
+    look: FloorLook | null;
+    plan: FloorPlan | null;
+    /** Whether they wait for each other on the paths. */
+    keepsApart: boolean;
+  } | null;
   /** Of a Storage. */
   rack: Rack | null;
 }

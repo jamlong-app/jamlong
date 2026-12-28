@@ -63,14 +63,12 @@ export function totalsOf(doc: Doc, it: Results): [string, string, Kpi, Unit][] {
       [name, c.vehicleWait, f.waitingTime, "time"],
       [name, c.emptyDistance, f.emptyDistance, "metres"],
       [name, c.loadedDistance, f.loadedDistance, "metres"],
-      ...(["idle", "empty", "handling", "loaded", "charging"] as const).map(
-        (key): [string, string, Kpi, Unit] => [
-          name,
-          c.fleet[key],
-          f[key],
-          "share",
-        ],
-      ),
+      ...(
+        ["idle", "empty", "handling", "loaded", "charging", "heldUp"] as const
+      ).flatMap((key): [string, string, Kpi, Unit][] => {
+        const share = f[key];
+        return share ? [[name, c.fleet[key], share, "share"]] : [];
+      }),
     );
   }
   for (const s of it.storages ?? []) {

@@ -107,6 +107,10 @@ pub struct FleetSummary {
     pub loaded: Kpi,
     /// Also while they wait for a charger.
     pub charging: Kpi,
+    /// They wait on their way until others are out of it. Absent if they pass
+    /// each other.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub held_up: Option<Kpi>,
 }
 
 /// Results of one Storage.
@@ -345,6 +349,7 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                     handling: share(Phase::Handling),
                     loaded: share(Phase::Loaded),
                     charging: share(Phase::Charging),
+                    held_up: (block.fleet.and_then(|it| it.held_up)).map(|_| of(&|f| f.held_up)),
                 }
             })
             .collect(),

@@ -173,7 +173,11 @@ function ResultsTab() {
         ]),
         ...(results.fleets ?? []).map((it): [string, string] => [
           titleOf(run?.doc ?? doc, it.id),
-          r.fleet(number(it.trips.mean), showDuration(it.waitingTime.mean)),
+          r.fleet(
+            number(it.trips.mean),
+            showDuration(it.waitingTime.mean),
+            it.heldUp && number((it.heldUp.mean ?? 0) * 100),
+          ),
         ]),
         ...(results.storages ?? []).map((it): [string, string] => [
           titleOf(run?.doc ?? doc, it.id),

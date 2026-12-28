@@ -6,9 +6,11 @@
 
 use crate::fleet::{self, Plan};
 use crate::geometry::{self, Place};
+use crate::roads::Streets;
 use crate::route::Network;
 use serde_json::Value;
 use sim_core::engine::grouped;
+use sim_core::program::Roads;
 use sim_schema::diagnostics::Diagnostic;
 use sim_schema::layout::{BlockLayout, ConnectionLayout, FloorPlan, LayoutDocument, Line, Point};
 use sim_schema::model::{
@@ -34,6 +36,8 @@ pub struct Expanded {
     pub diagnostics: Vec<Diagnostic>,
     /// For each Fleet, where its vehicles stop.
     pub fleets: BTreeMap<Id, Plan>,
+    /// The paths on which vehicles keep apart, of all floors.
+    pub roads: Roads,
     /// Then the rest of the objects is missing.
     pub is_too_large: bool,
 }
@@ -58,6 +62,7 @@ pub fn expand(model: &ModelDocument, layout: &LayoutDocument, most: usize) -> Ex
             },
             diagnostics: Vec::new(),
             fleets: BTreeMap::new(),
+            roads: Roads::default(),
             is_too_large: false,
         },
         inside: Vec::new(),
@@ -165,16 +170,46 @@ impl<'a> Expander<'a> {
             let ends = self.connection(floor, id, connection, prefix);
             if let (Some(fleet), Some((from, to))) = (&connection.moved_by, ends) {
                 let link = format!("{prefix}{id}");
-                let trip = fleet::Trip { link, from, to };
+                let line = floor.lines.get(id).map_or(Line::default(), |it| it.line);
+                let is_on_paths = line == Line::Paths;
+                let trip = fleet::Trip {
+                    link,
+                    from,
+                    to,
+                    is_on_paths,
+                };
                 rides.entry(fleet).or_default().push(trip);
             }
         }
-        for (id, block) in floor.blocks {
-            if let (Settings::Fleet(fleet), Some(place)) = (&block.settings, floor.places.get(id)) {
+        // With the values from outside.
+        let fleets: Vec<_> = (floor.blocks.iter())
+            .filter_map(|(id, block)| {
+                let full = format!("{prefix}{id}");
+                let Settings::Fleet(fleet) = &self.out.model.blocks.get(&full)?.settings else {
+                    return None;
+                };
+                Some((id, block, full, fleet.clone()))
+            })
+            .collect();
+        // They share the paths, so the largest one says how long a section is.
+        let rooms = fleets.iter().filter(|(_, block, ..)| !block.off);
+        let room = (rooms.filter_map(|(.., fleet)| fleet::room(fleet))).fold(0.0, f64::max);
+        let streets = (room > 0.0).then(|| Streets::new(&floor.network, room, &mut self.out.roads));
+        if let Some(None) = streets {
+            for (_, _, full, fleet) in &fleets {
+                if fleet::room(fleet).is_some() {
+                    let message = "The paths are too long for so little room for each vehicle";
+                    self.error(full, Some("room"), message);
+                }
+            }
+        }
+        let streets = streets.flatten();
+        for (id, block, full, fleet) in &fleets {
+            if let Some(place) = floor.places.get(*id) {
                 let home = Place::middle(place, spec_of(&block.settings).footprint);
                 let trips = rides.remove(id.as_str()).unwrap_or_default();
-                let full = format!("{prefix}{id}");
-                match Plan::new(fleet, &floor.network, home, &trips) {
+                let full = full.clone();
+                match Plan::new(fleet, &floor.network, streets.as_ref(), home, &trips) {
                     Ok(plan) => {
                         self.out.fleets.insert(full, plan);
                     }

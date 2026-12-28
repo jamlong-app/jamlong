@@ -14,7 +14,7 @@ All numbers are about one run, from its start time to its stop time or the momen
 | **Became a part** | How many went into another order at a Combine or an Assemble. Only shown if there are any |
 | **Gave up** | How many left the model because they waited too long. Only shown if there are any. Those that went on at an Enter are not in it |
 | The name of a **Downtime** | How often it stopped its object, and for which share of the time |
-| The name of a **Fleet** | How many trips it made, how long orders waited until a vehicle came, and how the vehicles spent their time |
+| The name of a **Fleet** | How many trips it made, how long orders waited until a vehicle came, and how the vehicles spent their time. **Held up** is the share in which they waited for others on their way, if they keep apart |
 | The name of a **Storage** | How many places were in use, on average and at most, and how long orders stayed in them. The CSV file also says how long they waited for a machine, and how the machines spent their time |
 | The name of a **conveyor** | How many orders were on it, on average and at most, and for which share of the time the first one had to wait at its end |
 | A name of your own | What the logic of an object counted, and the average if it recorded a value. See [Logic](../logic/) |

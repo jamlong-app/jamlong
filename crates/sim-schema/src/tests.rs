@@ -83,6 +83,8 @@ pub enum What {
     Delivered,
     /// Metres that its vehicles drove without a load.
     DrivenEmpty,
+    /// Share of the time that they waited for others on their way.
+    HeldUp,
     /// Of a conveyor: how many were on it, on average.
     OnBelt,
     /// Share of the time that the first one had to wait at its end.

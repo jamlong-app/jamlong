@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "name": "Carts and one narrow aisle",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "parts": {
+      "name": "Parts are picked",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 40,
+            "unit": "s"
+          }
+        }
+      }
+    },
+    "ready": {
+      "name": "Parts are ready",
+      "settings": {
+        "kind": "queue"
+      }
+    },
+    "assembly": {
+      "name": "Assembly",
+      "settings": {
+        "kind": "service",
+        "workers": 10,
+        "time": {
+          "from": "triangular",
+          "min": {
+            "value": 2,
+            "unit": "min"
+          },
+          "mode": {
+            "value": 4,
+            "unit": "min"
+          },
+          "max": {
+            "value": 6,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "shipping": {
+      "name": "Shipping",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "carts": {
+      "name": "Carts",
+      "settings": {
+        "kind": "fleet",
+        "size": 6,
+        "speed": {
+          "value": 1.5,
+          "unit": "m/s"
+        },
+        "loadedSpeed": {
+          "value": 1.2,
+          "unit": "m/s"
+        },
+        "load": {
+          "from": "triangular",
+          "min": {
+            "value": 10,
+            "unit": "s"
+          },
+          "mode": {
+            "value": 15,
+            "unit": "s"
+          },
+          "max": {
+            "value": 25,
+            "unit": "s"
+          }
+        },
+        "unload": {
+          "from": "triangular",
+          "min": {
+            "value": 10,
+            "unit": "s"
+          },
+          "mode": {
+            "value": 15,
+            "unit": "s"
+          },
+          "max": {
+            "value": 25,
+            "unit": "s"
+          }
+        },
+        "meet": "keepApart",
+        "room": {
+          "value": 3,
+          "unit": "m"
+        }
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "parts",
+      "to": "ready"
+    },
+    "l2": {
+      "from": "ready",
+      "to": "assembly",
+      "movedBy": "carts"
+    },
+    "l3": {
+      "from": "assembly",
+      "to": "shipping",
+      "movedBy": "carts"
+    }
+  }
+}

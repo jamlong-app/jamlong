@@ -18,6 +18,7 @@ A limit has two values. The **standard** suits a normal laptop, and people can c
 | Memory of all runs of an experiment together | 2 GB | 4 GB | Fewer runs side by side. The runs that are done show how much each needs |
 | Orders at a time in a Source, copies in a Split | 10,000 | 100,000 | Above the first a warning, above the second an error at the setting. Not in the window, since it belongs to the model |
 | Vehicles in a Fleet, and links that it serves | | 1,000 and 500 | An error at the setting. Not in the window, since they belong to the model |
+| Links of a Fleet that keeps apart, and sections of all paths | | 200 and 100,000 | The same |
 | Places in a Storage, and its machines | | 20,000 and 100 | The same |
 
 "Events/s" is events in each real second. A fast-forward is always above it.

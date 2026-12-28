@@ -1,7 +1,9 @@
 //! Vehicles that serve links.
 
+use proptest::prelude::*;
 use serde_json::{Value, json};
 use sim_compiler::{Compiled, compile_text};
+use sim_core::engine::{RunKey, Simulation};
 use sim_core::program::{Fleet, Kind, Program};
 use sim_schema::diagnostics::Severity;
 
@@ -237,4 +239,285 @@ fn each_copy_of_a_subsystem_has_its_own_vehicles() {
         panic!("it is a Fleet")
     };
     assert_eq!(fleet.stops[1..], [(0.0, 0.0), (12.0, 0.0)]);
+}
+
+/* Vehicles that keep apart */
+
+const APART: &str = "keepApart";
+
+fn on_paths(_: &mut Value, layout: &mut Value) {
+    layout["connections"]["l"] = json!({ "line": "paths" });
+}
+
+fn run(compiled: Compiled) -> Simulation {
+    let program = compiled.program.expect("it compiles");
+    let key = RunKey {
+        seed: 42,
+        replication: 0,
+    };
+    let mut run = Simulation::new(program, key);
+    run.run_to_end().unwrap();
+    run
+}
+
+/// Nobody is in its way, so its trips take exactly as long, to the nanosecond.
+#[test]
+fn one_vehicle_alone_does_not_notice_the_others() {
+    for battery in ["endless", "battery"] {
+        let [pass, apart] = ["pass", APART].map(|meet| {
+            let fleet = json!({
+                "size": 1, "meet": meet, "whenFree": "goBack", "energy": battery,
+                "lasts": { "value": 7, "unit": "min" },
+            });
+            run(compile(&fleet, &aisle(false), on_paths))
+        });
+        let [pass_report, mut apart_report] = [&pass, &apart].map(Simulation::report);
+        let fleet = apart_report
+            .blocks
+            .iter_mut()
+            .find_map(|it| it.fleet.as_mut());
+        assert_eq!(fleet.unwrap().held_up.take(), Some(0.0));
+        assert!(pass_report.left > 20, "{}", pass_report.left);
+        assert_eq!(pass_report, apart_report);
+        // It takes a leg for each section.
+        assert!(apart.events() > 2 * pass.events());
+    }
+}
+
+/// With two vehicles in a narrow aisle, one has to wait for the other. If they
+/// could pass each other, they would do more.
+#[test]
+fn a_narrow_aisle_costs_time() {
+    let floor = |narrow: bool| {
+        let mut floor = aisle(false);
+        floor["paths"]["p"]["narrow"] = narrow.into();
+        floor
+    };
+    // Mostly on their way, or one could always load while the other drives.
+    let quick = json!({ "from": "constant", "value": { "value": 2, "unit": "s" } });
+    let fleet = |size: u32, meet: &str| json!({ "size": size, "meet": meet, "load": quick, "unload": quick });
+    let trips = |size, meet, narrow| {
+        let compiled = compile(&fleet(size, meet), &floor(narrow), |model, layout| {
+            on_paths(model, layout);
+            model["blocks"]["in"]["settings"]["every"] =
+                json!({ "from": "constant", "value": { "value": 5, "unit": "s" } });
+        });
+        let report = run(compiled).report();
+        let fleet = report.blocks.iter().find_map(|it| it.fleet).unwrap();
+        (fleet.trips, fleet.held_up.unwrap_or(0.0))
+    };
+    let (one, _) = trips(1, APART, true);
+    let (wide, waits) = trips(2, APART, false);
+    let (narrow, longer) = trips(2, APART, true);
+    assert_eq!(trips(2, "pass", true).0, wide);
+    // Each direction has its own lane. Only at the beginning, both leave at once.
+    assert!(waits < 0.001, "{waits}");
+    assert!(one < narrow && narrow < wide, "{one} {narrow} {wide}");
+    assert!(longer > 0.1);
+}
+
+/// Loads go straight, so only empty vehicles use the narrow aisle, and all in
+/// one direction. Another link between the same places does follow the paths.
+#[test]
+fn a_straight_link_is_beside_the_aisle() {
+    let mut floor = aisle(false);
+    floor["paths"]["p"]["narrow"] = true.into();
+    let quick = json!({ "from": "constant", "value": { "value": 2, "unit": "s" } });
+    let fleet = json!({ "size": 3, "meet": APART, "load": quick, "unload": quick });
+    let held_up = |line: &str| {
+        let compiled = compile(&fleet, &floor, |model, layout| {
+            model["blocks"]["in"]["settings"]["every"] =
+                json!({ "from": "constant", "value": { "value": 5, "unit": "s" } });
+            model["blocks"]["other"] = json!({
+                "name": "Other",
+                "settings": { "kind": "source", "stopAfter": 1 },
+            });
+            layout["blocks"]["other"] = layout["blocks"]["in"].clone();
+            model["connections"]["l2"] =
+                json!({ "from": "other", "to": "out", "movedBy": "trucks" });
+            layout["connections"]["l"] = json!({ "line": line });
+            layout["connections"]["l2"] = json!({ "line": "paths" });
+        });
+        let report = run(compiled).report();
+        report
+            .blocks
+            .iter()
+            .find_map(|it| it.fleet?.held_up)
+            .unwrap()
+    };
+    let (straight, paths) = (held_up("straight"), held_up("paths"));
+    assert!(straight < 0.05 && paths > 0.2, "{straight} {paths}");
+}
+
+#[test]
+fn says_what_is_wrong_with_keeping_apart() {
+    let fleet = json!({ "meet": APART });
+    let (element, setting, message) = problem(&plain(&fleet));
+    assert_eq!((element.as_str(), setting.as_str()), ("trucks", "meet"));
+    assert!(message.contains("only keep apart on paths"), "{message}");
+    // Without paths on their way, nobody meets.
+    let straight = json!({ "meet": APART, "drives": "straight" });
+    assert!(plain(&straight).program.is_some());
+
+    let room = |value: f64, unit: &str| {
+        let room = json!({ "value": value, "unit": unit });
+        let fleet = json!({ "meet": APART, "room": room });
+        let (_, setting, message) = problem(&compile(&fleet, &aisle(false), on_paths));
+        assert_eq!(setting, "room");
+        message
+    };
+    room(0.0, "m");
+    room(3.0, "s");
+    assert!(room(0.0001, "m").contains("too long"));
+
+    // A straight link does not lead over the paths.
+    let compiled = compile(&fleet, &aisle(false), |_, _| {});
+    let [warning] = &compiled.diagnostics[..] else {
+        panic!("{:?}", compiled.diagnostics)
+    };
+    assert_eq!(warning.element.as_deref(), Some("l"));
+    assert_eq!(warning.setting.as_deref(), Some("line"));
+    let program = compiled.program.unwrap();
+    assert!(!program.links[0].ride.unwrap().on_paths);
+}
+
+/// Each copy of a hall has roads of its own, and takes the room from outside.
+#[test]
+fn each_copy_of_a_subsystem_has_its_own_roads() {
+    let node = json!({ "x": 0, "y": 0 });
+    let hall = |values: Value| {
+        let settings = json!({ "kind": "subsystem", "of": "hall", "values": values });
+        json!({ "name": "Hall", "settings": settings })
+    };
+    let wide = json!({ "room": { "value": 6, "unit": "m" } });
+    let carts = json!({ "kind": "fleet", "meet": APART });
+    let model = json!({
+        "schemaVersion": 1,
+        "name": "Halls",
+        "blocks": {
+            "in": { "name": "In", "settings": { "kind": "source" } },
+            "h1": hall(json!({})),
+            "h2": hall(wide),
+            "out": { "name": "Out", "settings": { "kind": "sink" } },
+        },
+        "connections": {
+            "a": { "from": "in", "to": "h1" },
+            "b": { "from": "h1", "to": "h2" },
+            "c": { "from": "h2", "to": "out" },
+        },
+        "subsystems": { "hall": {
+            "name": "Hall",
+            "settings": { "room": { "name": "Room", "block": "carts", "key": "room" } },
+            "blocks": {
+                "door": { "name": "Door", "settings": { "kind": "wayIn" } },
+                "exit": { "name": "Exit", "settings": { "kind": "wayOut" } },
+                "carts": { "name": "Carts", "settings": carts },
+            },
+            "connections": { "l": { "from": "door", "to": "exit", "movedBy": "carts" } },
+        } },
+    });
+    let place = |x: f64| json!({ "x": x, "y": 0, "inNode": node, "outNode": node });
+    let layout = json!({
+        "schemaVersion": 1,
+        "blocks": { "in": place(0.0), "h1": place(10.0), "h2": place(20.0), "out": place(30.0) },
+        "connections": {},
+        "subsystems": { "hall": {
+            "blocks": { "door": place(0.0), "exit": place(12.0), "carts": place(5.0) },
+            "connections": { "l": { "line": "paths" } },
+            "floor": {
+                "points": { "a": { "x": 0, "y": 2 }, "b": { "x": 12, "y": 2 } },
+                "paths": { "p": { "from": "a", "to": "b" } },
+            },
+        } },
+    });
+    let compiled = compile_text(&model.to_string(), &layout.to_string());
+    assert_eq!(compiled.diagnostics, []);
+    let roads = compiled.program.unwrap().roads;
+    let lanes: Vec<_> = (roads.lanes.iter())
+        .map(|it| (it.first, it.sections, it.section))
+        .collect();
+    assert_eq!(lanes, [(0, 4, 3.0), (4, 4, 3.0), (8, 2, 6.0), (10, 2, 6.0)]);
+}
+
+/// Places on a floor of streets with a square of 12 m between them.
+type Town = (Vec<(bool, bool, bool)>, Vec<(u8, u8, u8, u8)>, u32, u8);
+
+fn town() -> impl Strategy<Value = Town> {
+    let street = (prop::bool::weighted(0.85), any::<bool>(), any::<bool>());
+    let trip = (0u8..13, 0u8..13, 0u8..13, 0u8..13);
+    (
+        prop::collection::vec(street, 12),
+        prop::collection::vec(trip, 1..5),
+        1u32..14,
+        2u8..5,
+    )
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(300))]
+
+    /// On any floor, a run ends as it should, or says that vehicles are stuck.
+    /// Then some of them are.
+    #[test]
+    fn whole_models_run_or_say_who_is_stuck((streets, trips, size, room) in town()) {
+        let mut points = json!({});
+        let mut paths = json!({});
+        let mut add = |i: usize, from: String, to: String| {
+            let (is_there, narrow, _) = streets[i];
+            if is_there {
+                paths[i.to_string()] = json!({ "from": from, "to": to, "narrow": narrow });
+            }
+        };
+        for x in 0..3 {
+            for y in 0..3 {
+                points[format!("{x}{y}")] = json!({ "x": x * 6, "y": y * 6 });
+                if x < 2 {
+                    add(x * 3 + y, format!("{x}{y}"), format!("{}{y}", x + 1));
+                }
+                if y < 2 {
+                    add(6 + y * 3 + x, format!("{x}{y}"), format!("{x}{}", y + 1));
+                }
+            }
+        }
+        let floor = json!({ "points": points, "paths": paths });
+        let fleet = json!({
+            "size": size, "meet": APART, "room": { "value": room, "unit": "m" },
+            "whenFree": "goBack",
+        });
+        let node = json!({ "x": 0, "y": 0 });
+        let compiled = compile(&fleet, &floor, |model, layout| {
+            on_paths(model, layout);
+            for (i, (x0, y0, x1, y1)) in trips.iter().enumerate() {
+                let (from, to) = (format!("from{i}"), format!("to{i}"));
+                let every = json!({ "from": "exponential", "mean": { "value": 20, "unit": "s" } });
+                model["blocks"][&from] =
+                    json!({ "name": "In", "settings": { "kind": "source", "every": every } });
+                model["blocks"][&to] = json!({ "name": "Out", "settings": { "kind": "sink" } });
+                let link = format!("l{i}");
+                model["connections"][&link] =
+                    json!({ "from": from, "to": to, "movedBy": "trucks" });
+                layout["connections"][&link] = json!({ "line": "paths" });
+                layout["blocks"][&from] = json!({ "x": x0, "y": y0, "outNode": node });
+                layout["blocks"][&to] = json!({ "x": x1, "y": y1, "inNode": node });
+            }
+        });
+        let Some(program) = compiled.program else {
+            let (_, setting, message) = problem(&compiled);
+            let is_lost = message.contains("do not lead") || message.contains("No path leads");
+            prop_assert!(is_lost || setting == "meet", "{}", message);
+            return Ok(());
+        };
+        let key = RunKey { seed: 1, replication: 0 };
+        let mut run = Simulation::new(program, key);
+        let end = run.run_to_end();
+        let stuck = run.vehicles().filter(|it| it.is_stuck).count();
+        match end {
+            Ok(()) => prop_assert_eq!(stuck, 0),
+            Err(error) => {
+                prop_assert!(error.message.contains("in each other's way"), "{}", error);
+                prop_assert_eq!(error.elements, ["trucks"]);
+                prop_assert!(stuck > 1);
+            }
+        }
+    }
 }

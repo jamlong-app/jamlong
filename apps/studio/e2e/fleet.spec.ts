@@ -86,3 +86,74 @@ test("the output tells what vehicles do, and links outlive their Fleet", async (
     details(page).getByLabel("Moved by", { exact: true }),
   ).toHaveValue("");
 });
+
+/** The narrow aisle, with paths that can block for good if `isBad`. */
+const openAisle = async (page: Page, isBad: boolean) => {
+  const [model, layout] = [
+    read("one-aisle", "model"),
+    read("one-aisle", "layout"),
+  ];
+  if (isBad) {
+    model.blocks.carts.settings.size = 8;
+    for (const path of Object.values<Record<string, unknown>>(
+      layout.floor.paths,
+    )) {
+      delete path.oneWay;
+      path.narrow = true;
+    }
+  }
+  const experiments = read("one-aisle", "experiments");
+  await page.goto(`/${toHash({ model, layout, experiments })}`);
+  await expect(page.locator(".plate").first()).toBeVisible();
+};
+
+test("vehicles that keep apart hold each other up", async ({ page }) => {
+  await openAisle(page, false);
+  await finish(page);
+  await expect(
+    page.getByText(/wait for a vehicle .+, held up \d+%/),
+  ).toBeVisible();
+  await page.locator(".plate").filter({ hasText: "Carts" }).click();
+  const meet = details(page).getByLabel("On a path, they");
+  await expect(details(page).getByLabel("Room for each")).toBeVisible();
+  await meet.selectOption("Pass each other");
+  await expect(details(page).getByLabel("Room for each")).toHaveCount(0);
+  await finish(page);
+  await expect(page.getByText(/wait for a vehicle/)).toBeVisible();
+  await expect(page.getByText(/held up/)).toHaveCount(0);
+});
+
+test("a deadlock ends the run, and says who is stuck", async ({ page }) => {
+  await openAisle(page, true);
+  await page.getByRole("button", { name: "Fast-forward" }).click();
+  const message = page.locator(".message");
+  await expect(message).toContainText(
+    /Vehicles \d+(, \d+)* and \d+ are in each other's way/,
+  );
+  await message.getByRole("button", { name: "Show" }).click();
+  await expect(details(page).getByLabel("How many")).toHaveValue("8");
+  // An experiment also says in which run.
+  await page.getByRole("button", { name: "Fit" }).focus();
+  await page.keyboard.press("e");
+  const sheet = page.getByRole("dialog", { name: "Experiment" });
+  await sheet.getByRole("button", { name: "Run experiment" }).click();
+  await expect(sheet).toContainText(/, run \d+: Carts: Vehicles/);
+});
+
+test("a path for both directions can be a narrow aisle", async ({ page }) => {
+  await open(page, "single-server");
+  await page.getByRole("button", { name: "Path", exact: true }).click();
+  const floor = page.getByTestId("floor");
+  const box = await floor.boundingBox();
+  const low = (box?.height ?? 0) - 40;
+  await floor.click({ position: { x: 60, y: low } });
+  await floor.click({ position: { x: 300, y: low } });
+  await page.keyboard.press("Escape");
+  await floor.click({ position: { x: 90, y: low } });
+  const meet = details(page).getByLabel("Vehicles that meet");
+  await meet.selectOption("Take turns");
+  await expect(meet).toHaveValue("narrow");
+  // One way, nobody comes from the other side.
+  await details(page).getByLabel("Direction").selectOption("One way");
+  await expect(meet).toHaveCount(0);
+});

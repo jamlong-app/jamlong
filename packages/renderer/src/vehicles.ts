@@ -3,6 +3,7 @@
 import type { Point } from "@jamlong/schema-types";
 import { Group } from "three/webgpu";
 import type { Floor, FloorBlock, FloorLook } from "./floor";
+import { type FloorPath, lanesOf, middleOf } from "./lanes";
 import { imported, type Model, supplied } from "./looks";
 import { route } from "./route";
 import { parkingSpots } from "./spots";
@@ -10,8 +11,10 @@ import { box, Path, Swarm } from "./swarm";
 import { groupColors } from "./symbols";
 import type { Motion } from "./traffic";
 
-export const VEHICLE_FIELDS = 11;
-const [IDLE, EMPTY, HANDLING, LOADED, CHARGING] = [0, 1, 2, 3, 4];
+export const VEHICLE_FIELDS = 13;
+const [IDLE, EMPTY, HANDLING, LOADED, CHARGING, HELD_UP, STUCK] = [
+  0, 1, 2, 3, 4, 5, 6,
+];
 
 const STANDARD: FloorLook = { is: "supplied", name: "forklift", turn: 0 };
 /** Between vehicles that stand beside each other, in metres. */
@@ -21,6 +24,8 @@ const ROW = 9;
 /** A model of our own size keeps it, unless it is much too small or large. */
 const SIZES = { least: 0.4, most: 8, usual: 3 };
 const GREEN = "#3fae5c";
+const AMBER = "#f2b90f";
+const RED = "#d23a2b";
 const UNLIT = "#7d837a";
 
 interface Shape {
@@ -36,6 +41,8 @@ interface Station {
   vehicles: Vehicle[];
   /** Its links, to find out how a vehicle stands at one end of them. */
   links: { path: Path; first: Point; last: Point }[];
+  /** Those on which they keep apart, if they do. */
+  paths: FloorPath[] | null;
 }
 
 /** What is known about a vehicle from one frame to the next. */
@@ -47,6 +54,10 @@ interface Vehicle {
   to: Point;
   /** The way it drives, or null while it stands. */
   way: Path | null;
+  /** How far to the right of each piece of its way it drives. */
+  lanes: number[];
+  /** How far it is to the right now. It gets there bit by bit. */
+  aside: number;
   /** How it stands: the place of the first one there, and which one it is. */
   base: { x: number; y: number; angle: number };
   /** -1 until it has a place. */
@@ -69,6 +80,12 @@ export interface Load {
   tall: number;
 }
 
+/** A link, with the points where it turns. */
+interface Line {
+  path: Path;
+  points: Point[];
+}
+
 const isAt = (a: Point, b: Point) =>
   Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
 /** The same angle between -180° and 180°. */
@@ -85,18 +102,23 @@ export class Vehicles {
   readonly #lights = new Swarm((batch) =>
     batch.prism(box(0, 0, 0.3, 0.3), 0, 0.3, "#ffffff"),
   );
+  /** Under vehicles that wait for each other. */
+  readonly #stuck = new Swarm((batch) =>
+    batch.prism(box(0, 0, 1, 1), 0, 0.02, "#ffffff"),
+  );
   #stations = new Map<string, Station>();
-  #paths = new Map<string, Path>();
+  /** The links, and the points where they turn. */
+  #paths = new Map<string, Line>();
 
   constructor() {
-    this.group.add(this.#lights.group);
+    this.group.add(this.#lights.group, this.#stuck.group);
   }
 
   setFloor(floor: Floor) {
     const old = this.#stations;
     const used = new Set<string>();
     const lines = floor.links.map((l) => ({ ...l, path: new Path(l.points) }));
-    this.#paths = new Map(lines.map((l) => [l.id, l.path]));
+    this.#paths = new Map(lines.map((l) => [l.id, l]));
     this.#stations = new Map();
     for (const block of floor.blocks) {
       if (!block.vehicles) continue;
@@ -111,6 +133,7 @@ export class Vehicles {
       this.#stations.set(block.id, {
         ...{ block, shape },
         middle: { x: x + width / 2, y: y + length / 2 },
+        paths: block.vehicles.keepsApart ? floor.paths : null,
         parking: parkingSpots(block, model.width, model.length),
         // The ways may have changed, but nobody jumps.
         vehicles: (old.get(block.id)?.vehicles ?? []).map((it) => ({
@@ -168,22 +191,30 @@ export class Vehicles {
     const taken = new Map<string, Set<number>>();
     const all: [Station, Vehicle, number][] = [];
     for (let i = 0; i < vehicles.length; i += VEHICLE_FIELDS) {
-      const [fleet = 0, index = 0, phase = 0, link = 0] = vehicles.subarray(i);
+      const [fleet = 0, index = 0, now = 0, link = 0, slot = -1] =
+        vehicles.subarray(i);
+      const isWaiting = now === HELD_UP || now === STUCK;
+      const moves = slot >= 0 ? LOADED : EMPTY;
+      const phase = isWaiting ? moves : now;
       const id = elements[fleet];
       const station = id ? this.#stations.get(id) : undefined;
       if (!station) continue;
       const from = { x: vehicles[i + 5] ?? 0, y: vehicles[i + 6] ?? 0 };
       const to = { x: vehicles[i + 7] ?? 0, y: vehicles[i + 8] ?? 0 };
       const old = station.vehicles[index];
+      // It has not left yet, so it stays where it stood.
+      const isThere = isWaiting && vehicles[i + 12] === 0;
       const isSame =
-        old?.phase === phase &&
-        old.link === link &&
-        isAt(old.from, from) &&
-        isAt(old.to, to);
-      const path = this.#paths.get(elements[link] ?? "");
+        old !== undefined &&
+        ((isThere && isAt(old.to, from)) ||
+          (old.phase === phase &&
+            old.link === link &&
+            isAt(old.from, from) &&
+            isAt(old.to, to)));
+      const line = this.#paths.get(elements[link] ?? "");
       const it = isSame
         ? old
-        : next(station, old, { phase, link, from, to }, path);
+        : next(station, old, { phase, link, from, to }, line);
       station.vehicles[index] = it;
       if (it.beside >= 0) {
         const key = placeOf(station, it);
@@ -201,12 +232,33 @@ export class Vehicles {
         it.beside = free;
         others.add(free);
       }
-      const [start = 0, end = 0] = vehicles.subarray(i + 9, i + 11);
-      const share = end > start ? (ahead - start) / (end - start) : 1;
+      const [start = 0, end = 0, first = 0, last = 1] = vehicles.subarray(
+        i + 9,
+        i + 13,
+      );
+      const now = vehicles[i + 2] ?? 0;
+      const part =
+        end > start ? Math.min(1, (ahead - start) / (end - start)) : 1;
+      const from = { x: vehicles[i + 5] ?? 0, y: vehicles[i + 6] ?? 0 };
+      // Before it leaves, it still stands at the end of its last way.
+      const share = isAt(it.to, from)
+        ? 1
+        : first + Math.max(0, part) * (last - first);
       if (!locate(station, it, share)) continue;
-      this.#show(station, it, glide, vehicles[i + 4] ?? -1, end > start);
+      const light =
+        now === STUCK
+          ? RED
+          : now === HELD_UP
+            ? AMBER
+            : it.phase !== CHARGING
+              ? null
+              : end > start
+                ? GREEN
+                : UNLIT;
+      this.#show(station, it, glide, vehicles[i + 4] ?? -1, light);
     }
     this.#lights.finish();
+    this.#stuck.finish();
     for (const shape of this.#shapes.values()) shape?.swarm.finish();
   }
 
@@ -215,18 +267,22 @@ export class Vehicles {
     it: Vehicle,
     glide: number,
     slot: number,
-    isBusy: boolean,
+    light: string | null,
   ) {
     for (const key of ["x", "y", "angle"] as const) {
       it.off[key] *= 1 - glide;
       it[key] += it.off[key];
     }
-    const { x, y } = it;
     const [dx, dy] = [Math.cos(it.angle), Math.sin(it.angle)];
+    const lane = (it.way && it.lanes[it.way.piece]) ?? 0;
+    it.aside += (lane - it.aside) * glide;
+    const [x, y] = [it.x - dy * it.aside, it.y + dx * it.aside];
     swarm.add(x, y, 0, "#ffffff", dx, dy);
-    if (it.phase === CHARGING) {
-      const color = isBusy ? GREEN : UNLIT;
-      this.#lights.add(x, y, model.height + 0.1, color, dx, dy);
+    if (light) this.#lights.add(x, y, model.height + 0.1, light, dx, dy);
+    if (light === RED) {
+      // Seen from far away and in the plan, too.
+      const size = Math.max(model.width, model.length) * 1.3;
+      this.#stuck.add(x, y, 0.012, RED, dx * size, dy * size);
     }
     if (slot < 0) return;
     const [front, z] = model.carries;
@@ -236,6 +292,7 @@ export class Vehicles {
 
   dispose() {
     this.#lights.dispose();
+    this.#stuck.dispose();
     for (const shape of this.#shapes.values()) shape?.swarm.dispose();
   }
 }
@@ -275,23 +332,26 @@ function next(
   station: Station,
   old: Vehicle | undefined,
   now: Pick<Vehicle, "phase" | "link" | "from" | "to">,
-  link: Path | undefined,
+  link: Line | undefined,
 ): Vehicle {
   const { phase, from, to } = now;
   let way: Path | null = null;
-  if (phase === LOADED) way = link ?? null;
+  let points: Point[] = [];
+  if (phase === LOADED && link) ({ path: way, points } = link);
   if (phase === EMPTY) {
     const { plan = null } = station.block.vehicles ?? {};
-    way = new Path((plan && route(plan, from, to)) ?? [from, to]);
+    points = (plan && route(plan, from, to)) ?? [from, to];
+    way = new Path(points);
   }
+  const lanes = station.paths ? lanesOf(station.paths, points) : [];
   const stays = way === null && old?.way === null && isAt(old.to, to);
   // Without news of the last trip, it stands as somebody would who came here.
   const base =
     way === null && !(stays && phase === IDLE)
-      ? standing(station, to, phase === HANDLING ? link : undefined)
+      ? standing(station, to, phase === HANDLING ? link?.path : undefined)
       : (old?.base ?? { ...to, angle: 0 });
   return {
-    ...{ ...now, way, base },
+    ...{ ...now, way, base, lanes, aside: old?.aside ?? 0 },
     beside: stays ? (old?.beside ?? -1) : -1,
     ...{ x: old?.x ?? Number.NaN, y: old?.y ?? Number.NaN },
     angle: old?.angle ?? 0,
@@ -317,7 +377,10 @@ function locate(station: Station, it: Vehicle, share: number): boolean {
   const { model } = station.shape;
   const before = { x: it.x, y: it.y, angle: it.angle };
   if (it.way) {
-    it.way.find(share, insetOf(station, it.way));
+    if (station.paths) {
+      const { length } = it.way;
+      it.way.findAt(middleOf(share, length, model.width / 2));
+    } else it.way.find(share, insetOf(station, it.way));
     it.x = it.way.x;
     it.y = it.way.y;
     it.angle = Math.atan2(it.way.dy, it.way.dx);

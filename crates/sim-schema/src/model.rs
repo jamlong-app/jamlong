@@ -677,6 +677,17 @@ pub enum Drives {
     Straight,
 }
 
+/// What vehicles do that meet on a path.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Meet {
+    /// Nobody is ever in the way of anybody.
+    #[default]
+    Pass,
+    /// They wait for each other. That can end in a deadlock.
+    KeepApart,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Energy {
@@ -702,6 +713,9 @@ pub struct Fleet {
     pub sends: Sends,
     pub when_free: WhenFree,
     pub drives: Drives,
+    pub meet: Meet,
+    /// The length of floor that a vehicle needs, with the space to the next one.
+    pub room: Quantity,
     pub energy: Energy,
     /// How long a vehicle can drive with a full battery.
     pub lasts: Quantity,
@@ -726,6 +740,8 @@ impl Default for Fleet {
             sends: Sends::default(),
             when_free: WhenFree::default(),
             drives: Drives::default(),
+            meet: Meet::default(),
+            room: Quantity::new(3.0, Unit::Metre),
             energy: Energy::default(),
             lasts: Quantity::new(6.0, Unit::Hour),
             charge: Quantity::new(2.0, Unit::Hour),

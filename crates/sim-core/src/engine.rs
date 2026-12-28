@@ -24,6 +24,7 @@ mod hours;
 mod logic;
 mod steps;
 mod storage;
+mod traffic;
 mod watch;
 pub use belt::BeltReport;
 use belt::{BELT_ENDS, BELT_OPENS, BeltState, ON_BELT};
@@ -581,6 +582,8 @@ pub struct Simulation {
     blocks: Vec<State>,
     links: Vec<LinkState>,
     pools: Vec<PoolState>,
+    /// Vehicles that keep apart, if there are any.
+    traffic: Option<Box<traffic::Traffic>>,
     /// Blocks that changed and may have something to do.
     todo: VecDeque<u32>,
     created: u64,
@@ -617,12 +620,13 @@ impl Simulation {
 
     fn build(program: Program, key: RunKey, watch: Option<Box<Watch>>) -> Self {
         let downtimes = hours::downtimes(&program);
-        let blocks = program
+        let mut blocks: Vec<_> = program
             .blocks
             .iter()
             .zip(0..)
             .map(|(b, i)| State::new(i, b, key, &program, &downtimes))
             .collect();
+        let traffic = fleet::traffic(&program, &mut blocks);
         let mut simulation = Self {
             clock: Clock::default(),
             entities: Entities {
@@ -630,6 +634,7 @@ impl Simulation {
                 ..Entities::default()
             },
             blocks,
+            traffic,
             links: (program.links.iter())
                 .map(|link| LinkState {
                     moving: Level::default(),

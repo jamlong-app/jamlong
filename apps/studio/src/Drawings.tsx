@@ -278,6 +278,20 @@ export function DrawnDetails({ id }: { id: string }) {
             })
           }
         />
+        {!it.oneWay && (
+          <ChoiceField
+            label={d.meet}
+            help={text.tips.meet}
+            value={it.narrow ? "narrow" : "pass"}
+            options={Object.entries(d.meets)}
+            change={(value) =>
+              changeDrawn("path", id, (now) => {
+                if (value === "narrow") now.narrow = true;
+                else delete now.narrow;
+              })
+            }
+          />
+        )}
         {it.oneWay && (
           <button
             type="button"

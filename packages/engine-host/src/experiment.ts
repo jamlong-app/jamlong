@@ -42,7 +42,9 @@ export interface Job {
 
 /** Null when all is done, or why it ended before. */
 export type Ending =
-  null | "cancelled" | (Diagnostic[] & { scenario?: number });
+  | null
+  | "cancelled"
+  | (Diagnostic[] & { scenario?: number; replication?: number });
 
 type Module = Promise<WebAssembly.Module>;
 /** Compiled once, and shared by all workers. */
@@ -122,7 +124,7 @@ export function runJob(
         return share(module);
       }
       if ("problems" in data) {
-        return end(Object.assign(data.problems, { scenario }));
+        return end(Object.assign(data.problems, { scenario, replication }));
       }
       runner.task = null;
       job.done({ scenario, replication }, data.outcome);
@@ -155,7 +157,7 @@ export function runJob(
     if (again.includes(task)) {
       const message = `A run of the experiment crashed, also when it ran alone. It may need too much memory (${why})`;
       const problems: Diagnostic[] = [{ severity: "error", message }];
-      return end(Object.assign(problems, { scenario: task.scenario }));
+      return end(Object.assign(problems, task));
     }
     again.push(task);
     waiting.push(task);

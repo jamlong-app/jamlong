@@ -252,6 +252,8 @@ const english = {
     },
     direction: "Direction",
     directions: { both: "Both ways", one: "One way" },
+    meet: "Vehicles that meet",
+    meets: { pass: "Pass each other", narrow: "Take turns" },
     turnAround: "Turn around",
     from: "From",
     to: "To",
@@ -402,6 +404,7 @@ const english = {
     down: "How far to the front it stands on the floor.",
     line: "How the link runs between its nodes and turning points, or the shortest way along the paths.",
     direction: "One way: links go along it only as the arrows show.",
+    meet: "Only for vehicles that keep apart. In a narrow aisle, those from one side wait until those from the other side are out of it.",
     pathWidth: "How wide it is drawn. It never changes a result.",
     strength: "How clearly the picture shows, from 0% to 100%.",
     planWidth: "How wide the picture is in the building.",
@@ -467,8 +470,8 @@ const english = {
     lost: "Gave up",
     typed: (left: string, time: string) => `${left} in ${time}`,
     tally: (count: string, average: string) => `${count}, average ${average}`,
-    fleet: (trips: string, wait: string) =>
-      `${trips} delivered, wait for a vehicle ${wait}`,
+    fleet: (trips: string, wait: string, heldUp?: string) =>
+      `${trips} delivered, wait for a vehicle ${wait}${heldUp ? `, held up ${heldUp}%` : ""}`,
     belt: (average: string, most: string, share: string) =>
       `${average} on it, ${most} at most, first one waits ${share}%`,
     storage: (average: string, most: string, stay: string) =>
@@ -652,6 +655,7 @@ const english = {
     back: "Close",
     scenario: "Scenario",
     asItIs: "As it is",
+    inRun: (scenario: string, n: number) => `${scenario}, run ${n}:`,
     idea: (n: number) => `Idea ${n}`,
     empty: "Add a scenario to try an idea. The model itself stays as it is.",
     measure: "What to compare",
@@ -684,6 +688,7 @@ const english = {
       vehicleWait: (of: string) => `${of}: wait for a vehicle`,
       delivered: (of: string) => `${of}: delivered`,
       drivenEmpty: (of: string) => `${of}: metres without a load`,
+      heldUp: (of: string) => `${of}: held up by others`,
       stayTime: (of: string) => `${of}: time in storage`,
       takenOut: (of: string) => `${of}: taken out`,
       machineWait: (of: string) => `${of}: wait for a machine`,
@@ -1041,6 +1046,7 @@ const english = {
       handling: "Loads and unloads",
       loaded: "Drives with a load",
       charging: "Charges, or waits to",
+      heldUp: "Held up by others",
     },
     inUse: "Places in use, on average",
     mostInUse: "Places in use at most",

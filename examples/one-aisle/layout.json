@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "parts": {
+      "x": -24,
+      "y": 5
+    },
+    "ready": {
+      "x": -14,
+      "y": 5
+    },
+    "assembly": {
+      "x": 52,
+      "y": 5.5
+    },
+    "shipping": {
+      "x": 8,
+      "y": 22,
+      "inNode": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "carts": {
+      "x": 6,
+      "y": 6
+    }
+  },
+  "connections": {
+    "l2": {
+      "line": "paths"
+    },
+    "l3": {
+      "line": "paths"
+    }
+  },
+  "floor": {
+    "points": {
+      "a": {
+        "x": 4,
+        "y": 0
+      },
+      "b": {
+        "x": 18,
+        "y": 0
+      },
+      "c": {
+        "x": 18,
+        "y": 8
+      },
+      "d": {
+        "x": 18,
+        "y": 18
+      },
+      "e": {
+        "x": 4,
+        "y": 18
+      },
+      "f": {
+        "x": 38,
+        "y": 8
+      },
+      "g": {
+        "x": 38,
+        "y": 18
+      },
+      "h": {
+        "x": 50,
+        "y": 18
+      },
+      "i": {
+        "x": 50,
+        "y": 0
+      },
+      "j": {
+        "x": 38,
+        "y": 0
+      }
+    },
+    "paths": {
+      "p1": {
+        "from": "a",
+        "to": "b",
+        "oneWay": true
+      },
+      "p2": {
+        "from": "b",
+        "to": "c",
+        "oneWay": true
+      },
+      "p3": {
+        "from": "c",
+        "to": "d",
+        "oneWay": true
+      },
+      "p4": {
+        "from": "d",
+        "to": "e",
+        "oneWay": true
+      },
+      "p5": {
+        "from": "e",
+        "to": "a",
+        "oneWay": true
+      },
+      "aisle": {
+        "from": "c",
+        "to": "f",
+        "name": "Narrow aisle",
+        "narrow": true
+      },
+      "p6": {
+        "from": "f",
+        "to": "g",
+        "oneWay": true
+      },
+      "p7": {
+        "from": "g",
+        "to": "h",
+        "oneWay": true
+      },
+      "p8": {
+        "from": "h",
+        "to": "i",
+        "oneWay": true
+      },
+      "p9": {
+        "from": "i",
+        "to": "j",
+        "oneWay": true
+      },
+      "p10": {
+        "from": "j",
+        "to": "f",
+        "oneWay": true
+      }
+    },
+    "areas": {
+      "w": {
+        "name": "Warehouse",
+        "x": -26,
+        "y": -3,
+        "width": 46,
+        "length": 31,
+        "color": "#2b6cab"
+      },
+      "s": {
+        "name": "Assembly hall",
+        "x": 36,
+        "y": -3,
+        "width": 34,
+        "length": 31,
+        "color": "#38804a"
+      }
+    }
+  }
+}

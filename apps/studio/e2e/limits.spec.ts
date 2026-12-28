@@ -175,10 +175,14 @@ test("the output waits while a run is too fast, then has every line", async ({
   await panel(page)
     .getByRole("button", { name: "Output", exact: true })
     .click();
+  const speed = async (name: string) => {
+    await page.getByRole("button", { name: /^Speed/ }).click();
+    await page.getByRole("button", { name, exact: true }).click();
+  };
+  await speed("x5");
   await run(page);
   await expect(lines(page).first()).toBeVisible();
-  await page.getByRole("button", { name: /^Speed/ }).click();
-  await page.getByRole("button", { name: "x600", exact: true }).click();
+  await speed("x600");
   await expect(panel(page)).toContainText("too many to read");
   await expect(lines(page)).toHaveCount(0);
   await press(page, "Pause");
