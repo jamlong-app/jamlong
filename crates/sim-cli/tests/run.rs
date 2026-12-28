@@ -101,3 +101,17 @@ fn explains_what_is_wrong() {
         assert!(message.contains(expected), "{args:?}: {message}");
     }
 }
+
+#[test]
+fn lists_the_time_of_each_logic() {
+    let model = MODEL.replace("packing", "pack-time");
+    let output = jamlong(&["time", &model]);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    let table = text(&output.stdout);
+    assert!(
+        table.contains("near") && table.contains("on_start"),
+        "{table}"
+    );
+    let json = text(&jamlong(&["time", &model, "--json"]).stdout);
+    assert!(json.contains("\"repeats\""), "{json}");
+}

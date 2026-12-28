@@ -1,9 +1,12 @@
 import type {
   Diagnostic,
   ExperimentsDocument,
+  Hook,
   LayoutDocument,
   Logic,
+  LogicStep,
   ModelDocument,
+  SharedFunction,
   TestsDocument,
 } from "@jamlong/schema-types";
 import type { Evaluation } from "./experiment";
@@ -59,6 +62,14 @@ export interface EngineHost {
     block: string,
     logic: Logic,
   ): Promise<LogicDescription | null>;
+  /** The same for a function of the model with that ID. */
+  describeFunction(
+    model: ModelDocument,
+    id: string,
+    it: SharedFunction,
+  ): Promise<LogicDescription<LogicStep[]> | null>;
+  /** Runs a model apart from the run there is, and measures its logic. */
+  timeLogic(model: ModelDocument, layout: LayoutDocument): Promise<LogicTimes>;
   /** Runs one day of a model, apart from the run there is. */
   tryOut(
     model: ModelDocument,
@@ -141,17 +152,47 @@ export interface About {
 }
 
 /** As in `sim_compiler::logic::Description`. */
-export interface LogicDescription {
+export interface LogicDescription<
+  S = Extract<Logic, { steps: unknown }>["steps"],
+> {
   /** Null if it has steps that a script cannot do. */
   script: string | null;
   /** Null if it does what steps cannot show. */
-  steps: Extract<Logic, { steps: unknown }>["steps"] | null;
+  steps: S | null;
   /** Why one of the two is null. */
   why: string | null;
   hasComments: boolean;
   problems: Diagnostic[];
   /** What formulas can read, such as `order.lines`. */
   fields: string[];
+}
+
+/** As in `sim_experiments::Timing`, or what stopped it. */
+export type LogicTimes =
+  | { problems: Diagnostic[] }
+  | {
+      problems: null;
+      /** Of one whole run on average, in milliseconds of this computer. */
+      total: number;
+      /** How often it ran for that. */
+      repeats: number;
+      /** Simulated seconds. */
+      simulated: number;
+      /** Whether it came to the end of the model. */
+      ended: boolean;
+      events: number;
+      /** The one that took longest comes first. */
+      logic: LogicTime[];
+    };
+
+export interface LogicTime {
+  /** The full ID of the object. */
+  element: string;
+  hook: Hook;
+  /** How often it ran in one run of the model. */
+  runs: number;
+  /** In milliseconds, for all of them together. */
+  time: number;
 }
 
 export interface Trial {
@@ -429,6 +470,8 @@ export type ToWorker =
   | { type: "load"; model: string; layout: string; run: string }
   | { type: "log"; id: number; query: LogQuery }
   | { type: "logic"; id: number; model: string; block: string; logic: string }
+  | { type: "function"; id: number; model: string; of: string; it: string }
+  | { type: "time"; id: number; model: string; layout: string }
   | {
       type: "try";
       id: number;

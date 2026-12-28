@@ -9,6 +9,9 @@ use sim_core::engine::{Report, RunKey, Simulation};
 use sim_schema::diagnostics::{Diagnostic, Severity};
 use sim_schema::load::load_model;
 
+#[path = "logic/functions.rs"]
+mod functions;
+
 const KEY: RunKey = RunKey {
     seed: 42,
     replication: 0,

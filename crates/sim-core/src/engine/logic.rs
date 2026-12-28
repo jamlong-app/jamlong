@@ -5,9 +5,10 @@
 use super::{ANY_EXIT, GOES_ON, Handle, NEAREST, NO_TYPE, Role, RunError, RunKey, SHORTEST};
 use super::{Simulation, What, duration, seconds_between};
 use crate::program::{self, Binary, Field, Flow, Function, Hook, Op, Print};
+use crate::program::{SharedFunction, Words};
 use crate::random::{Stream, StreamKey};
 use crate::time::SimTime;
-use sim_script::{HostFunction, Limits, Record, ScriptHost, Value, random_number};
+use sim_script::{HostFunction, Limits, Record, ScriptError, ScriptHost, Value, random_number};
 use sim_stats::Observations;
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -36,6 +37,24 @@ pub struct Tally {
     pub values: Observations,
 }
 
+/// How long the logic of a block took at one moment, in the unit of the clock
+/// that measured it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LogicTime {
+    pub block: u32,
+    pub hook: Hook,
+    /// How often it ran.
+    pub runs: u64,
+    pub time: f64,
+}
+
+/// Measures logic. It never changes a run.
+pub(super) struct Timer {
+    clock: Box<dyn Fn() -> f64>,
+    /// For each block, and then for each hook.
+    spent: Vec<[(u64, f64); 5]>,
+}
+
 pub(super) struct Logic {
     runs: Runs,
     stream: Rc<RefCell<Stream>>,
@@ -47,15 +66,14 @@ pub(super) struct Logic {
 }
 
 enum Runs {
-    Flow(Rc<Flow>),
+    /// With a host if it uses a function that is a script.
+    Flow(Rc<Flow>, Option<Rc<Host>>),
     Script(Rc<Compiled>),
 }
 
 struct Compiled {
     host: Rc<Host>,
     hooks: Vec<Option<sim_script::Script>>,
-    order: Record,
-    types: Vec<String>,
     asks_exits: bool,
 }
 
@@ -137,10 +155,25 @@ enum Effect {
 struct Host {
     scripts: ScriptHost,
     context: Rc<RefCell<Context>>,
+    order: Record,
+    types: Vec<String>,
+    shared: Vec<sim_script::Script>,
+    /// Whether a shared function asks for an exit.
+    asks_exits: bool,
+}
+
+/// What is wrong with a script, and in which line.
+type Wrong = (Option<u32>, String);
+
+fn asks_exits(source: &str) -> bool {
+    ["waiting_at", "distance_to"]
+        .iter()
+        .any(|name| source.contains(name))
 }
 
 impl Host {
-    fn new() -> Self {
+    /// Fails if a shared function is wrong.
+    fn new(words: &Words) -> Result<Self, Wrong> {
         let context = Rc::new(RefCell::new(Context::default()));
         let mut functions = Vec::new();
         // The others are part of the language.
@@ -209,29 +242,68 @@ impl Host {
             // Outside of a function there is no order whose luck it could be.
             context.stream.as_ref().map_or(0, |s| s.borrow_mut().bits())
         }));
-        Self { scripts, context }
+        let mut fields = FIELDS.to_vec();
+        fields.extend(words.fields.iter().map(String::as_str));
+        let order = scripts
+            .record("order", &fields)
+            .map_err(|e| problem(&e, SCRIPT))?;
+        let shared = (words.functions.iter())
+            .map(|SharedFunction { name, inputs, body }| {
+                let inputs: Vec<_> = inputs.iter().map(String::as_str).collect();
+                let made = scripts.define(name, &inputs, body, ("order", &order));
+                made.map_err(|e| problem(&e, name))
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
+            scripts,
+            context,
+            order,
+            types: words.types.clone(),
+            shared,
+            asks_exits: words.functions.iter().any(|it| asks_exits(&it.body)),
+        })
     }
 }
 
 /// The hooks that a script has, or what is wrong with it.
-pub fn check_script(source: &str) -> Result<Vec<Hook>, (Option<u32>, String)> {
-    let found = functions(&Host::new(), source)?;
+pub fn check_script(source: &str, words: &Words) -> Result<Vec<Hook>, Wrong> {
+    let found = functions(&Host::new(words)?, source)?;
     let hooks = Hook::ALL.into_iter().zip(found);
     Ok(hooks.filter_map(|(hook, f)| f.map(|_| hook)).collect())
 }
 
-fn functions(
-    host: &Host,
-    source: &str,
-) -> Result<Vec<Option<sim_script::Script>>, (Option<u32>, String)> {
-    let names = Hook::ALL.map(Hook::name);
-    host.scripts.functions(source, &names).map_err(problem)
+/// What is wrong with the script of a shared function.
+pub fn check_function(function: &SharedFunction) -> Result<(), Wrong> {
+    let words = Words {
+        functions: vec![function.clone()],
+        ..Words::default()
+    };
+    Host::new(&words).map(|_| ())
 }
 
-/// Without the place, which hosts show in their own way.
-fn problem(error: sim_script::ScriptError) -> (Option<u32>, String) {
-    let place = error.line.map(|line| format!("script:{line}: "));
-    let text = place.and_then(|place| error.message.strip_prefix(&place));
+/// Whether logic already knows something by this name.
+#[must_use]
+pub fn is_taken(name: &str) -> bool {
+    ["order", "count", "record", "print", "send_to"].contains(&name)
+        || Function::ALL.iter().any(|(_, it, ..)| *it == name)
+        || Hook::ALL.iter().any(|it| it.name() == name)
+        || sim_script::is_global(name)
+}
+
+fn functions(host: &Host, source: &str) -> Result<Vec<Option<sim_script::Script>>, Wrong> {
+    let names = Hook::ALL.map(Hook::name);
+    (host.scripts.functions(source, &names)).map_err(|e| problem(&e, SCRIPT))
+}
+
+/// What the script of a block is called in messages.
+const SCRIPT: &str = "script";
+
+/// Without the place, which hosts show in their own way. A line in another
+/// script than `here` stays in the message.
+fn problem(error: &ScriptError, here: &str) -> Wrong {
+    let place = error.script.as_deref().zip(error.line);
+    let start = place.map(|(script, line)| format!("{script}:{line}: "));
+    let text = start.and_then(|start| error.message.strip_prefix(&start));
     let text = text.unwrap_or(&error.message);
     let text = if text.contains("readonly table") {
         "Only order can be changed here. Write \"local\" before a value of your own"
@@ -240,33 +312,44 @@ fn problem(error: sim_script::ScriptError) -> (Option<u32>, String) {
     };
     let mut letters = text.chars();
     let first = letters.next().map(|c| c.to_ascii_uppercase());
-    (error.line, first.into_iter().chain(letters).collect())
+    let text: String = first.into_iter().chain(letters).collect();
+    match place {
+        Some((script, line)) if script != here => (None, format!("{script}, line {line}: {text}")),
+        _ => (error.line, text),
+    }
 }
 
 impl Simulation {
     pub(super) fn set_up_logic(&mut self, key: RunKey) {
-        let mut host = None;
+        let mut host: Option<Rc<Host>> = None;
+        let mut host = |words: &Words| match &host {
+            Some(host) => Ok(Rc::clone(host)),
+            None => Host::new(words).map(|it| Rc::clone(host.insert(Rc::new(it)))),
+        };
         for (at, block) in self.program.blocks.iter().enumerate() {
             let Some(logic) = &block.logic else { continue };
             let mut steps = 0;
+            let words = &self.program.words;
             let runs = match logic {
                 program::Logic::Flow(flow) => {
                     steps = flow.steps.iter().copied().max().unwrap_or(0);
-                    Runs::Flow(Rc::new(flow.clone()))
+                    let is_script = |op: &Op| matches!(op, Op::Shared { .. });
+                    let host = (flow.code.iter().any(is_script)).then(|| host(words));
+                    (host.transpose()).map(|host| Runs::Flow(Rc::new(flow.clone()), host))
                 }
-                program::Logic::Script(script) => {
-                    let host = host.get_or_insert_with(|| Rc::new(Host::new()));
-                    match compile(host, script) {
-                        Ok(compiled) => Runs::Script(Rc::new(compiled)),
-                        Err((line, message)) => {
-                            self.failed = Some(RunError {
-                                elements: vec![block.id.clone()],
-                                message,
-                                line,
-                            });
-                            continue;
-                        }
-                    }
+                program::Logic::Script(source) => host(words)
+                    .and_then(|host| compile(&host, source))
+                    .map(|it| Runs::Script(Rc::new(it))),
+            };
+            let runs = match runs {
+                Ok(runs) => runs,
+                Err((line, message)) => {
+                    self.failed = Some(RunError {
+                        elements: vec![block.id.clone()],
+                        message,
+                        line,
+                    });
+                    continue;
                 }
             };
             self.blocks[at].logic = Some(Box::new(Logic {
@@ -301,14 +384,65 @@ impl Simulation {
         self.run_hook(block, hook, entity, work_time)
     }
 
+    /// Measures the logic from now on. The clock can count in any unit.
+    pub fn measure_logic(&mut self, clock: Box<dyn Fn() -> f64>) {
+        let spent = vec![[(0, 0.0); 5]; self.blocks.len()];
+        self.timer = Some(Box::new(Timer { clock, spent }));
+    }
+
+    /// Where there was logic to run since [`Self::measure_logic`].
+    #[must_use]
+    pub fn logic_times(&self) -> Vec<LogicTime> {
+        let spent = self.timer.iter().flat_map(|it| (0..).zip(&it.spent));
+        let all = spent.flat_map(|(block, hooks)| {
+            (Hook::ALL.into_iter().zip(hooks)).map(move |(hook, &(runs, time))| LogicTime {
+                block,
+                hook,
+                runs,
+                time,
+            })
+        });
+        all.filter(|it| it.runs > 0).collect()
+    }
+
+    /// Notes how long this takes, if somebody wants to know.
+    fn timed<T>(
+        &mut self,
+        block: u32,
+        hook: Hook,
+        runs: u64,
+        run: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let began = self.timer.as_ref().map(|it| (it.clock)());
+        let result = run(self);
+        if let (Some(timer), Some(began)) = (&mut self.timer, began) {
+            let time = (timer.clock)() - began;
+            let spent = &mut timer.spent[block as usize][hook as usize];
+            *spent = (spent.0 + runs, spent.1 + time);
+        }
+        result
+    }
+
     #[inline(never)]
     fn run_hook(&mut self, block: u32, hook: Hook, entity: Handle, work_time: f64) -> Option<f64> {
         let logic = self.blocks[block as usize].logic.as_ref()?;
+        let has_any = match &logic.runs {
+            Runs::Flow(flow, _) => flow.starts[hook as usize].is_some(),
+            Runs::Script(script) => script.hooks[hook as usize].is_some(),
+        };
+        if !has_any {
+            return Some(work_time);
+        }
+        self.timed(block, hook, 1, |this| {
+            this.run_own(block, hook, entity, work_time)
+        })
+    }
+
+    fn run_own(&mut self, block: u32, hook: Hook, entity: Handle, work_time: f64) -> Option<f64> {
+        let logic = self.blocks[block as usize].logic.as_ref()?;
         match &logic.runs {
-            Runs::Flow(flow) => {
-                let Some(at) = flow.starts[hook as usize] else {
-                    return Some(work_time);
-                };
+            Runs::Flow(flow, _) => {
+                let at = flow.starts[hook as usize]?;
                 let flow = Rc::clone(flow);
                 let locals = vec![0.0; flow.locals as usize];
                 self.run_steps(block, &flow, hook, (entity, at, locals), work_time)
@@ -356,6 +490,12 @@ impl Simulation {
                 None
             }
             Err(message) => {
+                // The last one that began is the innermost.
+                let is_there = |it: &&(String, u32, u32)| (it.1..it.2).contains(&state.at);
+                let message = match flow.inside.iter().rfind(is_there) {
+                    Some((name, ..)) => format!("{name}: {message}"),
+                    None => message,
+                };
                 self.fail(block, Some(flow.steps[state.at as usize]), message);
                 Some(work_time)
             }
@@ -431,6 +571,26 @@ impl Simulation {
                     logic.expect("it runs").branches[step as usize][usize::from(no)] += 1;
                     let what = if no { What::No } else { What::Yes };
                     self.say(block, what, entity, step.into());
+                }
+                Op::Choose(to) => {
+                    if pop() == 0.0 {
+                        next = to;
+                    }
+                }
+                Op::Drop => {
+                    pop();
+                }
+                Op::Shared {
+                    function,
+                    values,
+                    gives,
+                } => {
+                    let values = stack.split_off(stack.len() - values as usize);
+                    let of = (function, gives);
+                    let result = self.call_shared(block, hook, entity, of, &values, work_time)?;
+                    if gives {
+                        stack.push(result);
+                    }
                 }
                 Op::Jump(to) => next = to,
                 Op::Set(field) => {
@@ -537,13 +697,15 @@ impl Simulation {
         let logic = self.blocks[block as usize].logic.as_mut();
         let logic = logic.expect("it runs");
         let state = logic.inside.remove(at).expect("the caller found it");
-        let Runs::Flow(flow) = &logic.runs else {
+        let Runs::Flow(flow, _) = &logic.runs else {
             unreachable!("scripts take no time")
         };
         let flow = Rc::clone(flow);
         let entity = state.entity;
         let rest = (entity, state.at, state.locals);
-        let done = self.run_steps(block, &flow, Hook::Arrive, rest, 0.0);
+        let done = self.timed(block, Hook::Arrive, 0, |this| {
+            this.run_steps(block, &flow, Hook::Arrive, rest, 0.0)
+        });
         if done.is_some() {
             self.blocks[block as usize].in_steps -= 1;
             self.join_line(block, entity);
@@ -557,18 +719,68 @@ impl Simulation {
         hook: Hook,
         entity: Handle,
         mut work_time: f64,
-    ) -> Result<f64, (Option<u32>, String)> {
+    ) -> Result<f64, Wrong> {
         let Some(function) = &script.hooks[hook as usize] else {
             return Ok(work_time);
         };
+        let host = &script.host;
+        let moment = (block, hook, entity);
+        let asks = script.asks_exits;
+        self.with_scripts(host, moment, asks, &mut work_time, |values| {
+            (host.scripts).call_with_record(function, &host.order, values)
+        })?;
+        Ok(work_time)
+    }
+
+    /// Runs a function that is a script for a diagram. Returns the number that it
+    /// gives back, or 0 if there is none and nobody asks.
+    fn call_shared(
+        &mut self,
+        block: u32,
+        hook: Hook,
+        entity: Handle,
+        (function, gives): (u32, bool),
+        values: &[f64],
+        work_time: &mut f64,
+    ) -> Result<f64, String> {
+        let logic = self.blocks[block as usize].logic.as_ref();
+        let Runs::Flow(_, Some(host)) = &logic.expect("it runs").runs else {
+            unreachable!("the diagram has this step")
+        };
+        let host = Rc::clone(host);
+        let inputs: Vec<_> = values.iter().map(|&it| Value::Number(it)).collect();
+        let script = &host.shared[function as usize];
+        let moment = (block, hook, entity);
+        let result = self.with_scripts(&host, moment, host.asks_exits, work_time, |values| {
+            (host.scripts).call_defined(script, &inputs, &host.order, values)
+        });
+        match result.map_err(|(_, message)| message)? {
+            Value::Number(number) => Ok(number),
+            _ if !gives => Ok(0.0),
+            _ => {
+                let name = &self.program.words.functions[function as usize].name;
+                Err(format!("{name} gives no number back"))
+            }
+        }
+    }
+
+    /// Lets scripts work with an entity, and then does what they asked for.
+    fn with_scripts<T>(
+        &mut self,
+        host: &Host,
+        (block, hook, entity): (u32, Hook, Handle),
+        asks_exits: bool,
+        work_time: &mut f64,
+        run: impl FnOnce(&mut [Value]) -> Result<T, ScriptError>,
+    ) -> Result<T, Wrong> {
         let stream = &self.blocks[block as usize].logic.as_ref();
         let stream = Rc::clone(&stream.expect("it runs").stream);
         {
-            let mut context = script.host.context.borrow_mut();
+            let mut context = host.context.borrow_mut();
             context.stream = Some(stream);
             context.time_of_day = self.time_of_day();
             context.exits.clear();
-            if script.asks_exits {
+            if asks_exits {
                 let count = self.program.blocks[block as usize].exits.len();
                 context
                     .exits
@@ -577,22 +789,21 @@ impl Simulation {
             context.done.clear();
         }
         let of = self.entities.get(entity).of;
-        let number = |this: &mut Self, field| Value::Number(this.read(entity, field, work_time));
+        let number = |this: &mut Self, field| Value::Number(this.read(entity, field, *work_time));
         let mut values = vec![
             Value::Bool(self.entities.get(entity).rush),
             number(self, Field::Age),
             number(self, Field::Number),
-            Value::Text(script.types.get(of as usize).cloned().unwrap_or_default()),
+            Value::Text(host.types.get(of as usize).cloned().unwrap_or_default()),
             match hook {
-                Hook::Start => Value::Number(work_time),
+                Hook::Start => Value::Number(*work_time),
                 _ => Value::Nil,
             },
         ];
         let attributes = self.entities.values(entity).iter();
         values.extend(attributes.map(|&value| Value::Number(value)));
         let before = values.clone();
-        let host = &script.host;
-        let result = (host.scripts).call_with_record(function, &script.order, &mut values);
+        let result = run(&mut values);
         // A move takes about 0.2 microseconds, a call 1, and 75 checks 1.
         self.work += 5 + host.scripts.last_checks() / 16;
         let done = {
@@ -600,7 +811,7 @@ impl Simulation {
             context.stream = None;
             std::mem::take(&mut context.done)
         };
-        result.map_err(problem)?;
+        let result = result.map_err(|e| problem(&e, SCRIPT))?;
         for (at, (value, before)) in values.iter().zip(&before).enumerate() {
             // 0 and -0 are equal, but 1 // 0 and 1 // -0 are not.
             let is_same = match (value, before) {
@@ -625,14 +836,14 @@ impl Simulation {
                 (Value::Number(number), _) => *number,
                 _ => return Err((None, "A value of an order must be a number".into())),
             };
-            let written = self.write(entity, field, value, &mut work_time);
+            let written = self.write(entity, field, value, work_time);
             written.map_err(|message| (None, message))?;
         }
         for effect in done {
             let performed = self.perform(block, hook, entity, effect);
             performed.map_err(|message| (None, message))?;
         }
-        Ok(work_time)
+        Ok(result)
     }
 
     fn read(&mut self, entity: Handle, field: Field, work_time: f64) -> f64 {
@@ -734,19 +945,11 @@ impl Simulation {
     }
 }
 
-fn compile(host: &Rc<Host>, script: &program::Script) -> Result<Compiled, (Option<u32>, String)> {
-    let hooks = functions(host, &script.source)?;
-    let mut fields = FIELDS.to_vec();
-    fields.extend(script.fields.iter().map(String::as_str));
-    let order = host.scripts.record("order", &fields).map_err(problem)?;
+fn compile(host: &Rc<Host>, source: &str) -> Result<Compiled, Wrong> {
     Ok(Compiled {
         host: Rc::clone(host),
-        hooks,
-        order,
-        types: script.types.clone(),
-        asks_exits: ["waiting_at", "distance_to"]
-            .iter()
-            .any(|name| script.source.contains(name)),
+        hooks: functions(host, source)?,
+        asks_exits: host.asks_exits || asks_exits(source),
     })
 }
 

@@ -19,6 +19,8 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 | Named policy presets | 2 | core |
 | Logic flows: flowcharts for decisions and timed processes, added to an object's built-in steps | 2 | core |
 | The same logic as a Lua script, converted both ways where possible | 2 | core |
+| Functions: logic with a name and inputs that every object can use | 4 | core |
+| Time that the logic of each object takes | 4 | core |
 
 ## Block libraries
 

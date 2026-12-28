@@ -1,10 +1,10 @@
 //! A diagram as a script, and a script as a diagram.
 
 use super::words::{self, Expr, Problem, Statement, What};
-use super::{Context, hook, lower, reference};
+use super::{Context, Functions, functions, hook, lower, lower_function, reference};
 use serde::Serialize;
 use sim_schema::diagnostics::Diagnostic;
-use sim_schema::model::{Hook, Logic, LogicStep, ModelDocument};
+use sim_schema::model::{FunctionLogic, Hook, Logic, LogicStep, ModelDocument, SharedFunction};
 use std::collections::BTreeMap;
 
 type Steps = BTreeMap<Hook, Vec<LogicStep>>;
@@ -17,14 +17,14 @@ const ALL: [Hook; 5] = [
     Hook::OnLeave,
 ];
 
-/// Both views of the logic of one block, and what is wrong with it.
+/// Both views of the logic of one block or function, and what is wrong with it.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Description {
+pub struct Description<S = Steps> {
     /// Absent if it has steps that a script cannot do.
     pub script: Option<String>,
     /// Absent if it does what steps cannot show.
-    pub steps: Option<Steps>,
+    pub steps: Option<S>,
     /// Why one of the two is absent.
     pub why: Option<String>,
     /// The script has comments, which a diagram does not keep.
@@ -53,7 +53,8 @@ pub fn describe(model: &ModelDocument, id: &str, logic: &Logic) -> Option<Descri
             _ => None,
         }
     };
-    let context = Context::new(model, id, block, &pools);
+    let functions = functions(model).0;
+    let context = Context::new(model, id, block, &functions, &pools);
     let (_, problems) = super::compile(&context, id, logic);
     let mut out = Description {
         script: None,
@@ -61,16 +62,7 @@ pub fn describe(model: &ModelDocument, id: &str, logic: &Logic) -> Option<Descri
         why: None,
         has_comments: false,
         problems,
-        fields: (["rush", "age", "number", "type"].into_iter())
-            .chain(
-                context
-                    .hooks
-                    .contains(&Hook::OnStart)
-                    .then_some("work_time"),
-            )
-            .chain(context.keys.iter().map(String::as_str))
-            .map(reference)
-            .collect(),
+        fields: fields(&context, context.hooks.contains(&Hook::OnStart)),
     };
     match logic {
         Logic::Steps(steps) => {
@@ -82,7 +74,7 @@ pub fn describe(model: &ModelDocument, id: &str, logic: &Logic) -> Option<Descri
         }
         Logic::Script(source) => {
             out.script = Some(source.clone());
-            match to_steps(source) {
+            match to_steps(source, &functions) {
                 Ok((steps, _)) => {
                     let wrong = lower(&context, &steps).1;
                     match wrong.iter().find(|it| it.only_here) {
@@ -99,6 +91,68 @@ pub fn describe(model: &ModelDocument, id: &str, logic: &Logic) -> Option<Descri
         }
     }
     Some(out)
+}
+
+/// What formulas can read from an entity.
+fn fields(context: &Context, has_work: bool) -> Vec<String> {
+    (["rush", "age", "number", "type"].into_iter())
+        .chain(has_work.then_some("work_time"))
+        .chain(context.keys.iter().map(String::as_str))
+        .map(reference)
+        .collect()
+}
+
+/// `function` as it would be with that ID.
+#[must_use]
+pub fn describe_function(
+    model: &ModelDocument,
+    id: &str,
+    function: &SharedFunction,
+) -> Description<Vec<LogicStep>> {
+    let mut model = model.clone();
+    model.functions.insert(id.to_owned(), function.clone());
+    let (functions, mut problems) = functions(&model);
+    problems.retain(|it| it.element.as_deref() == Some(id));
+    let context = Context::in_function(&model, &functions);
+    let mut out = Description {
+        script: None,
+        steps: None,
+        why: None,
+        has_comments: false,
+        problems,
+        fields: fields(&context, true),
+    };
+    match &function.logic {
+        FunctionLogic::Steps(steps) => {
+            out.steps = Some(steps.clone());
+            match body_of(&function.inputs, steps) {
+                Ok(script) => out.script = Some(script),
+                Err(why) => out.why = Some(why),
+            }
+        }
+        FunctionLogic::Script(source) => {
+            out.script = Some(source.clone());
+            match to_body(source, &function.inputs, &functions) {
+                Ok((steps, _)) => {
+                    let wrong = lower_function(&context, &function.name, &function.inputs, &steps);
+                    match wrong.iter().find(|it| it.only_here) {
+                        Some(it) => out.why = Some(it.message.clone()),
+                        None => out.steps = Some(steps),
+                    }
+                }
+                Err(it) => out.why = Some(format!("Line {}: {}", it.line, it.message)),
+            }
+            out.has_comments = words::body(source).is_ok_and(|it| !it.1.is_empty());
+        }
+    }
+    out
+}
+
+/// The steps of a function as a script, without its first and last line.
+pub(super) fn body_of(inputs: &[String], steps: &[LogicStep]) -> Result<String, String> {
+    let mut lines = Vec::new();
+    write(steps, 1, &mut inputs.to_vec(), &mut lines)?;
+    Ok(lines.join("\n") + "\n")
 }
 
 const fn about(hook: Hook) -> &'static str {
@@ -176,6 +230,8 @@ fn write(
             LogicStep::Wait { .. } | LogicStep::Seize { .. } | LogicStep::Release { .. } => {
                 return Err("Scripts take no time, so a diagram with timed steps has none".into());
             }
+            LogicStep::Call { function, values } => format!("{function}({})", values.join(", ")),
+            LogicStep::Give { value } => format!("return {value}"),
         };
         lines.push(pad.clone() + &line);
     }
@@ -184,13 +240,15 @@ fn write(
 }
 
 /// With the line of each step, in the order of their numbers.
-pub(super) fn to_steps(source: &str) -> Result<(Steps, Vec<u32>), Problem> {
+pub(super) fn to_steps(source: &str, functions: &Functions) -> Result<(Steps, Vec<u32>), Problem> {
     let script = words::script(source)?;
     let mut hooks = script.hooks;
     // Steps are numbered in the order of the moments.
     hooks.sort_by_key(|(hook, _)| *hook);
     let mut reader = ToSteps {
         source,
+        functions,
+        gives: false,
         known: Vec::new(),
         lines: Vec::new(),
     };
@@ -205,8 +263,29 @@ pub(super) fn to_steps(source: &str) -> Result<(Steps, Vec<u32>), Problem> {
     Ok((steps, reader.lines))
 }
 
+/// Like [`to_steps`], for what stands inside a function.
+pub(super) fn to_body(
+    source: &str,
+    inputs: &[String],
+    functions: &Functions,
+) -> Result<(Vec<LogicStep>, Vec<u32>), Problem> {
+    let (body, _) = words::body(source)?;
+    let mut reader = ToSteps {
+        source,
+        functions,
+        gives: true,
+        known: inputs.to_vec(),
+        lines: Vec::new(),
+    };
+    let steps = reader.steps(&body)?;
+    Ok((steps, reader.lines))
+}
+
 struct ToSteps<'a> {
     source: &'a str,
+    functions: &'a Functions,
+    /// It is inside a function, which can give a value back.
+    gives: bool,
     known: Vec<String>,
     lines: Vec<u32>,
 }
@@ -286,6 +365,14 @@ impl ToSteps<'_> {
                 self.lines.push(call.line);
                 self.call(call)
             }
+            Statement::Return(value) => {
+                if !self.gives {
+                    return problem(value.line, "\"return\" has no step in a diagram like this");
+                }
+                self.lines.push(value.line);
+                let value = self.text(value)?;
+                Ok(LogicStep::Give { value })
+            }
         }
     }
 
@@ -322,6 +409,12 @@ impl ToSteps<'_> {
                 value: self.text(value)?,
             },
             ("send_to", [to]) => LogicStep::Send { to: self.text(to)? },
+            _ if self.functions.find(name).is_some() => LogicStep::Call {
+                function: name.clone(),
+                values: (values.iter())
+                    .map(|it| self.text(it))
+                    .collect::<Result<_, _>>()?,
+            },
             _ => {
                 let message = format!("{name} has no step in a diagram like this");
                 return problem(call.line, &message);

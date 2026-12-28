@@ -76,6 +76,7 @@ fn program(seconds: f64, kinds: Vec<Kind>, links: &[(u32, u32, f64)]) -> Program
     }
     Program {
         roads: Roads::default(),
+        words: program::Words::default(),
         start: SimTime(0),
         length: duration(seconds),
         blocks,

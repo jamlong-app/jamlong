@@ -125,9 +125,15 @@ fn compile_plain(
         uses_attributes: false,
         run: (SimTime(0), SimTime(0)),
     };
+    let (functions, problems) = logic::functions(model);
+    compiler.diagnostics.extend(problems);
     let program = Program {
         roads,
-        ..compiler.program()
+        ..compiler.program(&functions)
+    };
+    let program = Program {
+        words: functions.into_words(),
+        ..program
     };
     let failed = compiler
         .diagnostics
@@ -164,7 +170,7 @@ impl<'a> Compiler<'a> {
         self.diagnostics.push(problem);
     }
 
-    fn program(&mut self) -> Program {
+    fn program(&mut self, functions: &logic::Functions) -> Program {
         let model = self.model;
         let (start, length) = self.period();
         self.run = (start, length);
@@ -221,7 +227,15 @@ impl<'a> Compiler<'a> {
         }
         let mut compiled: Vec<_> = blocks
             .iter()
-            .map(|(id, block)| self.block(id, block, &pool_at, &block_at))
+            .map(|(id, block)| {
+                let compiled = self.block(id, block, &pool_at, &block_at);
+                let logic = (block.logic.as_ref())
+                    .and_then(|it| self.logic(id, block, it, functions, &pool_at));
+                program::Block {
+                    logic: logic.filter(|_| !block.off),
+                    ..compiled
+                }
+            })
             .collect();
 
         let mut links = Vec::new();
@@ -252,7 +266,7 @@ impl<'a> Compiler<'a> {
             pools,
             attributes: model.attributes.keys().cloned().collect(),
             types: self.types(),
-            roads: Roads::default(),
+            ..Program::default()
         };
         self.check_flow(&program);
         self.check_schedules(&program);
@@ -388,13 +402,9 @@ impl<'a> Compiler<'a> {
             Settings::ResourcePool(_) => unreachable!("pools are compiled on their own"),
             _ => self.step(id, &block.settings, pools, blocks),
         };
-        let logic = match &block.logic {
-            Some(logic) => self.logic(id, block, logic, pools),
-            None => None,
-        };
         program::Block {
             id: id.to_owned(),
-            logic: logic.filter(|_| !block.off),
+            logic: None,
             // Orders would have nowhere to go from a Sink or a Store.
             kind: if block.off && !matches!(block.settings, Settings::Sink(_) | Settings::Store(_))
             {
@@ -416,6 +426,7 @@ impl<'a> Compiler<'a> {
         id: &str,
         block: &Block,
         logic: &Logic,
+        functions: &logic::Functions,
         pools: &BTreeMap<&str, u32>,
     ) -> Option<program::Logic> {
         let find = |id: &str| {
@@ -424,7 +435,7 @@ impl<'a> Compiler<'a> {
             };
             Some((*pools.get(id)?, self.most(pool)))
         };
-        let context = logic::Context::new(self.model, id, block, &find);
+        let context = logic::Context::new(self.model, id, block, functions, &find);
         let (logic, problems) = logic::compile(&context, id, logic);
         self.diagnostics.extend(problems);
         logic

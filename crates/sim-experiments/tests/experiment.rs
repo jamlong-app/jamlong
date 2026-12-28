@@ -190,3 +190,21 @@ fn an_outcome_does_not_depend_on_the_pieces() {
         assert_eq!(serde_json::to_string(&outcome).unwrap(), whole);
     }
 }
+
+/// The example of a shared function. An order takes 60 s and 20 s for each of its
+/// 1 to 10 lines, so 170 s on average, and a fifth of them half of that: 153 s.
+/// One comes every 120 s for two tables.
+#[test]
+fn a_shared_function_gives_the_work_that_it_says() {
+    let (program, _) = sim_experiments::prepare(
+        include_str!("../../../examples/pack-time/model.json"),
+        include_str!("../../../examples/pack-time/layout.json"),
+    )
+    .unwrap();
+    let reports: Vec<_> = (0..200)
+        .map(|n| sim_experiments::replicate(&program, 42, n).unwrap())
+        .collect();
+    let busy = sim_experiments::summarise(42, &reports).utilisation;
+    let mean = busy.unwrap().mean.unwrap();
+    assert!((mean - 153.0 / 240.0).abs() < 0.01, "{mean}");
+}

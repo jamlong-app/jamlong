@@ -2,11 +2,13 @@
 
 use sim_experiments::experiment::{self, Evaluation, Measure, Outcome, Prepared, What};
 use sim_experiments::{ExperimentsDocument, TestsDocument, load_experiments, load_tests};
-use sim_experiments::{Kpi, Summary, describe, prepare, replicate, summarise, to_json};
+use sim_experiments::{Kpi, Limits, Summary, Timing, describe, explain, prepare, replicate};
+use sim_experiments::{summarise, time_logic, to_json};
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 use std::{env, fs, thread};
 
 const HELP: &str = "\
@@ -15,12 +17,15 @@ Runs a Jamlong model and prints its results.
 Usage: jamlong run <model.json> [options]
        jamlong experiment <model.json> [options]
        jamlong test <model.json> [options]
+       jamlong time <model.json> [options]
 
 The layout is read from layout.json in the same folder, if it exists.
 \"experiment\" compares the scenarios of experiments.json in that folder. Its
 number of runs and its seed count, unless you give others here.
 \"test\" runs the same, and compares the results with tests.json. It fails if a
 result is not as expected.
+\"time\" says how long the logic of each object takes on this computer. A short
+model runs many times for that.
 
 Options:
   --replications <n>  Independent runs, for confidence intervals (default 1)
@@ -34,6 +39,7 @@ enum Task {
     Run,
     Experiment,
     Test,
+    Time,
 }
 
 struct Options {
@@ -68,9 +74,11 @@ fn parse(args: &[String]) -> Result<Options, String> {
         Some("run") => Task::Run,
         Some("experiment") => Task::Experiment,
         Some("test") => Task::Test,
+        Some("time") => Task::Time,
         _ => {
             return Err(
-                "The commands are \"run\", \"experiment\" and \"test\". See --help".to_owned(),
+                "The commands are \"run\", \"experiment\", \"test\" and \"time\". See --help"
+                    .to_owned(),
             );
         }
     };
@@ -143,6 +151,23 @@ fn run(options: &Options) -> Result<String, String> {
     let (program, warnings) = prepare(&model, &layout).map_err(|p| describe(&p))?;
     eprint!("{}", describe(&warnings));
     let seed = options.seed.unwrap_or(42);
+    if options.task == Task::Time {
+        let start = Instant::now();
+        let clock = move || start.elapsed().as_secs_f64() * 1000.0;
+        let timing = time_logic(
+            program,
+            seed,
+            clock,
+            LEAST_TIMED..f64::INFINITY,
+            Limits::NONE,
+        )
+        .map_err(|e| explain(&e))?;
+        return Ok(if options.json {
+            to_json(&timing)
+        } else {
+            time_table(&timing)
+        });
+    }
     let count = options.replications.unwrap_or(1);
     let reports = on_all_threads(count, |replication| replicate(&program, seed, replication))?;
     let summary = summarise(seed, &reports);
@@ -151,6 +176,32 @@ fn run(options: &Options) -> Result<String, String> {
     } else {
         table(&summary)
     })
+}
+
+/// Milliseconds to measure logic for, if one run takes less.
+const LEAST_TIMED: f64 = 500.0;
+
+fn time_table(timing: &Timing) -> String {
+    let share = |time: f64| format!("{:.1} %", time / timing.total.max(1e-9) * 100.0);
+    let mut text = format!(
+        "One run took {:.2} ms for {} events. Average of {} runs.\n\n{:<24}{:<12}{:>12}{:>16}{:>12}\n",
+        timing.total, timing.events, timing.repeats, "", "", "Times", "Each (µs)", "Of the run"
+    );
+    for it in &timing.logic {
+        let each = it.time / it.runs as f64 * 1000.0;
+        let _ = writeln!(
+            text,
+            "{:<24}{:<12}{:>12}{each:>16.2}{:>12}",
+            it.element,
+            it.hook,
+            it.runs,
+            share(it.time)
+        );
+    }
+    let own: f64 = timing.logic.iter().map(|it| it.time).sum();
+    let rest = share(timing.total - own);
+    let _ = writeln!(text, "{:<64}{rest:>12}", "Everything else");
+    text
 }
 
 /// Gives each thread the next number, so slow runs do not hold up the others.

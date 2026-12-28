@@ -21,6 +21,7 @@ import { connect } from "./run";
 import { get, set, useStudio } from "./store";
 import { text } from "./strings";
 import { StatusBar, TimelineBar } from "./TimelineBar";
+import { TimingWindow } from "./TimingWindow";
 
 const arrowKeys: Record<string, [number, number]> = {
   ArrowLeft: [-0.5, 0],
@@ -37,9 +38,10 @@ function onKeyDown(event: KeyboardEvent) {
   );
   const keys = keysOf(event);
   // It has its own keys, and Escape closes it by itself.
-  if (popup?.type === "logic" || popup?.type === "experiment") {
+  const isEditor = popup?.type === "logic" || popup?.type === "function";
+  if (isEditor || popup?.type === "experiment") {
     // Only undo and redo are for the model, outside of a field.
-    if (popup.type === "logic" || typing) return;
+    if (isEditor || typing) return;
     if (!["Ctrl+Z", "Ctrl+Y"].includes(keys)) return;
   }
   if (event.key === "Escape") {
@@ -49,7 +51,7 @@ function onKeyDown(event: KeyboardEvent) {
   }
   // In a field, only undo and redo are ours, so both always mean the model.
   if (typing && !["Ctrl+Z", "Ctrl+Y"].includes(keys)) return;
-  const isWindow = popup?.type === "about" || popup?.type === "limits";
+  const isWindow = ["about", "limits", "timing"].includes(popup?.type ?? "");
   if (isWindow || target.closest("[role=menu], [role=menubar]")) return;
   const step = arrowKeys[event.key];
   if (step && selected && !target.matches("[type=range]")) {
@@ -137,6 +139,7 @@ export function App() {
       <ContextMenu />
       <AboutWindow />
       <LimitsWindow />
+      <TimingWindow />
       <LogicEditor />
       <ExperimentWindow />
     </div>

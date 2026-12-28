@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "name": "Two tables with one rule for the time",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "attributes": {
+    "lines": {
+      "name": "Lines",
+      "measures": "number"
+    }
+  },
+  "entityTypes": {
+    "order": {
+      "name": "Order",
+      "color": "#2b6cab",
+      "values": {
+        "lines": {
+          "from": "uniform",
+          "min": {
+            "value": 1,
+            "unit": ""
+          },
+          "max": {
+            "value": 10,
+            "unit": ""
+          }
+        }
+      }
+    }
+  },
+  "functions": {
+    "packTime": {
+      "name": "pack_time",
+      "notes": "How long it takes to pack an order",
+      "inputs": ["lines"],
+      "logic": {
+        "steps": [
+          {
+            "do": "if",
+            "test": "order.rush",
+            "yes": [
+              {
+                "do": "give",
+                "value": "(60 + 20 * lines) / 2"
+              }
+            ],
+            "no": []
+          },
+          {
+            "do": "give",
+            "value": "60 + 20 * lines"
+          }
+        ]
+      }
+    }
+  },
+  "blocks": {
+    "orders": {
+      "name": "Orders arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 2,
+            "unit": "min"
+          }
+        },
+        "rushShare": 20,
+        "entityType": "order"
+      }
+    },
+    "near": {
+      "name": "Near table",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "constant",
+          "value": {
+            "value": 3,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      },
+      "logic": {
+        "steps": {
+          "on_start": [
+            {
+              "do": "set",
+              "what": "order.work_time",
+              "to": "pack_time(order.lines)"
+            }
+          ]
+        }
+      }
+    },
+    "far": {
+      "name": "Far table",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "constant",
+          "value": {
+            "value": 3,
+            "unit": "min"
+          }
+        },
+        "workers": 1
+      },
+      "logic": {
+        "steps": {
+          "on_start": [
+            {
+              "do": "set",
+              "what": "order.work_time",
+              "to": "pack_time(order.lines)"
+            }
+          ]
+        }
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "near"
+    },
+    "l2": {
+      "from": "orders",
+      "to": "far",
+      "exitOrder": 1
+    },
+    "l3": {
+      "from": "near",
+      "to": "shipped"
+    },
+    "l4": {
+      "from": "far",
+      "to": "shipped"
+    }
+  }
+}

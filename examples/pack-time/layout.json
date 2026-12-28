@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "orders": {
+      "x": 0,
+      "y": 6
+    },
+    "near": {
+      "x": 14,
+      "y": 0
+    },
+    "far": {
+      "x": 14,
+      "y": 12
+    },
+    "shipped": {
+      "x": 32,
+      "y": 6
+    }
+  },
+  "connections": {}
+}

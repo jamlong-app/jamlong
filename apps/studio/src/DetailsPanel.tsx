@@ -29,6 +29,7 @@ import {
   showDuration,
   shownOf,
   showQuantity,
+  signature,
   specOf,
   standardUnits,
   stepsOf,
@@ -67,14 +68,17 @@ import {
   fromAttribute,
   moveBy,
   moveOnBelt,
+  newFunction,
   oneOf,
   remove,
   removeFromAll,
+  removeFunction,
   removeSubsystem,
   removeTurn,
   renumber,
   setTyped,
   toggleShown,
+  usesOf,
 } from "./commands";
 import { DrawnDetails, PlanSection } from "./Drawings";
 import { smallest } from "./FloorView";
@@ -175,6 +179,7 @@ export function DetailsPanel() {
       {!selected && !open && <StopList />}
       {!selected && !open && <SubsystemList />}
       {!selected && !open && <OrderDetails doc={doc} />}
+      {!selected && !open && <FunctionList />}
       {selected && <LiveFacts id={selected} />}
       {selected && drawn && <DrawnDetails key={selected} id={selected} />}
       {!selected && <PlanSection />}
@@ -1465,6 +1470,15 @@ function LogicSection({ id, block }: { id: string; block: Block }) {
           {l.edit}
         </button>
       </div>
+      {logic && (
+        <button
+          type="button"
+          className="button soft"
+          onClick={() => set({ popup: { type: "timing" } })}
+        >
+          {text.commands.timing}
+        </button>
+      )}
     </Section>
   );
 }
@@ -1659,6 +1673,49 @@ function SubsystemList() {
           </div>
         );
       })}
+    </Section>
+  );
+}
+
+/** Logic with a name, for every object. */
+function FunctionList() {
+  const { root } = useStudio();
+  const f = text.functions;
+  return (
+    <Section name={f.all} color="var(--plum)">
+      {Object.keys(root.model.functions ?? {}).length === 0 && (
+        <p className="mute">{f.none}</p>
+      )}
+      {Object.entries(root.model.functions ?? {}).map(([id, it]) => {
+        const count = usesOf(root, it.name);
+        return (
+          <div key={id} className="function-row">
+            <button
+              type="button"
+              className="button soft grow cut mono"
+              title={it.notes || f.edit(it.name)}
+              aria-label={f.edit(it.name)}
+              onClick={() => set({ popup: { type: "function", id } })}
+            >
+              {signature(it)}
+            </button>
+            <span className="mute">{f.count(count)}</span>
+            <button
+              type="button"
+              className="button"
+              aria-label={f.remove(it.name)}
+              title={count > 0 ? f.inUse : f.remove(it.name)}
+              disabled={count > 0}
+              onClick={() => removeFunction(id)}
+            >
+              ×
+            </button>
+          </div>
+        );
+      })}
+      <button type="button" className="button soft" onClick={newFunction}>
+        {f.add}
+      </button>
     </Section>
   );
 }

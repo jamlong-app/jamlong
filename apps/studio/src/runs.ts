@@ -208,7 +208,7 @@ function changesOn(was: Doc, is: Doc): string[] {
     if (a !== b) list.push(`${c[key]} ${arrow(a, b)}`);
   }
   if (!same(was.model.parameters, is.model.parameters)) list.push(c.parameters);
-  for (const key of ["entityTypes", "attributes"] as const) {
+  for (const key of ["entityTypes", "attributes", "functions"] as const) {
     if (!same(was.model[key], is.model[key])) list.push(c[key]);
   }
 

@@ -4,7 +4,9 @@ import type {
   ExperimentsDocument,
   LayoutDocument,
   Logic,
+  LogicStep,
   ModelDocument,
+  SharedFunction,
   TestsDocument,
 } from "@jamlong/schema-types";
 import type {
@@ -15,6 +17,7 @@ import type {
   Frame,
   FromWorker,
   LogicDescription,
+  LogicTimes,
   LogLine,
   LogQuery,
   Motion,
@@ -234,6 +237,24 @@ export class WorkerHost implements EngineHost {
         logic: JSON.stringify(logic),
       }),
       () => null,
+    );
+  }
+
+  describeFunction(model: ModelDocument, of: string, it: SharedFunction) {
+    return this.#ask<LogicDescription<LogicStep[]> | null>(
+      (id) => ({
+        ...{ type: "function", id, of },
+        model: JSON.stringify(model),
+        it: JSON.stringify(it),
+      }),
+      () => null,
+    );
+  }
+
+  timeLogic(model: ModelDocument, layout: LayoutDocument) {
+    return this.#ask<LogicTimes>(
+      (id) => ({ ...{ type: "time", id }, ...texts(model, layout) }),
+      (why) => ({ problems: problem(why) }),
     );
   }
 

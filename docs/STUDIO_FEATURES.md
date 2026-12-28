@@ -74,6 +74,8 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | The process diagram of an object can be customised | `ProcessDiagram`, `StepDetails` | 2.4 |
 | [x] | Switch between process diagram (default) and Lua script, both editable | `LogicEditor`, `ScriptView` | 2.4 |
 | [x] | A button validates the logic | `CheckList` | 2.4 |
+| [x] | Functions: logic with a name and inputs, used by many objects and changed in one place | `FunctionList`, `LogicEditor` | 4.1 |
+| [x] | How much of a run the logic of each object takes | `TimingWindow` | 4.1 |
 
 ## Menus, panels and shortcuts
 

@@ -2,10 +2,13 @@
 //! runs happen: each host spreads the replications over its own threads or workers.
 
 pub mod experiment;
+mod timing;
 mod watched;
 
+pub use timing::{LogicPart, Timing, time_logic};
 pub use watched::{SAMPLES, Watched};
 
+pub use sim_core::engine::Limits;
 pub use sim_schema::experiments::ExperimentsDocument;
 pub use sim_schema::load::{load_experiments, load_tests};
 pub use sim_schema::tests::TestsDocument;
@@ -13,7 +16,7 @@ pub use sim_schema::tests::TestsDocument;
 use serde::Serialize;
 use sim_compiler::compile_text;
 use sim_core::engine::{
-    BeltReport, BlockReport, FleetReport, Phase, PoolReport, Report, RunKey, Simulation,
+    BeltReport, BlockReport, FleetReport, Phase, PoolReport, Report, RunError, RunKey, Simulation,
     StorageReport, TypeReport,
 };
 use sim_core::program::Program;
@@ -255,13 +258,15 @@ pub fn describe(problems: &[Diagnostic]) -> String {
 /// Runs one replication from start to end.
 pub fn replicate(program: &Program, seed: u64, replication: u64) -> Result<Report, String> {
     let mut run = Simulation::new(program.clone(), RunKey { seed, replication });
-    run.run_to_end().map_err(|e| {
-        let line = e
-            .line
-            .map_or(String::new(), |line| format!(", logic {line}"));
-        format!("{} ({}{line})", e.message, e.elements.join(", "))
-    })?;
+    run.run_to_end().map_err(|e| explain(&e))?;
     Ok(run.report())
+}
+
+/// Why a run could not go on, and where.
+#[must_use]
+pub fn explain(error: &RunError) -> String {
+    let line = (error.line).map_or(String::new(), |line| format!(", logic {line}"));
+    format!("{} ({}{line})", error.message, error.elements.join(", "))
 }
 
 /// `reports` in order of replication, whatever order they finished in.
@@ -432,8 +437,8 @@ fn tallies(reports: &[Report]) -> Vec<TallySummary> {
 
 /// The text that every host prints, so that outputs can be compared.
 #[must_use]
-pub fn to_json(summary: &Summary) -> String {
-    serde_json::to_string_pretty(summary).expect("a summary is always valid JSON")
+pub fn to_json(results: &impl Serialize) -> String {
+    serde_json::to_string_pretty(results).expect("results are always valid JSON")
 }
 
 /// Workers in use as a share of all, over blocks with their own and pools.

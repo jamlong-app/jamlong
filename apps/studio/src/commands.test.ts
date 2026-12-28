@@ -31,6 +31,7 @@ import {
   renumber,
   reverse,
   toggleShown,
+  usesOf,
 } from "./commands";
 import { pack, unpack } from "./files";
 import { edit, endStep, get, redo, set, undo } from "./store";
@@ -448,4 +449,33 @@ test("a part of a pack is there once, until somebody changes it", () => {
   const open = get().path.at(-1)?.of;
   addObject("pack:warehousing-packing");
   expect(ofLast()).not.toBe(open);
+});
+
+test("a copied object brings the functions that it uses", () => {
+  const logic = { script: "return 1" };
+  addObject("sink");
+  const id = get().selected as string;
+  edit(({ model }) => {
+    model.functions = {
+      ...{ a: { name: "one", logic }, b: { name: "two", logic } },
+      c: { name: "three", logic: { script: "return one()" } },
+    };
+    Object.assign(model.blocks[id] ?? {}, {
+      logic: { script: "function on_arrive(order) print(three()) end" },
+    });
+  });
+  copy();
+  const { clip } = get();
+  const names = () =>
+    Object.values(get().root.model.functions ?? {}).map((it) => it.name);
+  // Here they are already.
+  paste();
+  expect(names()).toEqual(["one", "two", "three"]);
+  expect(usesOf(get().root, "three")).toBe(2);
+  openDoc(emptyDoc());
+  set({ clip });
+  paste();
+  expect(names().sort()).toEqual(["one", "three"]);
+  paste();
+  expect(names()).toHaveLength(2);
 });

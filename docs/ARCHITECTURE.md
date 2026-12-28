@@ -83,6 +83,7 @@ my-model/
 - `layout.json` also holds each object's size and look: model, colour, picture or `.glb` reference, how many waiting entities to draw, notes shown or not. Size reaches the engine only through link lengths; the look, including the drawn width of a link, never does. Imported files go in `assets/`.
 - A block can be turned off. The compiler then replaces it with a pass-through, so its settings and links stay in the document.
 - `subsystems` holds parts of the model that can be used many times, each with blocks and links of its own; `layout.json` has a floor for each. A block of the kind `subsystem` is a copy: `of` says of what, and `values` has what this copy sets for itself. `settings` of the subsystem says which settings of the blocks inside it shows. `wayIn` and `wayOut` blocks are its doors, and a link names one with `fromWay` or `toWay`. Attributes, types and parameters belong to the whole model.
+- `functions` holds logic with a name and inputs, as steps or as the inside of a Luau function, for the whole model. Formulas, scripts and the step `call` name a function by its text, as they name attributes, so the studio rewrites them all when a name changes. The entity at the block that uses it is `order` inside it.
 - A pack in `packages/domain-packs` is such a model, and nothing more (D7): its subsystems are the parts, and its floor uses each of them once, so it runs and has golden results like an example. The studio copies a part into the model with its ID, which begins with that of the pack. A copy that somebody changed is never overwritten.
 - **The compiler expands copies.** The block `packing` in the copy `table1` becomes `table1/packing`, with its own random streams, results and log lines, so the engine knows only plain blocks. Doors become pass-throughs. One entity can stand in a door when what follows is full, so a grouped model can hold one more there than the same model drawn out. The shortest-queue rule looks through pass-throughs at the line behind them.
 - Storage in the browser: OPFS for projects, assets and results; the File System Access API where available, otherwise import and export.
@@ -101,7 +102,8 @@ constant | distribution | attribute | parameter | table lookup | schedule | logi
 
 - A *decision flow* runs to completion inside one event and returns a value.
 - A *process flow* is a suspendable instance: instruction position, local values and held resources. `Wait` and `Seize` park it and an event resumes it. An interrupted instance releases what it holds. This is the same mechanism that agents use, so build it once in `sim-core`.
-- Scripts are instant. They run at a hook or as a step inside a flow.
+- Scripts are instant. They run at a hook, or as a function that a flow uses.
+- A function that is a graph is **inlined** wherever a flow uses it, so it costs nothing and cannot use itself. One that is a script runs in the script host. A script sees every function as a Luau function. All four combinations give the same trace hash.
 
 Named policies (dispatch, queue order, picking) are enums with parameters.
 
@@ -218,6 +220,8 @@ Three limits that Luau does not apply by itself (ADR 0002):
 Native desktop and CLI builds need only a normal C++ compiler.
 
 `sim-script` exposes its own small interface (compile, call, limits, errors), so a different language could replace Luau without touching the engine.
+
+**Time of logic.** `sim_experiments::time_logic` runs a model apart from any other run and measures each hook of each block. The host passes the clock, since the engine has none. The time that the clock itself takes is measured and taken off. Browsers give the time in steps of about 0.1 ms, so a short model runs again and again for half a second; the steps cancel out over many calls. Without this, a run never looks at a clock.
 
 If scripts still miss the budget, compile the arithmetic subset to native instructions, using the same instruction list as logic flows.
 

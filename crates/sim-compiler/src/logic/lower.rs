@@ -1,12 +1,18 @@
 //! Checks the steps of a diagram, and turns them into instructions.
 
+use super::functions::Known;
 use super::words::{self, Expr, What, is_name, quote};
 use super::{Context, reference};
+use sim_core::engine::is_taken;
 use sim_core::program::{Binary, Field, Flow, Function, Hook, Op, Print};
 use sim_schema::model::{self, LogicStep};
 use std::collections::BTreeMap;
 
 const DEEPEST: usize = 40;
+/// Instructions of one block, because each use of a function repeats its steps.
+const MOST_OPS: usize = 20_000;
+/// Functions that one block uses, with those that they use.
+const MOST_USED: usize = 1000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Type {
@@ -50,14 +56,7 @@ pub fn lower(
     context: &Context,
     hooks: &BTreeMap<model::Hook, Vec<LogicStep>>,
 ) -> (Flow, Vec<Wrong>) {
-    let mut out = Lower {
-        context,
-        flow: Flow::default(),
-        wrong: Vec::new(),
-        hook: Hook::Arrive,
-        step: 0,
-        locals: Vec::new(),
-    };
+    let mut out = Lower::new(context, Hook::Arrive);
     for (hook, steps) in hooks {
         out.hook = super::hook(*hook);
         if !context.hooks.contains(hook) {
@@ -79,6 +78,31 @@ pub fn lower(
     (out.flow, out.wrong)
 }
 
+/// What is wrong with the steps of a function, wherever it is used. A problem
+/// with step 0 is about all of them.
+pub fn lower_function(
+    context: &Context,
+    name: &str,
+    inputs: &[String],
+    steps: &[LogicStep],
+) -> Vec<Wrong> {
+    // Then the work time is known, and nothing is too early.
+    let mut out = Lower::new(context, Hook::Start);
+    out.within.push(name.to_owned());
+    out.locals = out.places(inputs);
+    out.body(steps);
+    out.wrong
+}
+
+/// Whether every way through these steps gives a value back.
+fn always_gives(steps: &[LogicStep]) -> bool {
+    steps.iter().any(|step| match step {
+        LogicStep::Give { .. } => true,
+        LogicStep::If { yes, no, .. } => always_gives(yes) && always_gives(no),
+        _ => false,
+    })
+}
+
 struct Lower<'a> {
     context: &'a Context<'a>,
     flow: Flow,
@@ -87,12 +111,59 @@ struct Lower<'a> {
     step: u32,
     /// Helper values that can be used here, with their place.
     locals: Vec<(String, u32, Type)>,
+    /// The functions whose steps these are, the innermost last.
+    within: Vec<String>,
+    /// The step of the block that uses the first one of them.
+    used_by: Option<u32>,
+    /// What the function gives back.
+    gives: Option<Type>,
+    /// Jumps to the end of the function.
+    ends: Vec<usize>,
 }
 
-impl Lower<'_> {
+impl<'a> Lower<'a> {
+    fn new(context: &'a Context<'a>, hook: Hook) -> Self {
+        Self {
+            context,
+            flow: Flow::default(),
+            wrong: Vec::new(),
+            hook,
+            step: 0,
+            locals: Vec::new(),
+            within: Vec::new(),
+            used_by: None,
+            gives: None,
+            ends: Vec::new(),
+        }
+    }
+
+    /// New places for the inputs of a function.
+    fn places(&mut self, inputs: &[String]) -> Vec<(String, u32, Type)> {
+        let start = self.flow.locals;
+        self.flow.locals += inputs.len() as u32;
+        (inputs.iter().zip(start..))
+            .map(|(name, at)| (name.clone(), at, Type::Number))
+            .collect()
+    }
+
+    /// The steps of a function.
+    fn body(&mut self, steps: &[LogicStep]) {
+        self.steps(steps, 0);
+        if self.gives.is_some() && !always_gives(steps) {
+            self.step = 0;
+            self.note(&only_here(
+                "On some ways through the steps, no value is given back",
+            ));
+        }
+        let end = self.here();
+        for jump in std::mem::take(&mut self.ends) {
+            self.flow.code[jump] = Op::Jump(end);
+        }
+    }
+
     fn emit(&mut self, op: Op) {
         self.flow.code.push(op);
-        self.flow.steps.push(self.step);
+        self.flow.steps.push(self.used_by.unwrap_or(self.step));
     }
 
     /// Where the next instruction goes.
@@ -112,8 +183,17 @@ impl Lower<'_> {
     }
 
     fn steps(&mut self, steps: &[LogicStep], depth: usize) {
-        for step in steps {
+        for (at, step) in steps.iter().enumerate() {
             self.step += 1;
+            if always_gives(&steps[..at]) && !always_gives(&steps[..at - 1]) {
+                self.wrong.push(Wrong {
+                    step: self.step,
+                    message: "This never runs, because a value is given back before".into(),
+                    only_here: false,
+                    // A script cannot even say this.
+                    is_warning: !matches!(steps[at - 1], LogicStep::Give { .. }),
+                });
+            }
             if let LogicStep::If { test, yes, no } = step {
                 self.decision(test, yes, no, depth);
             } else {
@@ -140,20 +220,67 @@ impl Lower<'_> {
         let test = self.formula(test, Type::YesNo);
         self.note(&test);
         let decide = self.here();
-        self.emit(Op::Decide(0));
+        let op = if self.within.is_empty() {
+            Op::Decide
+        } else {
+            Op::Choose
+        };
+        self.emit(op(0));
         let known = self.locals.len();
         self.steps(yes, depth + 1);
         self.locals.truncate(known);
         let jump = self.here();
         self.emit(Op::Jump(0));
-        self.flow.code[decide as usize] = Op::Decide(self.here());
+        self.flow.code[decide as usize] = op(self.here());
         self.steps(no, depth + 1);
         self.locals.truncate(known);
         self.flow.code[jump as usize] = Op::Jump(self.here());
     }
 
     fn plain(&mut self, step: &LogicStep) -> Result<(), Fault> {
+        let is_function = !self.within.is_empty();
         match step {
+            LogicStep::Wait { .. } | LogicStep::Seize { .. } | LogicStep::Release { .. }
+                if is_function =>
+            {
+                fault("A function takes no time and no workers. Do this in the object that uses it")
+            }
+            LogicStep::Call { function, values } => {
+                let values: Vec<_> = (values.iter())
+                    .map(|it| read(it))
+                    .collect::<Result<_, _>>()?;
+                let Some(known) = self.context.functions.find(function) else {
+                    return fault(if function.is_empty() {
+                        "Choose a function".into()
+                    } else {
+                        format!("There is no function {function}")
+                    });
+                };
+                if known.steps.is_none() {
+                    return self.script(function, &known, &values, false);
+                }
+                if self.inline(function, &known, &values)?.is_some() {
+                    self.emit(Op::Drop);
+                }
+                Ok(())
+            }
+            LogicStep::Give { .. } if !is_function => {
+                fault("Only a function can give a value back")
+            }
+            LogicStep::Give { value } => {
+                let value = read(value)?;
+                let found = self.expr(&value)?;
+                let wanted = *self.gives.get_or_insert(found);
+                if found != wanted {
+                    let (wanted, found) = (wanted.name(), found.name());
+                    return only_here(format!(
+                        "The function gives {wanted} back at another place, and {found} here"
+                    ));
+                }
+                self.ends.push(self.flow.code.len());
+                self.emit(Op::Jump(0));
+                Ok(())
+            }
             LogicStep::If { .. } => unreachable!("handled by the caller"),
             LogicStep::Set { what, to } => self.set(what, to),
             LogicStep::Count { name } => {
@@ -254,9 +381,7 @@ impl Lower<'_> {
                 self.emit(Op::Set(field));
             }
             What::Name(name) if is_name(&name) => {
-                let is_taken = Function::ALL.iter().any(|(_, it, ..)| *it == name)
-                    || ["order", "math", "count", "record", "print", "send_to"].contains(&&*name);
-                if is_taken {
+                if is_taken(&name) || self.context.functions.find(&name).is_some() {
                     return fault(format!("{name} already means something else"));
                 }
                 let found = self.locals.iter().rfind(|(it, ..)| *it == name).cloned();
@@ -410,9 +535,95 @@ impl Lower<'_> {
                 self.emit(Op::Call(Function::Floor, 1));
             }
             What::Join(..) => return only_here("A diagram cannot join texts"),
-            What::Call(name, values) => self.call(name, values)?,
+            What::Call(name, values) => {
+                let Some(known) = self.context.functions.find(name) else {
+                    self.call(name, values)?;
+                    return Ok(Type::Number);
+                };
+                if known.steps.is_none() {
+                    self.script(name, &known, values, true)?;
+                    return Ok(Type::Number);
+                }
+                let Some(kind) = self.inline(name, &known, values)? else {
+                    return fault(format!("{name} gives no value back. Use it as a step"));
+                };
+                return Ok(kind);
+            }
         }
         Ok(Type::Number)
+    }
+
+    /// The values for a function, on the stack.
+    fn inputs(&mut self, name: &str, known: &Known, values: &[Expr]) -> Result<(), Fault> {
+        if values.len() != known.inputs.len() {
+            return only_here(match known.inputs {
+                [] => format!("{name} takes no values. Write {name}()"),
+                [one] => format!("{name} takes 1 value: {one}"),
+                all => format!("{name} takes {} values: {}", all.len(), all.join(", ")),
+            });
+        }
+        (values.iter()).try_for_each(|value| self.typed(value, Type::Number))
+    }
+
+    /// Runs a function that is a script.
+    fn script(
+        &mut self,
+        name: &str,
+        known: &Known,
+        values: &[Expr],
+        gives: bool,
+    ) -> Result<(), Fault> {
+        if self.within.iter().any(|it| it == name) {
+            return only_here(format!("{name} uses itself. Only a script can do that"));
+        }
+        self.inputs(name, known, values)?;
+        self.emit(Op::Shared {
+            function: known.at,
+            values: values.len() as u32,
+            gives,
+        });
+        Ok(())
+    }
+
+    /// Puts the steps of a function here. Returns what is on the stack then.
+    fn inline(
+        &mut self,
+        name: &str,
+        known: &Known,
+        values: &[Expr],
+    ) -> Result<Option<Type>, Fault> {
+        if self.within.iter().any(|it| it == name) {
+            return fault(format!("{name} uses itself. Only a script can do that"));
+        }
+        self.inputs(name, known, values)?;
+        let is_too_long = self.flow.code.len() > MOST_OPS || self.flow.inside.len() >= MOST_USED;
+        if is_too_long || self.within.len() >= DEEPEST {
+            return fault("Too many functions use each other here");
+        }
+        let start = self.here();
+        let at = self.flow.inside.len();
+        self.flow.inside.push((name.to_owned(), start, start));
+        let locals = self.places(known.inputs);
+        for &(_, place, _) in locals.iter().rev() {
+            self.emit(Op::SetLocal(place));
+        }
+        let mut within = self.within.clone();
+        within.push(name.to_owned());
+        let mut inner = Lower {
+            flow: std::mem::take(&mut self.flow),
+            locals,
+            within,
+            used_by: Some(self.used_by.unwrap_or(self.step)),
+            ..Lower::new(self.context, self.hook)
+        };
+        inner.body(known.steps.unwrap_or_default());
+        self.flow = inner.flow;
+        self.flow.inside[at].2 = self.here();
+        match inner.wrong.into_iter().find(|it| !it.is_warning) {
+            Some(it) if it.step > 0 => fault(format!("{name}, step {}: {}", it.step, it.message)),
+            Some(it) => fault(format!("{name}: {}", it.message)),
+            None => Ok(inner.gives),
+        }
     }
 
     fn binary(&mut self, op: Binary, a: &Expr, b: &Expr) -> Result<Type, Fault> {

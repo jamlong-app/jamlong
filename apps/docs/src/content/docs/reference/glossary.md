@@ -29,6 +29,8 @@ description: The words of the studio and of simulation.
 
 **Fleet.** Vehicles or people that carry orders over links. Which one goes where is called *dispatching* in simulation books.
 
+**Function.** Logic with a name, which every object of the model can use.
+
 **Logic.** Steps of your own in what an object does, as a flowchart or as a script.
 
 **Object.** A thing on the floor that does something with orders: a Source, a Service and so on.

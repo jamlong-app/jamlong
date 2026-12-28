@@ -126,6 +126,8 @@ const marks = StateField.define<Marks>({
 export default function ScriptView(props: {
   value: string;
   fields: string[];
+  /** Of the model, such as `walk_time(lines)`, with what each is for. */
+  functions: [string, string][];
   problems: Diagnostic[];
   /** Where to begin. */
   line?: number | undefined;
@@ -171,7 +173,7 @@ export default function ScriptView(props: {
           syntaxHighlighting(colors),
           indentUnit.of("  "),
           autocompletion({
-            override: [(at) => complete(at, now.current.fields)],
+            override: [(at) => complete(at, now.current)],
             icons: false,
           }),
           keymap.of([
@@ -209,10 +211,14 @@ const moments = ["on_create", "on_arrive", "on_start", "on_finish", "on_leave"];
 const plainWords =
   "if then else elseif end local function and or not true false for in do while return";
 
-function complete(at: CompletionContext, fields: string[]) {
+function complete(
+  at: CompletionContext,
+  { fields, functions }: { fields: string[]; functions: [string, string][] },
+) {
   const word = at.matchBefore(/[\w.]+/);
   if (!word && !at.explicit) return null;
-  const helped = Object.entries(text.logic.help).map(([label, detail]) => ({
+  const known = [...functions, ...Object.entries(text.logic.help)];
+  const helped = known.map(([label, detail]) => ({
     ...{ label, detail, type: "function" },
     // The cursor goes between the brackets.
     apply: label.replace(/\(.+\)$/, "("),

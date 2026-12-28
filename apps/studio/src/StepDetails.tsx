@@ -1,25 +1,31 @@
 import { type Doc, linksAt, parseCount, titleOf } from "@jamlong/document";
-import type { BuiltIn, LogicStep } from "@jamlong/schema-types";
+import type { LogicStep, SharedFunction } from "@jamlong/schema-types";
 import { useState } from "react";
 import { ChoiceField, TextField } from "./DetailsPanel";
 import { hasStop, toggleStop } from "./follow";
 import { settingsOf } from "./LogicDiagram";
 import {
+  type Fixed,
   fromFormula,
   fromText,
+  functionsIn,
   isText,
   type Numbered,
+  readCall,
   readChance,
   readSet,
   readTest,
   type Sign,
+  type Site,
   signs,
   startTest,
   toFormula,
   toText,
   type Value,
   valuesAt,
+  valuesFor,
   type Way,
+  writeCall,
   writeSet,
   writeTest,
 } from "./logic";
@@ -31,6 +37,7 @@ const l = text.logic;
 const FORMULA = "formula";
 const CHANCE = "chance";
 const HELPER = "helper";
+const CALL = "call";
 
 /** A value or a formula. Times can have a unit. */
 const FormulaField = (props: {
@@ -49,9 +56,9 @@ const FormulaField = (props: {
 );
 
 /** What a step is about, why it is there, and the settings of the object. */
-export function BuiltInDetails(props: { doc: Doc; id: string; of: BuiltIn }) {
-  const { doc, id, of } = props;
-  const settings = doc.model.blocks[id]?.settings;
+export function BuiltInDetails({ site, of }: { site: Site; of: Fixed }) {
+  const { doc } = site;
+  const settings = "id" in site ? doc.model.blocks[site.id]?.settings : null;
   const facts = settings ? settingsOf(of, settings, doc) : [];
   return (
     <>
@@ -71,33 +78,37 @@ export function BuiltInDetails(props: { doc: Doc; id: string; of: BuiltIn }) {
 
 /** The settings of one step. */
 export function StepDetails(props: {
-  doc: Doc;
-  id: string;
+  site: Site;
   of: Numbered;
   change: (step: LogicStep) => void;
   move: (by: -1 | 1) => void;
   remove: () => void;
 }) {
-  const { doc, id, of, change, move, remove } = props;
+  const { site, of, change, move, remove } = props;
   const { step, hook, n, index, list } = of;
   const { stops } = useStudio();
-  const stop = { element: fullId(id), kinds: [], step: n };
-  const values = valuesAt(doc, id, hook);
+  const stop = "id" in site && {
+    ...{ element: fullId(site.id), kinds: [], step: n },
+  };
+  const values = valuesAt(site, hook);
+  const { doc } = site;
   return (
     <>
       <h3>{l.kinds[step.do]}</h3>
       <p className="mute">
         {l.atStep(n)}. {l.when[hook]}.
       </p>
-      <Fields {...{ doc, id, step, values, change }} />
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={hasStop(stops, stop)}
-          onChange={() => toggleStop(stop)}
-        />
-        {text.follow.stopHere}
-      </label>
+      <Fields {...{ doc, site, step, values, change }} />
+      {stop && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={hasStop(stops, stop)}
+            onChange={() => toggleStop(stop)}
+          />
+          {text.follow.stopHere}
+        </label>
+      )}
       <div className="step-buttons">
         <button
           type="button"
@@ -125,7 +136,7 @@ export function StepDetails(props: {
 
 interface FieldsProps<S> {
   doc: Doc;
-  id: string;
+  site: Site;
   step: S;
   values: Value[];
   change: (step: LogicStep) => void;
@@ -177,11 +188,25 @@ function Fields({ step, ...rest }: FieldsProps<LogicStep>) {
         <>
           {name(step.name, (it) => change({ ...step, name: it }))}
           <ValueFields
-            value={step.value}
-            values={rest.values}
+            {...{ doc, value: step.value, values: rest.values }}
             change={(value) => change({ ...step, value })}
           />
         </>
+      );
+    case "give":
+      return (
+        <ValueFields
+          {...{ doc, value: step.value, values: rest.values }}
+          change={(value) => change({ ...step, value })}
+        />
+      );
+    case "call":
+      return (
+        <CallFields
+          {...{ doc, name: step.function, values: step.values ?? [] }}
+          all={Object.values(doc.model.functions ?? {})}
+          change={(name, values) => change({ ...step, function: name, values })}
+        />
       );
     case "print":
       return <PrintFields {...rest} step={step} />;
@@ -301,44 +326,108 @@ const typeOptions = (doc: Doc, now: string): [string, string][] => {
   return all.map((name) => [name, name || text.details.nobody]);
 };
 
+/** A function of the model, and a value for each of its inputs. */
+function CallFields(props: {
+  doc: Doc;
+  all: SharedFunction[];
+  name: string;
+  values: string[];
+  change: (name: string, values: string[]) => void;
+}) {
+  const { doc, all, name, values, change } = props;
+  if (all.length === 0) return <p>{text.functions.need}</p>;
+  const now = all.find((it) => it.name === name);
+  const options = all.map((it): [string, string] => [it.name, it.name]);
+  return (
+    <>
+      <ChoiceField
+        label={text.functions.one}
+        value={now ? name : ""}
+        options={now ? options : [["", l.noPool], ...options]}
+        change={(next) => change(next, valuesFor(doc, next, []))}
+      />
+      {now?.notes && <p className="mute">{now.notes}</p>}
+      {now?.inputs?.map((input, i) => (
+        <FormulaField
+          key={input}
+          label={input}
+          value={values[i] ?? ""}
+          change={(value) => {
+            const next = valuesFor(doc, name, values);
+            next[i] = value;
+            change(name, next);
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
 /** One of the values that there are, or a formula. */
 function ValueFields(props: {
+  doc: Doc;
   value: string;
   values: Value[];
   change: (value: string) => void;
 }) {
-  const { value, change } = props;
+  const { doc, value, change } = props;
   const values = props.values.filter((it) =>
     ["number", "time"].includes(it.is),
   );
   const isKnown = values.some((it) => it.formula === value);
-  const [asFormula, setAsFormula] = useState(!isKnown);
+  const functions = functionsIn(doc);
+  const call = readCall(value, doc);
+  const [asFormula, setAsFormula] = useState(!isKnown && !call);
   return (
     <>
       <ChoiceField
         label={l.value}
-        value={asFormula ? FORMULA : value}
+        value={asFormula ? FORMULA : call ? CALL : value}
         options={[
           ...values.map((it): [string, string] => [it.formula, it.label]),
+          ...(functions.length > 0 || call
+            ? [[CALL, text.functions.result] as [string, string]]
+            : []),
           [FORMULA, l.fields.formula],
         ]}
         change={(next) => {
           setAsFormula(next === FORMULA);
-          if (next !== FORMULA) change(next);
+          const name = functions[0]?.name ?? "";
+          if (next === CALL) change(writeCall(name, valuesFor(doc, name, [])));
+          else if (next !== FORMULA) change(next);
         }}
       />
-      {asFormula && (
+      {asFormula ? (
         <FormulaField label={l.formula} value={value} change={change} />
+      ) : (
+        call && <ResultFields {...{ doc, call, change }} />
       )}
     </>
   );
 }
 
-function SetFields({ step, values, change }: FieldsProps<Of<"set">>) {
+/** What a function gives back, as a formula. */
+const ResultFields = (props: {
+  doc: Doc;
+  call: { function: string; values: string[] };
+  change: (formula: string) => void;
+}) => (
+  <CallFields
+    doc={props.doc}
+    all={functionsIn(props.doc).map(({ it }) => it)}
+    name={props.call.function}
+    values={props.call.values}
+    change={(name, values) => props.change(writeCall(name, values))}
+  />
+);
+
+function SetFields({ doc, step, values, change }: FieldsProps<Of<"set">>) {
   const set = (what: string, to: string) => change({ ...step, what, to });
   const value = values.find((it) => it.formula === step.what);
   const { way, by } = readSet(step.what, step.to);
   const isPlain = step.to === "true" || step.to === "false";
+  const functions = functionsIn(doc);
+  const call = way === "=" ? readCall(by, doc) : null;
   return (
     <>
       <ChoiceField
@@ -388,24 +477,43 @@ function SetFields({ step, values, change }: FieldsProps<Of<"set">>) {
         <>
           <ChoiceField
             label={l.how}
-            value={way}
-            options={Object.entries(l.ways)}
-            change={(next) =>
-              set(step.what, writeSet(step.what, next as Way, by))
-            }
+            value={call ? CALL : way}
+            options={[
+              ...Object.entries(l.ways),
+              ...(functions.length > 0 || call
+                ? [[CALL, text.functions.result] as [string, string]]
+                : []),
+            ]}
+            change={(next) => {
+              const name = functions[0]?.name ?? "";
+              const plain = call ? "1" : by;
+              set(
+                step.what,
+                next === CALL
+                  ? writeCall(name, valuesFor(doc, name, []))
+                  : writeSet(step.what, next as Way, plain),
+              );
+            }}
           />
-          <FormulaField
-            label={l.value}
-            value={by}
-            change={(next) => set(step.what, writeSet(step.what, way, next))}
-          />
+          {call ? (
+            <ResultFields
+              {...{ doc, call }}
+              change={(to) => set(step.what, to)}
+            />
+          ) : (
+            <FormulaField
+              label={l.value}
+              value={by}
+              change={(next) => set(step.what, writeSet(step.what, way, next))}
+            />
+          )}
         </>
       )}
     </>
   );
 }
 
-function PrintFields({ step, values, change }: FieldsProps<Of<"print">>) {
+function PrintFields({ doc, step, values, change }: FieldsProps<Of<"print">>) {
   const set = (value: string) => change({ ...step, value });
   const kind = isText(step.value) ? "text" : "value";
   return (
@@ -431,15 +539,16 @@ function PrintFields({ step, values, change }: FieldsProps<Of<"print">>) {
           }}
         />
       ) : (
-        <ValueFields value={step.value} values={values} change={set} />
+        <ValueFields {...{ doc, value: step.value, values }} change={set} />
       )}
     </>
   );
 }
 
-function SendFields({ doc, id, step, change }: FieldsProps<Of<"send">>) {
+function SendFields({ doc, site, step, change }: FieldsProps<Of<"send">>) {
   const set = (to: string) => change({ ...step, to });
-  const exits = linksAt(doc, id, "exit").map((link, i): [string, string] => [
+  const links = "id" in site ? linksAt(doc, site.id, "exit") : [];
+  const exits = links.map((link, i): [string, string] => [
     `${i + 1}`,
     l.exitTo(i + 1, titleOf(doc, doc.model.connections[link]?.to ?? "")),
   ]);

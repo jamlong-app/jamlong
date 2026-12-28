@@ -34,6 +34,9 @@ pub struct ModelDocument {
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     pub entity_types: BTreeMap<Id, EntityType>,
+    /// Logic with a name, which every block can use.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub functions: BTreeMap<Id, SharedFunction>,
     /// Parts of a model that can be used many times.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub subsystems: BTreeMap<Id, Subsystem>,
@@ -189,6 +192,32 @@ pub enum Logic {
     Script(String),
 }
 
+/// Logic with a name. It runs where the logic of a block uses it, and works with
+/// the entity that is there. It takes no time.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SharedFunction {
+    /// As formulas and scripts write it, such as `walk_time`.
+    pub name: String,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    /// What it calls each number that it is given.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inputs: Vec<String>,
+    pub logic: FunctionLogic,
+}
+
+/// The form that the user applied last. The other one is made from it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum FunctionLogic {
+    /// A diagram: the steps from top to bottom.
+    Steps(Vec<LogicStep>),
+    /// Luau: what stands between `function name(inputs)` and `end`.
+    Script(String),
+}
+
 /// A moment at which the logic of a block runs.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
@@ -239,6 +268,14 @@ pub enum LogicStep {
     },
     /// Gives back all that it has from a pool.
     Release { pool: Option<Id> },
+    /// Uses a function of the model by its name, with a value for each input.
+    Call {
+        function: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        values: Vec<Formula>,
+    },
+    /// Ends a function. The formula that uses the function gets this value.
+    Give { value: Formula },
 }
 
 const fn one() -> u32 {

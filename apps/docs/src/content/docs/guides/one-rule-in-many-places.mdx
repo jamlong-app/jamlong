@@ -1,0 +1,51 @@
+---
+title: Use one rule in many places
+description: Give a rule a name, use it at every object, and change it once.
+---
+import Live from "../../../components/Live.astro";
+
+When two objects follow the same rule, don't draw it twice. Make a **function**: logic with a name. Every object of the model can use it, and you change it in one place.
+
+Here the time to pack an order depends on its lines: 60 seconds, and 20 more for each line. A helper halves the time of rush orders. Both tables follow this rule.
+
+<Live
+  example="pack-time"
+  description="Two tables that take their packing times from the same function."
+  controls={[
+    { block: "orders", setting: "every", label: "Time between orders", min: 1, max: 4, step: 0.5, unit: "min" },
+  ]}
+/>
+
+An order with 5 lines takes 160 seconds, and a rush order with 5 lines takes 80. Over 30 days, the near table is busy 72% of the time and the far one 54%.
+
+## Make the function
+
+1. Click an empty place on the floor, so that nothing is selected. Under **Functions** in Details, press **Add a function**.
+2. Type `pack_time` as its name, and `lines` under **Inputs**. An input is a number that the function is given each time.
+3. Click the **+**, and choose **Decision**. It asks for rush orders by itself.
+4. Click the **+** on the Yes side, choose **Give a value back**, and type `(60 + 20 * lines) / 2`. The function ends there for rush orders.
+5. Click the **+** below the Decision, choose **Give a value back**, and type `60 + 20 * lines`.
+6. Press **Apply**.
+
+## Use it
+
+1. Select a table and press L.
+2. Click the **+** above **Work**, and choose **Set a value**.
+3. Under **Change**, choose **Work time**. Under **How**, choose **A function**.
+4. Type `order.lines` next to **lines**, and press **Apply**.
+
+Do the same at the other table. In any formula or script, you can also write it yourself: `pack_time(order.lines) + 10`.
+
+A function doesn't have to give a value back. One that only counts or records is a step of its own: click a **+**, and choose **Use a function**.
+
+## Change it
+
+Open the function from **Functions** in Details. It says how many objects and other functions use it. A new name reaches all of them by itself. You can remove it once nothing uses it.
+
+A function works with the order that is at the object, so `order.rush` is there without an input. It takes no time: **Wait** and **Take workers** are not possible inside.
+
+## Take it to another model
+
+Copy an object that uses the function, and paste it into the other model. The function comes along. If that model has a function with the same name, the object uses that one.
+
+All rules for names and inputs are in [Logic](../../reference/logic/#functions-of-your-own).
