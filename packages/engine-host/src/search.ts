@@ -1,19 +1,31 @@
 // Finds lines in the log of a run. Two workers do this: the one with the run
 // that people watch, and the one that runs it again for older lines.
-import { namesOf, toDoc } from "@jamlong/document";
+import { allStates, namesOf, stateName, toDoc } from "@jamlong/document";
 import type { StudioRun } from "./generated/wasm/sim_wasm.js";
 import type { LogLine, LogQuery } from "./index";
 import { bitsOf, logKinds } from "./log-kinds";
-import { describe } from "./words";
+import { describe, sayState } from "./words";
 
 export interface Ids {
   blocks: string[];
   links: string[];
+  /** Of all types. In lines, they come after the links. */
+  states: string[];
 }
 
+export const elementsOf = ({ blocks, links, states }: Ids) => [
+  ...[...blocks, ...links, ...states],
+];
+
 /** Names of the elements in a model, by ID. */
-export const namesFrom = (model: string): Record<string, string> =>
-  namesOf(toDoc(JSON.parse(model)));
+export function namesFrom(text: string): Record<string, string> {
+  const doc = toDoc(JSON.parse(text));
+  const names = namesOf(doc);
+  for (const { id } of allStates(doc.model)) {
+    names[id] = stateName(doc.model, id) ?? "";
+  }
+  return names;
+}
 
 /** Numbers in groups, from one flat list. */
 export function reader(list: ArrayLike<number>) {
@@ -39,7 +51,7 @@ export function search(
   names: Record<string, string>,
   { kinds, element, find, most, number = 0, before, after }: LogQuery,
 ): { lines: LogLine[]; isAll: boolean } {
-  const elements = [...ids.blocks, ...ids.links];
+  const elements = elementsOf(ids);
   const only = element === null ? -1 : elements.indexOf(element);
   // A subsystem is not in the run itself, but what is inside it is.
   const inside = only < 0 && element !== null ? `${element}/` : "";
@@ -70,6 +82,9 @@ export function search(
         break;
       }
       if (line.kind === "writes") line.text = run.written(line.line) ?? "";
+      if (ids.states.includes(line.element)) {
+        line.text = sayState(line, names[line.element] ?? "");
+      }
       if (!line.element.startsWith(inside)) continue;
       const words = () => `${names[line.element] ?? ""} ${describe(line)}`;
       if (!word || words().toLowerCase().includes(word)) lines.push(line);

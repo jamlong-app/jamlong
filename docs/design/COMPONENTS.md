@@ -19,6 +19,7 @@ DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, TimesFiel
 TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
 StatusBar
 On top             AboutWindow, LimitsWindow, TimingWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
+                   StatesEditor > StateForm, ArrowForm
                    ExperimentWindow > ScenarioTable, ScenarioPictures, ExperimentTests, ScenarioDetails, RangeForm, ExperimentControls
 ```
 
@@ -379,9 +380,9 @@ Shows and changes everything about the selected object or link. Code: `apps/stud
 The kinds of orders in the model. Code: `apps/studio`.
 
 - **On screen:** Types of orders, in Details while nothing is selected.
-- **Contains:** For each type a name, a colour, a field for each attribute and a button that removes it; below them, Add a type.
+- **Contains:** For each type a name, a colour, a field for each attribute, a button for its states, and one that removes it; below them, Add a type.
 - **States:** Empty (a sentence says what a type is for), with types.
-- **Behaviour:** A value can vary like any other. Removing a type also takes it away from the objects that use it, in one undo step.
+- **Behaviour:** A value can vary like any other. Removing a type also takes it away from the objects that use it, in one undo step. The button for states opens StatesEditor.
 - **Data:** Name, colour, a value for each attribute.
 
 ### OrderAttributes
@@ -561,7 +562,7 @@ Saves the table of the open tab. Code: `apps/studio`.
 Follows one order, in the place of DetailsPanel. Code: `apps/studio`; the mark on the floor is in `packages/renderer`.
 
 - **On screen:** Order 12, or Load 12.
-- **Contains:** Type, rush, when it was created, its age, where it is, its attributes; Stop the run at its next event; Show in the output; What happened to it.
+- **Contains:** Type, state, rush, when it was created, its age, where it is, its attributes; Stop the run at its next event; Show in the output; What happened to it.
 - **States:** In the model, inside a load, left, not there yet.
 - **Behaviour:** Opens with a click on an order. Follows the clock, also backwards. A line leads to its moment. Selecting an object closes it.
 - **Data:** `EngineHost.about`, and the lines of the output with its number.
@@ -739,6 +740,36 @@ The outcome of Validate. Code: `apps/studio`.
 - **States:** Not checked, trying, good, problems, refused (such as a switch that would drop comments).
 - **Behaviour:** Click a line to go to the step or the line of code.
 - **Data:** Compiler problems of this logic, plus a trial run.
+
+### StatesEditor
+
+What an order of one type can be in, such as fresh or spoiled, and when it goes from one to the next. Code: `apps/studio`. Built before a design in Claude Design.
+
+- **On screen:** States of Fish.
+- **Contains:** Title, Run or Pause, Fast-forward, the clock; the diagram with states, groups and arrows, each arrow with words that say when orders take it; on the right StateForm, ArrowForm, or the list of states; below, the problems, Add a state, Show all, Done.
+- **States:** Empty (a sentence and Add the first state), drawn, wrong (an exclamation mark or a red arrow, and a line below), during a run (how many orders are in each state, how often each arrow was taken, a blue edge around the state of the followed order).
+- **Behaviour:** Every change is in the model at once and is one undo step. Drag from the green dot of a state to another one for an arrow, or to an empty place for a new state with its arrow. A double click on an empty place adds a state. Dragging a state into a group or out of it changes where it belongs. Delete removes what is chosen. The window stays open when a run stops at a state.
+- **Data:** States of an entity type, their places in the layout, live counts from the engine.
+
+### StateForm
+
+One state. Code: `apps/studio`.
+
+- **On screen:** State, or Group of states.
+- **Contains:** Name, colour, Inside, whether orders begin here, steps on Coming in and Leaving, its arrows, Stop the run when an order comes here, notes, Put a group around it, Delete state.
+- **States:** First or not, in a group or not.
+- **Behaviour:** Steps open in LogicEditor, which comes back here. Two states of a type cannot have the same name.
+- **Data:** One state.
+
+### ArrowForm
+
+When orders go from one state to another. Code: `apps/studio`.
+
+- **On screen:** Arrow.
+- **Contains:** Leads to, When, then its time, times per hour, condition or message; Only if a condition is true; Go on where it was last, if it leads to a group; steps On the way; Move up and Move down; Delete arrow.
+- **States:** One for each kind of When.
+- **Behaviour:** The words on the arrow follow at once.
+- **Data:** One arrow.
 
 ### ExperimentWindow
 

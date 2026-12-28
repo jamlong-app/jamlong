@@ -52,6 +52,10 @@ impl<'a> Compiler<'a> {
                         let value = self.quantity(id, "atLeast", s.at_least, measures);
                         (Choice::AtLeast { attribute, value }, Route::default())
                     }
+                    SelectRule::State => {
+                        let state = self.state(id, "state", s.state.as_deref());
+                        (Choice::State { state }, Route::default())
+                    }
                     SelectRule::ShortestQueue => (Choice::Route, Route::ShortestQueue),
                     SelectRule::TakeTurns => (Choice::Route, Route::TakeTurns),
                     SelectRule::FirstWithSpace => (Choice::Route, Route::FirstWithSpace),

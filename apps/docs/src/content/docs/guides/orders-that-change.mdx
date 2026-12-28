@@ -1,0 +1,70 @@
+---
+title: Let orders change while they wait
+description: Give a type of orders states, such as fresh and spoiled, and let your model react to them.
+---
+import Live from "../../../components/Live.astro";
+
+Food spoils, glue dries, and customers lose patience. Time changes an order, wherever it is on the floor. For this, a type of orders can have **states**: what an order can be in, and the arrows between them.
+
+Here, boxes of fish come from a boat every 4.5 minutes, and one person packs each in ice, in 4 minutes on average. A box is cold for 10 to 20 minutes, then warm, and 20 minutes later spoiled. Spoiled boxes are thrown away after all that work.
+
+<Live
+  example="fresh-fish"
+  description="Boxes of fish change colour from blue to yellow to orange while they wait to be packed in ice."
+  controls={[
+    { block: "boat", setting: "every", label: "Time between boxes", min: 4, max: 7, step: 0.5, unit: "min" },
+  ]}
+/>
+
+Watch the colours in the line. Over 30 days, 35 boxes a day are thrown away, and 119 reach the truck.
+
+## Draw the states
+
+1. Click an empty place on the floor, so that nothing is selected. Under **Types of orders** in Details, press **Add a type**, and name it *Fish*. Choose this type at the Source.
+2. Press **Add states** at the type, and then **Add the first state**. Name it *Cold*. Orders begin here, which the dot with the arrow shows.
+3. Drag from the green dot of *Cold* to an empty place. This makes a second state and an arrow that leads there. Orders take it **After a time**: set **Variation** to **Between two**, from 10 to 20 minutes.
+4. Click the new state, and name it *Warm*. Drag from its dot to an empty place again, for *Spoiled*, and set the time to 20 minutes.
+5. Give each state a colour, and press **Done**.
+
+Every change is in the model at once, and Undo takes it back.
+
+## React to a state
+
+Add a [Select](../../reference/objects/select/) after the packing. Under **Choose by**, take **State**, and then *Spoiled* under **Exit 1 state**. Those boxes take exit 1, and all others exit 2.
+
+In [logic of your own](../rules-of-your-own/), a Decision can ask about the **State** as well.
+
+## Let a state do something
+
+Why not pack warm boxes first? A state can have steps of its own, like an object.
+
+1. Open the states, and click *Warm*.
+2. Next to **Coming in**, press **Add steps**. Click the **+**, choose **Set a value**, and press **Apply**. This makes it a rush order.
+3. Do the same next to **Leaving**, with **Value** on *No*. For a spoiled box there is no hurry any more.
+4. At the packing, set **Goes first** to **Rush first**.
+
+<Live
+  example="fresh-fish-warm-first"
+  description="The same boxes, but the packer takes warm ones first."
+  controls={[
+    { block: "boat", setting: "every", label: "Time between boxes", min: 4, max: 7, step: 0.5, unit: "min" },
+  ]}
+/>
+
+Now 17 boxes a day are thrown away in place of 35, with the same person and the same boxes. A box changes its place in the line the moment it gets warm.
+
+## Put states into a group
+
+*Cold* and *Warm* are both good. Click *Cold*, press **Put a group around it**, and name the group *Good*. Then drag *Warm* into it. An order in *Warm* is also in *Good*, so Results shows how long boxes stay good, and a Decision can ask for **In Good**.
+
+An arrow that begins at the group holds for every state inside. One arrow from *Good* to *Stolen* is enough.
+
+## Tell an order something
+
+Not all changes come with time. An arrow can also wait for a **message**: choose **When a message comes**, and type a word such as *cooled*. The step **Send a message** in the logic of any object sends it to the order that is there. A cold store on the way can bring *Warm* back to *Cold* like this.
+
+## See it happen
+
+Keep the window open during a run. Each state shows how many orders are in it now, and each arrow how often it was taken. **Stop the run when an order comes here** pauses at the first spoiled box, and Details shows where it lost its time.
+
+All kinds of arrows, and what happens in which order, are in [States](../../reference/states/).

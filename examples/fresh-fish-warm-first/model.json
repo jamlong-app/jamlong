@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "name": "Fresh fish, warm boxes first",
+  "run": {
+    "start": "06:00",
+    "stop": "18:00"
+  },
+  "entityTypes": {
+    "fish": {
+      "name": "Fish",
+      "color": "#2b6cab",
+      "start": "good",
+      "states": {
+        "good": {
+          "name": "Good",
+          "start": "cold"
+        },
+        "cold": {
+          "name": "Cold",
+          "color": "#2b6cab",
+          "inside": "good",
+          "arrows": [
+            {
+              "to": "warm",
+              "when": {
+                "kind": "after",
+                "time": {
+                  "from": "uniform",
+                  "min": {
+                    "value": 10,
+                    "unit": "min"
+                  },
+                  "max": {
+                    "value": 20,
+                    "unit": "min"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "warm": {
+          "name": "Warm",
+          "color": "#e0ad1a",
+          "inside": "good",
+          "arrows": [
+            {
+              "to": "spoiled",
+              "when": {
+                "kind": "after",
+                "time": {
+                  "from": "constant",
+                  "value": {
+                    "value": 20,
+                    "unit": "min"
+                  }
+                }
+              }
+            }
+          ],
+          "enter": {
+            "steps": [
+              {
+                "do": "set",
+                "what": "order.rush",
+                "to": "true"
+              }
+            ]
+          },
+          "leave": {
+            "steps": [
+              {
+                "do": "set",
+                "what": "order.rush",
+                "to": "false"
+              }
+            ]
+          }
+        },
+        "spoiled": {
+          "name": "Spoiled",
+          "color": "#c8582b"
+        }
+      }
+    }
+  },
+  "blocks": {
+    "boat": {
+      "name": "Boxes from the boat",
+      "settings": {
+        "kind": "source",
+        "entityType": "fish",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 4.5,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "packing": {
+      "name": "Pack in ice",
+      "settings": {
+        "kind": "service",
+        "workers": 1,
+        "time": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "order": "rushFirst"
+      }
+    },
+    "check": {
+      "name": "Spoiled?",
+      "settings": {
+        "kind": "select",
+        "rule": "state",
+        "state": "spoiled"
+      }
+    },
+    "bin": {
+      "name": "Thrown away",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "truck": {
+      "name": "Truck",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "boat",
+      "to": "packing"
+    },
+    "l2": {
+      "from": "packing",
+      "to": "check"
+    },
+    "l3": {
+      "from": "check",
+      "to": "bin"
+    },
+    "l4": {
+      "from": "check",
+      "to": "truck",
+      "exitOrder": 1
+    }
+  }
+}

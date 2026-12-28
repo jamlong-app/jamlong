@@ -58,6 +58,7 @@ export default defineConfig({
               items: [{ autogenerate: { directory: "reference/packs" } }],
             },
             "reference/logic",
+            "reference/states",
             "reference/results",
             "reference/file-format",
             "reference/command-line",

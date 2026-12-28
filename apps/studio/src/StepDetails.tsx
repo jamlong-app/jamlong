@@ -1,4 +1,10 @@
-import { type Doc, linksAt, parseCount, titleOf } from "@jamlong/document";
+import {
+  type Doc,
+  linksAt,
+  messagesIn,
+  parseCount,
+  titleOf,
+} from "@jamlong/document";
 import type { LogicStep, SharedFunction } from "@jamlong/schema-types";
 import { useState } from "react";
 import { ChoiceField, TextField } from "./DetailsPanel";
@@ -9,14 +15,17 @@ import {
   fromFormula,
   fromText,
   functionsIn,
+  isNamed,
   isText,
   type Numbered,
+  namesFor,
   readCall,
   readChance,
   readSet,
   readTest,
   type Sign,
   type Site,
+  sayMoment,
   signs,
   startTest,
   toFormula,
@@ -40,7 +49,7 @@ const HELPER = "helper";
 const CALL = "call";
 
 /** A value or a formula. Times can have a unit. */
-const FormulaField = (props: {
+export const FormulaField = (props: {
   label: string;
   value: string;
   change: (formula: string) => void;
@@ -96,7 +105,7 @@ export function StepDetails(props: {
     <>
       <h3>{l.kinds[step.do]}</h3>
       <p className="mute">
-        {l.atStep(n)}. {l.when[hook]}.
+        {l.atStep(n)}. {sayMoment(site, hook)}.
       </p>
       <Fields {...{ doc, site, step, values, change }} />
       {stop && (
@@ -176,7 +185,7 @@ function Fields({ step, ...rest }: FieldsProps<LogicStep>) {
   };
   switch (step.do) {
     case "if":
-      return <TestFields {...rest} step={step} />;
+      return <IfFields {...rest} step={step} />;
     case "set":
       return <SetFields {...rest} step={step} />;
     case "send":
@@ -208,6 +217,18 @@ function Fields({ step, ...rest }: FieldsProps<LogicStep>) {
           change={(name, values) => change({ ...step, function: name, values })}
         />
       );
+    case "message": {
+      const known = messagesIn(doc.model);
+      const all = known.includes(step.text) ? known : [step.text, ...known];
+      return (
+        <ChoiceField
+          label={l.message}
+          value={step.text}
+          options={all.map((it) => [it, it || l.noMessage])}
+          change={(it) => change({ ...step, text: it })}
+        />
+      );
+    }
     case "print":
       return <PrintFields {...rest} step={step} />;
     case "wait":
@@ -239,16 +260,34 @@ function Fields({ step, ...rest }: FieldsProps<LogicStep>) {
   }
 }
 
-function TestFields({ doc, step, values, change }: FieldsProps<Of<"if">>) {
-  const set = (test: string) => change({ ...step, test });
-  const read = readTest(step.test, values);
+function IfFields({ doc, step, values, change }: FieldsProps<Of<"if">>) {
+  return (
+    <TestFields
+      {...{ doc, values }}
+      test={step.test}
+      change={(test) => change({ ...step, test })}
+    />
+  );
+}
+
+/** A condition: what it asks about, and what for. */
+export function TestFields(props: {
+  doc: Doc;
+  test: string;
+  values: Value[];
+  /** Absent if it has to be the same each time that it is asked. */
+  noChance?: boolean;
+  change: (test: string) => void;
+}) {
+  const { doc, values, noChance, change: set } = props;
+  const read = readTest(props.test, values);
   // Whoever chose to type a formula can go on, even if it would fit in fields.
   const [asFormula, setAsFormula] = useState(read.on === "formula");
   const test = asFormula ? ({ on: "formula" } as const) : read;
   const on = test.on === "value" ? test.value.formula : test.on;
   const options: [string, string][] = [
     ...values.map((it): [string, string] => [it.formula, it.label]),
-    [CHANCE, l.fields.chance],
+    ...(noChance ? [] : [[CHANCE, l.fields.chance] as [string, string]]),
     [FORMULA, l.fields.formula],
   ];
   return (
@@ -265,7 +304,7 @@ function TestFields({ doc, step, values, change }: FieldsProps<Of<"if">>) {
         }}
       />
       {test.on === "formula" && (
-        <FormulaField label={l.formula} value={step.test} change={set} />
+        <FormulaField label={l.formula} value={props.test} change={set} />
       )}
       {test.on === "chance" && (
         <TextField
@@ -296,15 +335,15 @@ function TestFields({ doc, step, values, change }: FieldsProps<Of<"if">>) {
             label={l.is}
             value={test.sign}
             options={signs
-              .filter((it) => test.value.is !== "type" || /[=~]=/.test(it))
+              .filter((it) => !isNamed(test.value) || /[=~]=/.test(it))
               .map((it) => [it, l.signs[it]])}
             change={(sign) => set(writeTest({ ...test, sign: sign as Sign }))}
           />
-          {test.value.is === "type" ? (
+          {isNamed(test.value) ? (
             <ChoiceField
               label={l.than}
               value={fromText(test.to)}
-              options={typeOptions(doc, fromText(test.to))}
+              options={nameOptions(test.value, doc, fromText(test.to))}
               change={(to) => set(writeTest({ ...test, to: toText(to) }))}
             />
           ) : (
@@ -320,8 +359,12 @@ function TestFields({ doc, step, values, change }: FieldsProps<Of<"if">>) {
   );
 }
 
-const typeOptions = (doc: Doc, now: string): [string, string][] => {
-  const names = Object.values(doc.model.entityTypes ?? {}).map((t) => t.name);
+const nameOptions = (
+  value: Value,
+  doc: Doc,
+  now: string,
+): [string, string][] => {
+  const names = namesFor(value, doc);
   const all = names.includes(now) ? names : [now, ...names];
   return all.map((name) => [name, name || text.details.nobody]);
 };

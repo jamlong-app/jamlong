@@ -2,16 +2,19 @@
 
 import {
   allFloors,
+  allStates,
   BELT_SPEED,
   contains,
   copyLinked,
   type Doc,
+  findState,
   floorItem,
   functionsFor,
   group,
   lineOf,
   linkLength,
   linksAt,
+  logicOf,
   nodeOf,
   placeOf,
   references,
@@ -42,8 +45,10 @@ import {
   zoomAt,
 } from "@jamlong/renderer";
 import type {
+  Block,
   Connection,
   Dimension,
+  ModelDocument,
   Point,
   Quantity,
   Settings,
@@ -164,7 +169,14 @@ function forget(doc: Doc, settings: Settings, gone: (id: string) => boolean) {
     }
   }
 }
-const naming = new Set(["reference", "entityType", "attribute"]);
+const naming = new Set(["reference", "entityType", "attribute", "state"]);
+
+/** The same for the objects on all floors. */
+export function forgetAll(root: Doc, gone: (id: string) => boolean) {
+  for (const { settings } of allFloors(root).flatMap(Object.values<Block>)) {
+    forget(root, settings, gone);
+  }
+}
 
 /** Takes away what names a part of a subsystem that is no longer there. */
 function tidy(root: Doc) {
@@ -805,7 +817,11 @@ export function paste(at?: Point) {
       );
     }
     const { parameters, attributes, entityTypes, functions } = model;
-    const all = { ...parameters, ...attributes, ...entityTypes, ...functions };
+    const states = allStates(model as ModelDocument).map((it) => it.id);
+    const all = {
+      ...{ ...parameters, ...attributes, ...entityTypes, ...functions },
+      ...Object.fromEntries(states.map((it) => [it, true])),
+    };
     forget(draft as Doc, settings, (it) => !model.blocks[it] && !all[it]);
     model.blocks[id].settings = settings;
   });
@@ -886,29 +902,38 @@ export const removeFunction = (id: string) =>
     delete model.functions?.[id];
   });
 
-/** How many objects and other functions use a function. */
+/** How many objects, states and other functions use a function. */
 export function usesOf(root: Doc, name: string): number {
   const blocks = allFloors(root).flatMap((it) => Object.values(it));
   const others = Object.values(root.model.functions ?? {});
-  return [...blocks, ...others.filter((it) => it.name !== name)].filter((it) =>
-    usesFunction(it.logic, name),
-  ).length;
+  const states = allStates(root.model).filter(({ state }) => {
+    const parts = logicOf(state).map(({ logic }) => logic);
+    const formulas = (state.arrows ?? []).flatMap(({ test, when }) => [
+      ...[test ?? "", when.kind === "chance" ? when.hourly : ""],
+    ]);
+    const asked = formulas.map((it) => ({ script: it }));
+    return [...parts, ...asked].some((logic) => usesFunction(logic, name));
+  });
+  return (
+    states.length +
+    [...blocks, ...others.filter((it) => it.name !== name)].filter((it) =>
+      usesFunction(it.logic, name),
+    ).length
+  );
 }
 
 /** Removes a type or an attribute, and everything that asks for it. */
 export function removeFromAll(id: string) {
   editAll((root) => {
-    const { model } = root;
+    const { model, layout } = root;
+    const states = Object.keys(model.entityTypes?.[id]?.states ?? {});
     delete model.entityTypes?.[id];
     delete model.attributes?.[id];
     for (const type of Object.values(model.entityTypes ?? {})) {
       delete type.values?.[id];
     }
-    for (const blocks of allFloors(root as Doc)) {
-      for (const { settings } of Object.values(blocks)) {
-        forget(root as Doc, settings, (it) => it === id);
-      }
-    }
+    for (const it of states) delete layout.states?.[it];
+    forgetAll(root as Doc, (it) => it === id || states.includes(it));
   });
 }
 
@@ -1086,6 +1111,19 @@ export function openProperty(full: string, setting = "name", line?: number) {
   }
   if (id in (get().root.model.functions ?? {})) {
     return set({ popup: { type: "function", id, line } });
+  }
+  const found = findState(get().root.model, id);
+  if (found) {
+    const { of } = found;
+    if (/^(enter|leave|.*\.steps)$/.test(setting)) {
+      return set({ popup: { type: "part", of, id, setting, line } });
+    }
+    const [, at] = /^arrows\.(\d+)/.exec(setting) ?? [];
+    const arrow = at === undefined ? undefined : Number(at);
+    return set({ popup: { type: "states", of, state: id, arrow } });
+  }
+  if (setting === "start" && id in (get().root.model.entityTypes ?? {})) {
+    return set({ popup: { type: "states", of: id } });
   }
   const { panels, folded } = get().preferences;
   prefer({

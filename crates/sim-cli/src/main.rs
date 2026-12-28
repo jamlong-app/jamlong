@@ -315,6 +315,9 @@ fn say_measure(measure: &Measure) -> (String, f64) {
         What::Utilisation => ("Workers busy (%)", 100.0),
         What::TypeTime => ("Time in the model (s) of type", 1.0),
         What::TypeLeft => ("Left the model of type", 1.0),
+        What::StateShare => ("Left (%) in state", 100.0),
+        What::StateTime => ("Time (s) in state", 1.0),
+        What::InState => ("Orders in state", 1.0),
         What::WaitingTime => ("Waiting time (s) at", 1.0),
         What::AverageWaiting => ("Average waiting at", 1.0),
         What::BlockUtilisation => ("Busy (%) at", 100.0),
@@ -531,6 +534,20 @@ fn table(summary: &Summary) -> String {
             value(of.left),
             value(of.created),
             value(of.time_in_system)
+        );
+    }
+    for (i, state) in summary.states.iter().enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let _ = writeln!(
+            text,
+            "{before}State {} of {}: {} came in and stayed {} s, {} in it on average, {} at most, {} % left in it",
+            state.id,
+            state.of,
+            value(state.entered),
+            value(state.time),
+            value(state.average),
+            value(state.most),
+            percent(state.share)
         );
     }
     for (i, tally) in summary.tallies.iter().enumerate() {

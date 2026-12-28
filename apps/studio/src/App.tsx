@@ -18,6 +18,7 @@ import { openAddress } from "./lesson";
 import { ContextMenu, MenuBar } from "./MenuBar";
 import { ObjectsPanel, OutlinePanel } from "./ObjectsPanel";
 import { connect } from "./run";
+import { StatesWindow } from "./StatesWindow";
 import { get, set, useStudio } from "./store";
 import { text } from "./strings";
 import { StatusBar, TimelineBar } from "./TimelineBar";
@@ -38,8 +39,9 @@ function onKeyDown(event: KeyboardEvent) {
   );
   const keys = keysOf(event);
   // It has its own keys, and Escape closes it by itself.
-  const isEditor = popup?.type === "logic" || popup?.type === "function";
-  if (isEditor || popup?.type === "experiment") {
+  const isEditor = ["logic", "function", "part"].includes(popup?.type ?? "");
+  const isLarge = popup?.type === "experiment" || popup?.type === "states";
+  if (isEditor || isLarge) {
     // Only undo and redo are for the model, outside of a field.
     if (isEditor || typing) return;
     if (!["Ctrl+Z", "Ctrl+Y"].includes(keys)) return;
@@ -141,6 +143,7 @@ export function App() {
       <LimitsWindow />
       <TimingWindow />
       <LogicEditor />
+      <StatesWindow />
       <ExperimentWindow />
     </div>
   );

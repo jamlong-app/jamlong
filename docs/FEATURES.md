@@ -13,6 +13,7 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 | Entity types with typed attributes; schedules; calendars and shifts | 2 | core |
 | Events: timeout, rate, condition | 2 | core |
 | Statecharts: composite states, history, timeout / rate / condition / message transitions | 4 | core |
+| Time that an order spends in each state, and states as a choice for exits and conditions | 4 | core |
 | Agent populations, messaging, networks, continuous and grid space | 4 | core |
 | System dynamics: stocks, flows, auxiliaries, delays, table functions, loop labelling | 4 | kernel |
 | Hybrids: agents flowing through processes, stocks driven by events | 4 | core |

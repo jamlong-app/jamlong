@@ -1,6 +1,7 @@
 //! Functions of a model: logic with a name, which every block can use.
 
 use super::convert::{body_of, to_body};
+use super::states::{Parts, messages, names};
 use super::{Context, about, keys, lower_function, types, words};
 use sim_core::engine::{check_function, is_taken};
 use sim_core::program::{self, Words};
@@ -11,6 +12,7 @@ use sim_schema::model::{FunctionLogic, LogicStep, ModelDocument};
 pub struct Functions {
     /// The steps of each one that is a diagram.
     steps: Vec<Option<Vec<LogicStep>>>,
+    /// After those with a name come the scripts of states.
     words: Words,
 }
 
@@ -25,12 +27,20 @@ pub(super) struct Known<'a> {
 
 impl Functions {
     pub(super) fn find(&self, name: &str) -> Option<Known<'_>> {
-        let at = self.words.functions.iter().position(|it| it.name == name)?;
+        let named = &self.words.functions[..self.steps.len()];
+        let at = named.iter().position(|it| it.name == name)?;
         Some(Known {
             at: at as u32,
             inputs: &self.words.functions[at].inputs,
             steps: self.steps[at].as_deref(),
         })
+    }
+
+    /// The position of the script of a state, if this is one.
+    pub(super) fn script_of(&self, label: &str) -> Option<u32> {
+        let hidden = &self.words.functions[self.steps.len()..];
+        let at = hidden.iter().position(|it| it.name == label)?;
+        Some((self.steps.len() + at) as u32)
     }
 
     /// What scripts know. The body of a function with a mistake is empty.
@@ -53,6 +63,8 @@ pub fn functions(model: &ModelDocument) -> (Functions, Vec<Diagnostic>) {
         words: Words {
             fields: keys(model),
             types: types(model),
+            states: names(model),
+            messages: messages(model),
             functions: Vec::new(),
         },
     };
@@ -84,6 +96,22 @@ pub fn functions(model: &ModelDocument) -> (Functions, Vec<Diagnostic>) {
         .collect();
     for (function, body) in all.words.functions.iter_mut().zip(bodies) {
         function.body = body.unwrap_or_default();
+    }
+    for part in Parts::of(model) {
+        if let FunctionLogic::Script(source) = part.logic
+            && !part.logic.is_empty()
+        {
+            let mut function = program::SharedFunction {
+                name: part.label,
+                inputs: Vec::new(),
+                body: source.clone(),
+            };
+            // Whoever looks at the state says what is wrong.
+            if check_function(&function).is_err() {
+                function.body.clear();
+            }
+            all.words.functions.push(function);
+        }
     }
     (all, problems)
 }

@@ -4,9 +4,10 @@
 mod convert;
 mod functions;
 mod lower;
+mod states;
 mod words;
 
-pub use convert::{Description, describe, describe_function};
+pub use convert::{Description, describe, describe_function, describe_part};
 pub use functions::{Functions, functions};
 
 use lower::{lower, lower_function};
@@ -15,6 +16,8 @@ use sim_core::program;
 use sim_schema::diagnostics::Diagnostic;
 use sim_schema::model::{Block, Hook, Logic, ModelDocument, Settings};
 use sim_schema::spec::spec_of;
+pub use states::{Part, Parts};
+pub(crate) use states::{compile_formula, compile_part};
 
 /// What logic can use at one block.
 pub struct Context<'a> {
@@ -29,6 +32,8 @@ pub struct Context<'a> {
     chooses_later: bool,
     /// Timed steps can stand before its line.
     has_line: bool,
+    /// Not at a block, but in a state of a type.
+    in_state: bool,
     functions: &'a Functions,
     /// The position of a pool, and the most that it ever has.
     pools: &'a dyn Fn(&str) -> Option<(u32, u32)>,
@@ -56,6 +61,7 @@ impl<'a> Context<'a> {
             chooses_later: spec.hooks.contains(&Hook::OnLeave),
             has_line: spec.second_in.is_none()
                 && spec.settings.iter().any(|s| s.key == "maxWaiting"),
+            in_state: false,
             functions,
             pools,
         }
@@ -72,10 +78,33 @@ impl<'a> Context<'a> {
             has_out: true,
             chooses_later: false,
             has_line: false,
+            in_state: false,
             functions,
             pools: &|_| None,
         }
     }
+
+    /// What scripts know here.
+    #[must_use]
+    pub const fn words(&self) -> &program::Words {
+        self.functions.words()
+    }
+
+    /// For the states of all types.
+    pub(crate) fn in_state(model: &ModelDocument, functions: &'a Functions) -> Self {
+        Self {
+            exits: 0,
+            has_out: false,
+            in_state: true,
+            ..Self::in_function(model, functions)
+        }
+    }
+}
+
+/// Texts in quotes with commas, if they are few enough to help.
+fn short_list(all: &[String]) -> Option<String> {
+    let quoted: Vec<_> = all.iter().map(|it| words::quote(it)).collect();
+    (1..=6).contains(&all.len()).then(|| quoted.join(", "))
 }
 
 fn types(model: &ModelDocument) -> Vec<String> {
@@ -111,7 +140,7 @@ pub const fn hook(hook: Hook) -> program::Hook {
 #[must_use]
 pub fn keys(model: &ModelDocument) -> Vec<String> {
     let names = model.attributes.values().map(|it| it.name.trim());
-    let mut taken = ["rush", "age", "number", "type", "work_time"]
+    let mut taken = ["rush", "age", "number", "type", "work_time", "state"]
         .map(str::to_owned)
         .to_vec();
     let mut all = Vec::new();

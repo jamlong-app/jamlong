@@ -39,9 +39,11 @@ impl Compiler<'_> {
                     },
                 )
                 .collect();
+            let start = self.first_state(id);
             types.push(EntityType {
                 id: id.clone(),
                 values,
+                start,
             });
         }
         types

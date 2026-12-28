@@ -1,0 +1,285 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 162.13333333333333,
+    "halfWidth": 5.037269672252105
+  },
+  "left": {
+    "mean": 154.53333333333333,
+    "halfWidth": 4.49879278093602
+  },
+  "timeInSystem": {
+    "mean": 1362.3580440594192,
+    "halfWidth": 333.8027947009155
+  },
+  "mostWaiting": {
+    "mean": 14.633333333333335,
+    "halfWidth": 2.6485314659201236
+  },
+  "utilisation": {
+    "mean": 0.8336218089544929,
+    "halfWidth": 0.030225293788167174
+  },
+  "blocks": [
+    {
+      "id": "bin",
+      "entered": {
+        "mean": 35.199999999999996,
+        "halfWidth": 11.441021484856925
+      },
+      "left": {
+        "mean": 35.199999999999996,
+        "halfWidth": 11.441021484856925
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "boat",
+      "entered": {
+        "mean": 162.13333333333333,
+        "halfWidth": 5.037269672252105
+      },
+      "left": {
+        "mean": 162.13333333333333,
+        "halfWidth": 5.037269672252105
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "check",
+      "entered": {
+        "mean": 154.53333333333333,
+        "halfWidth": 4.49879278093602
+      },
+      "left": {
+        "mean": 154.53333333333333,
+        "halfWidth": 4.49879278093602
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "packing",
+      "entered": {
+        "mean": 162.1,
+        "halfWidth": 5.0359491264326675
+      },
+      "left": {
+        "mean": 154.56666666666672,
+        "halfWidth": 4.512611640002694
+      },
+      "averageWaiting": {
+        "mean": 4.377918269378216,
+        "halfWidth": 1.444485081560132
+      },
+      "mostWaiting": {
+        "mean": 14.633333333333335,
+        "halfWidth": 2.6485314659201236
+      },
+      "waitingTime": {
+        "mean": 1120.8653490623255,
+        "halfWidth": 330.72607418946114
+      },
+      "utilisation": {
+        "mean": 0.8336218089544929,
+        "halfWidth": 0.030225293788167174
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "truck",
+      "entered": {
+        "mean": 119.33333333333334,
+        "halfWidth": 11.403108815680154
+      },
+      "left": {
+        "mean": 119.33333333333334,
+        "halfWidth": 11.403108815680154
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": [],
+  "types": [
+    {
+      "id": "fish",
+      "created": {
+        "mean": 162.13333333333333,
+        "halfWidth": 5.037269672252105
+      },
+      "left": {
+        "mean": 154.53333333333333,
+        "halfWidth": 4.49879278093602
+      },
+      "timeInSystem": {
+        "mean": 1362.3580440594192,
+        "halfWidth": 333.8027947009155
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "cold",
+      "of": "fish",
+      "entered": {
+        "mean": 162.13333333333333,
+        "halfWidth": 5.037269672252105
+      },
+      "average": {
+        "mean": 2.440928977166121,
+        "halfWidth": 0.21025760512820135
+      },
+      "most": {
+        "mean": 8.666666666666666,
+        "halfWidth": 0.6304456684568733
+      },
+      "time": {
+        "mean": 648.8213067064661,
+        "halfWidth": 41.463547420841316
+      },
+      "share": {
+        "mean": 0.4939100317657374,
+        "halfWidth": 0.07213151419736719
+      }
+    },
+    {
+      "id": "good",
+      "of": "fish",
+      "entered": {
+        "mean": 162.13333333333333,
+        "halfWidth": 5.037269672252105
+      },
+      "average": {
+        "mean": 4.031080459197282,
+        "halfWidth": 0.5841779671730918
+      },
+      "most": {
+        "mean": 12.566666666666665,
+        "halfWidth": 1.2997586951254225
+      },
+      "time": {
+        "mean": 1066.150895537609,
+        "halfWidth": 132.04827315206546
+      },
+      "share": {
+        "mean": 0.774019386340938,
+        "halfWidth": 0.07282920378084241
+      }
+    },
+    {
+      "id": "spoiled",
+      "of": "fish",
+      "entered": {
+        "mean": 37.7,
+        "halfWidth": 13.059517344708306
+      },
+      "average": {
+        "mean": 1.2238722683187206,
+        "halfWidth": 0.9798573911577882
+      },
+      "most": {
+        "mean": 7.133333333333334,
+        "halfWidth": 2.322071760758094
+      },
+      "time": {
+        "mean": 908.1075540251641,
+        "halfWidth": 305.26224010950966
+      },
+      "share": {
+        "mean": 0.22598061365906202,
+        "halfWidth": 0.0728292037808424
+      }
+    },
+    {
+      "id": "warm",
+      "of": "fish",
+      "entered": {
+        "mean": 83.63333333333334,
+        "halfWidth": 13.520184139464037
+      },
+      "average": {
+        "mean": 1.5901514820311629,
+        "halfWidth": 0.3834779682739257
+      },
+      "most": {
+        "mean": 8.43333333333333,
+        "halfWidth": 1.0501409734411828
+      },
+      "time": {
+        "mean": 740.8939300228276,
+        "halfWidth": 93.29996553031961
+      },
+      "share": {
+        "mean": 0.28010935457520064,
+        "halfWidth": 0.037481714650755414
+      }
+    }
+  ]
+}

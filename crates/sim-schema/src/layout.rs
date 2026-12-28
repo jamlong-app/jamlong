@@ -25,6 +25,10 @@ pub struct LayoutDocument {
     /// What is drawn on the floor itself.
     #[serde(default, skip_serializing_if = "FloorPlan::is_empty")]
     pub floor: FloorPlan,
+    /// Where the states of all types stand in their diagrams, in pixels. A state
+    /// with others inside is drawn around them, and has no place of its own.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub states: BTreeMap<Id, Point>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -44,6 +48,7 @@ impl Default for LayoutDocument {
             connections: BTreeMap::new(),
             subsystems: BTreeMap::new(),
             floor: FloorPlan::default(),
+            states: BTreeMap::new(),
         }
     }
 }

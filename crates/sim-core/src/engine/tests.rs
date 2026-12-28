@@ -9,6 +9,7 @@ use sim_stats::{Interval, confidence_interval};
 use std::collections::BTreeMap;
 
 mod belt;
+mod chart;
 mod fleet;
 mod hours;
 mod storage;
@@ -98,6 +99,7 @@ fn program(seconds: f64, kinds: Vec<Kind>, links: &[(u32, u32, f64)]) -> Program
         pools: vec![],
         attributes: vec![],
         types: vec![],
+        states: vec![],
     }
 }
 
@@ -935,6 +937,7 @@ fn with_types(mut program: Program) -> Program {
         program.types.push(EntityType {
             id: id.to_owned(),
             values: vec![lines],
+            start: None,
         });
     }
     program
@@ -1459,6 +1462,7 @@ fn any_program() -> impl Strategy<Value = Program> {
                     program.types.push(EntityType {
                         id: id.to_owned(),
                         values: values.to_vec(),
+                        start: None,
                     });
                 }
                 // Those that give up go on where nothing holds them, or leave.

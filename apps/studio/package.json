@@ -25,6 +25,7 @@
     "@jamlong/renderer": "workspace:*",
     "@jamlong/schema-types": "workspace:*",
     "@lezer/highlight": "1.2.5",
+    "@xyflow/react": "13.1.0",
     "fflate": "0.8.4",
     "immer": "11.2.26",
     "react": "19.3.1",

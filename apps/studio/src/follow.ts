@@ -1,7 +1,7 @@
 // Following one order through a run, and the places where a run stops by itself.
 // Neither is part of the model.
 
-import { periodOf, showClock } from "@jamlong/document";
+import { findState, periodOf, showClock } from "@jamlong/document";
 import {
   type Full,
   type Hit,
@@ -119,6 +119,7 @@ export const stopAt = (id: string, kind: LogKind): Stop => ({
 export function sayStop({ element, kinds, number, step }: Stop): string {
   if (number) return f.nextOf(number);
   const name = element ? nameOf(element) : "";
+  if (element && findState(get().root.model, element)) return f.inState(name);
   if (step !== undefined) return f.atStep(name, step);
   return `${name}: ${kinds.map((kind) => f.kinds[kind] ?? kind).join(", ")}`;
 }
@@ -127,9 +128,11 @@ function sayHit(hit: Hit): string {
   const { root, stops } = get();
   const time = showClock(periodOf(root.model.run).start + hit.time);
   const stop = stops[hit.stop];
+  const isState = findState(root.model, hit.element) !== null;
   const who = hit.number ? (hit.load ? f.load : f.order)(hit.number) : "";
-  const what =
-    stop?.step !== undefined
+  const what = isState
+    ? (f.kinds.state ?? "")
+    : stop?.step !== undefined
       ? f.step(stop.step)
       : stop?.kinds.length === 1 && stop.kinds[0]
         ? (f.kinds[stop.kinds[0]] ?? "")
@@ -174,6 +177,12 @@ export function watchFollowed(): () => void {
     }
     if (hit.time === old?.time && hit.stop === old.stop) return;
     set({ notice: sayHit(hit) });
-    if (now.followed === null) set({ selected: goTo(hit.element) });
+    if (now.followed !== null) return;
+    // A state is nowhere on the floor, but the order is.
+    if (findState(now.root.model, hit.element)) {
+      followOrder(hit.number);
+      // Somebody who looks at the states sees it there.
+      if (now.popup?.type === "states") set({ popup: now.popup });
+    } else set({ selected: goTo(hit.element) });
   });
 }

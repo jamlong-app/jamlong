@@ -45,7 +45,7 @@ pub struct ModelTest {
 #[serde(rename_all = "camelCase")]
 pub struct Measure {
     pub what: What,
-    /// The block, pool, type or conveyor. Inside a subsystem: `copy/block`.
+    /// The block, pool, type, state or conveyor. Inside a subsystem: `copy/block`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub element: Option<String>,
     /// That logic gave it.
@@ -69,6 +69,12 @@ pub enum What {
     /// Of a type: seconds from creation to the Sink.
     TypeTime,
     TypeLeft,
+    /// Of a state: its share of the entities that left at a Sink.
+    StateShare,
+    /// Seconds of each stay.
+    StateTime,
+    /// How many were in it, on average.
+    InState,
     /// Of a block, in seconds.
     WaitingTime,
     AverageWaiting,

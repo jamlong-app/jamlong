@@ -1458,6 +1458,163 @@ dialog::backdrop {
   background: var(--accent);
   color: var(--on-accent);
 }
+/* States */
+.states {
+  width: min(1180px, 96vw);
+  height: min(780px, 94vh);
+}
+.states .logic-body {
+  grid-template-columns: minmax(0, 1fr) 290px;
+}
+.states .diagram {
+  position: relative;
+}
+.states .react-flow {
+  --xy-background-color: transparent;
+  --xy-connectionline-stroke: var(--accent);
+  --xy-connectionline-stroke-width: 2;
+  --xy-attribution-background-color: transparent;
+  position: absolute;
+  inset: 0;
+  font: inherit;
+}
+.react-flow__attribution a {
+  color: var(--mute);
+}
+.react-flow__node:focus-visible {
+  outline: 2px solid var(--in);
+  outline-offset: 2px;
+}
+.state-box,
+.state-group {
+  position: relative;
+  height: 100%;
+  border-radius: 12px;
+}
+.state-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 10px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.state-box .cut,
+.group-head .cut {
+  display: block;
+}
+.state-group {
+  border: 2px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  pointer-events: all;
+  cursor: grab;
+}
+.react-flow__node.selected > div,
+.react-flow__node.over > div {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+.react-flow__node .react-flow__handle {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--out);
+}
+.state-group > .react-flow__handle {
+  top: 16px;
+}
+.react-flow__node .react-flow__handle.cover {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 12px;
+  opacity: 0;
+  transform: none;
+}
+.state-start {
+  position: absolute;
+  left: -32px;
+  top: calc(50% - 6px);
+  width: 30px;
+  height: 12px;
+}
+.state-group > .state-start {
+  top: 10px;
+}
+.react-flow__edge-path.state-arrow {
+  stroke: var(--mute);
+  stroke-width: 1.6;
+}
+.state-tip {
+  fill: var(--mute);
+}
+.react-flow__edge-path.state-arrow.picked {
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.state-tip.picked {
+  fill: var(--ink);
+}
+.react-flow__edge-path.state-arrow.is-wrong {
+  stroke: var(--err);
+}
+.state-tip.is-wrong {
+  fill: var(--err);
+}
+.arrow-words {
+  position: absolute;
+  z-index: 200;
+  max-width: 140px;
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  background: var(--floor);
+  text-align: center;
+  line-height: 1.25;
+  transform: translate(-50%, -50%);
+  pointer-events: all;
+}
+.arrow-words[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.state-now {
+  position: absolute;
+  z-index: 200;
+  min-width: 22px;
+  padding: 1px 5px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--panel);
+  text-align: center;
+  transform: translate(-60%, -50%);
+}
+.state-followed {
+  position: absolute;
+  z-index: 150;
+  border: 3px solid var(--in);
+  border-radius: 14px;
+  pointer-events: none;
+}
+.states-start {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 0 20%;
+  text-align: center;
+}
 .logic-side {
   overflow: auto;
   padding: 12px 14px;

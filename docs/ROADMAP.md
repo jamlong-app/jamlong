@@ -306,6 +306,19 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 - The list of functions, their editor and the window for the times were built before a design in Claude Design.
 
 **4.2** Statecharts: editor, compiler, live state highlighting.
+
+- Tasks:
+  - [x] States of a type of orders, with states inside states, a way back to the last one, and arrows after a time, by chance, on a condition and on a message
+  - [x] Steps on entering, on leaving and on the way, as a diagram or a script, with the same trace
+  - [x] `order.state`, `is_in` and `message` in logic; Select chooses by state
+  - [x] An editor with `@xyflow/react`: drag to connect, to add and to group; undo; problems that lead to their place
+  - [x] Live: orders in each state, how often each arrow was taken, the state of the followed order, colours on the floor, stops at a state
+  - [x] Results of each state in the studio, the CSV file and the CLI, and measures for experiments and tests
+  - [x] Checks against hand-worked traces, the balance of two states and the share that spoils in an M/M/1 line; an example in two versions, a guide and a reference page
+- States belong to types of orders. Objects and populations of agents get them in 4.3, with lesson 9, which needs both.
+- The time of the logic (4.1) counts the steps of states to the object whose logic set them off. Steps that a timed arrow sets off are not in it.
+- The window with the states and its form were built before a design in Claude Design.
+
 **4.3** Populations, messages, networks, space, neighbour queries, and the logic-flow steps for them.
 **4.4** System dynamics: stock-and-flow editor, solver, table functions.
 **4.5** Hybrid links: agents as entities, events that change stocks, thresholds that raise events.

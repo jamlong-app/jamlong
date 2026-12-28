@@ -52,7 +52,8 @@ pub enum What {
     /// Its work is interrupted, with these seconds left to do.
     Stops,
     GoesOn,
-    /// A Schedule: the number from now on.
+    /// A Schedule: the number from now on. An entity: the state that it is in
+    /// now is the element.
     Changes,
     /// A Downtime.
     Breaks,
@@ -78,7 +79,7 @@ pub enum What {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Line {
     pub time: SimTime,
-    /// Blocks first and then links, as in events.
+    /// Blocks first, then links and then states, as in events.
     pub element: u32,
     pub what: What,
     /// Entities are numbered from 1 in the order they were created.
@@ -112,6 +113,8 @@ pub struct Seen {
     pub rush: bool,
     /// Its type, if it has one.
     pub of: Option<u32>,
+    /// The innermost state that it is in, if its type has states.
+    pub state: Option<u32>,
     /// Of the work or the trip.
     pub start: SimTime,
     pub end: SimTime,
@@ -153,6 +156,8 @@ pub struct About {
     pub rush: bool,
     /// Its type, if it has one.
     pub of: Option<u32>,
+    /// The innermost state that it is in, if its type has states.
+    pub state: Option<u32>,
     /// In the order of the attributes of the program.
     pub attributes: Vec<f64>,
     /// Absent while it is inside another one.

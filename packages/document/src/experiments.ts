@@ -55,7 +55,7 @@ export interface Changeable {
 /** Others name an object or an attribute, and make sense only together. */
 const canChange = [
   ...["value", "quantity", "count", "limit", "percent", "choice"],
-  ...["times", "entityType"],
+  ...["times", "entityType", "state"],
 ];
 
 /** All settings of a block that scenarios can change. */

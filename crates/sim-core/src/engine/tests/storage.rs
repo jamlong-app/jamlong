@@ -294,6 +294,7 @@ fn with_two_types(mut program: Program) -> Program {
         program.types.push(EntityType {
             id: id.to_owned(),
             values: vec![],
+            start: None,
         });
     }
     program

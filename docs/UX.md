@@ -58,6 +58,14 @@ The diagram starts with what the object already does, so nobody faces an empty p
 - **Validate** checks the logic, then tries it on one simulated day and shows how many orders took each branch. Problems name the step or line. **Apply** does the same check first, and is one undo step.
 - Diagrams and scripts can be named, given inputs and reused across objects: a **function**. It is listed in Details while nothing is selected, and opens in the same pop-up. Inside a function there are no timed steps.
 
+### States
+
+- A type of orders can have **states**, for what changes with time: fresh, warm, spoiled. They open from Types of orders, in a window of their own, because a state has no place on the floor.
+- The user arranges the diagram. Dragging from a state makes an arrow, and dragging to an empty place makes the next state with its arrow.
+- Changes count at once, as on the floor, so there is no Apply. The window stays open while a run goes on, and shows how many orders are in each state.
+- When orders take an arrow is a choice in the form: after a time, by chance, when a condition is true, when a message comes. No case needs a script.
+- Steps in a state open in the logic pop-up and use the same steps, without those that take time.
+
 ### Scripts
 
 - Line numbers, completion, inline errors and a list of the values and functions available in this object.

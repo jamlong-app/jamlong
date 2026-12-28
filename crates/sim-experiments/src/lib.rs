@@ -17,7 +17,7 @@ use serde::Serialize;
 use sim_compiler::compile_text;
 use sim_core::engine::{
     BeltReport, BlockReport, FleetReport, Phase, PoolReport, Report, RunError, RunKey, Simulation,
-    StorageReport, TypeReport,
+    StateReport, StorageReport, TypeReport,
 };
 use sim_core::program::Program;
 use sim_schema::diagnostics::{Diagnostic, Severity};
@@ -62,15 +62,37 @@ pub struct Summary {
     /// Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub types: Vec<TypeSummary>,
+    /// Each state of each type. Absent without any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub states: Vec<StateSummary>,
     /// What logic counted and recorded. Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tallies: Vec<TallySummary>,
 }
 
-/// One name that the logic of a block counted or recorded.
+/// Results of one state. One with others inside counts all that are in them.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StateSummary {
+    pub id: String,
+    /// The type that has it.
+    pub of: String,
+    pub entered: Kpi,
+    /// Average and largest number in it.
+    pub average: Kpi,
+    pub most: Kpi,
+    /// Seconds of each stay.
+    pub time: Kpi,
+    /// Of those that left at a Sink, the share that was in it, from 0 to 1.
+    pub share: Kpi,
+}
+
+/// One name that the logic of a block, or of the states of a type, counted or
+/// recorded.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TallySummary {
+    /// Or the type.
     pub block: String,
     pub name: String,
     pub count: Kpi,
@@ -407,29 +429,57 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                 }
             })
             .collect(),
+        states: (reports[0].states.iter().enumerate())
+            .map(|(i, state)| {
+                let of = |value: &dyn Fn(&StateReport) -> Option<f64>| {
+                    all(&|r: &Report| value(&r.states[i]))
+                };
+                StateSummary {
+                    id: state.id.clone(),
+                    of: state.of.clone(),
+                    entered: of(&|s| Some(s.entered as f64)),
+                    average: of(&|s| Some(s.inside.0)),
+                    most: of(&|s| Some(s.inside.1.into())),
+                    time: of(&|s| s.time.mean()),
+                    share: all(&|r: &Report| share_that_ends(r, &r.states[i])),
+                }
+            })
+            .collect(),
         tallies: tallies(reports),
     }
 }
 
+/// Of the entities of its type that left at a Sink, how many were in a state.
+fn share_that_ends(report: &Report, state: &StateReport) -> Option<f64> {
+    let of = report.types.iter().find(|it| it.id == state.of)?;
+    (of.left > 0).then_some(state.ended as f64 / of.left as f64)
+}
+
 /// A run in which a name never came up counted it 0 times.
 fn tallies(reports: &[Report]) -> Vec<TallySummary> {
-    let names: BTreeSet<(usize, &str)> = (reports.iter())
-        .flat_map(|r| r.blocks.iter().enumerate())
-        .flat_map(|(i, block)| block.tallies.iter().map(move |t| (i, t.name.as_str())))
+    // Blocks first, and then types.
+    let of = |r: &Report, i: usize| match i.checked_sub(r.blocks.len()) {
+        Some(i) => r.types[i].tallies.clone(),
+        None => r.blocks[i].tallies.clone(),
+    };
+    let count = reports[0].blocks.len() + reports[0].types.len();
+    let names: BTreeSet<(usize, String)> = (reports.iter())
+        .flat_map(|r| (0..count).flat_map(move |i| of(r, i).into_iter().map(move |t| (i, t.name))))
         .collect();
-    let summary = |(i, name): (usize, &str)| {
-        let found = |r: &Report| {
-            let tallies = &r.blocks[i].tallies;
-            tallies.iter().find(|t| t.name == name).cloned()
-        };
+    let summary = |(i, name): (usize, String)| {
+        let found = |r: &Report| of(r, i).into_iter().find(|t| t.name == name);
         let count = |r: &Report| Some(found(r).map_or(0.0, |t| t.count as f64));
         let value = |r: &Report| found(r).and_then(|t| t.values.mean());
+        let (blocks, types) = (&reports[0].blocks, &reports[0].types);
         TallySummary {
-            block: reports[0].blocks[i].id.clone(),
-            name: name.to_owned(),
+            block: match i.checked_sub(blocks.len()) {
+                Some(i) => types[i].id.clone(),
+                None => blocks[i].id.clone(),
+            },
             count: Kpi::new(reports.iter().map(count)),
             value: (reports.iter().any(|r| value(r).is_some()))
                 .then(|| Kpi::new(reports.iter().map(value))),
+            name,
         }
     };
     names.into_iter().map(summary).collect()
