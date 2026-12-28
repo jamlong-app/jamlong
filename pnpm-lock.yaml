@@ -381,6 +381,9 @@ importers:
       '@jamlong/schema-types':
         specifier: workspace:*
         version: link:../schema-types
+      meshoptimizer:
+        specifier: 1.1.1
+        version: 1.1.1
       three:
         specifier: 0.188.0
         version: 0.188.0

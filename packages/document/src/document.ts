@@ -1,11 +1,13 @@
 // The document that is open, and what the studio works out from it.
 import {
   type Floor,
+  type FloorLook,
   isStaffed,
   lengthOf,
   line,
   type Place,
   place,
+  starterModels,
 } from "@jamlong/renderer";
 import type {
   Block,
@@ -232,6 +234,8 @@ export function toFloorData(
       spec: specOf(settings.kind),
       color: layout?.color ?? null,
       height: layout?.height ?? DEFAULT_HEIGHT,
+      tall: layout?.height ?? null,
+      look: lookOf(doc, id),
       limits: {
         incoming: count("maxWaiting"),
         outgoing: count("maxFinished"),
@@ -261,6 +265,20 @@ export function toFloorData(
   const colors = Object.fromEntries(types.map(([id, it]) => [id, it.color]));
   const drawn = drawnOn(doc);
   return { blocks, links, colors, selected, also, pulling, dark, ...drawn };
+}
+
+/** What an object looks like. Null for its standard tile, or if a file is gone. */
+export function lookOf(doc: Doc, id: string): FloorLook | null {
+  const look = doc.layout.blocks[id]?.look;
+  if (!look) return null;
+  const { turn = 0 } = look;
+  if (look.from === "supplied") {
+    const { name } = look;
+    return name in starterModels ? { is: "supplied", name, turn } : null;
+  }
+  const url = doc.assets?.[look.file];
+  if (!url) return null;
+  return { is: look.file.endsWith(".glb") ? "model" : "picture", url, turn };
 }
 
 export const linkLength = (doc: Doc, id: string) => {

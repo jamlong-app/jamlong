@@ -18,7 +18,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | Every object shows its incoming, working and outgoing queue in its own style | `ObjectModel` | 1.5 |
 | [ ] | Every object type has a default 2D and 3D model: a simple shape with a symbol that says what it does | `ObjectModel` | 1.4, 2.1, 3.5 |
 | [x] | Default models lie flat on the floor in 3D | `ObjectModel` | 1.5 |
-| [ ] | An object can be replaced by the user's own 2D picture or 3D model | `VisualizationSection` | 3.2 |
+| [x] | An object can be replaced by the user's own 2D picture or 3D model | `LookFields` | 3.2 |
 | [x] | Double-clicking empty floor offers the 3 last used objects | `QuickAdd` | 1.4 |
 
 ## Links and nodes
@@ -34,6 +34,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | Paths can be drawn on the floor, one way or both ways, and a link can take the shortest way over them | `FloorTools`, `DrawnDetails` | 3.1 |
 | [x] | Areas with a name, and measurements | `FloorTools`, `DrawnLabels`, `DrawnGrips` | 3.1 |
 | [x] | A picture of the building below the model, put to scale with one known length | `PlanSection` | 3.1 |
+| [x] | Heatmaps of waiting, busy and trips, with a legend | `HeatPanel` | 3.2 |
 
 ## Object library
 
@@ -56,7 +57,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | Property section: name, notes, width, length, height | `SettingsSection` | 1.4 |
 | [x] | Visualization section: colour and notes | `VisualizationSection` | 1.4 |
 | [x] | Visualization section: how many waiting orders to draw in each queue | `VisualizationSection` | 1.5 |
-| [ ] | Visualization section: import a 2D picture or 3D model | `VisualizationSection` | 3.2 |
+| [x] | Visualization section: import a 2D picture or 3D model | `LookFields` | 3.2 |
 | [x] | Advanced logic section, with a button that opens the logic pop-up | `LogicSection` | 2.4 |
 
 ## Logic pop-up

@@ -398,6 +398,8 @@ struct TypeState {
 
 struct LinkState {
     moving: Level,
+    /// How many set out on it.
+    trips: u64,
     /// Blocks that found the link full.
     refused: VecDeque<u32>,
 }
@@ -432,6 +434,8 @@ pub struct LiveBlock {
     pub blocked_share: Option<f64>,
     /// Average seconds between entering and the start of work.
     pub waiting_time: Option<f64>,
+    /// How many waited so far, as an average over time.
+    pub average_waiting: f64,
     /// Average seconds that a Stop timer measured.
     pub timed: Option<f64>,
     /// The number of a Schedule now, or 1 while a Downtime goes on.
@@ -557,6 +561,7 @@ impl Simulation {
             links: (program.links.iter())
                 .map(|_| LinkState {
                     moving: Level::default(),
+                    trips: 0,
                     refused: VecDeque::new(),
                 })
                 .collect(),
@@ -752,7 +757,10 @@ impl Simulation {
             state.outage.down.restart(now);
             state.hours.level.iter_mut().for_each(|l| l.restart(now));
         }
-        self.links.iter_mut().for_each(|l| l.moving.restart(now));
+        for link in &mut self.links {
+            link.moving.restart(now);
+            link.trips = 0;
+        }
         for pool in &mut self.pools {
             pool.used.restart(now);
             pool.hours.level.iter_mut().for_each(|l| l.restart(now));
@@ -793,6 +801,7 @@ impl Simulation {
                 busy_share: share(&state.stats.working),
                 blocked_share: share(&state.stats.held),
                 waiting_time: state.stats.waiting_time.mean(),
+                average_waiting: state.stats.waiting.average(now),
                 timed: state.stats.timed.mean(),
                 level: state.level,
             }
@@ -859,6 +868,11 @@ impl Simulation {
     /// Entities on their way on each link.
     pub fn live_links(&self) -> impl Iterator<Item = u32> {
         self.links.iter().map(|link| link.moving.value())
+    }
+
+    /// How many set out on each link, since the end of the warm-up.
+    pub fn link_trips(&self) -> impl Iterator<Item = u64> {
+        self.links.iter().map(|link| link.trips)
     }
 
     /// Workers in use from each pool.
@@ -1400,6 +1414,7 @@ impl Simulation {
             entrance,
             ..
         } = &self.program.links[link as usize];
+        self.links[link as usize].trips += 1;
         if travel == SimTime(0) {
             self.enter(to, entity, entrance);
         } else {

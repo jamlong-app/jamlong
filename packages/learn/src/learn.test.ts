@@ -69,7 +69,7 @@ function act(now: ReturnType<typeof situation>, action: Action) {
   } else if (action.do === "set") {
     const [of = "", inner = ""] = insideOf(now.doc, action.kind) ?? [];
     const block =
-      model.blocks[idOf(action.kind)] ??
+      model.blocks[action.id ?? idOf(action.kind)] ??
       model.subsystems?.[of]?.blocks?.[inner];
     Object.assign(block?.settings ?? {}, { [action.key]: action.value });
   } else if (action.do === "group") {
@@ -274,6 +274,25 @@ test("lesson 6 makes the examples that its numbers come from", () => {
   };
   // The numbers that the lesson says.
   expect(steps.map(([folder]) => time(folder))).toEqual([8, 6, 4]);
+});
+
+test("lesson 8 passes through the examples that its numbers come from", () => {
+  const lesson = lessons.find(({ id }) => id === "find-the-bottleneck");
+  const now = situation(structuredClone(example("bottleneck")));
+  const seen = lesson?.steps.map((step) => {
+    for (const action of step.solve) act(now, action);
+    return structuredClone(now.doc.model.blocks);
+  });
+  expect(seen?.[2]).toEqual(example("bottleneck-cut").model.blocks);
+  expect(seen?.at(-1)).toEqual(example("bottleneck-weld").model.blocks);
+  const results = (name: string) =>
+    JSON.parse(readFileSync(new URL(`${name}/results.json`, examples), "utf8"));
+  const minutes = (name: string) =>
+    Math.round(results(name).timeInSystem.mean / 60);
+  // The numbers that the lesson says.
+  expect(
+    ["bottleneck", "bottleneck-cut", "bottleneck-weld"].map(minutes),
+  ).toEqual([30, 30, 16]);
 });
 
 test("reads settings as one number", () => {

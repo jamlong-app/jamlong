@@ -138,6 +138,17 @@ impl StudioRun {
         blocks.chain(pools).collect()
     }
 
+    /// For heatmaps, since the end of the warm-up: how many waited at each block
+    /// on average, and then how many set out on each link.
+    #[must_use]
+    pub fn heat(&self) -> Vec<f64> {
+        let run = self.run.simulation();
+        let waiting = run.live_blocks().map(|b| b.average_waiting);
+        waiting
+            .chain(run.link_trips().map(|trips| trips as f64))
+            .collect()
+    }
+
     /// Samples from number `from` on, as in `sim_experiments::Watched`.
     #[must_use]
     pub fn history(&self, from: usize) -> Vec<u32> {

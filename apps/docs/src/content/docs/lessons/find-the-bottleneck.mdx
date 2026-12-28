@@ -1,0 +1,22 @@
+---
+title: Find the bottleneck
+description: Use the heatmap to find the machine that holds up all the others, and see why it is not where the line is.
+sidebar:
+  order: 8
+---
+
+import Guess from "../../../components/Guess.astro";
+import LessonText from "../../../components/LessonText.astro";
+
+<LessonText id="find-the-bottleneck" />
+
+## Test yourself
+
+<Guess
+  example="bottleneck-weld"
+  of="timeInSystem"
+  question="Three machines in a row, and a part takes about 30 minutes. How long does it take with a second machine at the bottleneck?"
+  min={5}
+  max={30}
+  explain="Parts no longer pile up before the bottleneck, so the machine before it does not have to stop either."
+/>

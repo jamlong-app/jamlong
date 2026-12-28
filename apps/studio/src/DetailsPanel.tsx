@@ -71,6 +71,7 @@ import { DrawnDetails, PlanSection } from "./Drawings";
 import { smallest } from "./FloorView";
 import { pickTable } from "./files";
 import { hasStop, kindsFor, sayStop, stopAt, toggleStop } from "./follow";
+import { LookFields } from "./LookFields";
 import { Arrow, arrows, CollapseButton, SideButton } from "./ObjectsPanel";
 import { OrderPanel } from "./OrderPanel";
 import { useLive } from "./scope";
@@ -1374,6 +1375,7 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
         </Section>
       )}
       <Section name={t.visual}>
+        <LookFields id={id} />
         <ColorField
           value={layout.color ?? null}
           standard={groupColors[spec.group]}

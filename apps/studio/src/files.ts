@@ -14,8 +14,10 @@ import {
 } from "@jamlong/document";
 import type { Floor } from "@jamlong/renderer";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { loadAssets, saveAssets } from "./assets";
+import { dropUnused } from "./drawing";
 import { showValue } from "./runs";
-import { get, useStudio } from "./store";
+import { get, set, useStudio } from "./store";
 import { text } from "./strings";
 
 const KEY = "jamlong.autosave";
@@ -26,6 +28,11 @@ const PICTURES: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
   webp: "image/webp",
+};
+/** Everything that can be in `assets/`. */
+const FILES: Record<string, string> = {
+  ...PICTURES,
+  glb: "model/gltf-binary",
 };
 const endingOf = (name: string) => name.split(".").at(-1) ?? "";
 const NAMES = ["model.json", "layout.json", "experiments.json", "tests.json"];
@@ -56,15 +63,15 @@ export const pack = ({ model, layout, experiments, tests, assets }: Doc) =>
     ),
   });
 
-const bytesOf = (url: string) =>
+export const bytesOf = (url: string) =>
   Uint8Array.from(atob(url.split(",")[1] ?? ""), (it) => it.charCodeAt(0));
 
-function urlOf(name: string, bytes: Uint8Array) {
+export function urlOf(name: string, bytes: Uint8Array) {
   let letters = "";
   for (let i = 0; i < bytes.length; i += 0x8000) {
     letters += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   }
-  return `data:${PICTURES[endingOf(name)]};base64,${btoa(letters)}`;
+  return `data:${FILES[endingOf(name)]};base64,${btoa(letters)}`;
 }
 
 /** Throws a message for the user when the file is not a model. */
@@ -74,7 +81,7 @@ export function unpack(bytes: Uint8Array): Doc {
     // Anything else in the archive is never unpacked.
     files = unzipSync(bytes, {
       filter: ({ name, originalSize }) =>
-        (NAMES.includes(name) || isPicture(name)) && originalSize <= MAX_BYTES,
+        (NAMES.includes(name) || isAsset(name)) && originalSize <= MAX_BYTES,
     });
   } catch {
     throw new Error(text.files.notAModel);
@@ -94,7 +101,7 @@ export function unpack(bytes: Uint8Array): Doc {
     read("tests.json"),
     Object.fromEntries(
       Object.entries(files)
-        .filter(([name]) => isPicture(name))
+        .filter(([name]) => isAsset(name))
         .map(([name, bytes]) => [
           name.slice(ASSETS.length),
           urlOf(name, bytes),
@@ -103,8 +110,8 @@ export function unpack(bytes: Uint8Array): Doc {
   );
 }
 
-const isPicture = (name: string) =>
-  name.startsWith(ASSETS) && endingOf(name) in PICTURES;
+const isAsset = (name: string) =>
+  name.startsWith(ASSETS) && Object.hasOwn(FILES, endingOf(name));
 
 /**
  * Refuses what the floor cannot draw. The engine checks everything else, and
@@ -124,7 +131,7 @@ function check(
   try {
     const all = Object.entries(assets ?? {});
     const isData = ([, url]: [string, string]) =>
-      /^data:image\/(png|jpeg|webp);base64,/.test(url);
+      /^data:(image\/(png|jpeg|webp)|model\/gltf-binary);base64,/.test(url);
     const doc = toDoc(
       ...([model, layout, experiments, tests] as const),
       all.length > 0 && all.every(isData) ? assets : null,
@@ -228,7 +235,19 @@ const MOST_PIXELS = 2048;
 /** A picture as small as it can be, without anything else that was in the file. */
 export async function pickPicture() {
   const file = await pick(Object.values(PICTURES).join(","));
+  return file && readPicture(file);
+}
+
+/** A picture, or a model that still has to be read. */
+export async function pickLook() {
+  const file = await pick(`${Object.values(PICTURES).join(",")},.glb`);
   if (!file) return null;
+  return file.name.toLowerCase().endsWith(".glb")
+    ? { model: await file.arrayBuffer() }
+    : readPicture(file);
+}
+
+async function readPicture(file: File) {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
@@ -255,28 +274,51 @@ export async function pickFile(): Promise<Doc | null> {
 
 export function loadAutosave(): Doc | null {
   try {
-    const { model, layout, experiments, tests, assets } = JSON.parse(
+    const { model, layout, experiments, tests } = JSON.parse(
       localStorage.getItem(KEY) ?? "",
     );
-    return check(model, layout, experiments, tests, assets);
+    return check(model, layout, experiments, tests);
   } catch {
     return null;
   }
+}
+
+/** Puts pictures and models back into the project that `loadAutosave` found. */
+export async function restoreAssets() {
+  const { opened } = get();
+  const found = await loadAssets().catch(() => null);
+  const now = get();
+  if (!found || now.opened !== opened || Object.keys(found).length === 0)
+    return;
+  const assets = { ...found, ...now.root.assets };
+  set({
+    root: { ...now.root, assets },
+    doc: { ...now.doc, assets },
+    past: now.past.map((it) => ({ ...it, assets })),
+  });
+  // Those that were taken away since.
+  dropUnused();
 }
 
 /** Saves shortly after each change, and at once when the page is hidden. */
 export function startAutosave() {
   let timer = 0;
   let saved = get().root;
+  let kept = saved.assets;
+  const fail = () => set({ notice: text.files.notSaved });
   const save = () => {
     clearTimeout(timer);
     const { root: doc } = get();
     if (doc === saved) return;
     try {
-      localStorage.setItem(KEY, JSON.stringify(doc));
+      const { assets, ...rest } = doc;
+      localStorage.setItem(KEY, JSON.stringify(rest));
       saved = doc;
+      if (assets === kept) return;
+      kept = assets;
+      saveAssets(assets ?? {}).catch(fail);
     } catch {
-      useStudio.setState({ notice: text.files.notSaved });
+      fail();
     }
   };
   const stop = useStudio.subscribe(({ root: doc }) => {

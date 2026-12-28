@@ -194,6 +194,7 @@ mod tests {
             in_node: None,
             out_node: None,
             color: None,
+            look: None,
             draw_waiting: None,
             draw_finished: None,
             show_notes: false,

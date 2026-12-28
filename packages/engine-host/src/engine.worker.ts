@@ -340,13 +340,14 @@ function send() {
   const frame: Frame = {
     ...{ status, problems, took },
     time: run?.now() ?? 0,
-    ...{ blocks: {}, links: {}, pools: {} },
+    ...{ blocks: {}, links: {}, trips: {}, pools: {} },
     ...(goal && { goal: goal.time }),
     ...(hit && { hit }),
   };
   if (run) {
     frame.run = source.run;
     const { next, share } = reader(run.live());
+    const heat = reader(run.heat());
     for (const id of ids.blocks) {
       frame.blocks[id] = {
         waiting: next(),
@@ -357,6 +358,7 @@ function send() {
         busyShare: share(),
         blockedShare: share(),
         waitingTime: share(),
+        averageWaiting: heat.next(),
         timed: share(),
         gaveUp: next(),
         capacity: share(),
@@ -364,6 +366,7 @@ function send() {
       };
     }
     for (const id of ids.links) frame.links[id] = next();
+    for (const id of ids.links) frame.trips[id] = heat.next();
     const used = ids.pools.map(next);
     const shares = ids.pools.map(() => share() ?? 0);
     const sizes = ids.pools.map(next);

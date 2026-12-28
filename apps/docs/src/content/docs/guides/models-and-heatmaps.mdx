@@ -1,0 +1,45 @@
+---
+title: Models and heatmaps
+description: Give objects a model or a picture, and see at a glance where your floor is busy.
+---
+import Live from "../../../components/Live.astro";
+
+## Give an object another look
+
+1. Select the object. In Details, open **Visualization**.
+2. Under **Looks like**, choose one of the models that come with Jamlong, such as a pallet rack, a packing table or a truck.
+3. Press **Turn it** until it faces the right way.
+
+A rack, a shelf and a conveyor repeat when you make the object wider. The look never changes a result. To see plain tiles for a moment, choose **View > Show standard tiles**.
+
+## Use your own picture or 3D model
+
+Press **Use a picture or 3D model**, and choose a PNG, JPEG, WebP or `.glb` file.
+
+- A model gets the size of its object.
+- Models from other programs often have far more triangles than a floor needs. Jamlong tells you how many there were, and makes the model simpler. Under **Detail** you can choose how simple.
+- Textures become plain colours.
+- The file is saved inside your `.jamlong` file. It never leaves your computer.
+- Only use models that you may use. Many free ones ask you to name their maker.
+
+Files packed with Draco cannot be read. Save them again without it.
+
+## See where it is busy
+
+Press **Heatmap** at the top right of the floor, and run the model.
+
+| Choose | To see |
+| :-- | :-- |
+| **Waiting** | How many wait at each object, on average |
+| **Busy** | How much of the time workers are busy |
+| **Trips** | How many went over each square metre, by all links together |
+
+The colours show the run so far, without its warm-up. The longest line is not always where the problem is: [Find the bottleneck](/lessons/find-the-bottleneck/) shows why.
+
+<Live
+  example="bottleneck"
+  description="Parts go from a dock door through three machines in a row to a truck: cut, weld and paint."
+  controls={[
+    { block: "weld", setting: "workers", label: "Welding machines", min: 1, max: 3 },
+  ]}
+/>

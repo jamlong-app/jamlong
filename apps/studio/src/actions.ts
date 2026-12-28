@@ -43,6 +43,7 @@ import {
 } from "./drawing";
 import { openExperiment } from "./experiment";
 import { download, pickFile } from "./files";
+import { heatKinds } from "./heat";
 import { openTemplate, startLesson, templates } from "./lesson";
 import { offers } from "./offers";
 import { saveReport } from "./report";
@@ -421,7 +422,16 @@ export function menus(): Record<MenuName, Action[]> {
       ...tabs(),
       { ...labels(), gap: true },
       {
-        ...{ label: c.dark, ticked: preferences.dark },
+        ...{ label: c.tiles, ticked: preferences.tiles },
+        run: () => prefer({ tiles: !preferences.tiles }),
+      },
+      ...heatKinds.map((it, i) => ({
+        ...{ label: c.heat(text.heat.kinds[it]), gap: i === 0 },
+        ticked: get().heat === it,
+        run: () => set({ heat: get().heat === it ? null : it }),
+      })),
+      {
+        ...{ label: c.dark, ticked: preferences.dark, gap: true },
         run: () => prefer({ dark: !preferences.dark }),
       },
     ],

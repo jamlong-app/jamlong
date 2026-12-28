@@ -78,6 +78,9 @@ pub struct BlockLayout {
     pub out_node: Option<Point>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// What it looks like instead of its standard tile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<Look>,
     /// How many waiting and finished entities to draw. Absent means all that fit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub draw_waiting: Option<u32>,
@@ -87,6 +90,30 @@ pub struct BlockLayout {
     pub show_notes: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub locked: bool,
+}
+
+/// A model or a picture in place of the standard tile.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "from", rename_all = "camelCase", deny_unknown_fields)]
+pub enum Look {
+    /// One of the models that come with Jamlong, such as `rack`.
+    Supplied {
+        name: String,
+        /// Degrees clockwise, in steps of 90.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        turn: u32,
+    },
+    /// The name of a file in `assets/`: a `.glb` model, or a picture.
+    File {
+        file: String,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        turn: u32,
+    },
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref, reason = "serde asks for it")]
+fn is_zero(turn: &u32) -> bool {
+    *turn == 0
 }
 
 /// How a link runs between its nodes and turning points.

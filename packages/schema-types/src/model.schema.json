@@ -207,6 +207,17 @@
         "locked": {
           "type": "boolean"
         },
+        "look": {
+          "description": "What it looks like instead of its standard tile.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Look"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "outNode": {
           "description": "Where entities leave. Absent means the middle of the right edge.",
           "anyOf": [
@@ -1244,6 +1255,58 @@
           "additionalProperties": false,
           "required": [
             "do"
+          ]
+        }
+      ]
+    },
+    "Look": {
+      "description": "A model or a picture in place of the standard tile.",
+      "oneOf": [
+        {
+          "description": "One of the models that come with Jamlong, such as `rack`.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "const": "supplied"
+            },
+            "name": {
+              "type": "string"
+            },
+            "turn": {
+              "description": "Degrees clockwise, in steps of 90.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "name"
+          ]
+        },
+        {
+          "description": "The name of a file in `assets/`: a `.glb` model, or a picture.",
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "from": {
+              "type": "string",
+              "const": "file"
+            },
+            "turn": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "file"
           ]
         }
       ]

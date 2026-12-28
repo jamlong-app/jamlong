@@ -27,6 +27,8 @@ description: The words of the studio and of simulation.
 
 **Object.** A thing on the floor that does something with orders: a Source, a Service and so on.
 
+**Heatmap.** Colours on the floor that show how much goes on at each place.
+
 **Path.** A way on the floor that links can follow, such as an aisle. It can be one way.
 
 **Preemption.** Urgent work that interrupts other work. The studio says *interrupt*.

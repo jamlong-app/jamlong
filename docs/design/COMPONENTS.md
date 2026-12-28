@@ -10,11 +10,11 @@ MenuBar            Menu
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool, FloorTools
 FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
                    AddButton, QuickAdd, PathBar, MessageBar, ViewControls, RenameField, EmptyFloor, StickyNote,
-                   DrawnLabels, DrawnGrips
+                   DrawnLabels, DrawnGrips, HeatPanel
 LessonPanel
 BottomPanel        ResultsTab, OutputTab, RunsTab
 DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, TimesField, CopySettings,
-                   NodeFields, TurningPointList, VisualizationSection, LogicSection,
+                   NodeFields, TurningPointList, VisualizationSection > LookFields, LogicSection,
                    StopSection, StopList, DrawnDetails, PlanSection, or OrderPanel in place of all
 TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
 StatusBar
@@ -92,6 +92,23 @@ One object type, small enough for three in a row. Code: `apps/studio`.
 - **States:** Normal, pointed at (shows what it does), being dragged.
 - **Behaviour:** Drag to the floor to place it there. Click to place it in the nearest free spot of the view.
 - **Data:** BlockSpec: name, one-line description, default model.
+
+### LookFields
+
+Chooses what an object looks like. Code: `apps/studio`; the models are in `packages/renderer`.
+
+- **On screen:** Looks like, Use a picture or 3D model, Turn it, Triangles, Detail.
+- **States:** Standard tile, supplied model, own file. Triangles and Detail show only for an own model.
+- **Behaviour:** MessageBar says how many triangles a file had and has now, or why it cannot be read.
+- **Data:** `look` in `layout.json`, and the files in `assets/`.
+
+### HeatPanel
+
+Chooses what the colours on the floor mean. Code: `apps/studio`.
+
+- **On screen:** Waiting, Busy, Trips; the scale of colours.
+- **States:** Off, on without numbers yet, on.
+- **Data:** Averages and counts of the run so far, from the engine.
 
 ### FloorTools
 
@@ -256,8 +273,8 @@ Says what stops the model from running, one problem at a time, or what to do nex
 
 Changes how the floor is seen. Code: `apps/studio`.
 
-- **On screen:** 3D, Plan, turn, zoom, fit.
-- **Contains:** 3D or Plan switch (top right); turn left, turn right, zoom out, zoom in, fit (bottom right).
+- **On screen:** 3D, Plan, Heatmap, turn, zoom, fit.
+- **Contains:** 3D or Plan switch and Heatmap (top right); turn left, turn right, zoom out, zoom in, fit (bottom right).
 - **States:** 3D; plan (no turn buttons).
 - **Behaviour:** Switching keeps the selection and fits the model.
 - **Data:** Camera. Saved with the layout, not with the model.

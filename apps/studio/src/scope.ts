@@ -29,7 +29,7 @@ export const nameOf = (full: string) => titleOf(get().root, full);
 const nobody: LiveBlock = {
   ...{ waiting: 0, working: 0, blocked: 0, finished: 0, passed: 0 },
   ...{ busyShare: null, blockedShare: null, waitingTime: null, timed: null },
-  ...{ gaveUp: 0, capacity: null, level: 0 },
+  ...{ gaveUp: 0, capacity: null, level: 0, averageWaiting: 0 },
 };
 
 /** What a frame says about one floor. A subsystem has the sum of its inside. */
@@ -55,6 +55,7 @@ export function onFloor(frame: Frame, root: Doc, path: Path): Frame {
     sum.working += live.working + live.blocked;
     sum.finished += live.finished;
     sum.gaveUp += live.gaveUp;
+    sum.averageWaiting += live.averageWaiting;
   }
   for (const [copy, { settings }] of Object.entries(doc.model.blocks)) {
     const sum = blocks[copy];
@@ -64,7 +65,7 @@ export function onFloor(frame: Frame, root: Doc, path: Path): Frame {
     }
   }
   const [links, pools] = [plain(frame.links), plain(frame.pools)];
-  return { ...frame, blocks, links, pools };
+  return { ...frame, blocks, links, trips: plain(frame.trips), pools };
 }
 
 let last: { frame: Frame; root: Doc; path: Path; here: Frame } | null = null;

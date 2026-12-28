@@ -237,7 +237,7 @@ export function perform(actions: Action[]) {
           openPath([]);
           if (copy) openCopy(copy);
         }
-        const id = idOf(action.kind);
+        const id = action.id ?? idOf(action.kind);
         edit(({ model }) => {
           const block = id ? model.blocks[id] : undefined;
           const { key, value } = action;

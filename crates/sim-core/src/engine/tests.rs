@@ -138,6 +138,9 @@ fn running_in_pieces_gives_the_same_trace() {
     assert_eq!(pieces.report(), whole.report());
     let live: Vec<_> = pieces.live_blocks().collect();
     assert_eq!(live[1].passed, whole.report().blocks[1].left);
+    assert_eq!(live[1].average_waiting, whole.report().blocks[1].waiting.0);
+    let trips: Vec<_> = pieces.link_trips().collect();
+    assert_eq!(trips, [live[0].passed, live[1].passed]);
 }
 
 /// With OUT full and the next block full, the worker keeps its order and stops.

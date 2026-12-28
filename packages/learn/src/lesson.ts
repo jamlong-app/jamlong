@@ -39,7 +39,15 @@ export type Check =
   | { check: "object"; kind: string }
   | { check: "link"; from: string; to: string }
   /** Numbers with units are in seconds, metres or metres a second. */
-  | { check: "setting"; kind: string; key: string; min?: number; max?: number }
+  | {
+      check: "setting";
+      kind: string;
+      key: string;
+      min?: number;
+      max?: number;
+      /** Only this object of the example that the lesson begins with. */
+      id?: string;
+    }
   | {
       check: "variation";
       kind: string;
@@ -82,7 +90,8 @@ export type Check =
 export type Action =
   | { do: "add"; kind: string; after?: string }
   | { do: "link"; from: string; to: string }
-  | { do: "set"; kind: string; key: string; value: unknown }
+  /** `id` as in the check. */
+  | { do: "set"; kind: string; key: string; value: unknown; id?: string }
   /** Names the object of a kind in a setting. */
   | { do: "name"; kind: string; key: string; of: string }
   /** Puts all objects of a kind into one subsystem. */

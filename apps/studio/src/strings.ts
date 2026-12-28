@@ -48,6 +48,8 @@ const english = {
     fit: "Zoom to fit",
     labels: "Show labels",
     dark: "Dark theme",
+    tiles: "Show standard tiles",
+    heat: (kind: string) => `Heatmap: ${kind.toLowerCase()}`,
     link: "Link",
     path: "Path",
     area: "Area",
@@ -179,6 +181,46 @@ const english = {
       `Orders cannot leave ${name}, so no link can start there.`,
     noWayIn: (name: string) =>
       `Orders cannot enter ${name}, so no link can end there.`,
+  },
+  heat: {
+    title: "Heatmap",
+    close: "Turn the heatmap off",
+    kinds: { waiting: "Waiting", busy: "Busy", trips: "Trips" },
+    about: {
+      waiting: "How many wait at each object, on average so far",
+      busy: "Share of the time that workers were busy so far",
+      trips: "How many went over each square metre so far",
+    },
+    least: { waiting: "0", busy: "0%", trips: "1" },
+    most: {
+      waiting: (most: number) => `${+most.toPrecision(2)}`,
+      busy: (_: number) => "100%",
+      trips: (most: number) => `${most}`,
+    },
+    none: "Nothing yet. Run the model to see it.",
+  },
+  look: {
+    label: "Looks like",
+    tip: "A model or a picture in place of the tile. It never changes a result.",
+    standard: "Standard tile",
+    own: "Your own file",
+    pick: "Use a picture or 3D model",
+    turn: "Turn it",
+    detail: "Detail",
+    detailTip:
+      "How many triangles the model may have. Fewer keep large floors fast. Most objects need no more than 5,000.",
+    upTo: (most: number) => `Up to ${count(most)}`,
+    triangles: "Triangles",
+    of: (now: number, before: number) => `${count(now)} of ${count(before)}`,
+    reading: "Reading the model…",
+    report: (now: number, before: number) =>
+      `The model had ${count(before)} triangles. It was made simpler, to ${count(now)}. Change that under Detail.`,
+    wrong: "This file could not be read. Use a .glb file.",
+    packed:
+      "This file is packed with Draco, which cannot be read here. Save it again without Draco.",
+    large:
+      "This model has more than 3 million triangles. Make it simpler first.",
+    count: (value: number) => count(value),
   },
   drawing: {
     tools: "Draw on the floor",
@@ -924,5 +966,7 @@ const english = {
 };
 
 import type { What } from "@jamlong/schema-types";
+
+const count = (value: number) => value.toLocaleString("en");
 
 export const text = english;

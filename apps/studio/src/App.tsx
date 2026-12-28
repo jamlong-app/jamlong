@@ -8,7 +8,7 @@ import { placeDrawn, useToolHere } from "./drawing";
 import { ExperimentWindow } from "./ExperimentWindow";
 import { watchExperiment } from "./experiment";
 import { FloorView } from "./FloorView";
-import { loadAutosave, startAutosave } from "./files";
+import { loadAutosave, restoreAssets, startAutosave } from "./files";
 import { watchFollowed } from "./follow";
 import { LessonPanel } from "./LessonPanel";
 import { LogicEditor } from "./LogicEditor";
@@ -91,7 +91,10 @@ export function App() {
   const name = useStudio((s) => s.doc.model.name);
   useEffect(() => {
     const saved = loadAutosave();
-    if (saved) openDoc(saved);
+    if (saved) {
+      openDoc(saved);
+      void restoreAssets();
+    }
     const stops = [
       connect(),
       startAutosave(),
