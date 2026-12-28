@@ -1,0 +1,168 @@
+//! Functions of a model: logic with a name, which every block can use.
+
+use super::convert::{body_of, to_body};
+use super::{Context, about, keys, lower_function, types, words};
+use sim_core::engine::{check_function, is_taken};
+use sim_core::program::{self, Words};
+use sim_schema::diagnostics::Diagnostic;
+use sim_schema::model::{FunctionLogic, LogicStep, ModelDocument};
+
+/// The functions of a model that have a name, in the order of their IDs.
+pub struct Functions {
+    /// The steps of each one that is a diagram.
+    steps: Vec<Option<Vec<LogicStep>>>,
+    words: Words,
+}
+
+/// A function as the logic of a block sees it.
+pub(super) struct Known<'a> {
+    /// Its position in the program.
+    pub at: u32,
+    pub inputs: &'a [String],
+    /// Absent if it is a script.
+    pub steps: Option<&'a [LogicStep]>,
+}
+
+impl Functions {
+    pub(super) fn find(&self, name: &str) -> Option<Known<'_>> {
+        let at = self.words.functions.iter().position(|it| it.name == name)?;
+        Some(Known {
+            at: at as u32,
+            inputs: &self.words.functions[at].inputs,
+            steps: self.steps[at].as_deref(),
+        })
+    }
+
+    /// What scripts know. The body of a function with a mistake is empty.
+    #[must_use]
+    pub const fn words(&self) -> &Words {
+        &self.words
+    }
+
+    #[must_use]
+    pub fn into_words(self) -> Words {
+        self.words
+    }
+}
+
+/// The functions of a model, and what is wrong with them.
+#[must_use]
+pub fn functions(model: &ModelDocument) -> (Functions, Vec<Diagnostic>) {
+    let mut all = Functions {
+        steps: Vec::new(),
+        words: Words {
+            fields: keys(model),
+            types: types(model),
+            functions: Vec::new(),
+        },
+    };
+    let mut problems = Vec::new();
+    let mut ids = Vec::new();
+    for (id, function) in &model.functions {
+        if let Err((setting, message)) = has_good_names(model, id) {
+            problems.push(Diagnostic::error(Some(id), Some(setting), message));
+            continue;
+        }
+        ids.push(id);
+        all.steps.push(match &function.logic {
+            FunctionLogic::Steps(steps) => Some(steps.clone()),
+            FunctionLogic::Script(_) => None,
+        });
+        all.words.functions.push(program::SharedFunction {
+            name: function.name.clone(),
+            inputs: function.inputs.clone(),
+            body: String::new(),
+        });
+    }
+    // They can use each other, so all of them have to be there first.
+    let bodies: Vec<_> = (ids.iter())
+        .map(|&id| {
+            let (body, wrong) = body(model, id, &all);
+            problems.extend(wrong);
+            body
+        })
+        .collect();
+    for (function, body) in all.words.functions.iter_mut().zip(bodies) {
+        function.body = body.unwrap_or_default();
+    }
+    (all, problems)
+}
+
+/// The setting that is wrong, and why.
+fn has_good_names(model: &ModelDocument, id: &str) -> Result<(), (&'static str, String)> {
+    const HOW: &str = "Use letters, digits and _, such as walk_time";
+    let function = &model.functions[id];
+    let name = &function.name;
+    let wrong = |message: String| Err(("name", message));
+    if name.is_empty() {
+        return wrong(format!("A function needs a name. {HOW}"));
+    }
+    if !words::is_name(name) {
+        return wrong(format!(
+            "\"{name}\" cannot be the name of a function. {HOW}"
+        ));
+    }
+    if is_taken(name) {
+        return wrong(format!("{name} already means something else"));
+    }
+    let mut others = model.functions.iter().filter(|(it, _)| *it != id);
+    if others.any(|(_, it)| it.name == *name) {
+        return wrong(format!("There are two functions with the name {name}"));
+    }
+    for (i, input) in function.inputs.iter().enumerate() {
+        let message = if !words::is_name(input) {
+            format!("\"{input}\" cannot be the name of an input. {HOW}")
+        } else if is_taken(input) || model.functions.values().any(|it| it.name == *input) {
+            format!("{input} already means something else")
+        } else if function.inputs[..i].contains(input) {
+            format!("There are two inputs with the name {input}")
+        } else {
+            continue;
+        };
+        return Err(("inputs", message));
+    }
+    Ok(())
+}
+
+/// Luau that does what the function does, if nothing is wrong with it.
+fn body(model: &ModelDocument, id: &str, all: &Functions) -> (Option<String>, Vec<Diagnostic>) {
+    let function = &model.functions[id];
+    let context = Context::in_function(model, all);
+    let check =
+        |steps: &[LogicStep]| lower_function(&context, &function.name, &function.inputs, steps);
+    match &function.logic {
+        FunctionLogic::Steps(steps) => {
+            let wrong = check(steps);
+            let problems = (wrong.iter())
+                .map(|it| {
+                    let step = (it.step > 0).then_some(it.step);
+                    about(id, step, &it.message, it.is_warning)
+                })
+                .collect();
+            let is_good = wrong.iter().all(|it| it.is_warning);
+            let body = is_good.then(|| body_of(&function.inputs, steps).ok());
+            (body.flatten(), problems)
+        }
+        FunctionLogic::Script(source) => {
+            let result = check_function(&program::SharedFunction {
+                name: function.name.clone(),
+                inputs: function.inputs.clone(),
+                body: source.clone(),
+            });
+            if let Err((line, message)) = result {
+                return (None, vec![about(id, line, &message, false)]);
+            }
+            let mut problems = Vec::new();
+            // A mistake in a name shows here, and not only when a run gets there.
+            if let Ok((steps, lines)) = to_body(source, &function.inputs, all) {
+                let wrong = check(&steps);
+                let wrong = wrong.iter().filter(|it| !it.only_here);
+                problems.extend(wrong.map(|it| {
+                    let line = lines.get((it.step as usize).wrapping_sub(1)).copied();
+                    about(id, line, &it.message, it.is_warning)
+                }));
+            }
+            (Some(source.clone()), problems)
+        }
+    }
+}

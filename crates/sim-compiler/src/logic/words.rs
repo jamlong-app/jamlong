@@ -56,6 +56,7 @@ pub enum Statement {
         to: Expr,
     },
     Call(Expr),
+    Return(Expr),
 }
 
 pub struct Script {
@@ -266,6 +267,19 @@ pub fn script(source: &str) -> Result<Script, Problem> {
     Ok(Script { hooks, comments })
 }
 
+/// Like [`script`], for what stands inside one function. With its comments.
+pub fn body(source: &str) -> Result<(Vec<Statement>, Vec<String>), Problem> {
+    let (tokens, comments) = tokens(source)?;
+    let mut reader = Reader { tokens, at: 0 };
+    let mut all = Vec::new();
+    while !reader.is_end() {
+        if !reader.eat(";") {
+            all.push(reader.statement(0)?);
+        }
+    }
+    Ok((all, comments))
+}
+
 struct Reader {
     tokens: Vec<Placed>,
     at: usize,
@@ -378,6 +392,20 @@ impl Reader {
             };
             self.at += 1;
             return Ok(Statement::If { arms, otherwise });
+        }
+        if self.eat_name("return") {
+            let ends = |it: &Self| {
+                it.is_end() || ["end", "else", "elseif"].iter().any(|end| it.is_word(end))
+            };
+            if ends(self) {
+                return problem(line, "\"return\" has no step in a diagram without a value");
+            }
+            let value = self.expr(0, 0)?;
+            self.eat(";");
+            if !ends(self) {
+                return problem(self.line(), "Nothing can stand after \"return\"");
+            }
+            return Ok(Statement::Return(value));
         }
         let local = self.eat_name("local");
         if let Token::Name(word) = self.token()

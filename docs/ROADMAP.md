@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: Release 0.5 beta.** Phases 1 to 3 are built. What is left needs other computers or other people: measurements on real machines (0.4, 0.5, 1.5, 3.7), three people who try lesson 1 (1.6), somebody new who compares fleets in the warehouse (3.7), and release 0.1 alpha. Update this line when a milestone closes.
+**Current milestone: 4.2.** Phases 1 to 3 and 4.1 are built. Release 0.5 beta waits. What is left needs other computers or other people: measurements on real machines (0.4, 0.5, 1.5, 3.7), three people who try lesson 1 (1.6), somebody new who compares fleets in the warehouse (3.7), and release 0.1 alpha. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -293,9 +293,20 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 
 ## Phase 4: Agents, continuous models, hybrids
 
-**4.1** Script profiling, shared script libraries, and the logic-flow steps for agents (messages, neighbours, movement).
+**4.1** Shared functions, and how long logic takes.
+
+- Tasks:
+  - [x] Functions of the model: logic with a name and inputs, as a diagram or a script, used by every object as a step or in a formula
+  - [x] The same trace, whichever of the function and the logic that uses it is a diagram or a script
+  - [x] An editor for functions, a list in Details, names that follow a change, and functions that come along with a copied object
+  - [x] The time of the logic of each object, in the studio and in the CLI, measured in a run of its own
+  - [x] Checks of both forms against each other on random functions, an example and a guide
+- The logic-flow steps for agents (messages, neighbours, movement) moved to 4.3, where there are agents that can use them.
+- Functions are given numbers only. A text such as a type is asked for with `order.type`. There is no way yet to keep functions outside of a model, other than to copy an object that uses them.
+- The list of functions, their editor and the window for the times were built before a design in Claude Design.
+
 **4.2** Statecharts: editor, compiler, live state highlighting.
-**4.3** Populations, messages, networks, space, neighbour queries.
+**4.3** Populations, messages, networks, space, neighbour queries, and the logic-flow steps for them.
 **4.4** System dynamics: stock-and-flow editor, solver, table functions.
 **4.5** Hybrid links: agents as entities, events that change stocks, thresholds that raise events.
 **4.6** Native compilation of the arithmetic subset of scripts, sharing the instruction list of logic flows (`docs/adr/0007-throughput.md`).

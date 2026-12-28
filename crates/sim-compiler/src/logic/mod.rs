@@ -2,12 +2,14 @@
 //! turns a diagram into a script and back.
 
 mod convert;
+mod functions;
 mod lower;
 mod words;
 
-pub use convert::{Description, describe};
+pub use convert::{Description, describe, describe_function};
+pub use functions::{Functions, functions};
 
-use lower::lower;
+use lower::{lower, lower_function};
 use sim_core::engine::check_script;
 use sim_core::program;
 use sim_schema::diagnostics::Diagnostic;
@@ -27,6 +29,7 @@ pub struct Context<'a> {
     chooses_later: bool,
     /// Timed steps can stand before its line.
     has_line: bool,
+    functions: &'a Functions,
     /// The position of a pool, and the most that it ever has.
     pools: &'a dyn Fn(&str) -> Option<(u32, u32)>,
 }
@@ -36,15 +39,14 @@ impl<'a> Context<'a> {
         model: &ModelDocument,
         id: &str,
         block: &Block,
+        functions: &'a Functions,
         pools: &'a dyn Fn(&str) -> Option<(u32, u32)>,
     ) -> Self {
         let spec = spec_of(&block.settings);
         Self {
             hooks: spec.hooks,
             keys: keys(model),
-            types: (model.entity_types.values())
-                .map(|it| it.name.clone())
-                .collect(),
+            types: types(model),
             exits: model
                 .connections
                 .values()
@@ -54,9 +56,43 @@ impl<'a> Context<'a> {
             chooses_later: spec.hooks.contains(&Hook::OnLeave),
             has_line: spec.second_in.is_none()
                 && spec.settings.iter().any(|s| s.key == "maxWaiting"),
+            functions,
             pools,
         }
     }
+
+    /// Inside a function, before anybody uses it: what is wrong only at some
+    /// objects shows there.
+    fn in_function(model: &ModelDocument, functions: &'a Functions) -> Self {
+        Self {
+            hooks: &[],
+            keys: keys(model),
+            types: types(model),
+            exits: usize::MAX,
+            has_out: true,
+            chooses_later: false,
+            has_line: false,
+            functions,
+            pools: &|_| None,
+        }
+    }
+}
+
+fn types(model: &ModelDocument) -> Vec<String> {
+    let types = model.entity_types.values();
+    types.map(|it| it.name.clone()).collect()
+}
+
+/// A problem in the logic of a block or function.
+fn about(id: &str, line: Option<u32>, message: &str, is_warning: bool) -> Diagnostic {
+    let mut problem = if is_warning {
+        Diagnostic::warning(id, message.to_owned())
+    } else {
+        Diagnostic::error(Some(id), None, message.to_owned())
+    };
+    problem.setting = Some("logic".into());
+    problem.line = line;
+    problem
 }
 
 pub const fn hook(hook: Hook) -> program::Hook {
@@ -118,16 +154,7 @@ pub fn compile(
     id: &str,
     logic: &Logic,
 ) -> (Option<program::Logic>, Vec<Diagnostic>) {
-    let about = |line: Option<u32>, message: &str, is_warning: bool| {
-        let mut problem = if is_warning {
-            Diagnostic::warning(id, message.to_owned())
-        } else {
-            Diagnostic::error(Some(id), None, message.to_owned())
-        };
-        problem.setting = Some("logic".into());
-        problem.line = line;
-        problem
-    };
+    let about = |line, message: &str, is_warning| about(id, line, message, is_warning);
     match logic {
         Logic::Steps(hooks) => {
             let (flow, wrong) = lower(context, hooks);
@@ -144,7 +171,7 @@ pub fn compile(
             if source.trim().is_empty() {
                 return (None, Vec::new());
             }
-            let found = match check_script(source) {
+            let found = match check_script(source, context.functions.words()) {
                 Ok(found) => found,
                 Err((line, message)) => return (None, vec![about(line, &message, false)]),
             };
@@ -160,7 +187,7 @@ pub fn compile(
                 }
             }
             // A mistake in a name shows here, and not only when a run gets there.
-            if let Ok((hooks, lines)) = convert::to_steps(source) {
+            if let Ok((hooks, lines)) = convert::to_steps(source, context.functions) {
                 let wrong = lower(context, &hooks).1;
                 let wrong = wrong.iter().filter(|it| !it.only_here);
                 problems.extend(wrong.map(|it| {
@@ -168,12 +195,7 @@ pub fn compile(
                     about(line, &it.message, it.is_warning)
                 }));
             }
-            let script = program::Script {
-                source: source.clone(),
-                fields: context.keys.clone(),
-                types: context.types.clone(),
-            };
-            (Some(program::Logic::Script(script)), problems)
+            (Some(program::Logic::Script(source.clone())), problems)
         }
     }
 }

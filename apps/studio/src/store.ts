@@ -16,6 +16,7 @@ import type {
   Evaluation,
   Frame,
   LogicDescription,
+  LogicTimes,
   LogLine,
   LogQuery,
   Motion,
@@ -29,8 +30,10 @@ import type {
   Diagnostic,
   ExperimentsDocument,
   Logic,
+  LogicStep,
   ModelDocument,
   Point,
+  SharedFunction,
   Subsystem,
   SubsystemLayout,
 } from "@jamlong/schema-types";
@@ -47,6 +50,8 @@ export interface Clip {
   layout: BlockLayout;
   /** What it needs, if it is a copy of a subsystem. */
   subsystems?: Record<string, Subsystem>;
+  /** What its logic uses. */
+  functions?: Record<string, SharedFunction>;
   places?: Record<string, SubsystemLayout>;
   /** `opened` of the model that it was copied in, in this window. */
   from?: number;
@@ -78,7 +83,11 @@ export type Popup =
   | { type: "rename"; id: string }
   /** The logic of an object, at a step or a line if one is named. */
   | { type: "logic"; id: string; line?: number | undefined }
+  /** A function of the model. One with an unknown ID is new. */
+  | { type: "function"; id: string; line?: number | undefined }
   | { type: "experiment" }
+  /** How long the logic of the model takes. */
+  | { type: "timing" }
   | { type: "limits" }
   | { type: "about" };
 
@@ -376,7 +385,13 @@ export const engine: {
     block: string,
     logic: Logic,
   ) => Promise<LogicDescription | null>;
+  describeFunction: (
+    model: ModelDocument,
+    id: string,
+    it: SharedFunction,
+  ) => Promise<LogicDescription<LogicStep[]> | null>;
   tryOut: (root: Doc, block: string) => Promise<Trial | null>;
+  timeLogic: (root: Doc) => Promise<LogicTimes | null>;
   branches: (block: string) => Promise<number[]>;
   checkExperiment: (
     root: Doc,
@@ -400,7 +415,9 @@ export const engine: {
   restart: () => {},
   onMotion: () => () => {},
   describeLogic: async () => null,
+  describeFunction: async () => null,
   tryOut: async () => null,
+  timeLogic: async () => null,
   branches: async () => [],
   checkExperiment: async () => [],
   evaluate: async () => null,

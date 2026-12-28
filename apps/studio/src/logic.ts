@@ -5,11 +5,14 @@ import {
   allSteps,
   attributeKeys,
   type Doc,
+  functionsFor,
+  givesValue,
   linksAt,
   logicField,
   parsePercent,
   parseQuantity,
   round,
+  signature,
   specOf,
   stepsOf,
   titleOf,
@@ -17,24 +20,41 @@ import {
 import type { BuiltIn, Hook, LogicStep } from "@jamlong/schema-types";
 import { text } from "./strings";
 
-export type Steps = Partial<Record<Hook, LogicStep[]>>;
+/** Where steps are: at a moment of an object, or in a function of the model. */
+export type Moment = Hook | "function";
+export type Steps = Partial<Record<Moment, LogicStep[]>>;
 export type StepKind = LogicStep["do"];
 export type Side = "yes" | "no";
 
+/** What logic belongs to. */
+export type Site =
+  { doc: Doc; id: string; kind: string } | { doc: Doc; inputs: string[] };
+
+/** A step that is always there. Those of the user come after its moment. */
+export type Fixed = Omit<BuiltIn, "hook"> & { hook?: Moment | null };
+
+const aroundFunction: Fixed[] = [
+  { name: text.functions.starts, hook: "function", settings: [] },
+  { name: text.functions.ends, settings: [] },
+];
+export const flowOf = (site: Site): Fixed[] =>
+  "id" in site ? specOf(site.kind).flow : aroundFunction;
+
 /** In the order that the engine numbers their steps. */
-export const hooks: Hook[] = [
+export const hooks: Moment[] = [
   "on_create",
   "on_arrive",
   "on_start",
   "on_finish",
   "on_leave",
+  "function",
 ];
 
 export interface Numbered {
   /** As in the problems of the engine, from 1. */
   n: number;
   step: LogicStep;
-  hook: Hook;
+  hook: Moment;
   /** The steps that it is one of. */
   list: LogicStep[];
   index: number;
@@ -43,7 +63,7 @@ export interface Numbered {
 /** All steps with their numbers: from top to bottom, yes before no. */
 export function numbered(steps: Steps): Numbered[] {
   const all: Numbered[] = [];
-  const walk = (list: LogicStep[], hook: Hook) =>
+  const walk = (list: LogicStep[], hook: Moment) =>
     list.forEach((step, index) => {
       all.push({ n: all.length + 1, step, hook, list, index });
       if (step.do !== "if") return;
@@ -56,7 +76,7 @@ export function numbered(steps: Steps): Numbered[] {
 
 /** Where a + is: in the steps of a hook, or on one side of a decision. */
 export interface Spot {
-  hook: Hook;
+  hook: Moment;
   /** The number of the decision. */
   inside?: number;
   side?: Side;
@@ -139,18 +159,27 @@ export const newStep = (kind: StepKind, doc: Doc): LogicStep => {
       return { do: "seize", pool, count: 1 };
     case "release":
       return { do: "release", pool };
+    case "call": {
+      const [first] = Object.values(doc.model.functions ?? {});
+      const values = (first?.inputs ?? []).map(() => "1");
+      return { do: "call", function: first?.name ?? "", values };
+    }
+    case "give":
+      return { do: "give", value: "1" };
   }
 };
 
 /** Whether time can pass at this place. */
-export function canTakeTime(kind: string, hook: Hook) {
-  const spec = specOf(kind);
+export function canTakeTime(site: Site, hook: Moment) {
+  if (!("id" in site)) return false;
+  const spec = specOf(site.kind);
   const hasLine = spec.settings.some(({ key }) => key === "maxWaiting");
   return hook === "on_arrive" && hasLine && !spec.secondIn;
 }
 
-export const canSend = (kind: string, hook: Hook) => {
-  const spec = specOf(kind);
+export const canSend = (site: Site, hook: Moment) => {
+  if (!("id" in site)) return true;
+  const spec = specOf(site.kind);
   const isEarly = hook === "on_arrive" && spec.hooks.includes("on_leave");
   return spec.hasOut && !isEarly;
 };
@@ -166,7 +195,8 @@ export interface Value {
 }
 
 /** What a formula can ask here. */
-export function valuesAt(doc: Doc, id: string, hook: Hook): Value[] {
+export function valuesAt(site: Site, hook: Moment): Value[] {
+  const { doc } = site;
   const f = text.logic.fields;
   const keys = attributeKeys(doc.model);
   const attributes = Object.entries(doc.model.attributes ?? {}).map(
@@ -176,7 +206,11 @@ export function valuesAt(doc: Doc, id: string, hook: Hook): Value[] {
       is: it.measures === "time" ? "time" : "number",
     }),
   );
+  const inputs = "inputs" in site ? site.inputs : [];
   const list: Value[] = [
+    ...inputs.map(
+      (name): Value => ({ formula: name, label: name, is: "number" }),
+    ),
     { formula: "order.rush", label: f.rush, is: "yesNo" },
     { formula: "order.type", label: f.type, is: "type", readOnly: true },
     ...attributes,
@@ -190,7 +224,8 @@ export function valuesAt(doc: Doc, id: string, hook: Hook): Value[] {
     ...{ formula: "time_of_day()", label: f.clock, is: "time" },
     readOnly: true,
   });
-  linksAt(doc, id, "exit").forEach((link, i) => {
+  const links = "id" in site ? linksAt(doc, site.id, "exit") : [];
+  links.forEach((link, i) => {
     const to = titleOf(doc, doc.model.connections[link]?.to ?? "");
     list.push({
       ...{ formula: `waiting_at(${i + 1})`, label: f.line(to), is: "number" },
@@ -292,6 +327,50 @@ export const writeSet = (what: string, way: Way, by: string) => {
   return `${what} ${way} ${isOne ? by : `(${by})`}`;
 };
 
+/** The use of a function of the model, if a formula is nothing else. */
+export function readCall(formula: string, doc: Doc) {
+  const [, name, inner] =
+    /^([A-Za-z_]\w*)\((.*)\)$/s.exec(formula.trim()) ?? [];
+  const all = Object.values(doc.model.functions ?? {});
+  const it = all.find((one) => one.name === name);
+  if (!it || inner === undefined) return null;
+  const values: string[] = [];
+  let [depth, start, quote] = [0, 0, ""];
+  for (let at = 0; at < inner.length; at++) {
+    const c = inner[at] ?? "";
+    if (quote) {
+      if (c === "\\") at++;
+      else if (c === quote) quote = "";
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === "(") depth++;
+    else if (c === ")") depth--;
+    else if (c === "," && depth === 0) {
+      values.push(inner.slice(start, at).trim());
+      start = at + 1;
+    }
+    // Then the last bracket belongs to something else.
+    if (depth < 0) return null;
+  }
+  const last = inner.slice(start).trim();
+  if (last || values.length > 0) values.push(last);
+  return { function: it.name, values };
+}
+export const writeCall = (name: string, values: string[]) =>
+  `${name}(${values.join(", ")})`;
+
+/** The functions that a formula can use, by their names. */
+export const functionsIn = (doc: Doc) =>
+  Object.values(doc.model.functions ?? {})
+    .filter(givesValue)
+    .map((it) => ({ name: it.name, say: signature(it), it }));
+
+/** A function with other inputs than before keeps the values that it had. */
+export const valuesFor = (doc: Doc, name: string, before: string[]) => {
+  const all = Object.values(doc.model.functions ?? {});
+  const inputs = all.find((it) => it.name === name)?.inputs ?? [];
+  return inputs.map((_, i) => before[i] ?? "1");
+};
+
 /** What stands on a step in the diagram. */
 export function sayStep(step: LogicStep, values: Value[], doc: Doc): string {
   const l = text.logic;
@@ -341,6 +420,12 @@ export function sayStep(step: LogicStep, values: Value[], doc: Doc): string {
       return l.say.seize(step.count ?? 1, pool(step.pool));
     case "release":
       return l.say.release(pool(step.pool));
+    case "call":
+      return step.function
+        ? writeCall(step.function, (step.values ?? []).map(show))
+        : "?";
+    case "give":
+      return l.say.give(show(step.value));
   }
 }
 
@@ -348,20 +433,22 @@ export const readChance = (typed: string) => parsePercent(typed);
 
 /** Whether the logic of an object records a time under this name. */
 export function recordsTime(doc: Doc, id: string, name: string): boolean {
-  const { logic } = doc.model.blocks[id] ?? {};
-  if (!logic) return false;
-  const inScript = "script" in logic ? logic.script : "";
+  const { logic, settings } = doc.model.blocks[id] ?? {};
+  if (!logic || !settings) return false;
   const start = `record(${toText(name)}, `;
-  const formulas = [
-    ...allSteps(stepsOf(logic)).flatMap((it) =>
-      it.do === "record" && it.name === name ? [it.value] : [],
+  // A function records for the object that uses it.
+  const used = Object.values(functionsFor(doc.model, [logic]));
+  const formulas = [logic, ...used.map((it) => it.logic)].flatMap((it) => [
+    ...allSteps(stepsOf(it)).flatMap((step) =>
+      step.do === "record" && step.name === name ? [step.value] : [],
     ),
-    ...inScript.split("\n").flatMap((line) => {
+    ...("script" in it ? it.script : "").split("\n").flatMap((line) => {
       const text = line.trim();
       return text.startsWith(start) ? [text.slice(start.length, -1)] : [];
     }),
-  ];
-  const times = valuesAt(doc, id, "on_start").filter((it) => it.is === "time");
+  ]);
+  const site = { doc, id, kind: settings.kind };
+  const times = valuesAt(site, "on_start").filter((it) => it.is === "time");
   return (
     formulas.length > 0 &&
     formulas.every((it) => times.some(({ formula }) => formula === it))
@@ -377,7 +464,7 @@ const GAP = 26;
 export interface Chart {
   width: number;
   height: number;
-  boxes: { x: number; y: number; n?: number; builtIn?: BuiltIn }[];
+  boxes: { x: number; y: number; n?: number; builtIn?: Fixed }[];
   adds: { x: number; y: number; spot: Spot }[];
   tags: { x: number; y: number; n: number; side: Side }[];
   lines: string;
@@ -395,7 +482,14 @@ const widthOf = (list: LogicStep[]): number =>
   );
 
 /** From top to bottom, with both sides of a decision beside each other. */
-export function chartOf(flow: BuiltIn[], steps: Steps): Chart {
+/** Whether no order gets past these steps, since a function ends in them. */
+const endsIn = (steps: LogicStep[]): boolean => {
+  const last = steps.at(-1);
+  if (last?.do === "if") return endsIn(last.yes ?? []) && endsIn(last.no ?? []);
+  return last?.do === "give";
+};
+
+export function chartOf(flow: Fixed[], steps: Steps): Chart {
   const numbers = new Map(numbered(steps).map((it) => [it.step, it.n]));
   const widths = flow.map(({ hook }) => widthOf((hook && steps[hook]) || []));
   const width = Math.max(BOX.width, ...widths) + 40;
@@ -420,7 +514,7 @@ export function chartOf(flow: BuiltIn[], steps: Steps): Chart {
   ): number => {
     let y = top;
     list.forEach((step, index) => {
-      add(x, y, { ...place, index });
+      if (!endsIn(list.slice(0, index))) add(x, y, { ...place, index });
       arrow(x, y);
       y += LINK;
       const n = numbers.get(step) ?? 0;
@@ -439,11 +533,14 @@ export function chartOf(flow: BuiltIn[], steps: Steps): Chart {
         chart.tags.push({ x: part.at, y: side - 9, n, side: part.side });
         const inner = { ...place, inside: n, side: part.side };
         const end = draw(part.list, part.at, y, inner);
-        add(part.at, end, { ...inner, index: part.list.length });
+        if (!endsIn(part.list)) {
+          add(part.at, end, { ...inner, index: part.list.length });
+        }
         return end;
       });
       const end = Math.max(...ends) + LINK;
       parts.forEach((part, i) => {
+        if (endsIn(part.list) && !endsIn([step])) return;
         chart.lines += `M${part.at} ${ends[i]}V${end}H${x}`;
       });
       y = end;
@@ -463,7 +560,7 @@ export function chartOf(flow: BuiltIn[], steps: Steps): Chart {
     if (!hook) return;
     const list = steps[hook] ?? [];
     y = draw(list, middle, y, { hook });
-    add(middle, y, { hook, index: list.length });
+    if (!endsIn(list)) add(middle, y, { hook, index: list.length });
     if (i === flow.length - 1) y += LINK;
   });
   chart.height = y + 16;

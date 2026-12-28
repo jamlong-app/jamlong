@@ -6,7 +6,7 @@ use sim_compiler::{compile_text_up_to, logic};
 use sim_core::engine::{Limits, RunError, RunKey, Stop, Where, grouped};
 use sim_core::program::Kind;
 use sim_core::time::SimTime;
-use sim_experiments::{Watched, prepare, summarise, to_json};
+use sim_experiments::{Watched, prepare, summarise, time_logic, to_json};
 use sim_schema::diagnostics::Diagnostic;
 use sim_schema::load::load_model;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -51,6 +51,48 @@ pub fn describe_logic(model: &str, id: &str, logic: &str) -> String {
         logic::describe(&load_model(model).ok()?, id, &logic)
     };
     json!(found()).to_string()
+}
+
+/// Like [`describe_logic`], for a function of the model with that ID.
+#[wasm_bindgen(js_name = describeFunction)]
+#[must_use]
+pub fn describe_function(model: &str, id: &str, function: &str) -> String {
+    let found = || {
+        let function = serde_json::from_str(function).ok()?;
+        let model = load_model(model).ok()?;
+        Some(logic::describe_function(&model, id, &function))
+    };
+    json!(found()).to_string()
+}
+
+#[wasm_bindgen]
+extern "C" {
+    /// Milliseconds, in a page as well as in a worker.
+    #[wasm_bindgen(js_namespace = performance)]
+    fn now() -> f64;
+}
+
+/// Runs the model for at least `least` and at most `most` milliseconds, and says
+/// how long its logic took: a `sim_experiments::Timing` as JSON. It ends early at this many
+/// entities or events. Fails with a JSON list of `Diagnostic`.
+#[wasm_bindgen(js_name = timeLogic)]
+pub fn time(
+    model: &str,
+    layout: &str,
+    seed: u32,
+    least: f64,
+    most: f64,
+    entities: f64,
+    events: f64,
+) -> Result<String, String> {
+    let (program, _) = prepare(model, layout).map_err(|p| json!(p).to_string())?;
+    let limits = Limits {
+        entities: entities as u64,
+        events: events as u64,
+    };
+    let timing =
+        time_logic(program, seed.into(), now, least..most, limits).map_err(|e| problem(&e))?;
+    Ok(to_json(&timing))
 }
 
 #[wasm_bindgen]

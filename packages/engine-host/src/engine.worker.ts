@@ -3,10 +3,12 @@ import { canRunEngine, oldBrowserMessage } from "./browser-support";
 import init, {
   checkExperiment,
   checkModel,
+  describeFunction,
   describeLogic,
   evaluateExperiment,
   StudioRun,
   selfCheckHash,
+  timeLogic,
 } from "./generated/wasm/sim_wasm.js";
 import {
   bitsOf,
@@ -15,6 +17,7 @@ import {
   type FromWorker,
   type Full,
   type Hit,
+  type LogicTimes,
   type RunStatus,
   type ToWorker,
   type Trial,
@@ -130,6 +133,12 @@ function answer(data: ToWorker, why: string | null) {
     const { id, model, block, logic } = data;
     const answer = why ? null : JSON.parse(describeLogic(model, block, logic));
     reply({ type: "answer", id, answer });
+  } else if (data.type === "function") {
+    const { id, model, of, it } = data;
+    const answer = why ? null : JSON.parse(describeFunction(model, of, it));
+    reply({ type: "answer", id, answer });
+  } else if (data.type === "time") {
+    reply({ type: "answer", id: data.id, answer: timed(data, why) });
   } else if (data.type === "try") {
     reply({ type: "answer", id: data.id, answer: tryOut(data, why) });
   } else if (data.type === "branches") {
@@ -191,6 +200,8 @@ function applyLimits(to: StudioRun) {
 const DAY = 86400;
 /** The most time for a trial, in milliseconds. */
 const TRIAL_MS = 3000;
+/** The least and the most to measure logic. A short model runs many times. */
+const TIMED_MS = [500, 1500] as const;
 
 function tryOut(
   { model, layout, block }: { model: string; layout: string; block: string },
@@ -223,6 +234,21 @@ function tryOut(
     one.free();
   }
   return trial;
+}
+
+/** Measures the logic of a model. */
+function timed(
+  { model, layout }: { model: string; layout: string },
+  why: string | null,
+): LogicTimes {
+  if (why) return { problems: [{ severity: "error", message: why }] };
+  const { orders, events } = limits;
+  try {
+    const found = timeLogic(model, layout, SEED, ...TIMED_MS, orders, events);
+    return { problems: null, ...JSON.parse(found) };
+  } catch (error) {
+    return { problems: problemsOf(error) };
+  }
 }
 
 /** Runs something that can fail with a list of problems. */

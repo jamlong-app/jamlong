@@ -447,6 +447,7 @@ export function menus(): Record<MenuName, Action[]> {
     run: [
       ...Object.values(run),
       { ...{ label: c.experiment, keys: "E", gap: true }, run: openExperiment },
+      { label: c.timing, run: () => set({ popup: { type: "timing" } }) },
     ],
     help: [
       ...lessons.map((lesson) => ({

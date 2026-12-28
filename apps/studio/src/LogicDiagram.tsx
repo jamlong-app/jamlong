@@ -1,5 +1,5 @@
 import { type Doc, isShown, settingOf, specOf } from "@jamlong/document";
-import type { BuiltIn, LogicStep, Settings } from "@jamlong/schema-types";
+import type { LogicStep, Settings } from "@jamlong/schema-types";
 import { useEffect, useRef } from "react";
 import type { Chosen } from "./LogicEditor";
 import {
@@ -7,9 +7,12 @@ import {
   canSend,
   canTakeTime,
   chartOf,
+  type Fixed,
+  flowOf,
   hooks,
   newStep,
   numbered,
+  type Site,
   type Spot,
   type StepKind,
   type Steps,
@@ -32,16 +35,18 @@ const colors: Record<StepKind, string> = {
   wait: "#1f7070",
   seize: "#1f7070",
   release: "#1f7070",
+  call: "#5c4a9e",
+  give: "#5c4a9e",
 };
 
 /** The moments of a kind of object, and what steps there can do. */
-export const allPlaces = (kind: string) =>
+export const allPlaces = (site: Site) =>
   hooks
-    .filter((hook) => specOf(kind).hooks.includes(hook))
-    .map((hook) => ({ hook, takesTime: canTakeTime(kind, hook) }));
+    .filter((hook) => flowOf(site).some((it) => it.hook === hook))
+    .map((hook) => ({ hook, takesTime: canTakeTime(site, hook) }));
 
 /** The settings that decide about a built-in step, in a few words. */
-export function settingsOf(of: BuiltIn, settings: Settings, doc: Doc) {
+export function settingsOf(of: Fixed, settings: Settings, doc: Doc) {
   const spec = specOf(settings.kind);
   return of.settings.flatMap((key) => {
     const it = spec.settings.find((s) => s.key === key);
@@ -54,9 +59,7 @@ export function settingsOf(of: BuiltIn, settings: Settings, doc: Doc) {
 
 /** The logic as a flowchart, from top to bottom. */
 export function ProcessDiagram(props: {
-  doc: Doc;
-  id: string;
-  kind: string;
+  site: Site;
   steps: Steps;
   chosen: Chosen;
   setChosen: (chosen: Chosen) => void;
@@ -65,11 +68,12 @@ export function ProcessDiagram(props: {
   /** As in `Trial.branches`. */
   counts: number[];
 }) {
-  const { doc, id, kind, steps, chosen, setChosen, wrong, counts } = props;
-  const spec = specOf(kind);
-  const settings = doc.model.blocks[id]?.settings;
+  const { site, steps, chosen, setChosen, wrong, counts } = props;
+  const { doc } = site;
+  const flow = flowOf(site);
+  const settings = "id" in site ? doc.model.blocks[site.id]?.settings : null;
   const all = numbered(steps);
-  const chart = chartOf(spec.flow, steps);
+  const chart = chartOf(flow, steps);
   const area = useRef<HTMLDivElement>(null);
   /** The counts before these: a side that grew was just taken. */
   const before = useRef<number[]>([]);
@@ -88,7 +92,7 @@ export function ProcessDiagram(props: {
 
   const say = (n: number) => {
     const it = all[n - 1];
-    return it ? sayStep(it.step, valuesAt(doc, id, it.hook), doc) : "";
+    return it ? sayStep(it.step, valuesAt(site, it.hook), doc) : "";
   };
   const isSame = (a: Spot, b: Spot) =>
     a.hook === b.hook &&
@@ -122,9 +126,9 @@ export function ProcessDiagram(props: {
         {chart.boxes.map(({ x, y, n, builtIn }) => {
           const place = { left: x, top: y, ...BOX };
           if (builtIn) {
-            const index = spec.flow.indexOf(builtIn);
+            const index = flow.indexOf(builtIn);
             const facts = settings ? settingsOf(builtIn, settings, doc) : [];
-            const isEnd = index === 0 || index === spec.flow.length - 1;
+            const isEnd = index === 0 || index === flow.length - 1;
             return (
               <button
                 key={builtIn.name}
@@ -204,16 +208,18 @@ export function ProcessDiagram(props: {
 
 /** What can be added at one place. */
 export function StepPicker(props: {
-  doc: Doc;
-  kind: string;
+  site: Site;
   spot: Spot;
   insert: (step: LogicStep) => void;
 }) {
-  const { doc, kind, spot, insert } = props;
+  const { site, spot, insert } = props;
   const list: StepKind[] = ["if", "set"];
-  if (canSend(kind, spot.hook)) list.push("send");
-  if (canTakeTime(kind, spot.hook)) list.push("wait", "seize", "release");
+  if (canSend(site, spot.hook)) list.push("send");
+  if (canTakeTime(site, spot.hook)) list.push("wait", "seize", "release");
   list.push("count", "record", "print");
+  const { functions = {} } = site.doc.model;
+  if (Object.keys(functions).length > 0) list.push("call");
+  if (spot.hook === "function") list.push("give");
   return (
     <>
       <h3>{l.addHere}</h3>
@@ -223,7 +229,7 @@ export function StepPicker(props: {
           key={it}
           type="button"
           className="word"
-          onClick={() => insert(newStep(it, doc))}
+          onClick={() => insert(newStep(it, site.doc))}
         >
           <span>
             <span className="swatch" style={{ background: colors[it] }} />{" "}

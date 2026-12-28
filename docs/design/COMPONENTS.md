@@ -15,10 +15,10 @@ LessonPanel
 BottomPanel        ResultsTab, OutputTab > OutputPages, RunsTab
 DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, TimesField, CopySettings,
                    NodeFields, TurningPointList, VisualizationSection > LookFields, LogicSection,
-                   StopSection, StopList, DrawnDetails, PlanSection, or OrderPanel in place of all
+                   StopSection, StopList, FunctionList, DrawnDetails, PlanSection, or OrderPanel in place of all
 TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
 StatusBar
-On top             AboutWindow, LimitsWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
+On top             AboutWindow, LimitsWindow, TimingWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
                    ExperimentWindow > ScenarioTable, ScenarioPictures, ExperimentTests, ScenarioDetails, RangeForm, ExperimentControls
 ```
 
@@ -370,7 +370,7 @@ Shows and changes everything about the selected object or link. Code: `apps/stud
 
 - **On screen:** Details, or the name of the selection.
 - **Contains:** Header (name, type, duplicate, delete, collapse), LiveFacts, SettingsSections, LogicSection.
-- **States:** Object, link, nothing selected (the model: its name, OrderTypes and OrderAttributes), collapsed strip.
+- **States:** Object, link, nothing selected (the model: its name, OrderTypes, OrderAttributes and FunctionList), collapsed strip.
 - **Behaviour:** An edit takes effect at once and is one undo step. During a run, the same day is replayed with the new setting.
 - **Data:** BlockSpec, settings of the selection, live values.
 
@@ -393,6 +393,16 @@ What is known about each order. Code: `apps/studio`.
 - **States:** Empty (a sentence says what an attribute is), with attributes.
 - **Behaviour:** Changing between number and time starts its values anew. Settings that follow from it change with it.
 - **Data:** Name, number or time.
+
+### FunctionList
+
+Logic with a name that every object can use. Code: `apps/studio`.
+
+- **On screen:** Functions, below OrderAttributes.
+- **Contains:** For each function how to use it, such as `pack_time(lines)`, how many objects and functions do, and a button that removes it; below them, Add a function.
+- **States:** Empty (a sentence says what a function is), with functions.
+- **Behaviour:** A click opens it in LogicEditor. A function that something uses cannot be removed. A new one is in the model after Apply.
+- **Data:** Name, inputs, notes, logic.
 
 ### LiveFacts
 
@@ -489,7 +499,7 @@ Changes how something looks. Nothing here changes a result. Code: `apps/studio`.
 The way into LogicEditor. Code: `apps/studio`.
 
 - **On screen:** Advanced logic.
-- **Contains:** What is in use now (Standard, added steps, Script) and Edit logic.
+- **Contains:** What is in use now (Standard, added steps, Script), Edit logic, and a way to TimingWindow if there is logic.
 - **States:** Standard, changed.
 - **Behaviour:** Opens the pop-up. Objects without orders, such as a Resource pool, do not have it.
 - **Data:** Hooks of the object.
@@ -650,6 +660,16 @@ How much the studio takes on, and how far that can go. Code: `apps/studio`.
 - **Behaviour:** A good number counts at once. A wrong one is explained below the name, and the old one stays. The values belong to the person, not the model, and never change a result.
 - **Data:** Preferences in the browser. The numbers and reasons are in [`LIMITS.md`](../LIMITS.md).
 
+### TimingWindow
+
+How much of a run goes into the logic of each object. Code: `apps/studio`.
+
+- **On screen:** Time of the logic, from the Run menu.
+- **Contains:** The time of one run and the share of all logic; a row for each object and moment: how often, how long each time, share of the run. Measure again.
+- **States:** Running, measured, no logic in the model, a model that cannot run.
+- **Behaviour:** Runs the model apart from the run on the floor. A click on an object opens its logic.
+- **Data:** `timeLogic` of the engine.
+
 ### AboutWindow
 
 Says what the app is and under which licence it is shared. Code: `apps/studio`.
@@ -672,13 +692,13 @@ The commands that fit what was clicked. Code: `apps/studio`.
 
 ### LogicEditor
 
-Changes what an object does at certain moments, as a diagram or as a script. Code: `apps/studio`.
+Changes what an object does at certain moments, or what a function does, as a diagram or as a script. Code: `apps/studio`.
 
-- **On screen:** Logic of Picking.
+- **On screen:** Logic of Picking, or Function pack_time.
 - **Contains:** Title, Process diagram or Lua script switch, ProcessDiagram or ScriptView, StepDetails, CheckList, Validate, Cancel, Apply.
 - **States:** Diagram, script, checked (good or with problems).
 - **Behaviour:** Nothing changes until Apply, which is one undo step. Apply is refused while there are errors. Switching converts one into the other; a script that has no diagram stays a script and says why.
-- **Data:** Hooks: on create, arrive, start, finish, leave.
+- **Data:** Hooks: on create, arrive, start, finish, leave. For a function its name, inputs and notes, which are on the right while no step is selected.
 
 ### ProcessDiagram
 

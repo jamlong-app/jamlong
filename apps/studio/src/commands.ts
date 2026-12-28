@@ -7,6 +7,7 @@ import {
   copyLinked,
   type Doc,
   floorItem,
+  functionsFor,
   group,
   lineOf,
   linkLength,
@@ -24,6 +25,7 @@ import {
   toDoc,
   toFloorData,
   ungroup,
+  usesFunction,
   waysOf,
   whyNotGroup,
   withPools,
@@ -675,7 +677,7 @@ export function copy() {
   const layout = selected ? doc.layout.blocks[selected] : undefined;
   if (!block || !layout) return false;
   const clip: Clip = { block, layout, from: get().opened };
-  const { subsystems = {} } = doc.model;
+  const { subsystems = {}, functions } = doc.model;
   const needed = Object.keys(subsystems).filter(
     (of) =>
       block.settings.kind === "subsystem" &&
@@ -688,6 +690,13 @@ export function copy() {
       );
     clip.subsystems = pick(subsystems);
     clip.places = pick(doc.layout.subsystems);
+  }
+  if (functions) {
+    const inside = Object.values(clip.subsystems ?? {}).flatMap((it) =>
+      Object.values(it.blocks ?? {}),
+    );
+    const all = [block, ...inside].map((it) => it.logic);
+    clip.functions = functionsFor(doc.model, all);
   }
   set({ clip });
   // Another window can paste it too. Without permission, it stays in this one.
@@ -780,6 +789,12 @@ export function paste(at?: Point) {
       model.subsystems = { ...model.subsystems, ...clip.subsystems };
       layout.subsystems = { ...layout.subsystems, ...clip.places };
     }
+    // One with the same name is there already, and this model's own counts.
+    const known = Object.values(model.functions ?? {}).map((it) => it.name);
+    for (const it of Object.values(clip.functions ?? {})) {
+      if (known.includes(it.name)) continue;
+      model.functions = { ...model.functions, [newId()]: it };
+    }
     model.blocks[id] = { ...clip.block, name: freeName(doc, clip.block.name) };
     layout.blocks[id] = { ...clip.layout, ...place, locked: false };
     // In another model, the objects that it names may not exist.
@@ -789,8 +804,8 @@ export function paste(at?: Point) {
         model.blocks[pool] ? pool : null,
       );
     }
-    const { parameters, attributes, entityTypes } = model;
-    const all = { ...parameters, ...attributes, ...entityTypes };
+    const { parameters, attributes, entityTypes, functions } = model;
+    const all = { ...parameters, ...attributes, ...entityTypes, ...functions };
     forget(draft as Doc, settings, (it) => !model.blocks[it] && !all[it]);
     model.blocks[id].settings = settings;
   });
@@ -804,7 +819,7 @@ export function readClipboard(content: string) {
     const { block, layout } = clip;
     const known = jamlong === 1 && specOf(block.settings.kind);
     if (known && typeof layout.x === "number" && typeof layout.y === "number") {
-      const { subsystems, places } = clip;
+      const { subsystems, places, functions } = clip;
       const own = get().clip;
       // What this window copied itself, it still knows better.
       const isOwn =
@@ -812,7 +827,8 @@ export function readClipboard(content: string) {
         JSON.stringify([own.block, own.layout]) ===
           JSON.stringify([block, layout]);
       const parts = subsystems && places ? { subsystems, places } : {};
-      if (!isOwn) set({ clip: { block, layout, ...parts } });
+      const shared = functions ? { functions } : {};
+      if (!isOwn) set({ clip: { block, layout, ...parts, ...shared } });
     }
   } catch {
     // Other text on the clipboard is not for us.
@@ -859,6 +875,24 @@ export function addAttribute() {
     const name = freeName(get().doc, text.details.newAttribute, all);
     all[newId()] = { name, measures: "number" };
   });
+}
+
+/** Opens the editor for a new function. The model gets it with Apply. */
+export const newFunction = () =>
+  set({ popup: { type: "function", id: newId() } });
+
+export const removeFunction = (id: string) =>
+  editAll(({ model }) => {
+    delete model.functions?.[id];
+  });
+
+/** How many objects and other functions use a function. */
+export function usesOf(root: Doc, name: string): number {
+  const blocks = allFloors(root).flatMap((it) => Object.values(it));
+  const others = Object.values(root.model.functions ?? {});
+  return [...blocks, ...others.filter((it) => it.name !== name)].filter((it) =>
+    usesFunction(it.logic, name),
+  ).length;
 }
 
 /** Removes a type or an attribute, and everything that asks for it. */
@@ -1049,6 +1083,9 @@ export function openProperty(full: string, setting = "name", line?: number) {
   const id = full.includes("/") ? goTo(full) : full;
   if (setting === "logic" && id in get().doc.model.blocks) {
     return set({ selected: id, popup: { type: "logic", id, line } });
+  }
+  if (id in (get().root.model.functions ?? {})) {
+    return set({ popup: { type: "function", id, line } });
   }
   const { panels, folded } = get().preferences;
   prefer({

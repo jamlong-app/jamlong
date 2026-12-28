@@ -32,7 +32,7 @@ use fleet::{Call, FleetState};
 pub use fleet::{FleetReport, Phase, SeenVehicle};
 use hours::{Hours, Job, Outage, Paused};
 use logic::Logic;
-pub use logic::{Tally, check_script};
+pub use logic::{LogicTime, Tally, check_function, check_script, is_taken};
 pub use storage::StorageReport;
 use storage::{Asking, LOOKS, MACHINE, StorageState};
 use watch::Watch;
@@ -86,7 +86,7 @@ impl Limits {
         entities: 5_000_000,
         events: 5_000_000_000,
     };
-    const NONE: Self = Self {
+    pub const NONE: Self = Self {
         entities: u64::MAX,
         events: u64::MAX,
     };
@@ -594,6 +594,7 @@ pub struct Simulation {
     used: u64,
     time_in_system: Observations,
     watch: Option<Box<Watch>>,
+    timer: Option<Box<logic::Timer>>,
     /// An error in logic, which ends the run after this event.
     failed: Option<RunError>,
     most: Limits,
@@ -661,6 +662,7 @@ impl Simulation {
             types: vec![TypeState::default(); program.types.len()],
             time_in_system: Observations::default(),
             watch,
+            timer: None,
             failed: None,
             most: Limits::MOST,
             pause_at: Limits::NONE,

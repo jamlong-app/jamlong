@@ -264,6 +264,21 @@ export type LogicStep =
   | {
       do: "release";
       pool?: string | null;
+    }
+  /**
+   * Uses a function of the model by its name, with a value for each input.
+   */
+  | {
+      do: "call";
+      function: string;
+      values?: string[];
+    }
+  /**
+   * Ends a function. The formula that uses the function gets this value.
+   */
+  | {
+      do: "give";
+      value: string;
     };
 /**
  * The kind of a block and its own settings.
@@ -1236,6 +1251,22 @@ export type Distance =
       mode: "typed";
     };
 /**
+ * The form that the user applied last. The other one is made from it.
+ */
+export type FunctionLogic =
+  /**
+   * A diagram: the steps from top to bottom.
+   */
+  | {
+      steps: LogicStep[];
+    }
+  /**
+   * Luau: what stands between `function name(inputs)` and `end`.
+   */
+  | {
+      script: string;
+    };
+/**
  * What a number is about.
  */
 export type What =
@@ -1711,6 +1742,12 @@ export interface ModelDocument {
     [k: string]: EntityType;
   };
   /**
+   * Logic with a name, which every block can use.
+   */
+  functions?: {
+    [k: string]: SharedFunction;
+  };
+  /**
    * Name shown to the user.
    */
   name: string;
@@ -1837,6 +1874,25 @@ export interface EntityType {
   values?: {
     [k: string]: ValueSource;
   };
+}
+/**
+ * Logic with a name. It runs where the logic of a block uses it, and works with
+ * the entity that is there. It takes no time.
+ */
+export interface SharedFunction {
+  /**
+   * What it calls each number that it is given.
+   */
+  inputs?: string[];
+  logic: FunctionLogic;
+  /**
+   * As formulas and scripts write it, such as `walk_time`.
+   */
+  name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
 }
 /**
  * A named value that several settings can use.

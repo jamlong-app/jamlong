@@ -407,10 +407,10 @@ export const titleOf = (doc: Doc, id: string): string => {
   const block = doc.model.blocks[id];
   if (block) return block.name;
   const link = doc.model.connections[id];
-  const { attributes, entityTypes } = doc.model;
+  const { attributes, entityTypes, functions } = doc.model;
   if (!link) {
     return (
-      (entityTypes?.[id] ?? attributes?.[id])?.name ??
+      (entityTypes?.[id] ?? attributes?.[id] ?? functions?.[id])?.name ??
       floorNameOf(doc, id) ??
       ""
     );

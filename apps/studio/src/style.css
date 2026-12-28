@@ -1166,6 +1166,28 @@ dialog::backdrop {
   gap: 8px;
 }
 
+.function-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.function-row > .grow {
+  text-align: left;
+}
+.logic-side .error {
+  color: var(--err);
+}
+.timing table {
+  width: 100%;
+}
+.timing table .button {
+  text-align: left;
+}
+.timing .scroll {
+  max-height: 46vh;
+  overflow: auto;
+}
+
 /* The dot travels along the J once, then rests. */
 .jdot {
   offset-path: path(
@@ -1464,6 +1486,22 @@ dialog::backdrop {
 .logic-side code {
   font-family: var(--mono);
   overflow-wrap: anywhere;
+}
+/* The first and the last line of a function, around its script. */
+.script-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--field);
+}
+.script-frame > .diagram {
+  flex: 1;
+  min-height: 0;
+}
+.script-frame > code {
+  padding: 5px 12px;
+  color: var(--mute);
+  font-family: var(--mono);
 }
 /* Beside the window there is no place for help. */
 .logic-side .tip {

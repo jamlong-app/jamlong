@@ -27,11 +27,13 @@ An object offers only the moments that it has.
 | **Count** | Counts how often this happens, for Results | `count("Checked")` |
 | **Record a value** | Keeps the average, for Results | `record("Age", order.age)` |
 | **Write a line** | Writes text or a value to Output | `print("Hello")` |
+| **Use a function** | Does what a [function of your own](#functions-of-your-own) says | `walk_time(5)` |
+| **Give a value back** | Ends a function with a value. Only inside functions | `return 5` |
 | **Wait** | Lets time pass | Only in diagrams |
 | **Take workers** | Takes them from a Resource pool, and waits until enough are free | Only in diagrams |
 | **Give workers back** | Gives them back | Only in diagrams |
 
-The last three are only possible when the order arrives, at objects with a waiting line. If workers are not given back, the order keeps them, and a [Release](../objects/release/) can free them later.
+Steps that let time pass are only possible when the order arrives, at objects with a waiting line. If workers are not given back, the order keeps them, and a [Release](../objects/release/) can free them later.
 
 ## The order
 
@@ -69,6 +71,22 @@ Formulas use `+ - * / // %`, compare with `== ~= < <= > >=`, and join conditions
 Random functions follow the seed of the run, so the same seed gives the same day.
 
 A number divided by 0 stops the run. A diagram stops at the step that did it. A script stops when it ends, and only if the result is still in the order by then.
+
+## Functions of your own
+
+A function is logic with a name that every object of the model can use. You find them in Details while nothing is selected.
+
+| Part | Rules |
+| :-- | :-- |
+| Name | Letters, digits and `_`, and no digit at the start, such as `walk_time`. No name that is taken, such as `count` |
+| Inputs | Numbers that it is given each time, with names like that of the function |
+| Steps | All that take no time |
+| Order | `order` is the one at the object that uses the function |
+| Value | **Give a value back**, or `return` in a script. Every way through the function must end with it, or none |
+
+What a function counts, records or writes belongs to the object that uses it. A random draw comes from the random numbers of that object.
+
+A diagram can use a function that is a script, and the other way round. Both forms give the same results. Functions can use each other. Only a script can use itself.
 
 ## Limits of scripts
 

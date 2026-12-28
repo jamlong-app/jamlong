@@ -4,10 +4,12 @@ import { expect, test } from "vitest";
 import {
   changeStep,
   chartOf,
+  flowOf,
   fromFormula,
   insertStep,
   moveStep,
   numbered,
+  readCall,
   readSet,
   readTest,
   removeStep,
@@ -15,6 +17,8 @@ import {
   sayStep,
   toFormula,
   valuesAt,
+  valuesFor,
+  writeCall,
   writeSet,
   writeTest,
 } from "./logic";
@@ -70,7 +74,7 @@ test("times are typed with a unit", () => {
 test("conditions and changes fit in fields, or stay formulas", () => {
   const doc = starterDoc();
   const [id = ""] = Object.keys(doc.model.blocks);
-  const values = valuesAt(doc, id, "on_start");
+  const values = valuesAt({ doc, id, kind: "service" }, "on_start");
   for (const formula of [
     "order.rush",
     "not order.rush",
@@ -135,4 +139,37 @@ test("no two boxes of a diagram overlap", () => {
       expect(apart).toBe(true);
     }
   }
+});
+
+test("the use of a function fits in fields, if it is all there is", () => {
+  const doc = starterDoc();
+  doc.model.functions = {
+    f: { name: "way", inputs: ["a", "b"], logic: { steps: [] } },
+  };
+  const of = (formula: string) => readCall(formula, doc)?.values;
+  expect(of("way(order.lines, 2)")).toEqual(["order.lines", "2"]);
+  expect(of('way(math.max(1, 2), "a, b)")')).toEqual([
+    ...["math.max(1, 2)", '"a, b)"'],
+  ]);
+  expect(of("way()")).toEqual([]);
+  for (const other of ["way(1) + way(2)", "other(1)", "2 * way(1)", "way"]) {
+    expect(of(other)).toBeUndefined();
+  }
+  expect(writeCall("way", ["1", "2"])).toBe("way(1, 2)");
+  expect(valuesFor(doc, "way", ["7"])).toEqual(["7", "1"]);
+});
+
+test("nothing comes after a function gave its value back", () => {
+  const give: LogicStep = { do: "give", value: "1" };
+  const ask = (no: LogicStep[]): LogicStep => ({
+    ...{ do: "if", test: "order.rush", yes: [give], no },
+  });
+  const site = { doc: starterDoc(), inputs: [] };
+  const spots = (steps: LogicStep[]) =>
+    chartOf(flowOf(site), { function: steps }).adds.map(
+      ({ spot }) => `${spot.side ?? "main"} ${spot.index}`,
+    );
+  expect(spots([ask([]), give])).toEqual(["main 0", "yes 0", "no 0", "main 1"]);
+  // Both sides end it.
+  expect(spots([ask([give])])).toEqual(["main 0", "yes 0", "no 0"]);
 });

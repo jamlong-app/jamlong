@@ -927,6 +927,40 @@
         "length"
       ]
     },
+    "FunctionLogic": {
+      "description": "The form that the user applied last. The other one is made from it.",
+      "oneOf": [
+        {
+          "description": "A diagram: the steps from top to bottom.",
+          "type": "object",
+          "properties": {
+            "steps": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/LogicStep"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "steps"
+          ]
+        },
+        {
+          "description": "Luau: what stands between `function name(inputs)` and `end`.",
+          "type": "object",
+          "properties": {
+            "script": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "script"
+          ]
+        }
+      ]
+    },
     "GoesOn": {
       "description": "What leaves a Retrieve. The other one is used up.",
       "oneOf": [
@@ -1355,6 +1389,48 @@
           "required": [
             "do"
           ]
+        },
+        {
+          "description": "Uses a function of the model by its name, with a value for each input.",
+          "type": "object",
+          "properties": {
+            "do": {
+              "type": "string",
+              "const": "call"
+            },
+            "function": {
+              "type": "string"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "function"
+          ]
+        },
+        {
+          "description": "Ends a function. The formula that uses the function gets this value.",
+          "type": "object",
+          "properties": {
+            "do": {
+              "type": "string",
+              "const": "give"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "value"
+          ]
         }
       ]
     },
@@ -1497,6 +1573,13 @@
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/EntityType"
+          }
+        },
+        "functions": {
+          "description": "Logic with a name, which every block can use.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/SharedFunction"
           }
         },
         "name": {
@@ -3684,6 +3767,35 @@
           "type": "string",
           "const": "error"
         }
+      ]
+    },
+    "SharedFunction": {
+      "description": "Logic with a name. It runs where the logic of a block uses it, and works with\nthe entity that is there. It takes no time.",
+      "type": "object",
+      "properties": {
+        "inputs": {
+          "description": "What it calls each number that it is given.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "logic": {
+          "$ref": "#/$defs/FunctionLogic"
+        },
+        "name": {
+          "description": "As formulas and scripts write it, such as `walk_time`.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "logic"
       ]
     },
     "ShownSetting": {

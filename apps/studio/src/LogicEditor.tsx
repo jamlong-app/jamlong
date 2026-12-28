@@ -1,25 +1,39 @@
-// The logic of one object, as a diagram or as a script. Nothing changes in the
-// model until Apply.
+// The logic of one object or function, as a diagram or as a script. Nothing
+// changes in the model until Apply.
 
-import { putBack, showDuration, specOf, titleOf } from "@jamlong/document";
+import {
+  followNames,
+  putBack,
+  showDuration,
+  signature,
+  titleOf,
+} from "@jamlong/document";
 import type { LogicDescription, Trial } from "@jamlong/engine-host";
-import type { Diagnostic, Logic, LogicStep } from "@jamlong/schema-types";
+import type {
+  Diagnostic,
+  Logic,
+  LogicStep,
+  SharedFunction,
+} from "@jamlong/schema-types";
 import { produce } from "immer";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { TextField } from "./DetailsPanel";
 import { allPlaces, ProcessDiagram, StepPicker } from "./LogicDiagram";
 import {
   changeStep,
+  flowOf,
   insertStep,
   moveStep,
   numbered,
   removeStep,
+  type Site,
   type Spot,
   type Steps,
 } from "./logic";
 import type { ScriptHandle } from "./ScriptView";
 import { BuiltInDetails, StepDetails } from "./StepDetails";
 import { fullId } from "./scope";
-import { edit, engine, get, set, useStudio } from "./store";
+import { edit, editAll, engine, get, set, useStudio } from "./store";
 import { text } from "./strings";
 
 // Only those who write scripts need the code field.
@@ -29,8 +43,13 @@ const l = text.logic;
 
 export function LogicEditor() {
   const { popup, doc } = useStudio();
+  if (popup?.type === "function") {
+    const { id, line } = popup;
+    return <Editor key={id} {...{ line }} subject={ofFunction(id)} />;
+  }
   if (popup?.type !== "logic" || !doc.model.blocks[popup.id]) return null;
-  return <Editor key={popup.id} id={popup.id} line={popup.line} />;
+  const { id, line } = popup;
+  return <Editor key={id} {...{ line }} subject={ofObject(id)} />;
 }
 
 /** What is chosen in the diagram. */
@@ -41,6 +60,24 @@ interface Draft {
   view: "diagram" | "script";
   steps: Steps;
   script: string;
+  /** Of a function. */
+  head?: Head;
+}
+type Head = Required<Pick<SharedFunction, "name" | "inputs" | "notes">>;
+
+/** What the editor is about. */
+interface Subject {
+  start: () => Draft;
+  title: (draft: Draft) => string;
+  site: (draft: Draft) => Site;
+  describe: (draft: Draft) => Promise<LogicDescription<Steps> | null>;
+  /** One day of the whole model, with this logic in place. */
+  tryOut: (draft: Draft) => Promise<Trial | null>;
+  isOurs: (problem: Diagnostic) => boolean;
+  /** How often each step went on with yes and with no, in the run so far. */
+  branches: () => Promise<number[]>;
+  /** Without any logic if there is nothing in it. */
+  keep: (draft: Draft, isEmpty: boolean) => void;
 }
 
 type Check =
@@ -48,24 +85,112 @@ type Check =
   | { is: "good"; say: string }
   | { is: "refused"; say: string; anyway?: () => void };
 
-const logicOf = ({ view, steps, script }: Draft): Logic =>
-  view === "diagram" ? { steps } : { script };
+function ofObject(id: string): Subject {
+  const logicOf = ({ view, steps, script }: Draft): Logic =>
+    view === "diagram" ? { steps } : { script };
+  return {
+    start: () => {
+      const saved = get().doc.model.blocks[id]?.logic;
+      return {
+        view: saved && "script" in saved ? "script" : "diagram",
+        steps: saved && "steps" in saved ? saved.steps : {},
+        script: saved && "script" in saved ? saved.script : "",
+      };
+    },
+    title: () => l.title(titleOf(get().doc, id)),
+    site: () => {
+      const { doc } = get();
+      return { doc, id, kind: doc.model.blocks[id]?.settings.kind ?? "" };
+    },
+    describe: (draft) =>
+      engine.describeLogic(get().doc.model, id, logicOf(draft)),
+    tryOut: (draft) => {
+      const { root, path, doc } = get();
+      const next = produce(doc, ({ model }) => {
+        const block = model.blocks[id];
+        if (block) block.logic = logicOf(draft);
+      });
+      return engine.tryOut(putBack(root, path, next), fullId(id));
+    },
+    isOurs: (p) => p.setting === "logic" && p.element?.split("/").at(-1) === id,
+    branches: () => engine.branches(fullId(id)),
+    keep: (draft, isEmpty) =>
+      edit(({ model }) => {
+        const block = model.blocks[id];
+        if (!block) return;
+        if (isEmpty) delete block.logic;
+        else block.logic = logicOf(draft);
+      }),
+  };
+}
+
+const f = text.functions;
+
+function ofFunction(id: string): Subject {
+  const functionOf = ({ view, steps, script, head }: Draft): SharedFunction => {
+    const { name, inputs, notes } = head ?? { name: "", inputs: [], notes: "" };
+    return {
+      ...{ name, ...(notes && { notes }), inputs },
+      logic: view === "diagram" ? { steps: steps.function ?? [] } : { script },
+    };
+  };
+  const saved = () => get().root.model.functions?.[id];
+  return {
+    start: () => {
+      const it = saved();
+      const logic = it?.logic ?? { steps: [] };
+      return {
+        view: "script" in logic ? "script" : "diagram",
+        steps: "steps" in logic ? { function: logic.steps } : {},
+        script: "script" in logic ? logic.script : "",
+        head: {
+          name: it?.name ?? f.newName,
+          ...{ inputs: it?.inputs ?? [], notes: it?.notes ?? "" },
+        },
+      };
+    },
+    title: ({ head }) => f.title(head?.name || "?"),
+    site: ({ head }) => {
+      const { root } = get();
+      // A diagram cannot use itself.
+      const { [id]: _, ...functions } = root.model.functions ?? {};
+      const doc = { ...root, model: { ...root.model, functions } };
+      return { doc, inputs: head?.inputs ?? [] };
+    },
+    describe: async (draft) => {
+      const { model } = get().root;
+      const it = await engine.describeFunction(model, id, functionOf(draft));
+      return it && { ...it, steps: it.steps && { function: it.steps } };
+    },
+    tryOut: (draft) => {
+      const { root } = get();
+      const next = produce(root, ({ model }) => {
+        model.functions = { ...model.functions, [id]: functionOf(draft) };
+      });
+      // Whoever uses it knows its new name, as after Apply.
+      const model = followNames(root.model, next.model) ?? next.model;
+      return engine.tryOut({ ...next, model }, "");
+    },
+    isOurs: (p) => p.element === id,
+    branches: async () => [],
+    keep: (draft) =>
+      editAll(({ model }) => {
+        model.functions = { ...model.functions, [id]: functionOf(draft) };
+      }),
+  };
+}
 
 const isError = (p: Diagnostic) => p.severity === "error";
 
-function Editor({ id, line }: { id: string; line?: number | undefined }) {
-  const { doc } = useStudio();
-  const block = doc.model.blocks[id];
-  const saved = block?.logic;
-  const [draft, setDraft] = useState<Draft>(() => ({
-    view: saved && "script" in saved ? "script" : "diagram",
-    steps: saved && "steps" in saved ? saved.steps : {},
-    script: saved && "script" in saved ? saved.script : "",
-  }));
+function Editor(props: { subject: Subject; line?: number | undefined }) {
+  const { line } = props;
+  // It is made anew with each picture, and always about the same.
+  const [subject] = useState(props.subject);
+  const [draft, setDraft] = useState<Draft>(subject.start);
   const [start] = useState(draft);
   const [chosen, setChosen] = useState<Chosen>(line ? { step: line } : null);
   const [check, setCheck] = useState<Check>({ is: "none" });
-  const [info, setInfo] = useState<LogicDescription | null>(null);
+  const [info, setInfo] = useState<LogicDescription<Steps> | null>(null);
   const [counts, setCounts] = useState<number[]>([]);
   /** The diagram that the script was made from. */
   const origin = useRef<Draft | null>(null);
@@ -81,31 +206,31 @@ function Editor({ id, line }: { id: string; line?: number | undefined }) {
   useEffect(() => {
     let isLatest = true;
     const timer = setTimeout(async () => {
-      const next = await describe(id, draft);
+      const next = await subject.describe(draft);
       if (isLatest) setInfo(next);
     }, 150);
     return () => {
       isLatest = false;
       clearTimeout(timer);
     };
-  }, [id, draft]);
+  }, [subject, draft]);
 
   // While nothing was changed, the counts are those of the run.
   const time = useStudio((s) => s.frame.time);
   useEffect(() => {
     let isLatest = true;
     if (!isChanged && draft.view === "diagram") {
-      engine.branches(fullId(id)).then((next) => {
+      subject.branches().then((next) => {
         if (isLatest) setCounts(next);
       });
     }
     return () => {
       isLatest = false;
     };
-  }, [id, time, isChanged, draft.view]);
+  }, [subject, time, isChanged, draft.view]);
 
-  if (!block) return null;
-  const spec = specOf(block.settings.kind);
+  const site = subject.site(draft);
+  const title = subject.title(draft);
   const problems = info?.problems ?? [];
   const close = () => set({ popup: null });
 
@@ -128,7 +253,7 @@ function Editor({ id, line }: { id: string; line?: number | undefined }) {
     if (view === "diagram" && made?.script === draft.script) {
       return show({ steps: made.steps });
     }
-    const it = await describe(id, draft);
+    const it = await subject.describe(draft);
     if (!it) return;
     if (view === "script") {
       if (it.script === null) {
@@ -151,10 +276,10 @@ function Editor({ id, line }: { id: string; line?: number | undefined }) {
     show({ steps: it.steps });
   };
 
-  /** The logic to keep, or null if something is wrong with it. */
-  const validate = async (): Promise<{ logic: Logic | null } | null> => {
+  /** Whether there is nothing in it, or null if something is wrong with it. */
+  const validate = async (): Promise<{ isEmpty: boolean } | null> => {
     setCheck({ is: "busy" });
-    const it = await describe(id, draft);
+    const it = await subject.describe(draft);
     setInfo(it);
     if (!it || it.problems.some(isError)) {
       setCheck({ is: "bad" });
@@ -162,23 +287,17 @@ function Editor({ id, line }: { id: string; line?: number | undefined }) {
     }
     // Functions without anything in them are no logic.
     const isEmpty =
-      draft.script.trim() === "" ||
-      (it.steps !== null && !it.hasComments && numbered(it.steps).length === 0);
-    const logic =
       draft.view === "diagram"
-        ? numbered(draft.steps).length > 0
-          ? logicOf(draft)
-          : null
-        : isEmpty
-          ? null
-          : logicOf(draft);
-    const trial = await tryOut(id, logic);
+        ? numbered(draft.steps).length === 0
+        : draft.script.trim() === "" ||
+          (it.steps !== null &&
+            !it.hasComments &&
+            numbered(it.steps).length === 0);
+    const trial = await subject.tryOut(draft);
     if (!trial) return null;
     setCounts(trial.branches);
     const wrong = trial.problems.filter(isError);
-    const ours = wrong.filter(
-      (p) => p.setting === "logic" && p.element?.split("/").at(-1) === id,
-    );
+    const ours = wrong.filter(subject.isOurs);
     if (ours.length > 0) {
       setInfo({ ...it, problems: [...it.problems, ...ours] });
       setCheck({ is: "bad" });
@@ -193,23 +312,19 @@ function Editor({ id, line }: { id: string; line?: number | undefined }) {
             trial.finished,
           );
     setCheck({ is: "good", say: `${l.good} ${say}` });
-    return { logic };
+    return { isEmpty };
   };
 
   const apply = async () => {
     const it = await validate();
     if (!it) return;
-    edit(({ model }) => {
-      const block = model.blocks[id];
-      if (!block) return;
-      if (it.logic) block.logic = it.logic;
-      else delete block.logic;
-    });
+    subject.keep(draft, it.isEmpty);
     close();
   };
 
   const go = (p: Diagnostic) => {
-    if (!p.line) return;
+    // It is about the name or the inputs.
+    if (!p.line) return setChosen(null);
     if (draft.view === "script") code.current?.goTo(p.line);
     else setChosen({ step: p.line });
   };
@@ -219,19 +334,29 @@ function Editor({ id, line }: { id: string; line?: number | undefined }) {
     setSteps(steps);
     setChosen(result ? { step: result } : null);
   };
-  const values = { doc, id, kind: block.settings.kind };
   const step =
     chosen && "step" in chosen
       ? numbered(draft.steps)[chosen.step - 1]
       : undefined;
   const builtIn =
-    chosen && "builtIn" in chosen ? spec.flow[chosen.builtIn] : undefined;
+    chosen && "builtIn" in chosen ? flowOf(site)[chosen.builtIn] : undefined;
+  const { head } = draft;
+  const functions = Object.values(site.doc.model.functions ?? {}).map(
+    (it): [string, string] => [signature(it), it.notes ?? ""],
+  );
+  const fields = [...(head?.inputs ?? []), ...(info?.fields ?? [])];
+  const headForm = head && (
+    <HeadFields
+      {...{ head, problems }}
+      change={(next) => change({ head: { ...head, ...next } })}
+    />
+  );
 
   return (
     <dialog
       ref={dialog}
       className="popup logic"
-      aria-label={l.title(titleOf(doc, id))}
+      aria-label={title}
       onClose={close}
       onCancel={(event) => {
         if (event.target !== dialog.current || !isChanged) return;
@@ -240,7 +365,7 @@ function Editor({ id, line }: { id: string; line?: number | undefined }) {
       }}
     >
       <header>
-        <h2 className="cut">{l.title(titleOf(doc, id))}</h2>
+        <h2 className="cut">{title}</h2>
         {/* biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser. */}
         <div className="chips" role="group" aria-label={l.views}>
           {(["diagram", "script"] as const).map((view) => (
@@ -269,32 +394,39 @@ function Editor({ id, line }: { id: string; line?: number | undefined }) {
       <div className="logic-body">
         {draft.view === "diagram" ? (
           <ProcessDiagram
-            {...{ ...values, chosen, setChosen, counts }}
+            {...{ site, chosen, setChosen, counts }}
             steps={draft.steps}
             wrong={problems.filter(isError).map((p) => p.line ?? 0)}
           />
         ) : (
-          <Suspense fallback={<div className="diagram" />}>
-            <ScriptView
-              ref={code}
-              value={draft.script}
-              fields={info?.fields ?? []}
-              problems={problems}
-              line={line}
-              change={(script) => change({ script })}
-            />
-          </Suspense>
+          <div className="script-frame">
+            {/* These two lines are not a part of the script. */}
+            {head && <code>function {signature(functionLine(head))}</code>}
+            <Suspense fallback={<div className="diagram" />}>
+              <ScriptView
+                ref={code}
+                {...{ fields, functions, problems, line }}
+                value={draft.script}
+                change={(script) => change({ script })}
+              />
+            </Suspense>
+            {head && <code>end</code>}
+          </div>
         )}
         <aside className="logic-side">
           {draft.view === "script" ? (
-            <Words
-              fields={info?.fields ?? []}
-              insert={(word) => code.current?.insert(word)}
-            />
+            <>
+              {headForm}
+              <Words
+                {...{ fields, functions }}
+                about={head ? f.wordsAbout : l.wordsAbout}
+                insert={(word) => code.current?.insert(word)}
+              />
+            </>
           ) : step ? (
             <StepDetails
               key={step.n}
-              {...values}
+              {...{ site }}
               of={step}
               change={(next) => setSteps(changeStep(draft.steps, step.n, next))}
               move={(by) => {
@@ -308,14 +440,16 @@ function Editor({ id, line }: { id: string; line?: number | undefined }) {
               }}
             />
           ) : chosen && "spot" in chosen ? (
-            <StepPicker {...values} spot={chosen.spot} insert={insert} />
+            <StepPicker {...{ site, insert }} spot={chosen.spot} />
+          ) : headForm ? (
+            headForm
           ) : builtIn ? (
-            <BuiltInDetails {...values} of={builtIn} />
+            <BuiltInDetails {...{ site }} of={builtIn} />
           ) : (
             <>
               <p>{l.intro}</p>
               <p className="mute">
-                {allPlaces(block.settings.kind).some((it) => it.takesTime)
+                {allPlaces(site).some((it) => it.takesTime)
                   ? l.introTime
                   : l.introNoTime}
               </p>
@@ -405,48 +539,101 @@ function CheckList(props: {
   );
 }
 
+const functionLine = (head: Head): SharedFunction => ({
+  ...head,
+  logic: { steps: [] },
+});
+
+/** The name of a function, and what it is given. */
+function HeadFields(props: {
+  head: Head;
+  problems: Diagnostic[];
+  change: (next: Partial<Head>) => void;
+}) {
+  const { head, problems, change } = props;
+  const wrong = (setting: string) =>
+    problems
+      .filter((p) => p.setting === setting)
+      .map((p) => (
+        <p key={p.message} className="error" role="alert">
+          {p.message}
+        </p>
+      ));
+  return (
+    <>
+      <p>{f.about}</p>
+      <TextField
+        label={f.name}
+        value={head.name}
+        change={(typed) => {
+          change({ name: typed.trim() });
+          return null;
+        }}
+      />
+      {wrong("name")}
+      <TextField
+        label={f.inputs}
+        value={head.inputs.join(", ")}
+        change={(typed) => {
+          const inputs = typed.split(",").map((it) => it.trim());
+          change({ inputs: inputs.filter(Boolean) });
+          return null;
+        }}
+      />
+      {wrong("inputs")}
+      <p className="mute">{f.inputsAbout}</p>
+      <TextField
+        label={f.notes}
+        value={head.notes}
+        change={(typed) => {
+          change({ notes: typed.trim() });
+          return null;
+        }}
+      />
+      <p>
+        {f.useIt} <code>{signature(functionLine(head))}</code>
+      </p>
+    </>
+  );
+}
+
 /** What a script can say here. */
-function Words(props: { fields: string[]; insert: (word: string) => void }) {
+function Words(props: {
+  about: string;
+  fields: string[];
+  functions: [string, string][];
+  insert: (word: string) => void;
+}) {
   const g = l.wordGroups;
   const all = Object.entries(l.help);
   const groups: [string, [string, string][]][] = [
     [g.order, props.fields.map((field) => [field, ""])],
+    [g.functions, props.functions],
     [g.act, all.slice(0, 4)],
     [g.ask, all.slice(4, 7)],
     [g.numbers, all.slice(7)],
   ];
   return (
     <>
-      <p>{l.wordsAbout}</p>
-      {groups.map(([name, words]) => (
-        <section key={name} aria-label={name}>
-          <h3>{name}</h3>
-          {words.map(([word, help]) => (
-            <button
-              key={word}
-              type="button"
-              className="word"
-              onClick={() => props.insert(word)}
-            >
-              <code>{word}</code>
-              {help && <span className="mute">{help}</span>}
-            </button>
-          ))}
-        </section>
-      ))}
+      <p>{props.about}</p>
+      {groups.map(([name, words]) =>
+        words.length === 0 ? null : (
+          <section key={name} aria-label={name}>
+            <h3>{name}</h3>
+            {words.map(([word, help]) => (
+              <button
+                key={word}
+                type="button"
+                className="word"
+                onClick={() => props.insert(word)}
+              >
+                <code>{word}</code>
+                {help && <span className="mute">{help}</span>}
+              </button>
+            ))}
+          </section>
+        ),
+      )}
     </>
   );
-}
-
-const describe = (id: string, draft: Draft) =>
-  engine.describeLogic(get().doc.model, id, logicOf(draft));
-
-/** One day of the whole model, with this logic in place. */
-function tryOut(id: string, logic: Logic | null): Promise<Trial | null> {
-  const { root, path, doc } = get();
-  const next = produce(doc, ({ model }) => {
-    const block = model.blocks[id];
-    if (block) block.logic = logic;
-  });
-  return engine.tryOut(putBack(root, path, next), fullId(id));
 }

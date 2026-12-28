@@ -19,6 +19,26 @@ pub struct Program {
     pub types: Vec<EntityType>,
     /// Where vehicles keep apart.
     pub roads: Roads,
+    pub words: Words,
+}
+
+/// What scripts know from the model.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Words {
+    /// What they call each attribute of the program.
+    pub fields: Vec<String>,
+    /// The name of each type of the program.
+    pub types: Vec<String>,
+    pub functions: Vec<SharedFunction>,
+}
+
+/// Logic with a name, which every block can use.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SharedFunction {
+    pub name: String,
+    pub inputs: Vec<String>,
+    /// Luau, without its first and last line.
+    pub body: String,
 }
 
 impl Program {
@@ -654,7 +674,8 @@ impl Hook {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Logic {
     Flow(Flow),
-    Script(Script),
+    /// Luau, with a function for each hook.
+    Script(String),
 }
 
 /// Steps of a diagram as a list of instructions for a machine with a stack.
@@ -669,15 +690,9 @@ pub struct Flow {
     /// How many helper values an entity has while it is in a hook.
     pub locals: u32,
     pub texts: Vec<String>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Script {
-    pub source: String,
-    /// What scripts call each attribute of the program.
-    pub fields: Vec<String>,
-    /// The name of each type of the program.
-    pub types: Vec<String>,
+    /// Shared functions whose steps stand among these instructions, with where
+    /// they begin and end. One inside another comes after it.
+    pub inside: Vec<(String, u32, u32)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -696,6 +711,17 @@ pub enum Op {
     OrElse(u32),
     /// Goes on with yes, and jumps with no.
     Decide(u32),
+    /// The same inside a shared function, where nobody counts.
+    Choose(u32),
+    /// Runs the shared function at this position as a script, with this many
+    /// values from the stack. If it `gives`, its result goes there.
+    Shared {
+        function: u32,
+        values: u32,
+        gives: bool,
+    },
+    /// Takes a value off the stack.
+    Drop,
     Jump(u32),
     Set(Field),
     SetLocal(u32),

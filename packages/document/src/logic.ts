@@ -1,11 +1,13 @@
-// What the logic of a block names: attributes, types and Resource pools. Their
-// names can change, and the logic changes with them.
+// What logic names: attributes, types, functions and Resource pools. Their names
+// can change, and the logic changes with them.
 
 import type {
   Block,
+  FunctionLogic,
   Logic,
   LogicStep,
   ModelDocument,
+  SharedFunction,
 } from "@jamlong/schema-types";
 
 const reserved = ["rush", "age", "number", "type", "work_time"];
@@ -56,8 +58,20 @@ export function attributeKeys(model: ModelDocument): Record<string, string> {
   return Object.fromEntries(all.map(([id], i) => [id, keys[i] ?? ""]));
 }
 
-export const stepsOf = (logic: Logic | null | undefined): LogicStep[] =>
+export const stepsOf = (
+  logic: Logic | FunctionLogic | null | undefined,
+): LogicStep[] =>
   logic && "steps" in logic ? Object.values(logic.steps).flat() : [];
+
+/** How a formula uses it, such as `walk_time(lines)`. */
+export const signature = ({ name, inputs }: SharedFunction): string =>
+  `${name}(${(inputs ?? []).join(", ")})`;
+
+/** Whether some way through it gives a value back. */
+export const givesValue = ({ logic }: SharedFunction): boolean =>
+  "script" in logic
+    ? /\breturn\s+\w/.test(logic.script)
+    : allSteps(logic.steps).some((step) => step.do === "give");
 
 /** Each step with all that are inside it, from top to bottom. */
 export const allSteps = (steps: LogicStep[]): LogicStep[] =>
@@ -97,13 +111,21 @@ const parts = new RegExp(
     `(?<left>${TEXT})\\s*(?<mark>==|~=)\\s*order\\s*\\.\\s*type\\b`,
     `\\border\\s*(?:\\.\\s*(?<plain>\\w+)|\\[\\s*(?<named>${TEXT})\\s*\\])`,
     `(?<text>${TEXT})`,
+    `(?<![\\w.:])(?<call>[A-Za-z_]\\w*)(?=\\s*\\()`,
   ].join("|"),
   "g",
 );
 
 type Names = Record<string, string>;
 
-function rewrite(source: string, fields: Names, types: Names): string {
+interface NewNames {
+  fields: Names;
+  types: Names;
+  functions: Names;
+}
+
+function rewrite(source: string, names: NewNames): string {
+  const { fields, types, functions } = names;
   const type = (text = "") => {
     const next = types[unquote(text)];
     return next === undefined ? text : quote(next);
@@ -112,6 +134,7 @@ function rewrite(source: string, fields: Names, types: Names): string {
     const [whole, found] = [all[0] as string, all.at(-1) as Names];
     if (found.right) return `order.type ${found.sign} ${type(found.right)}`;
     if (found.left) return `${type(found.left)} ${found.mark} order.type`;
+    if (found.call) return functions[found.call] ?? whole;
     const key = found.plain ?? (found.named && unquote(found.named));
     const next = key === undefined ? undefined : fields[key];
     return next === undefined ? whole : logicField(next);
@@ -126,8 +149,8 @@ function renamed(before: Names, now: Names): Names {
 }
 
 /**
- * After attributes or types got other names, logic uses the new ones. Null if
- * nothing changes.
+ * After attributes, types or functions got other names, logic uses the new
+ * ones. Null if nothing changes.
  */
 export function followNames<M extends ModelDocument>(
   before: ModelDocument,
@@ -135,41 +158,99 @@ export function followNames<M extends ModelDocument>(
 ): M | null {
   if (
     before.attributes === model.attributes &&
-    before.entityTypes === model.entityTypes
+    before.entityTypes === model.entityTypes &&
+    before.functions === model.functions
   ) {
     return null;
   }
-  const names = (all: ModelDocument["entityTypes"]) =>
+  const names = (all: Record<string, { name: string }> | undefined) =>
     Object.fromEntries(sorted(all).map(([id, it]) => [id, it.name]));
-  const fields = renamed(attributeKeys(before), attributeKeys(model));
-  const types = renamed(names(before.entityTypes), names(model.entityTypes));
-  if (Object.keys({ ...fields, ...types }).length === 0) return null;
+  const next: NewNames = {
+    fields: renamed(attributeKeys(before), attributeKeys(model)),
+    types: renamed(names(before.entityTypes), names(model.entityTypes)),
+    functions: renamed(names(before.functions), names(model.functions)),
+  };
+  const count = Object.values(next).flatMap((it) => Object.keys(it)).length;
+  return count > 0 ? withNames(model, next) : null;
+}
 
-  const say = (source: string) => rewrite(source, fields, types);
+/** Puts other names into logic. False if it stays the same. */
+function reword(logic: Logic | FunctionLogic, names: NewNames): boolean {
+  const say = (source: string) => rewrite(source, names);
+  const old = JSON.stringify(logic);
+  if ("script" in logic) logic.script = say(logic.script);
+  for (const step of allSteps(stepsOf(logic))) {
+    if (step.do === "if") step.test = say(step.test);
+    if (step.do === "set") step.what = say(step.what);
+    if (step.do === "set" || step.do === "send") step.to = say(step.to);
+    if (step.do === "record" || step.do === "print" || step.do === "give") {
+      step.value = say(step.value);
+    }
+    if (step.do === "wait") step.time = say(step.time);
+    if (step.do === "call") {
+      step.function = names.functions[step.function] ?? step.function;
+      if (step.values) step.values = step.values.map(say);
+    }
+  }
+  return JSON.stringify(logic) !== old;
+}
+
+/** Whether it uses the function with this name. */
+export const usesFunction = (
+  logic: Logic | FunctionLogic | null | undefined,
+  name: string,
+): boolean =>
+  !!logic &&
+  // It does if another name for the function changes it.
+  reword(structuredClone(logic), {
+    ...{ fields: {}, types: {} },
+    functions: { [name]: "" },
+  });
+
+/** The functions that logic uses, and those that they use. By their IDs. */
+export function functionsFor(
+  model: ModelDocument,
+  all: (Logic | FunctionLogic | null | undefined)[],
+): Record<string, SharedFunction> {
+  const found = new Map<string, SharedFunction>();
+  const look = (logic: Logic | FunctionLogic | null | undefined) => {
+    for (const [id, it] of sorted(model.functions)) {
+      if (found.has(id) || !usesFunction(logic, it.name)) continue;
+      found.set(id, it);
+      look(it.logic);
+    }
+  };
+  all.forEach(look);
+  return Object.fromEntries(found);
+}
+
+/** The model with other names in all of its logic. Null if nothing changes. */
+function withNames<M extends ModelDocument>(
+  model: M,
+  names: NewNames,
+): M | null {
   let count = 0;
   const change = (blocks: Record<string, Block> = {}) =>
     Object.fromEntries(
       Object.entries(blocks).map(([id, block]) => {
         if (!block.logic) return [id, block];
         const logic = structuredClone(block.logic);
-        if ("script" in logic) logic.script = say(logic.script);
-        for (const step of allSteps(stepsOf(logic))) {
-          if (step.do === "if") step.test = say(step.test);
-          if (step.do === "set") step.what = say(step.what);
-          if (step.do === "set" || step.do === "send") step.to = say(step.to);
-          if (step.do === "record" || step.do === "print") {
-            step.value = say(step.value);
-          }
-          if (step.do === "wait") step.time = say(step.time);
-        }
-        if (JSON.stringify(logic) === JSON.stringify(block.logic)) {
-          return [id, block];
-        }
+        if (!reword(logic, names)) return [id, block];
         count++;
         return [id, { ...block, logic }];
       }),
     );
   const next = { ...model, blocks: change(model.blocks) };
+  if (model.functions) {
+    next.functions = Object.fromEntries(
+      Object.entries(model.functions).map(([id, it]) => {
+        const logic = structuredClone(it.logic);
+        if (!reword(logic, names)) return [id, it];
+        count++;
+        return [id, { ...it, logic }];
+      }),
+    );
+  }
   if (model.subsystems) {
     next.subsystems = Object.fromEntries(
       Object.entries(model.subsystems).map(([id, it]) => [
