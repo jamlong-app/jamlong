@@ -47,8 +47,19 @@ export class Swarm {
     return mesh;
   }
 
-  /** `dx` and `dy` are the direction in which it points on the floor. */
-  add(x: number, y: number, z: number, color: string, dx = 1, dy = 0) {
+  /**
+   * `dx` and `dy` are the direction in which it points on the floor, and `tall`
+   * how many times higher it is.
+   */
+  add(
+    x: number,
+    y: number,
+    z: number,
+    color: string,
+    dx = 1,
+    dy = 0,
+    tall = 1,
+  ) {
     if (this.#count === this.#mesh.instanceMatrix.count) this.#grow();
     const i = this.#count++;
     const m = this.#mesh.instanceMatrix.array;
@@ -58,7 +69,7 @@ export class Swarm {
     m[at + 1] = -dy;
     m[at + 4] = dy;
     m[at + 5] = dx;
-    m[at + 10] = 1;
+    m[at + 10] = tall;
     m[at + 12] = x;
     m[at + 13] = -y;
     m[at + 14] = z;

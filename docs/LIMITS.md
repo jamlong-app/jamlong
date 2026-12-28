@@ -9,7 +9,7 @@ A limit has two values. The **standard** suits a normal laptop, and people can c
 | What | Standard | Hard cap | Above it |
 | :-- | --: | --: | :-- |
 | Orders that glide on screen | 10,000 | 50,000 | The others still show, but move 10 times a second instead of in each frame |
-| Orders on screen, moving and standing | 20,000 | 100,000 | An even part shows, with "Showing 20,000 of 64,000 moving orders". All counts stay right |
+| Orders on screen, moving and standing | 20,000 | 100,000 | An even part shows, with "Showing 20,000 of 64,000 moving orders". Orders in the places of a Storage count too. All counts stay right |
 | Names of objects and links in view | 300 | 1,000 | First the links lose theirs, then the objects, except for what is selected. Zooming in brings them back |
 | Objects in a model, with all copies of subsystems | 3,000 | 20,000 | Above the standard a warning, above the cap the model does not run |
 | Live output | 500 events/s | 5,000 events/s | The output waits, and says that all lines come when the run pauses or ends |
@@ -18,6 +18,7 @@ A limit has two values. The **standard** suits a normal laptop, and people can c
 | Memory of all runs of an experiment together | 2 GB | 4 GB | Fewer runs side by side. The runs that are done show how much each needs |
 | Orders at a time in a Source, copies in a Split | 10,000 | 100,000 | Above the first a warning, above the second an error at the setting. Not in the window, since it belongs to the model |
 | Vehicles in a Fleet, and links that it serves | | 1,000 and 500 | An error at the setting. Not in the window, since they belong to the model |
+| Places in a Storage, and its machines | | 20,000 and 100 | The same |
 
 "Events/s" is events in each real second. A fast-forward is always above it.
 

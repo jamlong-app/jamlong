@@ -7,7 +7,7 @@ export type Hook = "on_create" | "on_arrive" | "on_start" | "on_finish" | "on_le
 /**
  * Decides the shape and colour of the tile.
  */
-export type Group = "flow" | "routing" | "grouping" | "resources" | "timing" | "subsystems";
+export type Group = "flow" | "routing" | "grouping" | "resources" | "timing" | "storage" | "subsystems";
 export type LiveValue =
   | "waiting"
   | "working"
@@ -708,6 +708,126 @@ export type Settings =
       start?: string | null;
     }
   /**
+   * Racks along one aisle, with places for entities. A Store puts them there, and
+   * a Retrieve takes them out.
+   */
+  | {
+      /**
+       * Places next to each other in a rack.
+       */
+      bays?: number;
+      /**
+       * To pick up an entity, and again to put it down.
+       */
+      handling?: ValueSource;
+      kind: "storage";
+      /**
+       * From the floor of one place to that of the next above it.
+       */
+      levelHeight?: Quantity;
+      /**
+       * Places above each other.
+       */
+      levels?: number;
+      /**
+       * Up and down.
+       */
+      liftSpeed?: Quantity;
+      lifts?: Lifts;
+      /**
+       * How many machines there are.
+       */
+      machines?: number;
+      movedBy?: StoredBy;
+      next?: NextJob;
+      /**
+       * Of one place, along the aisle.
+       */
+      placeWidth?: Quantity;
+      put?: PutAt;
+      sides?: Sides;
+      /**
+       * Along the aisle.
+       */
+      speed?: Quantity;
+      /**
+       * Entities that are there when the run starts.
+       */
+      stock?: number;
+      /**
+       * Their type. Absent means that all types take turns.
+       */
+      stockType?: string | null;
+      take?: TakeFirst;
+    }
+  /**
+   * Entities are put away in a Storage, and stay there until a Retrieve takes
+   * them out.
+   */
+  | {
+      /**
+       * The Enter where they go then. Absent means that they leave the model.
+       */
+      givesUpTo?: string | null;
+      kind: "store";
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+      order?: QueueOrder;
+      /**
+       * The attribute that decides, for `highestFirst` and `lowestFirst`.
+       */
+      orderBy?: string | null;
+      /**
+       * Entities that have waited this long give up. Absent means never.
+       */
+      patience?: ValueSource | null;
+      /**
+       * The Storage where they are put.
+       */
+      storage?: string | null;
+    }
+  /**
+   * Takes entities out of a Storage.
+   */
+  | {
+      /**
+       * For `type`.
+       */
+      entityType?: string | null;
+      /**
+       * The Enter where they go then. Absent means that they leave the model.
+       */
+      givesUpTo?: string | null;
+      goesOn?: GoesOn;
+      kind: "retrieve";
+      /**
+       * Entities on their way out or in OUT. Absent means no limit.
+       */
+      maxFinished?: number | null;
+      /**
+       * Absent means no limit.
+       */
+      maxWaiting?: number | null;
+      order?: QueueOrder;
+      /**
+       * The attribute that decides, for `highestFirst` and `lowestFirst`.
+       */
+      orderBy?: string | null;
+      /**
+       * Entities that have waited this long give up. Absent means never.
+       */
+      patience?: ValueSource | null;
+      route?: Route;
+      /**
+       * The Storage to take from.
+       */
+      storage?: string | null;
+      wants?: Wants;
+      when?: TakesOut;
+    }
+  /**
    * A number that changes during the day. Other blocks follow it.
    */
   | {
@@ -967,6 +1087,106 @@ export type SelectRule =
    */
   | "attribute";
 /**
+ * When a machine lifts.
+ */
+export type Lifts =
+  /**
+   * While it moves along the aisle, as a crane does.
+   */
+  | "moving"
+  /**
+   * Only where it stands, as a truck does.
+   */
+  | "standing";
+/**
+ * Who moves entities between the front and their places.
+ */
+export type StoredBy =
+  | "machines"
+  /**
+   * Nobody. It takes no time.
+   */
+  | "nobody";
+/**
+ * What a free machine does if there is something to put away and something to
+ * fetch.
+ */
+export type NextJob =
+  | "fetchFirst"
+  /**
+   * Whoever asked first.
+   */
+  | "oldest"
+  /**
+   * The other of the two, so that fewer trips are without a load.
+   */
+  | "takeTurns";
+/**
+ * The free place that an entity gets.
+ */
+export type PutAt =
+  | "random"
+  /**
+   * The fastest to reach from the front.
+   */
+  | "nearest";
+/**
+ * Racks along the aisle of a Storage.
+ */
+export type Sides =
+  | "one"
+  /**
+   * Two racks that face each other.
+   */
+  | "both";
+/**
+ * The entity that comes out, if several would do.
+ */
+export type TakeFirst =
+  | "newest"
+  | "nearest"
+  /**
+   * The one that has been there for the longest time.
+   */
+  | "oldest";
+/**
+ * What leaves a Retrieve. The other one is used up.
+ */
+export type GoesOn =
+  /**
+   * The entity that asked.
+   */
+  | "order"
+  /**
+   * What was stored.
+   */
+  | "stored";
+/**
+ * What a Retrieve takes out.
+ */
+export type Wants =
+  | "any"
+  /**
+   * The type of the entity that asks.
+   */
+  | "sameType"
+  /**
+   * The type in `entityType`.
+   */
+  | "type";
+/**
+ * When a Retrieve takes something out.
+ */
+export type TakesOut =
+  /**
+   * One for each entity that comes in.
+   */
+  | "forOrders"
+  /**
+   * As long as there is space for what is ready. Nothing comes in.
+   */
+  | "byItself";
+/**
  * When the time to the next stop runs.
  */
 export type Counts =
@@ -1010,6 +1230,7 @@ export type What =
   | "blockUtilisation"
   | "gaveUp"
   | "poolUtilisation"
+  | "takenOut"
   /**
    * Seconds from creation to the Sink.
    */
@@ -1050,6 +1271,18 @@ export type What =
    * Share of the time that the first one had to wait at its end.
    */
   | "beltBlocked"
+  /**
+   * Of a Storage: seconds that entities were in their place.
+   */
+  | "stayTime"
+  /**
+   * Seconds until a machine came.
+   */
+  | "machineWait"
+  /**
+   * Share of the time of its machines.
+   */
+  | "machinesBusy"
   /**
    * Share of the time that a Downtime took.
    */

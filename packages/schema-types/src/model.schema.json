@@ -927,6 +927,21 @@
         "length"
       ]
     },
+    "GoesOn": {
+      "description": "What leaves a Retrieve. The other one is used up.",
+      "oneOf": [
+        {
+          "description": "The entity that asked.",
+          "type": "string",
+          "const": "order"
+        },
+        {
+          "description": "What was stored.",
+          "type": "string",
+          "const": "stored"
+        }
+      ]
+    },
     "Group": {
       "description": "Decides the shape and colour of the tile.",
       "type": "string",
@@ -936,6 +951,7 @@
         "grouping",
         "resources",
         "timing",
+        "storage",
         "subsystems"
       ]
     },
@@ -1010,6 +1026,21 @@
       "additionalProperties": false,
       "required": [
         "schemaVersion"
+      ]
+    },
+    "Lifts": {
+      "description": "When a machine lifts.",
+      "oneOf": [
+        {
+          "description": "While it moves along the aisle, as a crane does.",
+          "type": "string",
+          "const": "moving"
+        },
+        {
+          "description": "Only where it stands, as a truck does.",
+          "type": "string",
+          "const": "standing"
+        }
       ]
     },
     "Line": {
@@ -1550,6 +1581,27 @@
         }
       ]
     },
+    "NextJob": {
+      "description": "What a free machine does if there is something to put away and something to\nfetch.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "fetchFirst"
+          ]
+        },
+        {
+          "description": "Whoever asked first.",
+          "type": "string",
+          "const": "oldest"
+        },
+        {
+          "description": "The other of the two, so that fewer trips are without a load.",
+          "type": "string",
+          "const": "takeTurns"
+        }
+      ]
+    },
     "Parameter": {
       "description": "A named value that several settings can use.",
       "type": "object",
@@ -1637,6 +1689,22 @@
       "required": [
         "x",
         "y"
+      ]
+    },
+    "PutAt": {
+      "description": "The free place that an entity gets.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "random"
+          ]
+        },
+        {
+          "description": "The fastest to reach from the front.",
+          "type": "string",
+          "const": "nearest"
+        }
       ]
     },
     "Quantity": {
@@ -3118,6 +3186,273 @@
           ]
         },
         {
+          "description": "Racks along one aisle, with places for entities. A Store puts them there, and\na Retrieve takes them out.",
+          "type": "object",
+          "properties": {
+            "bays": {
+              "description": "Places next to each other in a rack.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 10,
+              "minimum": 0
+            },
+            "handling": {
+              "description": "To pick up an entity, and again to put it down.",
+              "$ref": "#/$defs/ValueSource",
+              "default": {
+                "from": "constant",
+                "value": {
+                  "unit": "s",
+                  "value": 10
+                }
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "storage"
+            },
+            "levelHeight": {
+              "description": "From the floor of one place to that of the next above it.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "m",
+                "value": 1.5
+              }
+            },
+            "levels": {
+              "description": "Places above each other.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 4,
+              "minimum": 0
+            },
+            "liftSpeed": {
+              "description": "Up and down.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "m/s",
+                "value": 0.5
+              }
+            },
+            "lifts": {
+              "$ref": "#/$defs/Lifts",
+              "default": "moving"
+            },
+            "machines": {
+              "description": "How many machines there are.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 1,
+              "minimum": 0
+            },
+            "movedBy": {
+              "$ref": "#/$defs/StoredBy",
+              "default": "machines"
+            },
+            "next": {
+              "$ref": "#/$defs/NextJob",
+              "default": "oldest"
+            },
+            "placeWidth": {
+              "description": "Of one place, along the aisle.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "m",
+                "value": 1
+              }
+            },
+            "put": {
+              "$ref": "#/$defs/PutAt",
+              "default": "nearest"
+            },
+            "sides": {
+              "$ref": "#/$defs/Sides",
+              "default": "both"
+            },
+            "speed": {
+              "description": "Along the aisle.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "m/s",
+                "value": 2
+              }
+            },
+            "stock": {
+              "description": "Entities that are there when the run starts.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 0,
+              "minimum": 0
+            },
+            "stockType": {
+              "description": "Their type. Absent means that all types take turns.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "take": {
+              "$ref": "#/$defs/TakeFirst",
+              "default": "oldest"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Entities are put away in a Storage, and stay there until a Retrieve takes\nthem out.",
+          "type": "object",
+          "properties": {
+            "givesUpTo": {
+              "description": "The Enter where they go then. Absent means that they leave the model.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "store"
+            },
+            "maxWaiting": {
+              "description": "Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "order": {
+              "$ref": "#/$defs/QueueOrder",
+              "default": "firstCome"
+            },
+            "orderBy": {
+              "description": "The attribute that decides, for `highestFirst` and `lowestFirst`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "patience": {
+              "description": "Entities that have waited this long give up. Absent means never.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ValueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "storage": {
+              "description": "The Storage where they are put.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Takes entities out of a Storage.",
+          "type": "object",
+          "properties": {
+            "entityType": {
+              "description": "For `type`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "givesUpTo": {
+              "description": "The Enter where they go then. Absent means that they leave the model.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "goesOn": {
+              "$ref": "#/$defs/GoesOn",
+              "default": "order"
+            },
+            "kind": {
+              "type": "string",
+              "const": "retrieve"
+            },
+            "maxFinished": {
+              "description": "Entities on their way out or in OUT. Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "default": 3,
+              "minimum": 0
+            },
+            "maxWaiting": {
+              "description": "Absent means no limit.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "order": {
+              "$ref": "#/$defs/QueueOrder",
+              "default": "firstCome"
+            },
+            "orderBy": {
+              "description": "The attribute that decides, for `highestFirst` and `lowestFirst`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "patience": {
+              "description": "Entities that have waited this long give up. Absent means never.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ValueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "route": {
+              "$ref": "#/$defs/Route",
+              "default": "shortestQueue"
+            },
+            "storage": {
+              "description": "The Storage to take from.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "wants": {
+              "$ref": "#/$defs/Wants",
+              "default": "any"
+            },
+            "when": {
+              "$ref": "#/$defs/TakesOut",
+              "default": "forOrders"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
           "description": "A number that changes during the day. Other blocks follow it.",
           "type": "object",
           "properties": {
@@ -3342,6 +3677,38 @@
         "key"
       ]
     },
+    "Sides": {
+      "description": "Racks along the aisle of a Storage.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "one"
+          ]
+        },
+        {
+          "description": "Two racks that face each other.",
+          "type": "string",
+          "const": "both"
+        }
+      ]
+    },
+    "StoredBy": {
+      "description": "Who moves entities between the front and their places.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "machines"
+          ]
+        },
+        {
+          "description": "Nobody. It takes no time.",
+          "type": "string",
+          "const": "nobody"
+        }
+      ]
+    },
     "Subsystem": {
       "description": "Blocks that belong together. Each block of the kind `subsystem` is a copy of\nits own. Way in and Way out are its doors.",
       "type": "object",
@@ -3401,6 +3768,38 @@
         }
       },
       "additionalProperties": false
+    },
+    "TakeFirst": {
+      "description": "The entity that comes out, if several would do.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "newest",
+            "nearest"
+          ]
+        },
+        {
+          "description": "The one that has been there for the longest time.",
+          "type": "string",
+          "const": "oldest"
+        }
+      ]
+    },
+    "TakesOut": {
+      "description": "When a Retrieve takes something out.",
+      "oneOf": [
+        {
+          "description": "One for each entity that comes in.",
+          "type": "string",
+          "const": "forOrders"
+        },
+        {
+          "description": "As long as there is space for what is ready. Nothing comes in.",
+          "type": "string",
+          "const": "byItself"
+        }
+      ]
     },
     "TestsDocument": {
       "description": "The contents of `tests.json`.",
@@ -3577,6 +3976,27 @@
         }
       ]
     },
+    "Wants": {
+      "description": "What a Retrieve takes out.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "any"
+          ]
+        },
+        {
+          "description": "The type of the entity that asks.",
+          "type": "string",
+          "const": "sameType"
+        },
+        {
+          "description": "The type in `entityType`.",
+          "type": "string",
+          "const": "type"
+        }
+      ]
+    },
     "What": {
       "description": "What a number is about.",
       "oneOf": [
@@ -3590,7 +4010,8 @@
             "averageWaiting",
             "blockUtilisation",
             "gaveUp",
-            "poolUtilisation"
+            "poolUtilisation",
+            "takenOut"
           ]
         },
         {
@@ -3642,6 +4063,21 @@
           "description": "Share of the time that the first one had to wait at its end.",
           "type": "string",
           "const": "beltBlocked"
+        },
+        {
+          "description": "Of a Storage: seconds that entities were in their place.",
+          "type": "string",
+          "const": "stayTime"
+        },
+        {
+          "description": "Seconds until a machine came.",
+          "type": "string",
+          "const": "machineWait"
+        },
+        {
+          "description": "Share of the time of its machines.",
+          "type": "string",
+          "const": "machinesBusy"
         },
         {
           "description": "Share of the time that a Downtime took.",

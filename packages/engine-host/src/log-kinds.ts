@@ -32,5 +32,12 @@ export const logKinds = [
   "collected",
   "delivered",
   "charges",
+  "stored",
+  "takenOut",
 ] as const;
 export type LogKind = (typeof logKinds)[number];
+
+/** A bit for each, as the engine reads them. There is room for 32. */
+export const bitsOf = (kinds: LogKind[]) =>
+  // Without the shift at the end, the last bit would make it negative.
+  kinds.reduce((bits, it) => bits | (1 << logKinds.indexOf(it)), 0) >>> 0;

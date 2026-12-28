@@ -87,6 +87,13 @@ pub enum What {
     OnBelt,
     /// Share of the time that the first one had to wait at its end.
     BeltBlocked,
+    /// Of a Storage: seconds that entities were in their place.
+    StayTime,
+    TakenOut,
+    /// Seconds until a machine came.
+    MachineWait,
+    /// Share of the time of its machines.
+    MachinesBusy,
     /// Share of the time that a Downtime took.
     Down,
     /// What logic counted under a name.

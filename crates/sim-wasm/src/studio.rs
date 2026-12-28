@@ -55,7 +55,7 @@ pub fn describe_logic(model: &str, id: &str, logic: &str) -> String {
 pub struct StudioRun {
     run: Watched,
     seed: u64,
-    drawn: u32,
+    drawn: [u32; 3],
 }
 
 #[wasm_bindgen]
@@ -71,7 +71,7 @@ impl StudioRun {
         Ok(Self {
             run: Watched::new(program, key),
             seed: key.seed,
-            drawn: 0,
+            drawn: [0; 3],
         })
     }
 
@@ -229,7 +229,8 @@ impl StudioRun {
     /// 4 if it is a rush order, and 8 for each position in the types, from 1),
     /// index (on a conveyor: the share of the trip where it has to stand), and
     /// the start and end of its work or trip in seconds from now. If there are more than `most`, lines are cut
-    /// short first, and then links show an even part, always of the same entities.
+    /// short first, and then storages and links show an even part, always of
+    /// the same entities.
     #[must_use]
     pub fn motion(&mut self, most: usize) -> Vec<f32> {
         let run = self.run.simulation();
@@ -247,20 +248,38 @@ impl StudioRun {
         while cut > 1 && in_lines(cut) > most / 2 {
             cut /= 2;
         }
-        let room = most.saturating_sub(in_lines(cut)).max(1);
-        let moving: usize = run.live_links().map(|count| count as usize).sum();
         // The highest bits of a mixed slot number are zero: for all, for half of
         // them, for a quarter and so on.
-        let halvings = (0..31).find(|&n| moving >> n <= room).unwrap_or(31);
-        let is_shown = |slot: u32| {
+        let halvings = |count: usize, room: usize| {
+            let fits = (0..31).find(|&n| count >> n <= room.max(1));
+            fits.unwrap_or(31)
+        };
+        let is_shown = |slot: u32, halvings: u32| {
             let mixed = slot.wrapping_mul(0x9E37_79B1);
             u64::from(mixed) < 1 << (32 - halvings)
+        };
+        // Those that lie still leave half of the rest to those that move.
+        let room = most.saturating_sub(in_lines(cut));
+        let stored: usize = run.live_blocks().map(|b| b.stored as usize).sum();
+        let moving: usize = run.live_links().map(|count| count as usize).sum();
+        let of_stored = halvings(stored, (room / 2).max(room.saturating_sub(moving)));
+        let of_moving = halvings(moving, room.saturating_sub(stored >> of_stored));
+        let blocks = &run.program().blocks;
+        let is_storage = |element: u32| {
+            let block = blocks.get(element as usize);
+            block.is_some_and(|b| matches!(b.kind, Kind::Storage(_)))
         };
         let mut drawn = 0;
         let mut all = Vec::new();
         run.seen(cut as usize, |e| {
             if e.place == Where::Travelling {
-                if !is_shown(e.slot) {
+                if !is_shown(e.slot, of_moving) {
+                    return;
+                }
+                drawn += 1;
+            } else if is_storage(e.element) {
+                // Those on a machine always show.
+                if e.place == Where::Waiting && !is_shown(e.slot, of_stored) {
                     return;
                 }
                 drawn += 1;
@@ -283,7 +302,7 @@ impl StudioRun {
                 (e.end.as_seconds() - now) as f32,
             ]);
         });
-        self.drawn = drawn;
+        self.drawn = [drawn, moving as u32, stored as u32];
         all
     }
 
@@ -291,15 +310,18 @@ impl StudioRun {
     /// (as `sim_core::engine::Phase`), link, slot of the entity on it (-1 for
     /// none), from where and to where on the floor in metres, and the start and
     /// end of what it does in seconds from now. Exact, so that the renderer
-    /// finds the same way over the paths.
+    /// finds the same way over the paths. For the machines of a Storage, a
+    /// place is the metres along the aisle and above the floor.
     #[must_use]
     pub fn vehicles(&self, most: usize) -> Vec<f64> {
         let run = self.run.simulation();
         let now = run.now().as_seconds();
         let or_none = |number: Option<u32>| number.map_or(-1.0, f64::from);
-        let all = run.vehicles().take(most).flat_map(|it| {
+        let all = run.vehicles().chain(run.machines()).take(most);
+        let all = all.flat_map(|it| {
             let stop = |stop: u32| match &run.program().blocks[it.fleet as usize].kind {
                 Kind::Fleet(fleet) => fleet.stops[stop as usize],
+                Kind::Storage(storage) => storage.position(stop),
                 _ => (0.0, 0.0),
             };
             let [from, to] = [stop(it.from), stop(it.to)];
@@ -320,10 +342,11 @@ impl StudioRun {
         all.collect()
     }
 
-    /// How many entities on links were in the last [`Self::motion`].
+    /// How many entities on links and in storages were in the last
+    /// [`Self::motion`], and how many there are on links and in storages.
     #[must_use]
-    pub fn drawn(&self) -> u32 {
-        self.drawn
+    pub fn drawn(&self) -> Vec<u32> {
+        self.drawn.to_vec()
     }
 
     /// Where runs stop by themselves: a JSON list of `StopAt`. Elements that are

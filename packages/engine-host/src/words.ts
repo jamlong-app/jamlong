@@ -38,6 +38,8 @@ const lines: Record<
   collected: (it, time) => `A vehicle comes for ${it} after ${time}`,
   delivered: (it) => `A vehicle has delivered ${it}`,
   charges: (_, time) => `A vehicle charges for ${time}`,
+  stored: (it) => `${it} is in its place`,
+  takenOut: (it, time) => `${it} is taken out after ${time} in its place`,
 };
 
 export function describe(line: LogLine): string {

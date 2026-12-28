@@ -8,7 +8,8 @@ export const groupColors: Record<Group, string> = {
   grouping: "#1f7a76",
   resources: "#a9572b",
   timing: "#4b5a9c",
-  subsystems: "#5d6330",
+  storage: "#666c2c",
+  subsystems: "#8f3d52",
 };
 
 /** Draws in a square from -1 to 1. */
@@ -63,6 +64,10 @@ const watch = (pen: Pen) => {
 };
 const tray = (pen: Pen) =>
   path(pen, [-0.8, 0.15], [-0.8, 0.8], [0.8, 0.8], [0.8, 0.15]);
+const shelf = (pen: Pen, x: number) => {
+  pen.stroke(box(x, -0.8, 0.9, 1.6), true);
+  path(pen, [x, 0], [x + 0.9, 0]);
+};
 const person = (pen: Pen, x: number, y: number, s: number) => {
   pen.fill(arc(x, y - 0.45 * s, 0.32 * s));
   pen.fill(arc(x, y + 0.62 * s, 0.56 * s, 1, 2));
@@ -227,6 +232,20 @@ const symbols: Record<string, Symbol> = {
     path(pen, [0, -0.25], [0, 0.25]);
     pen.fill(arc(0, 0.53, 0.12));
   },
+  storage: (pen) => {
+    pen.stroke(box(-0.85, -0.8, 1.7, 1.6), true);
+    path(pen, [-0.85, 0], [0.85, 0]);
+    path(pen, [0, -0.8], [0, 0.8]);
+    blocks(pen, 0.4, [-0.62, -0.5], [0.22, 0.3], [-0.62, 0.3]);
+  },
+  store: (pen) => {
+    shelf(pen, 0.05);
+    pointer(pen, -0.98, 0.4, -0.12, 0.4);
+  },
+  retrieve: (pen) => {
+    shelf(pen, -0.95);
+    pointer(pen, 0.12, 0.4, 0.98, 0.4);
+  },
   zoneStart: (pen) => {
     path(pen, [0, -0.8], [-0.45, -0.8], [-0.45, 0.8], [0, 0.8]);
     path(pen, [-0.95, 0], [-0.7, 0]);
@@ -269,6 +288,14 @@ export const shapes: Record<Group, Point[]> = {
     [0, 0.88],
     [0, 0.12],
   ]),
+  // A house.
+  storage: at([
+    [0, 0.26],
+    [0.5, 0],
+    [1, 0.26],
+    [1, 1],
+    [0, 1],
+  ]),
   timing: at([
     [0, 0.08],
     [0.78, 0.08],
@@ -287,6 +314,8 @@ export interface Tile {
   /** Half the width of the symbol, and its place from the middle. */
   symbol: number;
   shift: number;
+  /** How far it is in front of the middle, below a roof. */
+  below?: number;
 }
 
 const standard: Tile = {
@@ -294,6 +323,7 @@ const standard: Tile = {
   ...{ symbol: 0.88, shift: 0 },
 };
 const diamond: Tile = { ...standard, symbol: 0.68 };
+const house: Tile = { ...standard, symbol: 0.82, below: 0.28 };
 const tag: Tile = { ...standard, shift: -0.22 };
 const tiles: Record<string, Tile> = {
   source: { x: 0.3, y: 0.3, width: 4.4, length: 2.4, symbol: 0.98, shift: 0 },
@@ -318,6 +348,11 @@ const tiles: Record<string, Tile> = {
   resourcePool: { ...standard, x: 1.08 },
   fleet: { x: 0.08, y: 0.4, width: 2.2, length: 2.2, symbol: 0.7, shift: 0 },
   subsystem: { ...standard, width: 5.84 },
+  storage: {
+    ...{ x: 0, y: 0.35, width: 1.8, length: 2.3 },
+    ...{ symbol: 0.58, shift: 0, below: 0.2 },
+  },
+  ...{ store: house, retrieve: house },
   ...{ select: diamond, hold: diamond, gate: diamond },
   ...{ exit: diamond, enter: diamond },
   ...{
@@ -341,7 +376,7 @@ export function icon(kind: string, symbol: string, group: Group) {
   const fills: string[] = [];
   const move = ({ x, y }: Point) => ({
     x: tile.x + tile.width / 2 + tile.shift + x * tile.symbol,
-    y: tile.y + tile.length / 2 + y * tile.symbol,
+    y: tile.y + tile.length / 2 + (tile.below ?? 0) + y * tile.symbol,
   });
   drawSymbol(symbol, {
     stroke: (points, closed = false) =>

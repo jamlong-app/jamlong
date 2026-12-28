@@ -8,6 +8,7 @@ import {
   line,
   type Place,
   place,
+  type Rack,
   starterModels,
 } from "@jamlong/renderer";
 import type {
@@ -30,7 +31,7 @@ import blockSpecs from "@jamlong/schema-types/block-specs.json" with {
   type: "json",
 };
 import { drawnOn, floorNameOf } from "./floor";
-import { metres, parseClock } from "./quantity";
+import { metres, metresPerSecond, parseClock } from "./quantity";
 import { findIn, viewOf } from "./subsystems";
 
 export const specs = blockSpecs as unknown as BlockSpec[];
@@ -268,6 +269,7 @@ export function toFloorData(
       workers: staff ?? count(isStaffed(settings.kind) ? "workers" : "size"),
       stops: (settings.kind === "downtime" && settings.stops) || null,
       vehicles: vehiclesOf(doc, id),
+      rack: rackOf(settings),
       ...(settings.kind === "service" && settings.pool && { workers: null }),
     };
   });
@@ -294,6 +296,27 @@ export function toFloorData(
   const colors = Object.fromEntries(types.map(([id, it]) => [id, it.color]));
   const drawn = drawnOn(doc);
   return { blocks, links, colors, selected, also, pulling, dark, ...drawn };
+}
+
+/** The places of a Storage, and what moves orders there. */
+function rackOf(settings: Settings): Rack | null {
+  if (settings.kind !== "storage") return null;
+  const get = <T>(key: string) => settingOf(settings, key) as T;
+  const at = (key: string) => metresPerSecond(get<Quantity>(key));
+  return {
+    sides: get("sides") === "both" ? 2 : 1,
+    ...{ bays: get<number>("bays"), levels: get<number>("levels") },
+    width: metres(get<Quantity>("placeWidth")),
+    height: metres(get<Quantity>("levelHeight")),
+    machines:
+      get("movedBy") === "nobody"
+        ? null
+        : {
+            count: get<number>("machines"),
+            ...{ across: at("speed"), up: at("liftSpeed") },
+            liftsWhileMoving: get("lifts") !== "standing",
+          },
+  };
 }
 
 /** How to draw the vehicles of a Fleet. */

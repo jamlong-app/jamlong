@@ -294,8 +294,11 @@ export interface Frame {
   hit?: Hit;
   /** The limit at which it paused, until it goes on. */
   full?: Full;
-  /** Present if there are too many moving orders to show all. */
-  drawn?: { moving: number; shown: number };
+  /**
+   * Present if there are too many orders on links and in storages to show all:
+   * how many of them show, and how many there are.
+   */
+  drawn?: { shown: number; moving: number; stored: number };
   log?: {
     /** Number of the oldest line that the engine still has. */
     first: number;
@@ -325,6 +328,7 @@ export interface Results {
   /** Each Fleet. Absent without any. */
   fleets?: FleetResults[];
   /** Each conveyor. Absent without any. */
+  storages?: StorageResults[];
   belts?: BeltResults[];
   /** Absent without any. */
   types?: TypeResults[];
@@ -361,6 +365,28 @@ export interface FleetResults {
   handling: Kpi;
   loaded: Kpi;
   charging: Kpi;
+}
+
+export interface StorageResults {
+  id: string;
+  /** Places in use, on average and at most. */
+  average: Kpi;
+  most: Kpi;
+  /** How many were put away, and taken out. */
+  stored: Kpi;
+  taken: Kpi;
+  /** Seconds in a place. */
+  stayTime: Kpi;
+  /** Absent if nobody has to move them. */
+  machines?: {
+    /** Seconds until one came. */
+    waitingTime: Kpi;
+    /** Shares of the time of all machines, from 0 to 1. Together they are 1. */
+    idle: Kpi;
+    empty: Kpi;
+    handling: Kpi;
+    loaded: Kpi;
+  };
 }
 
 export interface BeltResults {

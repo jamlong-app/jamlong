@@ -48,12 +48,13 @@ impl Compiler<'_> {
     }
 
     pub(crate) fn entity_type(&mut self, element: &str, id: &str) -> Option<u32> {
+        self.type_in(element, "entityType", id)
+    }
+
+    pub(crate) fn type_in(&mut self, element: &str, setting: &str, id: &str) -> Option<u32> {
         let found = self.model.entity_types.keys().position(|it| it == id);
         if found.is_none() {
-            let at = At {
-                element,
-                setting: "entityType",
-            };
+            let at = At { element, setting };
             self.error(at, "The type that it uses no longer exists");
         }
         found.map(|i| i as u32)

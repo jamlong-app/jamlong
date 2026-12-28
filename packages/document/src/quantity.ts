@@ -55,6 +55,9 @@ export function parseQuantity(
 export const metres = ({ value, unit }: Quantity) =>
   value * ({ cm: 0.01, km: 1000, ft: 0.3048 }[unit as string] ?? 1);
 
+export const metresPerSecond = ({ value, unit }: Quantity) =>
+  unit === "km/h" ? value / 3.6 : value;
+
 export const showQuantity = (q: Quantity) =>
   `${round(q.value)} ${q.unit}`.trim();
 

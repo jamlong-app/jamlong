@@ -102,6 +102,7 @@ export function kindsFor(spec: BlockSpec): LogKind[] {
     schedule: ["changes"],
     downtime: ["breaks", "repaired"],
     fleet: ["calls", "collected", "delivered", "charges"],
+    storage: ["stored", "takenOut"],
     service: ["enters", "starts", "done", "blocked", "givesUp"],
     assemble: ["enters", "starts", "done", "blocked"],
     hold: ["enters", "opens", "closes"],

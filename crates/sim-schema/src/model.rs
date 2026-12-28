@@ -291,6 +291,9 @@ pub enum Settings {
     StopTimer(StopTimer),
     ZoneStart(ZoneStart),
     ZoneEnd(ZoneEnd),
+    Storage(Storage),
+    Store(Store),
+    Retrieve(Retrieve),
     Schedule(Schedule),
     Downtime(Downtime),
     Subsystem(SubsystemCopy),
@@ -1059,6 +1062,236 @@ pub struct ZoneEnd {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub start: Option<Id>,
     pub route: Route,
+}
+
+/// Racks along the aisle of a Storage.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Sides {
+    One,
+    /// Two racks that face each other.
+    #[default]
+    Both,
+}
+
+/// The free place that an entity gets.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum PutAt {
+    /// The fastest to reach from the front.
+    #[default]
+    Nearest,
+    Random,
+}
+
+/// The entity that comes out, if several would do.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum TakeFirst {
+    /// The one that has been there for the longest time.
+    #[default]
+    Oldest,
+    Newest,
+    Nearest,
+}
+
+/// Who moves entities between the front and their places.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum StoredBy {
+    #[default]
+    Machines,
+    /// Nobody. It takes no time.
+    Nobody,
+}
+
+/// When a machine lifts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Lifts {
+    /// While it moves along the aisle, as a crane does.
+    #[default]
+    Moving,
+    /// Only where it stands, as a truck does.
+    Standing,
+}
+
+/// What a free machine does if there is something to put away and something to
+/// fetch.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum NextJob {
+    /// Whoever asked first.
+    #[default]
+    Oldest,
+    FetchFirst,
+    /// The other of the two, so that fewer trips are without a load.
+    TakeTurns,
+}
+
+/// Racks along one aisle, with places for entities. A Store puts them there, and
+/// a Retrieve takes them out.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Storage {
+    pub sides: Sides,
+    /// Places next to each other in a rack.
+    pub bays: u32,
+    /// Places above each other.
+    pub levels: u32,
+    /// Of one place, along the aisle.
+    pub place_width: Quantity,
+    /// From the floor of one place to that of the next above it.
+    pub level_height: Quantity,
+    pub put: PutAt,
+    pub take: TakeFirst,
+    /// Entities that are there when the run starts.
+    pub stock: u32,
+    /// Their type. Absent means that all types take turns.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stock_type: Option<Id>,
+    pub moved_by: StoredBy,
+    /// How many machines there are.
+    pub machines: u32,
+    /// Along the aisle.
+    pub speed: Quantity,
+    /// Up and down.
+    pub lift_speed: Quantity,
+    pub lifts: Lifts,
+    /// To pick up an entity, and again to put it down.
+    pub handling: ValueSource,
+    pub next: NextJob,
+}
+
+impl Default for Storage {
+    fn default() -> Self {
+        Self {
+            sides: Sides::default(),
+            bays: 10,
+            levels: 4,
+            place_width: Quantity::new(1.0, Unit::Metre),
+            level_height: Quantity::new(1.5, Unit::Metre),
+            put: PutAt::default(),
+            take: TakeFirst::default(),
+            stock: 0,
+            stock_type: None,
+            moved_by: StoredBy::default(),
+            machines: 1,
+            speed: Quantity::new(2.0, Unit::MetrePerSecond),
+            lift_speed: Quantity::new(0.5, Unit::MetrePerSecond),
+            lifts: Lifts::default(),
+            handling: ValueSource::constant(10.0, Unit::Second),
+            next: NextJob::default(),
+        }
+    }
+}
+
+/// Entities are put away in a Storage, and stay there until a Retrieve takes
+/// them out.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Store {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    pub order: QueueOrder,
+    /// The attribute that decides, for `highestFirst` and `lowestFirst`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<Id>,
+    /// Entities that have waited this long give up. Absent means never.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patience: Option<ValueSource>,
+    /// The Enter where they go then. Absent means that they leave the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives_up_to: Option<Id>,
+    /// The Storage where they are put.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub storage: Option<Id>,
+}
+
+/// When a Retrieve takes something out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum TakesOut {
+    /// One for each entity that comes in.
+    #[default]
+    ForOrders,
+    /// As long as there is space for what is ready. Nothing comes in.
+    ByItself,
+}
+
+/// What a Retrieve takes out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Wants {
+    #[default]
+    Any,
+    /// The type of the entity that asks.
+    SameType,
+    /// The type in `entityType`.
+    Type,
+}
+
+/// What leaves a Retrieve. The other one is used up.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum GoesOn {
+    /// The entity that asked.
+    #[default]
+    Order,
+    /// What was stored.
+    Stored,
+}
+
+/// Takes entities out of a Storage.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Retrieve {
+    /// Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_waiting: Option<u32>,
+    pub order: QueueOrder,
+    /// The attribute that decides, for `highestFirst` and `lowestFirst`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<Id>,
+    /// Entities that have waited this long give up. Absent means never.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patience: Option<ValueSource>,
+    /// The Enter where they go then. Absent means that they leave the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives_up_to: Option<Id>,
+    /// The Storage to take from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub storage: Option<Id>,
+    pub when: TakesOut,
+    pub wants: Wants,
+    /// For `type`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entity_type: Option<Id>,
+    pub goes_on: GoesOn,
+    /// Entities on their way out or in OUT. Absent means no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_finished: Option<u32>,
+    pub route: Route,
+}
+
+impl Default for Retrieve {
+    fn default() -> Self {
+        Self {
+            max_waiting: None,
+            order: QueueOrder::default(),
+            order_by: None,
+            patience: None,
+            gives_up_to: None,
+            storage: None,
+            when: TakesOut::default(),
+            wants: Wants::default(),
+            entity_type: None,
+            goes_on: GoesOn::default(),
+            max_finished: Some(3),
+            route: Route::default(),
+        }
+    }
 }
 
 /// A link from the OUT node of one block to the IN node of another.

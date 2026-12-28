@@ -175,6 +175,14 @@ function ResultsTab() {
           titleOf(run?.doc ?? doc, it.id),
           r.fleet(number(it.trips.mean), showDuration(it.waitingTime.mean)),
         ]),
+        ...(results.storages ?? []).map((it): [string, string] => [
+          titleOf(run?.doc ?? doc, it.id),
+          r.storage(
+            number(it.average.mean),
+            number(it.most.mean),
+            showDuration(it.stayTime.mean),
+          ),
+        ]),
         ...(results.belts ?? []).map((it): [string, string] => [
           titleOf(run?.doc ?? doc, it.id),
           r.belt(

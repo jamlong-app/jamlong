@@ -100,6 +100,7 @@ const english = {
     grouping: "Grouping",
     resources: "Resources",
     timing: "Timing and limits",
+    storage: "Storage",
     subsystems: "Subsystems",
   },
   objects: {
@@ -470,6 +471,8 @@ const english = {
       `${trips} delivered, wait for a vehicle ${wait}`,
     belt: (average: string, most: string, share: string) =>
       `${average} on it, ${most} at most, first one waits ${share}%`,
+    storage: (average: string, most: string, stay: string) =>
+      `${average} places in use, ${most} at most, orders stay ${stay}`,
     outage: (times: string, share: string) => `${times} times, ${share}%`,
     time: "Average time to finish",
     most: "Longest line",
@@ -500,6 +503,7 @@ const english = {
     inUse: "In use",
     average: "On average",
     delivered: "Delivered",
+    takenOut: "Taken out",
     now: "Now",
     down: "Stopped",
     up: "Not stopped",
@@ -551,6 +555,8 @@ const english = {
       collected: "a vehicle comes for an order",
       delivered: "a vehicle has delivered",
       charges: "a vehicle begins to charge",
+      stored: "an order is in its place",
+      takenOut: "an order is taken out",
     } as Partial<Record<LogKind, string>>,
     stopped: (time: string, at: string, who: string, what: string) =>
       `The run stopped at ${time}. ${[at, who, what].filter(Boolean).join(", ")}.`,
@@ -678,6 +684,10 @@ const english = {
       vehicleWait: (of: string) => `${of}: wait for a vehicle`,
       delivered: (of: string) => `${of}: delivered`,
       drivenEmpty: (of: string) => `${of}: metres without a load`,
+      stayTime: (of: string) => `${of}: time in storage`,
+      takenOut: (of: string) => `${of}: taken out`,
+      machineWait: (of: string) => `${of}: wait for a machine`,
+      machinesBusy: (of: string) => `${of}: machines busy`,
       onBelt: (of: string) => `${of}: orders on it, on average`,
       beltBlocked: (of: string) => `${of}: first one waits`,
       down: (of: string) => `${of}: share of the time`,
@@ -980,8 +990,10 @@ const english = {
     silent:
       "The engine has not answered for some seconds. It may be busy with something large.",
     restart: "Stop the engine",
-    drawn: (shown: number, all: number) =>
-      `Showing ${count(shown)} of ${count(all)} moving orders`,
+    drawn: (shown: number, moving: number, stored: number) => {
+      const which = stored === 0 ? "moving" : "moving and stored";
+      return `Showing ${count(shown)} of ${count(moving + stored)} ${which} orders`;
+    },
     slow: "as many as this computer draws smoothly",
     zoomIn: "Zoom in to see all names",
   },
@@ -1029,6 +1041,18 @@ const english = {
       handling: "Loads and unloads",
       loaded: "Drives with a load",
       charging: "Charges, or waits to",
+    },
+    inUse: "Places in use, on average",
+    mostInUse: "Places in use at most",
+    stored: "Put away",
+    takenOut: "Taken out",
+    stayTime: "Time in storage, on average",
+    machineWait: "Wait for a machine, on average",
+    machine: {
+      idle: "Without work",
+      empty: "Moves without a load",
+      handling: "Picks up and puts down",
+      loaded: "Moves with a load",
     },
     gotOn: "Got on",
     onBelt: "On it, on average",

@@ -182,6 +182,23 @@ test("links are numbered as they are drawn, and can change places", () => {
   expect(numbersOf(get().doc, first).exit).toBe(5);
 });
 
+test("the first Storage is for those that wait for one", () => {
+  addObject("store");
+  const store = get().selected as string;
+  const settings = () => get().doc.model.blocks[store]?.settings;
+  expect(settings()).not.toHaveProperty("storage");
+  addObject("storage");
+  const first = get().selected as string;
+  expect(settings()).toMatchObject({ storage: first });
+  addObject("retrieve");
+  expect(
+    get().doc.model.blocks[get().selected as string]?.settings,
+  ).toMatchObject({ storage: first });
+  // A second one takes nobody away.
+  addObject("storage");
+  expect(settings()).toMatchObject({ storage: first });
+});
+
 test("an object that needs another one finds the only one, and forgets it", () => {
   addObject("startTimer");
   const start = get().selected as string;

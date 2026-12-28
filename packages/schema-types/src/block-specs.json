@@ -3726,6 +3726,890 @@
     ]
   },
   {
+    "kind": "storage",
+    "name": "Storage",
+    "description": "Racks with places for orders. A Store fills them, a Retrieve empties them.",
+    "search": [
+      "rack",
+      "warehouse",
+      "shelf",
+      "slot",
+      "stock",
+      "inventory",
+      "crane",
+      "pallet",
+      "bin",
+      "buffer"
+    ],
+    "group": "storage",
+    "symbol": "storage",
+    "footprint": {
+      "incoming": 0,
+      "model": 10,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": false,
+    "hasOut": false,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "sides",
+        "section": "Racks",
+        "label": "Racks",
+        "help": "One rack, or two that face each other over the aisle.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "one",
+              "label": "On one side"
+            },
+            {
+              "value": "both",
+              "label": "On both sides"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "bays",
+        "section": "Racks",
+        "label": "Places along",
+        "help": "Places next to each other along the aisle.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": []
+      },
+      {
+        "key": "levels",
+        "section": "Racks",
+        "label": "Levels",
+        "help": "Places above each other. The lowest is on the floor.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": []
+      },
+      {
+        "key": "placeWidth",
+        "section": "Racks",
+        "label": "Place width",
+        "help": "Of one place, along the aisle. The size on the floor changes nothing.",
+        "type": {
+          "type": "quantity",
+          "dimension": "length"
+        },
+        "when": []
+      },
+      {
+        "key": "levelHeight",
+        "section": "Racks",
+        "label": "Level height",
+        "help": "From one level to the next.",
+        "type": {
+          "type": "quantity",
+          "dimension": "length"
+        },
+        "when": []
+      },
+      {
+        "key": "put",
+        "section": "Places",
+        "label": "Puts in",
+        "help": "Which free place an order gets. The nearest is the fastest to reach from the front.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "nearest",
+              "label": "Nearest free place"
+            },
+            {
+              "value": "random",
+              "label": "Any free place"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "take",
+        "section": "Places",
+        "label": "Takes out",
+        "help": "Which order comes out first, if several would do.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "oldest",
+              "label": "The oldest"
+            },
+            {
+              "value": "newest",
+              "label": "The newest"
+            },
+            {
+              "value": "nearest",
+              "label": "The nearest"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "stock",
+        "section": "At the start",
+        "label": "In stock",
+        "help": "Orders that are there when the run starts.",
+        "type": {
+          "type": "count",
+          "min": 0
+        },
+        "when": []
+      },
+      {
+        "key": "stockType",
+        "section": "At the start",
+        "label": "Of type",
+        "help": "The type of the orders in stock.",
+        "type": {
+          "type": "entityType",
+          "empty": "All types, in turn"
+        },
+        "when": []
+      },
+      {
+        "key": "movedBy",
+        "section": "Machines",
+        "label": "Moved by",
+        "help": "Who brings orders to their places and back to the front. Nobody means that it takes no time.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "machines",
+              "label": "Machines"
+            },
+            {
+              "value": "nobody",
+              "label": "Nobody, at once"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "machines",
+        "section": "Machines",
+        "label": "How many",
+        "help": "Cranes or trucks in the aisle. Each carries one order, and they pass each other.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": [
+          {
+            "key": "movedBy",
+            "filled": true,
+            "values": [
+              "machines"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "speed",
+        "section": "Machines",
+        "label": "Speed",
+        "help": "Along the aisle.",
+        "type": {
+          "type": "quantity",
+          "dimension": "speed"
+        },
+        "when": [
+          {
+            "key": "movedBy",
+            "filled": true,
+            "values": [
+              "machines"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "liftSpeed",
+        "section": "Machines",
+        "label": "Lifting speed",
+        "help": "Up and down.",
+        "type": {
+          "type": "quantity",
+          "dimension": "speed"
+        },
+        "when": [
+          {
+            "key": "movedBy",
+            "filled": true,
+            "values": [
+              "machines"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "lifts",
+        "section": "Machines",
+        "label": "Lifts",
+        "help": "Cranes lift while they move. Trucks stop, lift, and lower again before they drive on.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "moving",
+              "label": "While moving"
+            },
+            {
+              "value": "standing",
+              "label": "Standing still"
+            }
+          ]
+        },
+        "when": [
+          {
+            "key": "movedBy",
+            "filled": true,
+            "values": [
+              "machines"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "next",
+        "section": "Machines",
+        "label": "Goes next to",
+        "help": "What a free machine does, if there is something to put away and something to fetch.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "oldest",
+              "label": "Who asked first"
+            },
+            {
+              "value": "fetchFirst",
+              "label": "What goes out"
+            },
+            {
+              "value": "takeTurns",
+              "label": "In and out in turn"
+            }
+          ]
+        },
+        "when": [
+          {
+            "key": "movedBy",
+            "filled": true,
+            "values": [
+              "machines"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "handling",
+        "section": "Picking up",
+        "label": "Each time",
+        "help": "Use any unit: 90 s, 1.5 min or 1 h.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": null
+        },
+        "when": [
+          {
+            "key": "movedBy",
+            "filled": true,
+            "values": [
+              "machines"
+            ]
+          }
+        ]
+      }
+    ],
+    "defaults": {
+      "bays": 10,
+      "handling": {
+        "from": "constant",
+        "value": {
+          "unit": "s",
+          "value": 10
+        }
+      },
+      "kind": "storage",
+      "levelHeight": {
+        "unit": "m",
+        "value": 1.5
+      },
+      "levels": 4,
+      "liftSpeed": {
+        "unit": "m/s",
+        "value": 0.5
+      },
+      "lifts": "moving",
+      "machines": 1,
+      "movedBy": "machines",
+      "next": "oldest",
+      "placeWidth": {
+        "unit": "m",
+        "value": 1
+      },
+      "put": "nearest",
+      "sides": "both",
+      "speed": {
+        "unit": "m/s",
+        "value": 2
+      },
+      "stock": 0,
+      "take": "oldest"
+    },
+    "live": [
+      "inUse",
+      "waiting"
+    ],
+    "hooks": [],
+    "flow": []
+  },
+  {
+    "kind": "store",
+    "name": "Store",
+    "description": "Orders are put away in a Storage, and stay there.",
+    "search": [
+      "put away",
+      "putaway",
+      "stock",
+      "warehouse",
+      "rack",
+      "inbound"
+    ],
+    "group": "storage",
+    "symbol": "store",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": false,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "maxWaiting",
+        "section": "Incoming",
+        "label": "Max waiting",
+        "help": "When it is full, orders wait at the object before.",
+        "type": {
+          "type": "limit",
+          "min": 1,
+          "empty": "No limit"
+        },
+        "when": []
+      },
+      {
+        "key": "order",
+        "section": "Incoming",
+        "label": "Goes first",
+        "help": "Who goes next.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "firstCome",
+              "label": "First come"
+            },
+            {
+              "value": "newestFirst",
+              "label": "Newest first"
+            },
+            {
+              "value": "rushFirst",
+              "label": "Rush first"
+            },
+            {
+              "value": "highestFirst",
+              "label": "Highest value"
+            },
+            {
+              "value": "lowestFirst",
+              "label": "Lowest value"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "orderBy",
+        "section": "Incoming",
+        "label": "Value of",
+        "help": "The attribute that decides who goes first.",
+        "type": {
+          "type": "attribute"
+        },
+        "when": [
+          {
+            "key": "order",
+            "filled": true,
+            "values": [
+              "highestFirst",
+              "lowestFirst"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "patience",
+        "section": "Incoming",
+        "label": "Give up after",
+        "help": "Orders that have waited this long stop waiting.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": "Never"
+        },
+        "when": []
+      },
+      {
+        "key": "givesUpTo",
+        "section": "Incoming",
+        "label": "Then go to",
+        "help": "The Enter where orders go when they give up.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "enter"
+          ],
+          "empty": "Out of the model"
+        },
+        "when": [
+          {
+            "key": "patience",
+            "filled": true,
+            "values": []
+          }
+        ]
+      },
+      {
+        "key": "storage",
+        "section": "Storage",
+        "label": "Puts into",
+        "help": "The Storage for these orders. They come out of it at a Retrieve.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "storage"
+          ],
+          "empty": null
+        },
+        "when": []
+      }
+    ],
+    "defaults": {
+      "kind": "store",
+      "order": "firstCome"
+    },
+    "live": [
+      "waiting",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [
+          "maxWaiting",
+          "order",
+          "patience"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Store",
+        "settings": [
+          "storage"
+        ],
+        "hook": "on_leave"
+      }
+    ]
+  },
+  {
+    "kind": "retrieve",
+    "name": "Retrieve",
+    "description": "Takes orders out of a Storage.",
+    "search": [
+      "pick",
+      "fetch",
+      "take out",
+      "stock",
+      "warehouse",
+      "outbound"
+    ],
+    "group": "storage",
+    "symbol": "retrieve",
+    "footprint": {
+      "incoming": 1.5,
+      "model": 3,
+      "outgoing": 1.5,
+      "length": 3
+    },
+    "hasIn": true,
+    "hasOut": true,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "maxWaiting",
+        "section": "Incoming",
+        "label": "Max waiting",
+        "help": "When it is full, orders wait at the object before.",
+        "type": {
+          "type": "limit",
+          "min": 1,
+          "empty": "No limit"
+        },
+        "when": [
+          {
+            "key": "when",
+            "filled": true,
+            "values": [
+              "forOrders"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "order",
+        "section": "Incoming",
+        "label": "Goes first",
+        "help": "Who goes next.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "firstCome",
+              "label": "First come"
+            },
+            {
+              "value": "newestFirst",
+              "label": "Newest first"
+            },
+            {
+              "value": "rushFirst",
+              "label": "Rush first"
+            },
+            {
+              "value": "highestFirst",
+              "label": "Highest value"
+            },
+            {
+              "value": "lowestFirst",
+              "label": "Lowest value"
+            }
+          ]
+        },
+        "when": [
+          {
+            "key": "when",
+            "filled": true,
+            "values": [
+              "forOrders"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "orderBy",
+        "section": "Incoming",
+        "label": "Value of",
+        "help": "The attribute that decides who goes first.",
+        "type": {
+          "type": "attribute"
+        },
+        "when": [
+          {
+            "key": "order",
+            "filled": true,
+            "values": [
+              "highestFirst",
+              "lowestFirst"
+            ]
+          },
+          {
+            "key": "when",
+            "filled": true,
+            "values": [
+              "forOrders"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "patience",
+        "section": "Incoming",
+        "label": "Give up after",
+        "help": "Orders that have waited this long stop waiting.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": "Never"
+        },
+        "when": [
+          {
+            "key": "when",
+            "filled": true,
+            "values": [
+              "forOrders"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "givesUpTo",
+        "section": "Incoming",
+        "label": "Then go to",
+        "help": "The Enter where orders go when they give up.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "enter"
+          ],
+          "empty": "Out of the model"
+        },
+        "when": [
+          {
+            "key": "patience",
+            "filled": true,
+            "values": []
+          },
+          {
+            "key": "when",
+            "filled": true,
+            "values": [
+              "forOrders"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "storage",
+        "section": "Storage",
+        "label": "Takes from",
+        "help": "The Storage that has what it wants.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "storage"
+          ],
+          "empty": null
+        },
+        "when": []
+      },
+      {
+        "key": "when",
+        "section": "Orders",
+        "label": "Takes out when",
+        "help": "One for each order that comes in, or by itself as long as there is space in OUT.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "forOrders",
+              "label": "An order asks"
+            },
+            {
+              "value": "byItself",
+              "label": "There is space"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "wants",
+        "section": "Orders",
+        "label": "What",
+        "help": "An order that asks for its own type waits until there is one.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "any",
+              "label": "Any order"
+            },
+            {
+              "value": "sameType",
+              "label": "Its own type"
+            },
+            {
+              "value": "type",
+              "label": "A certain type"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "entityType",
+        "section": "Orders",
+        "label": "Type",
+        "help": "Only orders of this type come out.",
+        "type": {
+          "type": "entityType",
+          "empty": null
+        },
+        "when": [
+          {
+            "key": "wants",
+            "filled": true,
+            "values": [
+              "type"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "goesOn",
+        "section": "Orders",
+        "label": "Goes on",
+        "help": "The other one becomes a part of it.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "order",
+              "label": "The order that asks"
+            },
+            {
+              "value": "stored",
+              "label": "The stored order"
+            }
+          ]
+        },
+        "when": [
+          {
+            "key": "when",
+            "filled": true,
+            "values": [
+              "forOrders"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "maxFinished",
+        "section": "Outgoing",
+        "label": "Max waiting",
+        "help": "How many are on their way out or wait in OUT. The others stay in the Storage.",
+        "type": {
+          "type": "limit",
+          "min": 1,
+          "empty": "No limit"
+        },
+        "when": []
+      },
+      {
+        "key": "route",
+        "section": "Outgoing",
+        "label": "Send to",
+        "help": "Which link an order takes when there are several.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "shortestQueue",
+              "label": "Shortest queue"
+            },
+            {
+              "value": "takeTurns",
+              "label": "Take turns"
+            },
+            {
+              "value": "firstWithSpace",
+              "label": "First with space"
+            }
+          ]
+        },
+        "when": []
+      }
+    ],
+    "defaults": {
+      "goesOn": "order",
+      "kind": "retrieve",
+      "maxFinished": 3,
+      "order": "firstCome",
+      "route": "shortestQueue",
+      "wants": "any",
+      "when": "forOrders"
+    },
+    "live": [
+      "waiting",
+      "finished",
+      "passed"
+    ],
+    "hooks": [
+      "on_arrive",
+      "on_leave"
+    ],
+    "flow": [
+      {
+        "name": "Order arrives",
+        "settings": [],
+        "hook": "on_arrive"
+      },
+      {
+        "name": "Wait in IN",
+        "settings": [
+          "maxWaiting",
+          "order",
+          "patience"
+        ],
+        "hook": null
+      },
+      {
+        "name": "Retrieve",
+        "settings": [
+          "storage",
+          "when",
+          "wants",
+          "entityType",
+          "goesOn"
+        ],
+        "hook": "on_leave"
+      },
+      {
+        "name": "Send it on",
+        "settings": [
+          "route"
+        ],
+        "hook": null
+      }
+    ]
+  },
+  {
     "kind": "subsystem",
     "name": "Subsystem",
     "description": "A part of the model with a floor of its own. Use it as often as you like.",

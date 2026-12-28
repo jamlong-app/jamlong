@@ -59,12 +59,14 @@ interface Vehicle {
 }
 
 /** A load, and the direction in which it points on the floor. */
-interface Load {
+export interface Load {
   x: number;
   y: number;
   z: number;
   dx: number;
   dy: number;
+  /** How high it is drawn, for its usual height. */
+  tall: number;
 }
 
 const isAt = (a: Point, b: Point) =>
@@ -229,7 +231,7 @@ export class Vehicles {
     if (slot < 0) return;
     const [front, z] = model.carries;
     const [x0, y0] = [x + dx * front, y + dy * front];
-    this.loads.set(slot, { x: x0, y: y0, z, dx, dy });
+    this.loads.set(slot, { x: x0, y: y0, z, dx, dy, tall: 1 });
   }
 
   dispose() {

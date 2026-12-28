@@ -9,12 +9,12 @@ import init, {
   selfCheckHash,
 } from "./generated/wasm/sim_wasm.js";
 import {
+  bitsOf,
   type Command,
   type Frame,
   type FromWorker,
   type Full,
   type Hit,
-  logKinds,
   type RunStatus,
   type ToWorker,
   type Trial,
@@ -59,8 +59,9 @@ let speed = 1;
 let problems: Diagnostic[] = [];
 let goal: Goal | null = null;
 let took: number | undefined;
-/** How many moving orders were in the last motion. */
-let drawn = Number.POSITIVE_INFINITY;
+/** How many moving and stored orders were in the last motion, how many are on
+ * links, and how many in storages. */
+let drawn: Uint32Array = new Uint32Array(3);
 /** Real time of the last tick, frame and motion. */
 let last = 0;
 let sent = 0;
@@ -155,10 +156,7 @@ function answer(data: ToWorker, why: string | null) {
       data.stops.map(({ kinds, element, number, step }) => ({
         ...{ element: element ?? null, number: number ?? null },
         ...{ step: step ?? null },
-        kinds: kinds.reduce(
-          (bits, it) => bits | (1 << logKinds.indexOf(it)),
-          0,
-        ),
+        kinds: bitsOf(kinds),
       })),
     );
   } else if (data.type === "about") {
@@ -456,13 +454,11 @@ function send() {
         level: next(),
       };
     }
-    let moving = 0;
-    for (const id of ids.links) {
-      const count = next();
-      frame.links[id] = count;
-      moving += count;
+    for (const id of ids.links) frame.links[id] = next();
+    const [shown = 0, moving = 0, stored = 0] = drawn;
+    if (!goal && moving + stored > shown) {
+      frame.drawn = { shown, moving, stored };
     }
-    if (!goal && moving > drawn) frame.drawn = { moving, shown: drawn };
     for (const id of ids.links) frame.trips[id] = heat.next();
     const used = ids.pools.map(next);
     const shares = ids.pools.map(() => share() ?? 0);

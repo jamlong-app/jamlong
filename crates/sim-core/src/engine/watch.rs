@@ -69,6 +69,10 @@ pub enum What {
     Delivered,
     /// A vehicle goes on charging for these seconds. No entity belongs to it.
     Charges,
+    /// A Storage: it is in its place now.
+    Stored,
+    /// It left its place, after these seconds there.
+    TakenOut,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -1,7 +1,8 @@
 use super::*;
 use crate::program::{
-    self, AtStop, Battery, Belt, Binary, Downtime, EntityType, Field, Fleet, Flow, Link, NextCall,
-    Op, Patience, Pool, Ride, Sampler, Sends, Source, Stops, Waiting,
+    self, AtStop, Battery, Belt, Binary, Downtime, EntityType, Field, Fleet, Flow, Link, Machines,
+    NextCall, NextJob, Op, Patience, Pool, PutAt, Retrieve, Ride, Sampler, Sends, Source, Stops,
+    Storage, TakeFirst, Waiting, Wants,
 };
 use proptest::prelude::*;
 use sim_stats::{Interval, confidence_interval};
@@ -9,6 +10,7 @@ use sim_stats::{Interval, confidence_interval};
 mod belt;
 mod fleet;
 mod hours;
+mod storage;
 
 const KEY: RunKey = RunKey {
     seed: 42,
@@ -1182,7 +1184,116 @@ fn any_step() -> impl Strategy<Value = Step> {
         (0..2_u32).prop_map(|pool| Step::Release { pool }),
         Just(Step::StartTimer),
         (0..6_u32).prop_map(|start| Step::StopTimer { start }),
+        // 0 and 1 until the storages have their place in the program.
+        (0..2_u32).prop_map(|storage| Step::Store { storage }),
+        any_retrieve(),
+        any_retrieve(),
     ]
+}
+
+fn any_retrieve() -> impl Strategy<Value = Step> {
+    let wants = prop_oneof![
+        Just(Wants::Any),
+        Just(Wants::SameType),
+        (0..2_u32).prop_map(Wants::Type),
+    ];
+    (0..2_u32, wants, any::<[bool; 2]>(), limits()).prop_map(
+        |(storage, wants, [by_itself, gives_stored], max_finished)| {
+            Step::Retrieve(Retrieve {
+                storage,
+                wants,
+                by_itself,
+                gives_stored,
+                max_finished: max_finished.or(by_itself.then_some(1)),
+            })
+        },
+    )
+}
+
+/// Its machines always take some time, or there are none.
+fn any_storage() -> impl Strategy<Value = Storage> {
+    let machines = prop::option::of((1..3_u32, any::<bool>(), any_sampler(), 0..3_usize));
+    let size = (1..3_u32, 1..4_u32, 1..3_u32);
+    let rules = (any::<bool>(), 0..3_usize);
+    let stock = (0..5_u32, prop::option::of(0..2_u32));
+    (machines, size, rules, stock).prop_map(
+        |(machines, (sides, bays, levels), (random, take), (stock, stock_of))| Storage {
+            pool: 0,
+            sides,
+            bays,
+            levels,
+            width: 2.0,
+            height: 3.0,
+            put: if random {
+                PutAt::Random
+            } else {
+                PutAt::Nearest
+            },
+            take: [TakeFirst::Oldest, TakeFirst::Newest, TakeFirst::Nearest][take],
+            stock,
+            stock_of,
+            machines: machines.map(|(count, lifts_while_moving, handling, next)| Machines {
+                count,
+                across: 1.0,
+                up: 0.5,
+                lifts_while_moving,
+                handling,
+                next: [NextJob::Oldest, NextJob::FetchFirst, NextJob::TakeTurns][next],
+            }),
+        },
+    )
+}
+
+/// Without machines, a Storage could lead back in no time.
+fn add_storages(program: &mut Program, storages: Vec<Storage>) {
+    let first = program.blocks.len() as u32;
+    let mut leads_back = [false; 2];
+    let mut fetches = [false; 2];
+    for block in &mut program.blocks {
+        let Kind::Step { step, .. } = &mut block.kind else {
+            continue;
+        };
+        match step {
+            Step::Store { storage } => {
+                leads_back[*storage as usize] = fetches[*storage as usize];
+                *storage += first;
+            }
+            Step::Retrieve(Retrieve { storage, .. }) => {
+                fetches[*storage as usize] = true;
+                *storage += first;
+            }
+            _ => {}
+        }
+    }
+    // Two of them can lead back together.
+    let any_back = leads_back.contains(&true) || fetches == [true; 2];
+    for mut storage in storages {
+        let id = format!("b{}", program.blocks.len());
+        storage.pool = program.pools.len() as u32;
+        if any_back && storage.machines.is_none() {
+            storage.machines = Some(Machines {
+                count: 1,
+                across: 1.0,
+                up: 1.0,
+                lifts_while_moving: true,
+                handling: fixed(0.0),
+                next: NextJob::Oldest,
+            });
+        }
+        program.pools.push(Pool {
+            id: id.clone(),
+            size: storage.places(),
+            workers: false,
+            schedule: None,
+        });
+        program.blocks.push(Block {
+            id,
+            kind: Kind::Storage(storage),
+            exits: vec![],
+            route: Route::default(),
+            logic: None,
+        });
+    }
 }
 
 /// Steps that rush entities take on arrival: seize, wait and perhaps release.
@@ -1251,10 +1362,22 @@ fn any_program() -> impl Strategy<Value = Program> {
         prop::collection::vec(any_downtime(), 0..3),
         (prop::collection::vec(0..4_u32, 1..8), any::<[bool; 4]>()),
         prop::collection::vec(any_fleet(), 0..3),
-        prop::collection::vec(prop::option::of((1..5_u32, 1..5_u32, any::<bool>())), 14),
+        (
+            prop::collection::vec(prop::option::of((1..5_u32, 1..5_u32, any::<bool>())), 14),
+            prop::collection::vec(any_storage(), 2),
+        ),
     )
         .prop_map(
-            |(sources, middle, extra, routes, stops, (levels, follow), fleets, belts)| {
+            |(
+                sources,
+                middle,
+                extra,
+                routes,
+                stops,
+                (levels, follow),
+                fleets,
+                (belts, storages),
+            )| {
                 let first = sources.len();
                 let mut kinds: Vec<Kind> = sources
                     .into_iter()
@@ -1419,6 +1542,7 @@ fn any_program() -> impl Strategy<Value = Program> {
                         });
                     }
                 }
+                add_storages(&mut program, storages);
                 program
             },
         )
@@ -1513,12 +1637,14 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
             (waiting + b.working) as usize + b.held.len() + b.finished.len()
         })
         .sum();
+    let storages = s.blocks.iter().filter_map(|b| b.storage.as_ref());
+    let stored: u32 = storages.map(|it| it.inside()).sum();
     let on_links: u32 = s.links.iter().map(|l| l.moving.value()).sum();
     let extras = &s.entities.extras;
     let inside_others: usize = extras.iter().map(|e| e.contents.len()).sum();
     prop_assert_eq!(
         s.entities.len() + s.entities.loads,
-        in_blocks + on_links as usize + inside_others
+        in_blocks + stored as usize + on_links as usize + inside_others
     );
     prop_assert_eq!(
         s.created,
@@ -1574,6 +1700,8 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
                 Step::Batch { size } => state.waiting.len() < size,
                 Step::Combine | Step::Match => state.second.len() == 0,
                 Step::Seize { pool, .. } => s.pools[pool as usize].refused.contains(&(i as u32)),
+                // Checked with their Storage, or below.
+                Step::Store { .. } | Step::Retrieve(_) => true,
                 _ => false,
             };
             prop_assert!(has_reason, "block {i} could take a step");
@@ -1583,6 +1711,27 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
         }
         if let Some(fleet) = &state.fleet {
             prop_assert_eq!(s.pools[fleet_pool(s, i)].used.value(), fleet.check());
+        }
+        if let Kind::Storage(storage) = &s.program.blocks[i].kind {
+            let used = state.storage.as_ref().unwrap().check(storage);
+            prop_assert_eq!(s.pools[storage.pool as usize].used.value(), used);
+        }
+        if let Role::Step(Step::Retrieve(it)) = state.role {
+            let asking = state.asking.as_ref().unwrap();
+            let ready = asking.coming + state.finished.len() as u32;
+            prop_assert!(it.max_finished.is_none_or(|most| ready <= most));
+            let storage = s.blocks[it.storage as usize].storage.as_ref().unwrap();
+            let of = |entity: Handle| s.entities.slots[entity as u32 as usize].of;
+            let could = match it.wants {
+                Wants::SameType => (state.waiting.iter()).any(|e| storage.has(Some(of(e)))),
+                _ if state.waiting.len() == 0 && !it.by_itself => false,
+                Wants::Any => storage.has(None),
+                Wants::Type(of) => storage.has(Some(of)),
+            };
+            let has_space = it.max_finished.is_none_or(|most| ready < most);
+            // At the very start, it looks for the first time.
+            let is_start = s.now() == SimTime(0);
+            prop_assert!(!(could && has_space) || is_start, "block {i} could ask");
         }
         // Nobody waits for a block that would accept it: no lost wake-up.
         prop_assert!(state.called <= state.finished.len() + state.held.len());
@@ -1627,7 +1776,13 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
     let on_belts: u32 = s.blocks.iter().map(|b| b.on_belts).sum();
     let riding = s.links.iter().filter(|l| l.belt.is_some());
     prop_assert_eq!(on_belts, riding.map(|l| l.moving.value()).sum::<u32>());
-    let calls: usize = (s.blocks.iter()).map(|b| b.called + b.leaving.len()).sum();
+    // Those that have reserved something in a Storage are also in `leaving`.
+    // Of a Store and a Retrieve, those that a machine cares for.
+    let leaving = |b: &State| match b.role {
+        Role::Store => b.leaving.len(),
+        _ => 0,
+    };
+    let calls: usize = s.blocks.iter().map(|b| b.called + leaving(b)).sum();
     let fleets = s.blocks.iter().filter_map(|b| b.fleet.as_ref());
     prop_assert_eq!(calls, fleets.map(|fleet| fleet.not_loaded()).sum::<usize>());
     for (pool, state) in s.pools.iter().enumerate() {
@@ -1635,6 +1790,10 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
             .iter()
             .enumerate()
             .any(|(i, b)| b.fleet.is_some() && fleet_pool(s, i) == pool)
+            // Checked with their Storage.
+            || s.blocks.iter().zip(&s.program.blocks).any(|(_, b)| {
+                matches!(&b.kind, Kind::Storage(storage) if storage.pool as usize == pool)
+            })
         {
             continue;
         }

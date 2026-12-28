@@ -249,6 +249,17 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 - The form of a conveyor and its drawing were built before a design in Claude Design.
 
 **3.5** Storage kernel, with the Storage, Store and Retrieve objects.
+
+- Tasks:
+  - [x] Storage: racks on one or both sides of an aisle, with stock at the start, and rules for where to put and what to take
+  - [x] Store and Retrieve, on demand or by itself, for any order, the same type or one type
+  - [x] Machines that lift while they move or standing still, with a rule for what to do next, or nobody
+  - [x] Racks, stored orders and machines on the floor, in 2D and 3D
+  - [x] Results of each Storage, measures for experiments and tests, and lines in the output
+  - [x] Checks against hand-worked traces and the formulas of Bozer and White, an example and a guide
+- Places hold one order each. Machines pass each other in the aisle, and wait where they are. A Storage has no Schedule and no Downtime, and pool workers cannot be its machines.
+- Tiles, colour and symbols are from the design. The racks, the machines and the forms were built before a design in Claude Design. In the prototype a Store has a way out; here orders stay in the Storage until a Retrieve takes them.
+
 **3.6** Traffic reservation, deadlock detection and display.
 **3.7** Warehousing and manufacturing packs, made only from kernels and blocks.
 - Phase done when: the warehouse template (receiving, putaway, picking, packing, shipping, 30 vehicles, 10,000 stored loads plus moving entities) meets the frame-rate and determinism budgets, the whole template contains no scripts, and someone new to the tool changes the fleet size and compares results in under five minutes.

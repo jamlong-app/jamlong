@@ -50,7 +50,7 @@ fn with_fleet(mut program: Program, size: u32, fleet: Fleet, rides: &[(u32, u32,
 }
 
 /// These lines of the log: seconds, what, and the number of the entity.
-fn told(program: Program, wanted: &[What]) -> Vec<(f64, What, u64)> {
+pub(super) fn told(program: Program, wanted: &[What]) -> Vec<(f64, What, u64)> {
     let mut s = Simulation::watched(program, KEY);
     s.run_to_end().unwrap();
     let mut lines: Vec<_> = (s.log(usize::MAX))

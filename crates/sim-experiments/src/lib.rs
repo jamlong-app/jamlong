@@ -13,7 +13,8 @@ pub use sim_schema::tests::TestsDocument;
 use serde::Serialize;
 use sim_compiler::compile_text;
 use sim_core::engine::{
-    BeltReport, BlockReport, FleetReport, Phase, PoolReport, Report, RunKey, Simulation, TypeReport,
+    BeltReport, BlockReport, FleetReport, Phase, PoolReport, Report, RunKey, Simulation,
+    StorageReport, TypeReport,
 };
 use sim_core::program::Program;
 use sim_schema::diagnostics::{Diagnostic, Severity};
@@ -49,6 +50,9 @@ pub struct Summary {
     /// Each Fleet. Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub fleets: Vec<FleetSummary>,
+    /// Each Storage. Absent without any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub storages: Vec<StorageSummary>,
     /// Each conveyor. Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub belts: Vec<BeltSummary>,
@@ -103,6 +107,38 @@ pub struct FleetSummary {
     pub loaded: Kpi,
     /// Also while they wait for a charger.
     pub charging: Kpi,
+}
+
+/// Results of one Storage.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageSummary {
+    pub id: String,
+    /// Places in use, on average and at most.
+    pub average: Kpi,
+    pub most: Kpi,
+    /// Entities that were put away, and that were taken out.
+    pub stored: Kpi,
+    pub taken: Kpi,
+    /// Seconds in a place, of those that were taken out.
+    pub stay_time: Kpi,
+    /// Absent if nobody has to move them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub machines: Option<MachineSummary>,
+}
+
+/// Results of the machines of one Storage.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MachineSummary {
+    /// Seconds until one came.
+    pub waiting_time: Kpi,
+    /// Shares of the time of all machines, from 0 to 1. Together they are 1.
+    pub idle: Kpi,
+    pub empty: Kpi,
+    /// They pick up or put down.
+    pub handling: Kpi,
+    pub loaded: Kpi,
 }
 
 /// Results of one conveyor.
@@ -309,6 +345,30 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                     handling: share(Phase::Handling),
                     loaded: share(Phase::Loaded),
                     charging: share(Phase::Charging),
+                }
+            })
+            .collect(),
+        storages: (blocks.iter().enumerate())
+            .filter_map(|(i, block)| Some((i, &block.id, block.storage?)))
+            .map(|(i, id, first)| {
+                let of = |value: &dyn Fn(&StorageReport) -> Option<f64>| {
+                    all(&|r| r.blocks[i].storage.as_ref().and_then(value))
+                };
+                let share = |at: usize| of(&|s| s.shares.map(|shares| shares[at]));
+                StorageSummary {
+                    id: id.clone(),
+                    average: of(&|s| Some(s.used.0)),
+                    most: of(&|s| Some(s.used.1.into())),
+                    stored: of(&|s| Some(s.stored as f64)),
+                    taken: of(&|s| Some(s.taken as f64)),
+                    stay_time: of(&|s| s.stays.mean()),
+                    machines: first.shares.map(|_| MachineSummary {
+                        waiting_time: of(&|s| s.waited.mean()),
+                        idle: share(0),
+                        empty: share(1),
+                        handling: share(2),
+                        loaded: share(3),
+                    }),
                 }
             })
             .collect(),

@@ -1,0 +1,18 @@
+## When to use it
+
+Use a Retrieve where something is taken out of a [Storage](../storage/). There are two ways to do it:
+
+- **An order asks.** Each order that comes in gets one from the Storage. By default the order goes on, and what was stored becomes a part of it, as when a customer order gets its pallet. It can also be the other way round.
+- **There is space.** It takes out one after the other by itself, as long as there is space in the **OUT** zone. Then nothing comes in.
+
+<Live
+  example="high-bay"
+  description="A crane puts pallets into racks on both sides of an aisle, and fetches them for orders of drinks and snacks."
+  controls={[
+    { block: "racks", setting: "machines", label: "Cranes", min: 1, max: 3 },
+  ]}
+/>
+
+Under **What**, an order can ask for **Its own type**. If there is none, it waits until one is put away. The orders behind it do not wait for that, if what they want is there.
+
+An order gives up only as long as nothing is on its way to it.
