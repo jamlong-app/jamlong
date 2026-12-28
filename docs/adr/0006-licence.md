@@ -1,6 +1,6 @@
 # 0006: Licence
 
-Date: 28 December 2026. Status: accepted by the project owner. The wording of `CLA.md` still needs a lawyer.
+Date: 28 December 2026. Status: accepted by the project owner. The wording of `CLA.md`, `TRADEMARK.md` and the logo licence still needs a lawyer.
 
 ## Question
 
@@ -13,7 +13,7 @@ Which licence keeps Jamlong open source, respects the libraries it uses, and lea
 | App, engine, renderer, command line, docs | AGPL-3.0-only |
 | File format (`sim-schema`, `schema-types`), templates, examples, domain packs | MIT OR Apache-2.0 |
 | `vendor/luau0-src` and our patch to it | MIT, as the original |
-| Name and logo | Not covered by any of these licences |
+| Name and logo | Not covered by any of these licences: [TRADEMARK.md](../../TRADEMARK.md) and the [logo licence](../design/brand/LICENSE) |
 
 - Outside contributions need the agreement in `CLA.md`. It lets the owner also offer Jamlong under other terms; the contribution stays available under the open licence too.
 - Dependencies stay permissive (`CLAUDE.md`, invariant 10). One GPL or AGPL library would end the option to sell other licences.
