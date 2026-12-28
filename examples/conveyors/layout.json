@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "pickSmall": {
+      "x": 0,
+      "y": 0
+    },
+    "pickMedium": {
+      "x": 0,
+      "y": 8
+    },
+    "pickLarge": {
+      "x": 0,
+      "y": 16
+    },
+    "scan": {
+      "x": 20,
+      "y": 8
+    },
+    "isSmall": {
+      "x": 35,
+      "y": 8
+    },
+    "isMedium": {
+      "x": 51,
+      "y": 8
+    },
+    "packSmall": {
+      "x": 42,
+      "y": 18
+    },
+    "packMedium": {
+      "x": 58,
+      "y": 18
+    },
+    "packLarge": {
+      "x": 63,
+      "y": 8
+    },
+    "truck": {
+      "x": 77,
+      "y": 18
+    }
+  },
+  "connections": {
+    "inSmall": {
+      "turns": [
+        {
+          "x": 12,
+          "y": 1.5
+        }
+      ]
+    },
+    "inLarge": {
+      "turns": [
+        {
+          "x": 12,
+          "y": 17.5
+        }
+      ]
+    },
+    "toSmall": {
+      "turns": [
+        {
+          "x": 39.5,
+          "y": 19.5
+        }
+      ]
+    },
+    "toMedium": {
+      "turns": [
+        {
+          "x": 55.5,
+          "y": 19.5
+        }
+      ]
+    },
+    "outSmall": {
+      "turns": [
+        {
+          "x": 53,
+          "y": 19.5
+        },
+        {
+          "x": 53,
+          "y": 24.5
+        },
+        {
+          "x": 72,
+          "y": 24.5
+        }
+      ]
+    },
+    "outLarge": {
+      "turns": [
+        {
+          "x": 74,
+          "y": 9.5
+        },
+        {
+          "x": 74,
+          "y": 16.5
+        }
+      ]
+    }
+  }
+}

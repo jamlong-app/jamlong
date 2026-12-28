@@ -6,7 +6,6 @@ import type {
   Connection,
   FloorPlan,
   Point,
-  Quantity,
   SettingSpec,
   Settings,
   Subsystem,
@@ -21,6 +20,7 @@ import {
   titleOf,
 } from "./document";
 import { logicPools, withPools } from "./logic";
+import { metres } from "./quantity";
 
 /** One copy that was opened, and what it is a copy of. */
 export interface Opened {
@@ -184,8 +184,6 @@ const typed = (value: number) => ({
   mode: "typed" as const,
   length: { value, unit: "m" as const },
 });
-const metres = ({ value, unit }: Quantity) =>
-  value * ({ cm: 0.01, km: 1000, ft: 0.3048 }[unit as string] ?? 1);
 
 /** Settings of a block that name another one. */
 export const references = (settings: Settings) =>
@@ -548,9 +546,13 @@ export function ungroup(
         metres(linkLength(doc, outer)) + metres(linkLength(view, key));
       const { fromWay, toWay, exitOrder, entranceOrder, ...rest } = link;
       const [first, last] = enters ? [link, it] : [it, link];
-      const fleet = link.movedBy ?? names.get(it.movedBy ?? "");
+      // Both parts become one link, so only one of them can say how it moves.
+      const isOwn = link.movedBy || link.belt || !(it.movedBy || it.belt);
+      const fleet = isOwn ? link.movedBy : names.get(it.movedBy ?? "");
       model.connections[newId()] = {
         ...structuredClone(rest),
+        ...(!isOwn && it.belt && structuredClone({ belt: it.belt })),
+        ...(!isOwn && it.belt && it.speed && { speed: { ...it.speed } }),
         ...(enters ? { to: end } : { from: end }),
         distance: typed(round3(total)),
         ...(fleet && { movedBy: fleet }),

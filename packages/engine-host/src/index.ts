@@ -324,6 +324,8 @@ export interface Results {
   outages?: OutageResults[];
   /** Each Fleet. Absent without any. */
   fleets?: FleetResults[];
+  /** Each conveyor. Absent without any. */
+  belts?: BeltResults[];
   /** Absent without any. */
   types?: TypeResults[];
   /** What logic counted and recorded. Absent without any. */
@@ -359,6 +361,17 @@ export interface FleetResults {
   handling: Kpi;
   loaded: Kpi;
   charging: Kpi;
+}
+
+export interface BeltResults {
+  /** Of the link. */
+  id: string;
+  trips: Kpi;
+  /** How many were on it, on average and at most. */
+  average: Kpi;
+  most: Kpi;
+  /** Share of the time that the first one had to wait at the end. */
+  blocked: Kpi;
 }
 
 export interface TypeResults {

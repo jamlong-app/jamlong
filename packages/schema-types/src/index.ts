@@ -975,6 +975,18 @@ export type Counts =
    * Only while the block works.
    */
   | "working";
+/**
+ * What a conveyor does while the first entity has to wait at its end.
+ */
+export type WhenBlocked =
+  /**
+   * The others move on until they touch.
+   */
+  | "closeUp"
+  /**
+   * All of it stops.
+   */
+  | "stop";
 export type Distance =
   /**
    * The length of the line in `layout.json`.
@@ -1030,6 +1042,14 @@ export type What =
    * Metres that its vehicles drove without a load.
    */
   | "drivenEmpty"
+  /**
+   * Of a conveyor: how many were on it, on average.
+   */
+  | "onBelt"
+  /**
+   * Share of the time that the first one had to wait at its end.
+   */
+  | "beltBlocked"
   /**
    * Share of the time that a Downtime took.
    */
@@ -1493,6 +1513,10 @@ export interface ScheduleTime {
  * A link from the OUT node of one block to the IN node of another.
  */
 export interface Connection {
+  /**
+   * It is a conveyor. Not together with `movedBy`.
+   */
+  belt?: Belt | null;
   distance?: Distance;
   /**
    * The same for the links into an object.
@@ -1511,7 +1535,7 @@ export interface Connection {
   fromWay?: string | null;
   /**
    * How many can be on their way at once. Absent means no limit. With a Fleet,
-   * its vehicles are the limit.
+   * its vehicles are the limit, and on a conveyor the room.
    */
   maxMoving?: number | null;
   /**
@@ -1527,6 +1551,17 @@ export interface Connection {
    * The Way in that it enters by, if `to` is a subsystem.
    */
   toWay?: string | null;
+}
+/**
+ * What makes a link a conveyor. Entities stay in order, and wait on it until
+ * the next block can use them.
+ */
+export interface Belt {
+  /**
+   * What each entity takes up along the conveyor, with the gap to the next one.
+   */
+  room?: Quantity;
+  whenBlocked?: WhenBlocked;
 }
 /**
  * Entities of one type look the same, and get their attributes in the same way.
@@ -1627,7 +1662,7 @@ export interface ModelTest {
  */
 export interface Measure {
   /**
-   * The block, pool or type. Inside a subsystem: `copy/block`.
+   * The block, pool, type or conveyor. Inside a subsystem: `copy/block`.
    */
   element?: string | null;
   /**

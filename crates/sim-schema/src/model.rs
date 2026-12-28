@@ -1086,8 +1086,11 @@ pub struct Connection {
     /// move by themselves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moved_by: Option<Id>,
+    /// It is a conveyor. Not together with `movedBy`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub belt: Option<Belt>,
     /// How many can be on their way at once. Absent means no limit. With a Fleet,
-    /// its vehicles are the limit.
+    /// its vehicles are the limit, and on a conveyor the room.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_moving: Option<u32>,
     /// The exits of an object are numbered from the lowest, and by ID where it
@@ -1097,6 +1100,36 @@ pub struct Connection {
     /// The same for the links into an object.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub entrance_order: u32,
+}
+
+/// What makes a link a conveyor. Entities stay in order, and wait on it until
+/// the next block can use them.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct Belt {
+    /// What each entity takes up along the conveyor, with the gap to the next one.
+    pub room: Quantity,
+    pub when_blocked: WhenBlocked,
+}
+
+impl Default for Belt {
+    fn default() -> Self {
+        Self {
+            room: Quantity::new(0.6, Unit::Metre),
+            when_blocked: WhenBlocked::default(),
+        }
+    }
+}
+
+/// What a conveyor does while the first entity has to wait at its end.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum WhenBlocked {
+    /// The others move on until they touch.
+    #[default]
+    CloseUp,
+    /// All of it stops.
+    Stop,
 }
 
 /// A copy of a subsystem.

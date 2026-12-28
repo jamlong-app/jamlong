@@ -116,6 +116,25 @@
         "measures"
       ]
     },
+    "Belt": {
+      "description": "What makes a link a conveyor. Entities stay in order, and wait on it until\nthe next block can use them.",
+      "type": "object",
+      "properties": {
+        "room": {
+          "description": "What each entity takes up along the conveyor, with the gap to the next one.",
+          "$ref": "#/$defs/Quantity",
+          "default": {
+            "unit": "m",
+            "value": 0.6
+          }
+        },
+        "whenBlocked": {
+          "$ref": "#/$defs/WhenBlocked",
+          "default": "closeUp"
+        }
+      },
+      "additionalProperties": false
+    },
     "Block": {
       "description": "Something that entities pass through, or that serves those which do.",
       "type": "object",
@@ -426,6 +445,17 @@
       "description": "A link from the OUT node of one block to the IN node of another.",
       "type": "object",
       "properties": {
+        "belt": {
+          "description": "It is a conveyor. Not together with `movedBy`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Belt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "distance": {
           "$ref": "#/$defs/Distance",
           "default": {
@@ -455,7 +485,7 @@
           ]
         },
         "maxMoving": {
-          "description": "How many can be on their way at once. Absent means no limit. With a Fleet,\nits vehicles are the limit.",
+          "description": "How many can be on their way at once. Absent means no limit. With a Fleet,\nits vehicles are the limit, and on a conveyor the room.",
           "type": [
             "integer",
             "null"
@@ -1354,7 +1384,7 @@
       "type": "object",
       "properties": {
         "element": {
-          "description": "The block, pool or type. Inside a subsystem: `copy/block`.",
+          "description": "The block, pool, type or conveyor. Inside a subsystem: `copy/block`.",
           "type": [
             "string",
             "null"
@@ -3604,6 +3634,16 @@
           "const": "drivenEmpty"
         },
         {
+          "description": "Of a conveyor: how many were on it, on average.",
+          "type": "string",
+          "const": "onBelt"
+        },
+        {
+          "description": "Share of the time that the first one had to wait at its end.",
+          "type": "string",
+          "const": "beltBlocked"
+        },
+        {
           "description": "Share of the time that a Downtime took.",
           "type": "string",
           "const": "down"
@@ -3617,6 +3657,21 @@
           "description": "The average of what logic recorded under a name.",
           "type": "string",
           "const": "recorded"
+        }
+      ]
+    },
+    "WhenBlocked": {
+      "description": "What a conveyor does while the first entity has to wait at its end.",
+      "oneOf": [
+        {
+          "description": "The others move on until they touch.",
+          "type": "string",
+          "const": "closeUp"
+        },
+        {
+          "description": "All of it stops.",
+          "type": "string",
+          "const": "stop"
         }
       ]
     },

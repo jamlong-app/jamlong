@@ -573,6 +573,20 @@ pub struct Link {
     pub entrance: u32,
     /// Entities wait for a vehicle, and do not move by themselves.
     pub ride: Option<Ride>,
+    /// It is a conveyor. Then `travel` is without the room of one entity, and
+    /// `max_moving` does not count.
+    pub belt: Option<Belt>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Belt {
+    /// How long it takes to move by the room of one entity. Never 0.
+    pub pitch: SimTime,
+    /// How many have room, at least 1.
+    pub places: u32,
+    /// When the first one has to wait, the others move on until they touch.
+    /// Otherwise the whole belt stops.
+    pub closes_up: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

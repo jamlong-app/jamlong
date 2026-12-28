@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "name": "Sorting line with conveyors",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "entityTypes": {
+    "small": {
+      "name": "Small parcel",
+      "color": "#2b6cab"
+    },
+    "medium": {
+      "name": "Medium parcel",
+      "color": "#b98a52"
+    },
+    "large": {
+      "name": "Large parcel",
+      "color": "#a8452f"
+    }
+  },
+  "blocks": {
+    "pickSmall": {
+      "name": "Pick small",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 15,
+            "unit": "s"
+          }
+        },
+        "entityType": "small"
+      }
+    },
+    "pickMedium": {
+      "name": "Pick medium",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 15,
+            "unit": "s"
+          }
+        },
+        "entityType": "medium"
+      }
+    },
+    "pickLarge": {
+      "name": "Pick large",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 15,
+            "unit": "s"
+          }
+        },
+        "entityType": "large"
+      }
+    },
+    "scan": {
+      "name": "Scan",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "constant",
+          "value": {
+            "value": 3.5,
+            "unit": "s"
+          }
+        },
+        "maxFinished": 0
+      }
+    },
+    "isSmall": {
+      "name": "Small?",
+      "settings": {
+        "kind": "select",
+        "rule": "type",
+        "entityType": "small"
+      }
+    },
+    "isMedium": {
+      "name": "Medium?",
+      "settings": {
+        "kind": "select",
+        "rule": "type",
+        "entityType": "medium"
+      }
+    },
+    "packSmall": {
+      "name": "Pack small",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "triangular",
+          "min": {
+            "value": 6,
+            "unit": "s"
+          },
+          "mode": {
+            "value": 9,
+            "unit": "s"
+          },
+          "max": {
+            "value": 14,
+            "unit": "s"
+          }
+        }
+      }
+    },
+    "packMedium": {
+      "name": "Pack medium",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "triangular",
+          "min": {
+            "value": 8,
+            "unit": "s"
+          },
+          "mode": {
+            "value": 11,
+            "unit": "s"
+          },
+          "max": {
+            "value": 17,
+            "unit": "s"
+          }
+        }
+      }
+    },
+    "packLarge": {
+      "name": "Pack large",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "triangular",
+          "min": {
+            "value": 10,
+            "unit": "s"
+          },
+          "mode": {
+            "value": 13,
+            "unit": "s"
+          },
+          "max": {
+            "value": 19,
+            "unit": "s"
+          }
+        }
+      }
+    },
+    "truck": {
+      "name": "Truck",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "inSmall": {
+      "from": "pickSmall",
+      "to": "scan",
+      "speed": {
+        "value": 0.5,
+        "unit": "m/s"
+      },
+      "belt": {
+        "room": {
+          "value": 0.6,
+          "unit": "m"
+        },
+        "whenBlocked": "closeUp"
+      }
+    },
+    "inMedium": {
+      "from": "pickMedium",
+      "to": "scan",
+      "entranceOrder": 1,
+      "speed": {
+        "value": 0.5,
+        "unit": "m/s"
+      },
+      "belt": {
+        "room": {
+          "value": 0.6,
+          "unit": "m"
+        },
+        "whenBlocked": "closeUp"
+      }
+    },
+    "inLarge": {
+      "from": "pickLarge",
+      "to": "scan",
+      "entranceOrder": 2,
+      "speed": {
+        "value": 0.5,
+        "unit": "m/s"
+      },
+      "belt": {
+        "room": {
+          "value": 0.6,
+          "unit": "m"
+        },
+        "whenBlocked": "closeUp"
+      }
+    },
+    "main": {
+      "from": "scan",
+      "to": "isSmall",
+      "speed": {
+        "value": 0.5,
+        "unit": "m/s"
+      },
+      "belt": {
+        "room": {
+          "value": 0.6,
+          "unit": "m"
+        },
+        "whenBlocked": "closeUp"
+      }
+    },
+    "toSmall": {
+      "from": "isSmall",
+      "to": "packSmall",
+      "speed": {
+        "value": 0.5,
+        "unit": "m/s"
+      },
+      "belt": {
+        "room": {
+          "value": 0.6,
+          "unit": "m"
+        },
+        "whenBlocked": "closeUp"
+      }
+    },
+    "goesOn": {
+      "from": "isSmall",
+      "to": "isMedium",
+      "exitOrder": 1,
+      "speed": {
+        "value": 0.5,
+        "unit": "m/s"
+      },
+      "belt": {
+        "room": {
+          "value": 0.6,
+          "unit": "m"
+        },
+        "whenBlocked": "closeUp"
+      }
+    },
+    "toMedium": {
+      "from": "isMedium",
+      "to": "packMedium",
+      "speed": {
+        "value": 0.5,
+        "unit": "m/s"
+      },
+      "belt": {
+        "room": {
+          "value": 0.6,
+          "unit": "m"
+        },
+        "whenBlocked": "closeUp"
+      }
+    },
+    "toLarge": {
+      "from": "isMedium",
+      "to": "packLarge",
+      "exitOrder": 1,
+      "speed": {
+        "value": 0.5,
+        "unit": "m/s"
+      },
+      "belt": {
+        "room": {
+          "value": 0.6,
+          "unit": "m"
+        },
+        "whenBlocked": "closeUp"
+      }
+    },
+    "outSmall": {
+      "from": "packSmall",
+      "to": "truck",
+      "speed": {
+        "value": 0.5,
+        "unit": "m/s"
+      },
+      "belt": {
+        "room": {
+          "value": 0.6,
+          "unit": "m"
+        },
+        "whenBlocked": "closeUp"
+      }
+    },
+    "outMedium": {
+      "from": "packMedium",
+      "to": "truck",
+      "entranceOrder": 1,
+      "speed": {
+        "value": 0.5,
+        "unit": "m/s"
+      },
+      "belt": {
+        "room": {
+          "value": 0.6,
+          "unit": "m"
+        },
+        "whenBlocked": "closeUp"
+      }
+    },
+    "outLarge": {
+      "from": "packLarge",
+      "to": "truck",
+      "entranceOrder": 2,
+      "speed": {
+        "value": 0.5,
+        "unit": "m/s"
+      },
+      "belt": {
+        "room": {
+          "value": 0.6,
+          "unit": "m"
+        },
+        "whenBlocked": "closeUp"
+      }
+    }
+  }
+}

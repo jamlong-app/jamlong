@@ -334,6 +334,15 @@ const english = {
     maxMoving: "At once",
     movedBy: "Moved by",
     itself: "Nobody, they move by themselves",
+    belt: "A conveyor",
+    room: "Room for each order",
+    whenBlocked: "When the first one must wait",
+    blockedWays: {
+      closeUp: "The others move up",
+      stop: "The whole conveyor stops",
+    },
+    beltPlaces: (n: number) =>
+      `${n === 1 ? "1 order fits" : `${n} orders fit`} on it at once. They keep their order, and stay on it until the next object can use them.`,
     newFleet: "A new Fleet…",
     openFleet: (name: string) => `Go to ${name}`,
     fleetSpeed: (name: string) =>
@@ -401,8 +410,12 @@ const english = {
     speed: "How fast orders travel.",
     maxMoving: "How many orders can be on their way at the same time.",
     movedBy:
-      "Choose a Fleet if vehicles or people carry the orders. Each one is fetched, carried over this link and unloaded.",
+      "Choose a Fleet if vehicles or people carry the orders. Each one is fetched, carried over this link and unloaded. On a conveyor they travel behind each other.",
+    room: "What an order takes up along the conveyor, with the gap to the next one.",
+    whenBlocked:
+      "On an accumulating conveyor, such as one with driven rollers, orders move on until they touch. A plain belt has to stop with everything on it.",
     laneWidth: "Paints the link as a lane. It never changes a result.",
+    beltWidth: "How wide the conveyor is drawn. It never changes a result.",
     showNotes: "Shows the notes on the floor.",
     draw: "How many orders to draw here at most. The label always counts all.",
     notes: "For people. It never changes a result.",
@@ -455,6 +468,8 @@ const english = {
     tally: (count: string, average: string) => `${count}, average ${average}`,
     fleet: (trips: string, wait: string) =>
       `${trips} delivered, wait for a vehicle ${wait}`,
+    belt: (average: string, most: string, share: string) =>
+      `${average} on it, ${most} at most, first one waits ${share}%`,
     outage: (times: string, share: string) => `${times} times, ${share}%`,
     time: "Average time to finish",
     most: "Longest line",
@@ -663,6 +678,8 @@ const english = {
       vehicleWait: (of: string) => `${of}: wait for a vehicle`,
       delivered: (of: string) => `${of}: delivered`,
       drivenEmpty: (of: string) => `${of}: metres without a load`,
+      onBelt: (of: string) => `${of}: orders on it, on average`,
+      beltBlocked: (of: string) => `${of}: first one waits`,
       down: (of: string) => `${of}: share of the time`,
       count: (of: string, name: string) => `${of}: ${name}, how often`,
       recorded: (of: string, name: string) => `${of}: ${name}, average`,
@@ -1013,6 +1030,10 @@ const english = {
       loaded: "Drives with a load",
       charging: "Charges, or waits to",
     },
+    gotOn: "Got on",
+    onBelt: "On it, on average",
+    mostOnBelt: "On it at most",
+    beltBlocked: "First one waits",
     clock: "Time",
     seconds: "Seconds",
     number: "Order",

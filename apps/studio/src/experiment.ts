@@ -357,7 +357,7 @@ export function wordsOf(root: Doc) {
   const plain = (value: number) => `${round(Number(value.toPrecision(3)))}`;
   const shares: What[] = [
     ...(["utilisation", "blockUtilisation"] as const),
-    ...(["poolUtilisation", "down"] as const),
+    ...(["poolUtilisation", "beltBlocked", "down"] as const),
   ];
   const times: What[] = [
     ...(["timeInSystem", "typeTime", "waitingTime"] as const),

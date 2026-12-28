@@ -175,6 +175,14 @@ function ResultsTab() {
           titleOf(run?.doc ?? doc, it.id),
           r.fleet(number(it.trips.mean), showDuration(it.waitingTime.mean)),
         ]),
+        ...(results.belts ?? []).map((it): [string, string] => [
+          titleOf(run?.doc ?? doc, it.id),
+          r.belt(
+            number(it.average.mean),
+            number(it.most.mean),
+            number((it.blocked.mean ?? 0) * 100),
+          ),
+        ]),
         ...(results.tallies ?? []).map((it): [string, string] => {
           const { name, block, count, value } = it;
           // The same name in two objects needs both.

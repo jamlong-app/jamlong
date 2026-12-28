@@ -1,0 +1,52 @@
+---
+title: Move orders on conveyors
+description: Turn links into conveyors, let them merge and divert, and see where a full one stops the work.
+---
+import Live from "../../../components/Live.astro";
+
+On a conveyor, orders travel behind each other. If the first one cannot get off, the others wait behind it. Once the conveyor is full, the work before it stops too.
+
+## Turn a link into a conveyor
+
+1. Select the link, and choose **A conveyor** under **Moved by**.
+2. Set **Room for each order**: how long an order is along the conveyor, with the gap to the next one.
+3. Set the **Speed**. A new conveyor runs at 0.5 m/s.
+4. Say what happens **When the first one must wait**. **The others move up** is an accumulating conveyor, such as one with driven rollers. **The whole conveyor stops** is a plain belt.
+
+Details says how many orders fit on it. Its length is the length of the link, so drag its ends and turning points to where the real one runs.
+
+## Know where orders wait
+
+An order stays on the conveyor until the next object can use it: until a worker is free, a machine can start, or a Select can send it on. So the line before a station is on the conveyor, and the **IN** zone of the station stays empty.
+
+If orders may leave the conveyor and wait at the station, give that station a **Max waiting** under **Incoming**.
+
+After the work it is the other way round. Workers put orders down in the **OUT** zone while the conveyor is full. With **Max waiting** at 0 under **Outgoing**, a worker holds the order, and works on when the conveyor has room.
+
+## Merge and divert
+
+- **Merge:** let several conveyors end at the same object. They take turns.
+- **Divert:** let several conveyors begin at a [Select](../../reference/objects/select/). Its rule says who goes where, for example by type.
+- **Station:** put a [Service](../../reference/objects/service/) between two conveyors.
+
+<Live
+  example="conveyors"
+  description="Three conveyors merge at a scanner. Two Selects divert small and medium parcels to their packing stations, and large ones go to the end."
+  controls={[
+    { block: "packLarge", setting: "workers", label: "Packers for large", min: 1, max: 3 },
+  ]}
+/>
+
+One packer for large parcels is busy nearly all the time. Now and then their conveyor is full. Then a large parcel blocks the one before it, small and medium parcels cannot pass, and in the end the scanner stops.
+
+## Find the one that holds up the others
+
+Results says for each conveyor how many orders were on it, and for which share of the time **the first one waited**. Follow the conveyors against the flow, from where that share is high. The object at the end of the last one is what to change.
+
+In the example, a second packer for large parcels takes about a quarter off the time that a parcel spends in the model. Its [experiment](../compare-two-ideas/) shows this.
+
+## What is not in it
+
+- All orders on a conveyor take up the same room. If yours differ, use the longest.
+- A conveyor runs at one speed from the start. It has no breakdowns of its own, so stop the object after it with a [Downtime](../../reference/objects/downtime/).
+- Conveyors merge at objects, not in the middle of another conveyor. End the first part where the other one joins, and put a Select there.

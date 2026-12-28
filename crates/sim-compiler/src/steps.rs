@@ -250,6 +250,7 @@ impl<'a> Compiler<'a> {
                 max_moving: None,
                 entrance: 0,
                 ride: None,
+                belt: None,
             });
         }
     }

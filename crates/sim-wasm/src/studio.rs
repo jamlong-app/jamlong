@@ -227,8 +227,8 @@ impl StudioRun {
 
     /// Entities to draw, 7 numbers each: slot, generation, element, place (plus
     /// 4 if it is a rush order, and 8 for each position in the types, from 1),
-    /// index, and the start and end of its work or
-    /// trip in seconds from now. If there are more than `most`, lines are cut
+    /// index (on a conveyor: the share of the trip where it has to stand), and
+    /// the start and end of its work or trip in seconds from now. If there are more than `most`, lines are cut
     /// short first, and then links show an even part, always of the same entities.
     #[must_use]
     pub fn motion(&mut self, most: usize) -> Vec<f32> {
@@ -274,7 +274,11 @@ impl StudioRun {
                     let kind = e.of.map_or(0, |of| of + 1);
                     (e.place as u32 + if e.rush { 4 } else { 0 } + 8 * kind) as f32
                 },
-                e.index as f32,
+                if e.place == Where::Travelling {
+                    e.most as f32
+                } else {
+                    e.index as f32
+                },
                 (e.start.as_seconds() - now) as f32,
                 (e.end.as_seconds() - now) as f32,
             ]);

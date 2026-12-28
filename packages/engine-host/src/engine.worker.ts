@@ -422,6 +422,8 @@ function countEvents(now: StudioRun) {
 
 function send() {
   sent = performance.now();
+  // First, so that the frame can tell how many of these orders are drawn.
+  if (!goal) sendMotion();
   const frame: Frame = {
     ...{ status, problems, took },
     time: run?.now() ?? 0,
@@ -460,7 +462,7 @@ function send() {
       frame.links[id] = count;
       moving += count;
     }
-    if (moving > drawn) frame.drawn = { moving, shown: drawn };
+    if (!goal && moving > drawn) frame.drawn = { moving, shown: drawn };
     for (const id of ids.links) frame.trips[id] = heat.next();
     const used = ids.pools.map(next);
     const shares = ids.pools.map(() => share() ?? 0);
@@ -481,7 +483,6 @@ function send() {
     }
   }
   reply({ type: "frame", frame });
-  if (!goal) sendMotion();
 }
 
 function sendMotion() {

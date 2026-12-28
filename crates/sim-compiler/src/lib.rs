@@ -1,5 +1,6 @@
 //! Turns documents into a [`Program`], or explains per element what is wrong.
 
+mod belt;
 mod clock_time;
 mod entities;
 mod expand;
@@ -489,16 +490,28 @@ impl<'a> Compiler<'a> {
             self.error(at, "This distance takes too long to travel");
             return None;
         };
+        let (belt, travel) = match self.belt(id, connection, length, speed) {
+            Some((belt, travel)) => (Some(belt), travel),
+            None => (None, travel),
+        };
+        if belt.is_some() && connection.moved_by.is_some() {
+            let at = At {
+                element: id,
+                setting: "movedBy",
+            };
+            self.error(at, "A Fleet cannot carry orders over a conveyor");
+        }
         Some(program::Link {
             id: id.to_owned(),
             from: from?,
             to: to?,
             length,
             travel,
-            // Vehicles are the limit, if there are any.
-            max_moving: connection.max_moving.filter(|_| ride.is_none()),
+            // Vehicles or room are the limit, if there are any.
+            max_moving: (connection.max_moving).filter(|_| ride.is_none() && belt.is_none()),
             entrance: 0,
             ride,
+            belt,
         })
     }
 

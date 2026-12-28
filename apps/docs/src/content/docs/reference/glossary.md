@@ -9,6 +9,8 @@ description: The words of the studio and of simulation.
 
 **Changeover.** Setup that is only needed when the next order is of another type.
 
+**Conveyor.** A link on which orders travel behind each other and need room. *Accumulating* means that they move up when the first one has to wait.
+
 **Entity.** In simulation books, anything that moves through a model. The studio says *order*.
 
 **Experiment.** Many runs of the model as it is and of its scenarios, to compare them.

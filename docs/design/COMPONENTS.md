@@ -8,7 +8,7 @@ The eight parts that are always on screen, and what they hold:
 AppHeader
 MenuBar            Menu
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool, FloorTools
-FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
+FloorView          ObjectModel, Link, Conveyor, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
                    AddButton, QuickAdd, PathBar, MessageBar, ShownNote, ViewControls, RenameField, EmptyFloor, StickyNote,
                    DrawnLabels, DrawnGrips, HeatPanel
 LessonPanel
@@ -177,6 +177,15 @@ The vehicles or people of a Fleet. Code: `packages/renderer`. Built in 3.3 witho
 - **States:** Parked beside its Fleet, on the way, loading, carrying, unloading, waiting where it is, charging.
 - **Behaviour:** Drives over the paths, and turns into its way. Vehicles at the same place stand side by side. Vehicles that do not fit beside the Fleet are not drawn.
 - **Data:** Motion straight from the engine, never through React; the look of the Fleet.
+
+### Conveyor
+
+A link that is a conveyor. Code: `packages/renderer`. Built in 3.4 without a design first; it still needs one, together with its fields in Details.
+
+- **On screen:** Rails, rollers and legs along the link, with round corners at turning points, and white arrowheads that show where it goes.
+- **States:** Normal, selected (yellow edge), coloured rails.
+- **Behaviour:** Orders lie on it behind each other, as large as their room allows. They move up to where they have to stand, or stop together.
+- **Data:** Points, width and colour of the link; its room; motion straight from the engine, never through React.
 
 ### Link
 

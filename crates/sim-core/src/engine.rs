@@ -18,11 +18,14 @@ use sim_stats::{Level, Observations};
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt;
 
+mod belt;
 mod fleet;
 mod hours;
 mod logic;
 mod steps;
 mod watch;
+pub use belt::BeltReport;
+use belt::{BELT_ENDS, BELT_OPENS, BeltState, ON_BELT};
 use fleet::{Call, FleetState};
 pub use fleet::{FleetReport, Phase, SeenVehicle};
 use hours::{Hours, Job, Outage, Paused};
@@ -374,6 +377,8 @@ struct State {
     second: Line,
     /// Accepted, but still on a link.
     on_the_way: u32,
+    /// On conveyors that end here. Not accepted yet.
+    on_belts: u32,
     working: u32,
     /// How many can work at once.
     hours: Hours,
@@ -449,6 +454,7 @@ struct LinkState {
     trips: u64,
     /// Blocks that found the link full.
     refused: VecDeque<u32>,
+    belt: Option<Box<BeltState>>,
 }
 
 struct PoolState {
@@ -545,6 +551,8 @@ pub struct Report {
     pub blocks: Vec<BlockReport>,
     pub pools: Vec<PoolReport>,
     pub types: Vec<TypeReport>,
+    /// Conveyors, in the order of the links.
+    pub belts: Vec<BeltReport>,
 }
 
 /// Results of the entities of one type.
@@ -614,10 +622,11 @@ impl Simulation {
             },
             blocks,
             links: (program.links.iter())
-                .map(|_| LinkState {
+                .map(|link| LinkState {
                     moving: Level::default(),
                     trips: 0,
                     refused: VecDeque::new(),
+                    belt: link.belt.map(|_| Box::default()),
                 })
                 .collect(),
             pools: (program.pools.iter())
@@ -825,6 +834,8 @@ impl Simulation {
             BREAKS => self.break_down(event.element),
             REPAIRED => self.repaired(event.element),
             VEHICLE => self.vehicle_ready(event.element, event.entity as u32),
+            BELT_ENDS => self.comes_to_end(event.element - self.blocks.len() as u32),
+            BELT_OPENS => self.room_again(event.element - self.blocks.len() as u32),
             GATE_OPENS | GATE_CLOSES => self.turn_gate(event.element, event.kind == GATE_OPENS),
             _ => {
                 let link = event.element - self.blocks.len() as u32;
@@ -840,9 +851,12 @@ impl Simulation {
         {
             self.reach_limit()?;
         }
-        if event.kind == WORK_ENDS
-            && self.blocks[event.element as usize].held.back() == Some(&event.entity)
-        {
+        let is_stuck = match event.kind {
+            WORK_ENDS => self.blocks[event.element as usize].held.back() == Some(&event.entity),
+            BELT_ENDS => self.waits_at_end(event.element - self.blocks.len() as u32),
+            _ => false,
+        };
+        if is_stuck {
             self.say(event.element, What::Blocked, event.entity, 0.0);
         }
         Ok(true)
@@ -882,6 +896,9 @@ impl Simulation {
         for link in &mut self.links {
             link.moving.restart(now);
             link.trips = 0;
+            if let Some(belt) = &mut link.belt {
+                belt.blocked.restart(now);
+            }
         }
         for pool in &mut self.pools {
             pool.used.restart(now);
@@ -951,6 +968,7 @@ impl Simulation {
             of: Some(about(entity).of).filter(|&of| of != NO_TYPE),
             start,
             end,
+            most: 1.0,
         };
         let none = SimTime(0);
         for (element, state) in (0..).zip(&self.blocks) {
@@ -973,6 +991,13 @@ impl Simulation {
         }
         for link in 0..self.links.len() as u32 {
             let element = self.blocks.len() as u32 + link;
+            if self.links[link as usize].belt.is_some() {
+                self.riders(link, |i, entity, start, end, most| {
+                    let seen = seen(element, Where::Travelling, i, entity, start, end);
+                    show(Seen { most, ..seen });
+                });
+                continue;
+            }
             for (i, entity, start, end) in watch.inside(element) {
                 show(seen(element, Where::Travelling, i, entity, start, end));
             }
@@ -1085,6 +1110,7 @@ impl Simulation {
                     time_in_system: state.time_in_system,
                 })
                 .collect(),
+            belts: self.belt_reports(),
         }
     }
 
@@ -1363,6 +1389,10 @@ impl Simulation {
         let mut moves = 0;
         let mut recent = BTreeSet::new();
         while let Some(asker) = self.todo.pop_front() {
+            if asker & ON_BELT != 0 {
+                self.get_off(asker & !ON_BELT);
+                continue;
+            }
             let block = asker & !IN_STEPS;
             loop {
                 if let Some(error) = self.failed.take() {
@@ -1587,6 +1617,7 @@ impl Simulation {
             travel,
             entrance,
             ride,
+            belt,
             ..
         } = &self.program.links[link as usize];
         if let Some(ride) = ride {
@@ -1610,7 +1641,10 @@ impl Simulation {
             return true;
         }
         self.take_out(block, entity);
-        if travel == SimTime(0) {
+        if belt.is_some() {
+            self.set_out(link, entity);
+            self.get_on(link, entity);
+        } else if travel == SimTime(0) {
             self.links[link as usize].trips += 1;
             self.enter(to, entity, entrance);
         } else {
@@ -1736,7 +1770,10 @@ impl Simulation {
                 Role::PassThrough => state.finished.len() as u32,
                 _ => 0,
             };
-            (state.expected() + stands, !state.has_free_server())
+            (
+                state.expected() + state.on_belts + stands,
+                !state.has_free_server(),
+            )
         };
         let mut at = block;
         let mut line = key(at);
@@ -1759,20 +1796,28 @@ impl Simulation {
 
     fn is_open(&self, link: u32) -> bool {
         let found = &self.program.links[link as usize];
+        if let Some(belt) = found.belt {
+            return self.has_room(link, belt);
+        }
         let moving = self.links[link as usize].moving.value();
         found.max_moving.is_none_or(|most| moving < most)
             && self.accepts(&self.blocks[found.to as usize])
     }
 
     fn accepts(&self, state: &State) -> bool {
+        self.accepts_up_to(state, state.limit)
+    }
+
+    /// The same with another limit on those who wait there.
+    fn accepts_up_to(&self, state: &State, limit: Option<u32>) -> bool {
         match state.role {
             Role::Sink => true,
             Role::Source | Role::Aside => false,
             // Nothing waits in a block that is off, except what was on its way.
             Role::PassThrough => state.finished.is_empty(),
-            Role::Store | Role::Step(_) => state.limit.is_none_or(|most| state.expected() < most),
+            Role::Store | Role::Step(_) => limit.is_none_or(|most| state.expected() < most),
             Role::Work { pool, .. } => {
-                let Some(limit) = state.limit else {
+                let Some(limit) = limit else {
                     return true;
                 };
                 // An entity that can start at once needs no space to wait. Workers
@@ -1792,9 +1837,11 @@ impl Simulation {
 
     fn wait_for(&mut self, block: u32, link: u32) {
         let found = &self.program.links[link as usize];
-        let full = found
-            .max_moving
-            .is_some_and(|most| self.links[link as usize].moving.value() >= most);
+        let belt = found.belt;
+        let full = belt.is_some()
+            || found
+                .max_moving
+                .is_some_and(|most| self.links[link as usize].moving.value() >= most);
         let list = if full {
             &mut self.links[link as usize].refused
         } else {
@@ -1803,16 +1850,27 @@ impl Simulation {
         if !list.contains(&block) {
             list.push_back(block);
         }
+        if let Some(belt) = belt {
+            self.await_room(link, belt);
+        }
     }
 
-    /// Lets blocks that were refused here try again, one entity each in turn.
+    /// Lets blocks and conveyors that were refused here try again, one entity
+    /// each in turn. Some conveyors have to wait longer than others.
     fn let_in(&mut self, block: u32) {
-        while self.accepts(&self.blocks[block as usize]) {
-            let Some(next) = self.blocks[block as usize].refused.pop_front() else {
+        loop {
+            let refused = &self.blocks[block as usize].refused;
+            let next = refused.iter().position(|&it| self.can_enter(it, block));
+            let Some(next) = next.and_then(|at| self.blocks[block as usize].refused.remove(at))
+            else {
                 return;
             };
-            self.send_one(next);
-            self.todo.push_back(next);
+            if next & ON_BELT == 0 {
+                self.send_one(next);
+                self.todo.push_back(next);
+            } else {
+                self.get_off(next & !ON_BELT);
+            }
         }
     }
 
@@ -1904,6 +1962,7 @@ impl State {
             },
             second: Line::default(),
             on_the_way: 0,
+            on_belts: 0,
             working: 0,
             hours: Hours::new(servers, rules.schedule.is_some()),
             places: rules

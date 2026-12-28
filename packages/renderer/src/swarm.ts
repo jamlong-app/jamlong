@@ -121,7 +121,11 @@ export class Path {
   dx = 1;
   dy = 0;
 
-  constructor(points: Point[]) {
+  /** `room` is what each order takes up on a conveyor, or null elsewhere. */
+  constructor(
+    points: Point[],
+    readonly room: number | null = null,
+  ) {
     this.#points = points;
     let sum = 0;
     for (const [a, b] of pairs(points)) {
@@ -133,7 +137,7 @@ export class Path {
 
   /** `inset` metres at both ends stay free. */
   find(share: number, inset = 0) {
-    const room = this.length - 2 * inset;
+    const room = Math.max(0, this.length - 2 * inset);
     const at = inset + Math.max(0, Math.min(1, share)) * room;
     let i = 0;
     while (i < this.#ends.length - 1 && (this.#ends[i] ?? 0) < at) i++;

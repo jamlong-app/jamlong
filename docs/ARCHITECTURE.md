@@ -166,6 +166,8 @@ A segment is sent only when motion changes. The renderer evaluates it at display
 
 **Fleets.** A link names the Fleet that carries its orders. The compiler gives each Fleet a table of the ways between its stops, measured over the paths, so the engine only looks up lengths. An order that is ready takes its place at the far end, then calls. One rule picks the order, another the vehicle, both in a fixed order with ties broken by who called or stood there first. A vehicle has one event at a time: arrive, loaded, delivered, unloaded, or charged. The renderer gets 11 numbers for each vehicle with each frame, and finds the way itself, with the route that the links use.
 
+**Conveyors.** A conveyor is a link with a belt: a room for each order (`pitch`, as the time to move by it), how many fit, and whether they close up or the whole belt stops. Because all need the same room, the place of an order follows from three times: when it got on, when the last one got off, and how many are ahead of it. So an order costs one event, when it comes to the end, and one more only if somebody waits to get on. A belt that stops as a whole uses the same formulas with a clock that stands still meanwhile. An order is not accepted by the next block while it is on the belt. It gets off when that block has a use for it, and a door between them changes nothing. The renderer gets the share of the way where an order has to stand, and moves it up to there by itself.
+
 Transport kernels, in order of difficulty:
 
 1. Free movement and shortest path (A*, with cached routes per network version).

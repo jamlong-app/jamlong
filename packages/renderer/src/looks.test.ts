@@ -40,7 +40,7 @@ test("supplied models lie within their size, and stand on the floor", () => {
 test("trips of links over the same place add up", () => {
   const link = (id: string, ...points: { x: number; y: number }[]) => ({
     ...{ id, points, turns: [], color: null, laneWidth: null },
-    movedBy: null,
+    ...{ movedBy: null, room: null },
   });
   const [a, b, c] = [
     { x: 0, y: 0 },

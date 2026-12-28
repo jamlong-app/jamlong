@@ -6,6 +6,7 @@ import {
   nodeOf,
   numbersOf,
   placeOf,
+  placesOn,
   settingOf,
   showDuration,
   specOf,
@@ -745,10 +746,13 @@ function LinkTag(props: {
   const length = linkLength(doc, link.id);
   const { exit, entrance } = numbersOf(doc, link.id);
   const moving = frame.links[link.id];
+  const most = data.belt
+    ? placesOn(doc, link.id)
+    : data.movedBy
+      ? null
+      : data.maxMoving;
   const busy =
-    data.maxMoving != null && !data.movedBy && moving !== undefined
-      ? `, ${moving}/${data.maxMoving}`
-      : "";
+    most != null && moving !== undefined ? `, ${moving}/${most}` : "";
   return (
     <button
       type="button"
