@@ -1,8 +1,9 @@
-import { specs, titleOf } from "@jamlong/document";
+import { floorIds, floorItem, specs, titleOf } from "@jamlong/document";
 import { groupColors, icon } from "@jamlong/renderer";
 import type { BlockSpec, Group } from "@jamlong/schema-types";
 import { useState } from "react";
 import { addObject, toggleChosen } from "./commands";
+import { choosePlan, startTool } from "./drawing";
 import { matches, type Offer, offers } from "./offers";
 import { prefer, set, toggleFold, togglePanel, useStudio } from "./store";
 import { text } from "./strings";
@@ -193,7 +194,64 @@ export function ObjectsPanel() {
         </svg>
         {text.commands.link}
       </button>
+      <FloorTools />
     </aside>
+  );
+}
+
+const drawings = {
+  path: "M2 13 8 7l6 2M8 7 9 2",
+  area: "M2.5 3.5h11v9h-11zM5 6h4",
+  measure: "M2 8h12M2 5v6M14 5v6M6 7v2M10 7v2",
+  picture: "M2.5 3h11v10h-11zM2.5 11l3.5-4 3 3 2-2 2.5 3",
+};
+
+/** What draws on the floor itself. */
+function FloorTools() {
+  const { tool } = useStudio();
+  const [c, d] = [text.commands, text.drawing];
+  const button = (
+    [name, tip]: [string, string],
+    icon: string,
+    pressed: boolean | undefined,
+    run: () => void,
+  ) => (
+    <button
+      type="button"
+      className="button"
+      title={tip}
+      aria-pressed={pressed}
+      onClick={run}
+    >
+      <svg
+        aria-hidden="true"
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      >
+        <path d={icon} />
+      </svg>
+      {name}
+    </button>
+  );
+  const start = (is: "path" | "area" | "measure", tip: string) =>
+    button([c[is], tip], drawings[is], tool?.is === is, () => startTool(is));
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a grid in every browser.
+    <div className="floor-tools" role="group" aria-label={d.tools}>
+      {start("path", d.pathTip)}
+      {start("area", d.areaTip)}
+      {start("measure", d.measureTip)}
+      {button(
+        [d.planShort, d.planTip],
+        drawings.picture,
+        undefined,
+        () => void choosePlan(),
+      )}
+    </div>
   );
 }
 
@@ -263,6 +321,10 @@ export function OutlinePanel() {
           row(id, specs.find((s) => s.kind === settings.kind)?.name ?? ""),
         )}
         {Object.keys(connections).map((id) => row(id, text.link.type))}
+        {floorIds(doc).map((id) => {
+          const found = floorItem(doc, id);
+          return found && row(id, text.drawing.types[found.is]);
+        })}
       </div>
     </aside>
   );

@@ -5,9 +5,10 @@
 //! has its own random numbers, because those belong to the ID.
 
 use crate::geometry::{self, Place};
+use crate::route::Network;
 use serde_json::Value;
 use sim_schema::diagnostics::Diagnostic;
-use sim_schema::layout::{BlockLayout, ConnectionLayout, LayoutDocument};
+use sim_schema::layout::{BlockLayout, ConnectionLayout, FloorPlan, LayoutDocument, Line};
 use sim_schema::model::{
     Block, Connection, Distance, Id, Logic, LogicStep, ModelDocument, Settings, Subsystem,
     SubsystemCopy, Way,
@@ -41,6 +42,7 @@ pub fn expand(model: &ModelDocument, layout: &LayoutDocument) -> Expanded {
                 blocks: BTreeMap::new(),
                 connections: BTreeMap::new(),
                 subsystems: BTreeMap::new(),
+                floor: FloorPlan::default(),
                 ..layout.clone()
             },
             diagnostics: Vec::new(),
@@ -52,6 +54,7 @@ pub fn expand(model: &ModelDocument, layout: &LayoutDocument) -> Expanded {
         connections: &model.connections,
         places: &layout.blocks,
         lines: &layout.connections,
+        network: Network::new(&layout.floor),
     };
     all.floor(&floor, "", "", &BTreeMap::new());
     all.out
@@ -66,6 +69,7 @@ struct Floor<'a> {
     connections: &'a BTreeMap<Id, Connection>,
     places: &'a BTreeMap<Id, BlockLayout>,
     lines: &'a BTreeMap<Id, ConnectionLayout>,
+    network: Network,
 }
 
 struct Expander<'a> {
@@ -180,6 +184,7 @@ impl<'a> Expander<'a> {
             connections: &subsystem.connections,
             places: layout.map_or(&NOTHING, |it| &it.blocks),
             lines: layout.map_or(&NO_LINES, |it| &it.connections),
+            network: layout.map(|it| Network::new(&it.floor)).unwrap_or_default(),
         };
         self.inside.push(of);
         self.floor(&floor, name, &format!("{full}/"), &inner);
@@ -259,14 +264,21 @@ impl<'a> Expander<'a> {
             ..link.clone()
         };
         let line = floor.lines.get(id).cloned().unwrap_or_default();
-        // Around a subsystem, places are on different floors.
+        // Around a subsystem, places are on different floors. And only here are
+        // the paths of this floor known.
         if link.distance == Distance::Drawn
-            && (out_at.is_some() || in_at.is_some())
-            && let Some(length) = self.measure(floor, id, &line, (in_at, out_at))
+            && (out_at.is_some() || in_at.is_some() || line.line == Line::Paths)
         {
-            link.distance = Distance::Typed {
-                length: Quantity::new(length, Unit::Metre),
-            };
+            match self.measure(floor, id, &line, (in_at, out_at)) {
+                Ok(Some(length)) => {
+                    link.distance = Distance::Typed {
+                        length: Quantity::new(length, Unit::Metre),
+                    };
+                }
+                // A missing place is reported later.
+                Ok(None) => {}
+                Err(problem) => self.error(&full, Some("line"), problem),
+            }
         }
         self.out.layout.connections.insert(full.clone(), line);
         self.out.model.connections.insert(full, link);
@@ -278,7 +290,7 @@ impl<'a> Expander<'a> {
         id: &str,
         line: &ConnectionLayout,
         (in_at, out_at): (Option<f64>, Option<f64>),
-    ) -> Option<f64> {
+    ) -> Result<Option<f64>, &'static str> {
         let link = &floor.connections[id];
         let place = |block: &str, share: Option<f64>| {
             let layout = floor.places.get(block)?;
@@ -286,9 +298,18 @@ impl<'a> Expander<'a> {
             let place = Place::new(layout, footprint);
             Some(share.map_or(place, |at| place.with_nodes(layout, footprint, (at, at))))
         };
-        let from = place(&link.from, out_at)?;
-        let to = place(&link.to, in_at)?;
-        Some(geometry::length(&geometry::line(from, to, line)))
+        let (Some(from), Some(to)) = (place(&link.from, out_at), place(&link.to, in_at)) else {
+            return Ok(None);
+        };
+        let points = if line.line != Line::Paths {
+            geometry::line(from, to, line)
+        } else if floor.network.is_empty() {
+            return Err("This link follows the paths, but there are none on this floor");
+        } else {
+            (floor.network.route(from.out_node, to.in_node))
+                .ok_or("The paths do not lead from one end of this link to the other")?
+        };
+        Ok(Some(geometry::length(&points)))
     }
 
     /// The plain block at an end of a link, and for a subsystem how far to the
@@ -398,12 +419,16 @@ fn inside(logic: &Logic, prefix: &str) -> Logic {
 }
 
 /// Whether there is anything to put in place.
-pub fn is_plain(model: &ModelDocument) -> bool {
-    let is_part = |b: &Block| {
-        matches!(
-            b.settings,
-            Settings::Subsystem(_) | Settings::WayIn(_) | Settings::WayOut(_)
-        )
-    };
-    !model.blocks.values().any(is_part)
+pub fn is_plain(model: &ModelDocument, layout: &LayoutDocument) -> bool {
+    // The paths of a floor are known here only.
+    let uses_paths = (layout.connections.values()).any(|it| it.line == Line::Paths);
+    !uses_paths && {
+        let is_part = |b: &Block| {
+            matches!(
+                b.settings,
+                Settings::Subsystem(_) | Settings::WayIn(_) | Settings::WayOut(_)
+            )
+        };
+        !model.blocks.values().any(is_part)
+    }
 }

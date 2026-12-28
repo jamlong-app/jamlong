@@ -5,6 +5,7 @@ import {
   contains,
   copyLinked,
   type Doc,
+  floorItem,
   group,
   linkLength,
   linksAt,
@@ -39,6 +40,7 @@ import type {
   Settings,
   ValueSource,
 } from "@jamlong/schema-types";
+import { removeDrawn } from "./drawing";
 import { goTo } from "./scope";
 import {
   type Clip,
@@ -55,7 +57,7 @@ import { text } from "./strings";
 export const snap = (value: number) => Math.round(value * 2) / 2;
 
 /** Random, so models can be merged and pasted without clashes. */
-const newId = () =>
+export const newId = () =>
   [...crypto.getRandomValues(new Uint8Array(5))]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
@@ -539,7 +541,7 @@ export function addLink(from: string, to: string, ways: Ways = {}) {
 }
 
 export function remove(id = get().selected) {
-  if (!id) return;
+  if (!id || removeDrawn(id)) return;
   const ids = id === get().selected ? [id, ...get().also] : [id];
   const step = `remove.${newId()}`;
   edit((doc) => {
@@ -725,8 +727,12 @@ export function duplicate() {
 export const rename = (id: string, name: string) => {
   const clean = name.trim();
   if (clean) {
-    edit(({ model }) => {
-      const it = model.blocks[id] ?? model.connections[id];
+    edit(({ model, layout }) => {
+      const { points, paths, areas } = layout.floor ?? {};
+      const it =
+        model.blocks[id] ??
+        model.connections[id] ??
+        (areas?.[id] || paths?.[id] || points?.[id]);
       if (it) it.name = clean;
     });
   }
@@ -950,7 +956,8 @@ export function openProperty(full: string, setting = "name", line?: number) {
   });
   // Types and attributes are in Details while nothing is selected.
   const { blocks, connections } = get().doc.model;
-  const isOnFloor = id in blocks || id in connections;
+  const isOnFloor =
+    id in blocks || id in connections || floorItem(get().doc, id) !== null;
   const name = isOnFloor ? setting : `${id}-${setting}`;
   // They are in Details of the whole model.
   if (!isOnFloor && get().path.length > 0) openPath([]);
@@ -969,8 +976,10 @@ export function openAsEdit(doc: Doc) {
     // Without subsystems, those of the old model have to go.
     delete draft.model.subsystems;
     delete draft.layout.subsystems;
+    delete draft.layout.floor;
     delete draft.experiments;
     delete draft.tests;
+    delete draft.assets;
     Object.assign(draft, doc);
   });
   const { selected } = get();
@@ -978,7 +987,8 @@ export function openAsEdit(doc: Doc) {
 }
 
 export function openDoc(doc: Doc) {
-  const root = toDoc(doc.model, doc.layout, doc.experiments, doc.tests);
+  const { model, layout, experiments, tests, assets } = doc;
+  const root = toDoc(model, layout, experiments, tests, assets);
   set({
     opened: get().opened + 1,
     ...{
@@ -988,6 +998,7 @@ export function openDoc(doc: Doc) {
       editing: null,
     },
     ...{ selected: null, popup: null, linking: null, notice: "" },
+    tool: null,
   });
   zoomToFit();
 }

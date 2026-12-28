@@ -1,7 +1,8 @@
 //! `layout.json`: where things are on the floor and what they look like.
 //!
 //! Places are in metres: `x` to the right, `y` to the front. Only the length of
-//! links reaches the engine; looks never do.
+//! links reaches the engine, and the paths that some of them follow; looks never
+//! do.
 
 use crate::model::{Id, SCHEMA_VERSION};
 use schemars::JsonSchema;
@@ -21,6 +22,9 @@ pub struct LayoutDocument {
     /// The inside of each subsystem, on a floor of its own.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub subsystems: BTreeMap<Id, SubsystemLayout>,
+    /// What is drawn on the floor itself.
+    #[serde(default, skip_serializing_if = "FloorPlan::is_empty")]
+    pub floor: FloorPlan,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -28,6 +32,8 @@ pub struct LayoutDocument {
 pub struct SubsystemLayout {
     pub blocks: BTreeMap<Id, BlockLayout>,
     pub connections: BTreeMap<Id, ConnectionLayout>,
+    #[serde(skip_serializing_if = "FloorPlan::is_empty")]
+    pub floor: FloorPlan,
 }
 
 impl Default for LayoutDocument {
@@ -37,6 +43,7 @@ impl Default for LayoutDocument {
             blocks: BTreeMap::new(),
             connections: BTreeMap::new(),
             subsystems: BTreeMap::new(),
+            floor: FloorPlan::default(),
         }
     }
 }
@@ -91,6 +98,8 @@ pub enum Line {
     /// Right angles.
     Grid,
     Curve,
+    /// The shortest way over the paths of the floor. Turning points do not count.
+    Paths,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -107,4 +116,96 @@ pub struct ConnectionLayout {
     pub lane_width: Option<f64>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub show_notes: bool,
+}
+
+/// Paths, areas and measurements on one floor.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct FloorPlan {
+    /// Where paths begin, end and meet.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub points: BTreeMap<Id, PathPoint>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub paths: BTreeMap<Id, Path>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub areas: BTreeMap<Id, Area>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub measures: BTreeMap<Id, MeasuredLine>,
+    /// A drawing of the building, below everything else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub picture: Option<FloorPicture>,
+}
+
+impl FloorPlan {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PathPoint {
+    pub x: f64,
+    pub y: f64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+}
+
+/// A straight way between two points, such as an aisle.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Path {
+    /// The ID of a point.
+    pub from: Id,
+    pub to: Id,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// Only in the direction from `from` to `to`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub one_way: bool,
+    /// In metres. Absent means 2. It only changes the drawing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<f64>,
+}
+
+/// A marked part of the floor. It never changes a result.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Area {
+    pub name: String,
+    /// The back left corner.
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub length: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+
+/// A line that shows how long it is.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MeasuredLine {
+    pub from: Point,
+    pub to: Point,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FloorPicture {
+    /// The name of a file in `assets/`.
+    pub file: String,
+    /// The back left corner.
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub length: f64,
+    /// From 0, which cannot be seen, to 1.
+    #[serde(default = "half")]
+    pub strength: f64,
+}
+
+fn half() -> f64 {
+    0.5
 }

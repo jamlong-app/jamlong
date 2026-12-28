@@ -202,6 +202,15 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 ## Phase 3: Layout, 3D and material flow
 
 **3.1** Layout tools on the floor: path networks, nodes, areas, dimensions, plan underlay.
+
+- Tasks:
+  - [x] Paths with points where they meet, one way or both ways; a link can take the shortest way over them, and its length counts
+  - [x] The same route in Rust, which measures it, and in TypeScript, which draws it, with one fixture and a check against trying every way
+  - [x] Areas with a name and a colour, and measurements, which never change a result
+  - [x] A picture of the building below the model, put to scale with one known length, saved in the `.jamlong` file
+  - [x] Example with one-way aisles, and a guide
+- Vehicles and people that move freely over the paths come with the transport kernel (3.3).
+
 **3.2** Picture and `.glb` import with triangle report and simplification, starter asset set with clear licences (CC0 or our own), heatmaps.
 **3.3** Transport kernel: free movement, networks, fleets, dispatch rules, charging.
 **3.4** Conveyor kernel.

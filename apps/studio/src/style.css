@@ -1632,3 +1632,36 @@ dialog::backdrop {
   width: 100%;
   accent-color: var(--in);
 }
+
+/* Drawing on the floor */
+.floor-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px 4px 4px;
+  border-top: 1px solid var(--line);
+}
+.floor-tools .button {
+  gap: 8px;
+  padding: 0 8px;
+  justify-content: flex-start;
+}
+.area-name {
+  position: absolute;
+  max-width: 220px;
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  touch-action: none;
+  cursor: grab;
+}
+.area-name[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.message .field {
+  width: 90px;
+}

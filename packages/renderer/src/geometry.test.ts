@@ -1,9 +1,20 @@
 import { readFileSync } from "node:fs";
-import type { ConnectionLayout } from "@jamlong/schema-types";
+import type { ConnectionLayout, FloorPlan } from "@jamlong/schema-types";
 import { expect, test } from "vitest";
 import { fit, toFloor, toScreen, zoomAt } from "./camera";
 import { along, lengthOf, line, place, turnIndex } from "./geometry";
+import { route } from "./route";
 
+const read = (name: string) =>
+  JSON.parse(
+    readFileSync(
+      new URL(
+        `../../../crates/sim-compiler/fixtures/${name}.json`,
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
 const fixture: {
   cases: {
     from: [number, number];
@@ -11,21 +22,26 @@ const fixture: {
     layout: ConnectionLayout;
     length: number;
   }[];
-} = JSON.parse(
-  readFileSync(
-    new URL(
-      "../../../crates/sim-compiler/fixtures/lines.json",
-      import.meta.url,
-    ),
-    "utf8",
-  ),
-);
+} = read("lines");
 const footprint = { incoming: 0, model: 4, outgoing: 0, length: 2 };
 const at = ([x, y]: [number, number]) => place({ x, y }, footprint);
 
 test("links are as long as the compiler says", () => {
   for (const { from, to, layout, length } of fixture.cases) {
     expect(lengthOf(line(at(from), at(to), layout))).toBeCloseTo(length, 9);
+  }
+});
+
+test("ways over the paths are those that the compiler measures", () => {
+  type Pair = [number, number];
+  const { floor, cases } = read("routes") as {
+    floor: FloorPlan;
+    cases: { about: string; from: Pair; to: Pair; line: Pair[] | null }[];
+  };
+  const point = ([x, y]: Pair) => ({ x, y });
+  for (const { about, from, to, line } of cases) {
+    const found = route(floor, point(from), point(to));
+    expect(found, about).toEqual(line?.map(point) ?? null);
   }
 });
 

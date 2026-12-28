@@ -5,8 +5,17 @@ import { openEngine } from "@jamlong/engine-host";
 import { addSamples, begin, record } from "./runs";
 import { engine, get, noFrame, set, useStudio } from "./store";
 
-/** Whether the same model is in both. */
-const isSame = (a: Doc, b: Doc) => a.model === b.model && a.layout === b.layout;
+/** Whether the same model is in both. Areas, measurements and pictures are for
+ * people, so a run goes on. */
+const isSame = ({ model, layout: a }: Doc, { model: other, layout: b }: Doc) =>
+  model === other &&
+  a.blocks === b.blocks &&
+  a.connections === b.connections &&
+  a.subsystems === b.subsystems &&
+  isAlike(a.floor?.points, b.floor?.points) &&
+  isAlike(a.floor?.paths, b.floor?.paths);
+const isAlike = (a: unknown, b: unknown) =>
+  a === b || JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
 
 export function connect(): () => void {
   const host = openEngine();

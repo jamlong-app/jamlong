@@ -104,7 +104,9 @@ Smallest supported window: 1280 x 720. Tablets get running and results only; pho
 - **Nodes.** A link starts at the **OUT** node (green dot) of one object and ends at the **IN** node (blue dot) of the next. They mark where orders leave and enter. By default they sit in the middle of the right and left edge. A user can drag a node anywhere, or type its place in Details, without moving the object. A node keeps its place relative to its object, so it moves along with it. Double-clicking a node puts it back.
 - A Source and an Enter have only an OUT node, a Sink and an Exit only an IN node. Objects that work from where they stand, such as a Resource pool, have none.
 - **Turning points.** Dragging a selected link bends it there. A link can have any number of turning points; each can be dragged, typed in Details, or removed with a double-click.
-- Between its nodes and turning points a link runs **straight** by default. The user can choose **right angles** or **curved** for each link. Nodes, turning points and line type all change the length, so they also change travel time.
+- Between its nodes and turning points a link runs **straight** by default. The user can choose **right angles**, **curved** or **along the paths** for each link. Nodes, turning points and line type all change the length, so they also change travel time.
+- **Drawing on the floor.** Path, Area and Measure are tools below the object library, like Link. A path grows with each click; clicking on another path makes a crossing. A message says what to do next, Escape ends the tool, and Enter uses it in the middle of the view. Areas are selected by their edge or name, so the floor inside can still be dragged.
+- **Plan picture.** A picture of the building lies below everything. The user drags along something whose length they know, types that length, and the picture has its scale.
 - Dragging a corner of a selected object resizes it. The size covers the waiting areas too. People and orders keep their real size, so a bigger object holds more of them on show. Size does not change capacity.
 - An object that holds orders shows them in taped zones: **IN** (blue) for waiting, **OUT** (green) for finished but not yet collected. Workers stand at the object with a ring showing progress. A solid outline with marked spaces means a limit; a dashed outline means none.
 - A light on each staffed object is green when working, off when idle and red when blocked. The label says "Blocked" too.
@@ -123,6 +125,7 @@ Right-clicking selects what is under the pointer and shows its commands. Every c
 | Property | / | | Copy | Ctrl+C |
 | Edit logic | L | | Duplicate | Ctrl+D |
 | Link from here | K | | Lock position | Ctrl+L |
+| Path, Area, Measure (tools) | P, A, M | | | |
 | Zoom to it | F | | Turn off | T |
 | Show its output | O | | Delete | Del |
 
@@ -202,7 +205,7 @@ Nothing in Visualization changes a result.
 - Shift+click and Shift+drag select several objects, to move, delete or group them together.
 - Auto-layout, alignment guides and connection suggestions: dropping a link on empty floor offers objects that fit.
 - Command palette reaches every action. Common actions have shortcuts.
-- Objects snap to a half-metre grid. Dimensions and tracing over an imported plan image come with the layout tools (3.1).
+- Objects snap to a half-metre grid. Measurements snap to 5 cm, because walls do not stand on the grid.
 - Deleting, duplicating and moving work from the keyboard. Arrow keys move the selected object.
 - Speed control has a "max" setting that drops visual detail before it slows the simulation.
 

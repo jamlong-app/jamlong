@@ -1,0 +1,42 @@
+---
+title: Draw your building
+description: Trace a plan, draw the aisles, and let orders take the real way.
+---
+import Live from "../../../components/Live.astro";
+
+On a real floor, nobody walks through a rack. Draw your aisles, and each trip takes as long as the way around.
+
+## Put a plan below your model
+
+1. Select nothing. In Details, under **Plan picture**, press **Choose a picture**. PNG, JPEG and WebP files work.
+2. Press **Set the scale**, and drag along something whose length you know, such as a wall.
+3. Type the length, for example `42 m`, and press **Use**.
+
+Now the floor is to scale, and you can place objects on top. **Strength** says how clearly the plan shows.
+
+## Draw the aisles
+
+1. Press **Path** below the objects, or the key **P**.
+2. Click where the aisle begins, then at each corner. A click on another path makes a crossing.
+3. Press **Done**, or Escape.
+
+Select a path to make it **One way**, or drag it to another place.
+
+## Let a link follow them
+
+Select a link, and choose **Along the paths** as its **Line**. It goes straight to the nearest path, takes the shortest way, and leaves the path next to its goal. Its length on the floor is the length that counts.
+
+If a message says that the paths do not lead there, a piece is missing, or a one-way path points the wrong way.
+
+## Name and measure
+
+**Area** marks a part of the floor with a name and a colour. **Measure** shows how far it is between two places. Both are for people and never change a result.
+
+## Try it
+
+All aisles but the middle one are one way here. Open the model in the studio, make them go both ways, and see how much shorter the trip to packing gets.
+
+<Live
+  example="aisles"
+  description="Orders go through one-way aisles between two racks: to the small parts, to packing and to the truck."
+/>

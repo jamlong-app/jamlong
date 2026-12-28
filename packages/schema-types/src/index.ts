@@ -144,7 +144,11 @@ export type Line =
   /**
    * Right angles.
    */
-  | "grid";
+  | "grid"
+  /**
+   * The shortest way over the paths of the floor. Turning points do not count.
+   */
+  | "paths";
 /**
  * The form that the user applied last. The other one is made from it.
  */
@@ -1116,6 +1120,10 @@ export interface LayoutDocument {
     [k: string]: ConnectionLayout;
   };
   /**
+   * What is drawn on the floor itself.
+   */
+  floor?: FloorPlan;
+  /**
    * Same number as in `model.json`.
    */
   schemaVersion: number;
@@ -1176,6 +1184,92 @@ export interface ConnectionLayout {
    */
   turns?: Point[];
 }
+/**
+ * Paths, areas and measurements on one floor.
+ */
+export interface FloorPlan {
+  areas?: {
+    [k: string]: Area;
+  };
+  measures?: {
+    [k: string]: MeasuredLine;
+  };
+  paths?: {
+    [k: string]: Path;
+  };
+  /**
+   * A drawing of the building, below everything else.
+   */
+  picture?: FloorPicture | null;
+  /**
+   * Where paths begin, end and meet.
+   */
+  points?: {
+    [k: string]: PathPoint;
+  };
+}
+/**
+ * A marked part of the floor. It never changes a result.
+ */
+export interface Area {
+  color?: string | null;
+  length: number;
+  name: string;
+  width: number;
+  /**
+   * The back left corner.
+   */
+  x: number;
+  y: number;
+}
+/**
+ * A line that shows how long it is.
+ */
+export interface MeasuredLine {
+  from: Point;
+  to: Point;
+}
+/**
+ * A straight way between two points, such as an aisle.
+ */
+export interface Path {
+  /**
+   * The ID of a point.
+   */
+  from: string;
+  name?: string;
+  /**
+   * Only in the direction from `from` to `to`.
+   */
+  oneWay?: boolean;
+  to: string;
+  /**
+   * In metres. Absent means 2. It only changes the drawing.
+   */
+  width?: number | null;
+}
+export interface FloorPicture {
+  /**
+   * The name of a file in `assets/`.
+   */
+  file: string;
+  length: number;
+  /**
+   * From 0, which cannot be seen, to 1.
+   */
+  strength?: number;
+  width: number;
+  /**
+   * The back left corner.
+   */
+  x: number;
+  y: number;
+}
+export interface PathPoint {
+  name?: string;
+  x: number;
+  y: number;
+}
 export interface SubsystemLayout {
   blocks?: {
     [k: string]: BlockLayout;
@@ -1183,6 +1277,7 @@ export interface SubsystemLayout {
   connections?: {
     [k: string]: ConnectionLayout;
   };
+  floor?: FloorPlan;
 }
 /**
  * The contents of `model.json`.

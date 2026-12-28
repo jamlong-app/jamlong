@@ -6,6 +6,7 @@ import {
   type Doc,
   dimensionOf,
   examples,
+  floorItem,
   isShown,
   linkLength,
   linksAt,
@@ -39,6 +40,7 @@ import type {
   Connection,
   Dimension,
   EntityType,
+  Line,
   Quantity,
   ScheduleTime,
   SettingSpec,
@@ -65,6 +67,7 @@ import {
   setTyped,
   toggleShown,
 } from "./commands";
+import { DrawnDetails, PlanSection } from "./Drawings";
 import { smallest } from "./FloorView";
 import { pickTable } from "./files";
 import { hasStop, kindsFor, sayStop, stopAt, toggleStop } from "./follow";
@@ -84,11 +87,14 @@ export function DetailsPanel() {
   if (followed !== null) return <OrderPanel number={followed} />;
   const block = selected ? doc.model.blocks[selected] : undefined;
   const link = selected ? doc.model.connections[selected] : undefined;
+  const drawn = floorItem(doc, selected);
   const type = block
     ? specOf(block.settings.kind).name
     : link
       ? text.link.type
-      : "";
+      : drawn
+        ? text.drawing.types[drawn.is]
+        : "";
   const d = {
     copy: "M5 5h8v8H5zM11 5V3H3v8h2",
     remove: "M3 4.5h10M6 4V2.5h4V4M4.5 4.5l.7 9h5.6l.7-9",
@@ -160,6 +166,8 @@ export function DetailsPanel() {
       {!selected && !open && <SubsystemList />}
       {!selected && !open && <OrderDetails doc={doc} />}
       {selected && <LiveFacts id={selected} />}
+      {selected && drawn && <DrawnDetails key={selected} id={selected} />}
+      {!selected && <PlanSection />}
       {selected && block && (
         <ObjectDetails key={selected} id={selected} doc={doc} />
       )}
@@ -461,7 +469,7 @@ function QuantityField(props: {
 }
 
 /** Metres on the floor. Empty puts the standard back, if there is one. */
-function MetresField(props: {
+export function MetresField(props: {
   label: string;
   value: number | null | undefined;
   standard?: number;
@@ -1046,7 +1054,7 @@ const swatches: [string, string][] = [
   ["White", "#e9e9e2"],
 ];
 
-function ColorField(props: {
+export function ColorField(props: {
   value: string | null;
   /** Absent if a colour has to be chosen. */
   standard?: string;
@@ -1684,7 +1692,8 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
   const link = doc.model.connections[id];
   if (!link) return null;
   const layout = doc.layout.connections[id] ?? {};
-  const turns = layout.turns ?? [];
+  const isPath = layout.line === "paths";
+  const turns = (!isPath && layout.turns) || [];
   const typed = link.distance?.mode === "typed";
   const numbers = numbersOf(doc, id);
   const lay = (key: string, change: Parameters<typeof changeLinkLayout>[1]) =>
@@ -1738,12 +1747,13 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
         <WayField link={id} end="to" doc={doc} />
         <ChoiceField
           label={t.line}
+          field="line"
           help={text.tips.line}
           value={layout.line ?? "straight"}
           options={Object.entries(t.lines)}
           change={(line) =>
             changeLinkLayout(id, (it) => {
-              it.line = line as "straight" | "grid" | "curve";
+              it.line = line as Line;
             })
           }
         />
@@ -1768,7 +1778,9 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
         );
       })}
       <Section name={t.turns}>
-        {turns.length === 0 && <p className="mute">{t.noTurns}</p>}
+        {turns.length === 0 && (
+          <p className="mute">{isPath ? t.follows : t.noTurns}</p>
+        )}
         {turns.map((turn, i) => (
           <div key={i}>
             {(["x", "y"] as const).map((axis) => (
@@ -1793,9 +1805,11 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
             </button>
           </div>
         ))}
-        <button type="button" className="button soft" onClick={addPoint}>
-          {t.addTurn}
-        </button>
+        {!isPath && (
+          <button type="button" className="button soft" onClick={addPoint}>
+            {t.addTurn}
+          </button>
+        )}
       </Section>
       <Section name={t.travel} color="var(--work)">
         <ChoiceField

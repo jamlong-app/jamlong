@@ -13,6 +13,7 @@ import {
   settingOf,
   showClock,
   showDuration,
+  showMetres,
   showQuantity,
   specOf,
   titleOf,
@@ -20,13 +21,15 @@ import {
 } from "@jamlong/document";
 import type { Evaluation, MeasureResults } from "@jamlong/engine-host";
 import {
+  distance,
   extent,
+  type Floor,
   type FloorBlock,
   groupColors,
   icon,
   standardWidth,
 } from "@jamlong/renderer";
-import type { SettingSpec } from "@jamlong/schema-types";
+import type { Point, SettingSpec } from "@jamlong/schema-types";
 import { shownRun } from "./BottomPanel";
 import { sayValue, wordsOf } from "./experiment";
 import { scenarioNames, totalsOf } from "./export";
@@ -86,7 +89,27 @@ function drawFloor(doc: Doc): string {
     const name = safe(titleOf(doc, id));
     return `<text x="${n(p.x + p.width / 2)}" y="${n(p.y + p.length + letter)}" font-size="${n(letter)}" text-anchor="middle">${name}</text>`;
   });
-  return `<svg class="floor" role="img" aria-label="${safe(r.floor)}" viewBox="${[left, back, width, length + letter].map(n).join(" ")}"><defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L10 5L0 9z" fill="#3a3c36"/></marker></defs>${links.join("")}${floor.blocks.map(drawBlock).join("")}${names.join("")}</svg>`;
+  return `<svg class="floor" role="img" aria-label="${safe(r.floor)}" viewBox="${[left, back, width, length + letter].map(n).join(" ")}"><defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L10 5L0 9z" fill="#3a3c36"/></marker></defs>${drawn(floor)}${links.join("")}${floor.blocks.map(drawBlock).join("")}${names.join("")}</svg>`;
+}
+
+/** Areas, paths and measurements. The picture of the building stays out. */
+function drawn({ areas, paths, measures }: Floor): string {
+  const at = ([a, b]: [Point, Point]) =>
+    `x1="${n(a.x)}" y1="${n(a.y)}" x2="${n(b.x)}" y2="${n(b.y)}"`;
+  return [
+    ...areas.map(
+      ({ x, y, width, length, color }) =>
+        `<rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(length)}" fill="${safe(color ?? "#6d7068")}" fill-opacity="0.2" stroke="${safe(color ?? "#6d7068")}" stroke-width="0.12"/>`,
+    ),
+    ...paths.map(
+      ({ ends, width }) =>
+        `<line ${at(ends)} stroke="#c9c9bf" stroke-width="${n(width)}" stroke-linecap="round"/>`,
+    ),
+    ...measures.map(({ from, to }) => {
+      const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+      return `<line ${at([from, to])} stroke="#3a3c36" stroke-width="0.08"/><text x="${n(middle.x)}" y="${n(middle.y - 0.4)}" font-size="1.2" text-anchor="middle">${showMetres(distance(from, to))}</text>`;
+    }),
+  ].join("");
 }
 
 function drawBlock({ spec, place: p, color, off }: FloorBlock): string {

@@ -31,6 +31,9 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | IN and OUT nodes mark where orders enter and leave; links always connect to them | `Node` | 1.4 |
 | [x] | A node can be moved separately from its object, on the floor or in Details | `Node`, `NodeFields` | 1.4 |
 | [x] | A link can bend at turning points | `TurningPoint`, `TurningPointList` | 1.4 |
+| [x] | Paths can be drawn on the floor, one way or both ways, and a link can take the shortest way over them | `FloorTools`, `DrawnDetails` | 3.1 |
+| [x] | Areas with a name, and measurements | `FloorTools`, `DrawnLabels`, `DrawnGrips` | 3.1 |
+| [x] | A picture of the building below the model, put to scale with one known length | `PlanSection` | 3.1 |
 
 ## Object library
 

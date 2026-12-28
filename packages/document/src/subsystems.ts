@@ -4,10 +4,13 @@
 import type {
   Block,
   Connection,
+  FloorPlan,
+  Point,
   Quantity,
   SettingSpec,
   Settings,
   Subsystem,
+  SubsystemLayout,
 } from "@jamlong/schema-types";
 import { type Doc, linkLength, placeOf, settingOf, specOf } from "./document";
 import { logicPools, withPools } from "./logic";
@@ -30,13 +33,15 @@ export function viewOf(root: Doc, path: Path): Doc {
   if (of === undefined) return root;
   const { blocks = {}, connections = {} } = root.model.subsystems?.[of] ?? {};
   const layout = root.layout.subsystems?.[of];
+  const { floor: _, ...around } = root.layout;
   return {
     ...root,
     model: { ...root.model, blocks, connections },
     layout: {
-      ...root.layout,
+      ...around,
       blocks: layout?.blocks ?? {},
       connections: layout?.connections ?? {},
+      ...(layout?.floor && { floor: layout.floor }),
     },
   };
 }
@@ -48,6 +53,7 @@ export function putBack(root: Doc, path: Path, view: Doc): Doc {
   if (of === undefined || !own) return view;
   const { blocks, connections } = view.model;
   const { model, layout } = root;
+  const { floor, ...around } = view.layout;
   return {
     ...view,
     model: {
@@ -59,13 +65,15 @@ export function putBack(root: Doc, path: Path, view: Doc): Doc {
       },
     },
     layout: {
-      ...view.layout,
+      ...around,
       ...{ blocks: layout.blocks, connections: layout.connections },
+      ...(layout.floor && { floor: layout.floor }),
       subsystems: {
         ...view.layout.subsystems,
         [of]: {
           blocks: view.layout.blocks,
           connections: view.layout.connections,
+          ...(floor && { floor }),
         },
       },
     },
@@ -236,7 +244,8 @@ export function group(
   const layout = {
     blocks: {} as typeof places,
     connections: {} as typeof lines,
-  };
+  } as Required<Pick<SubsystemLayout, "blocks" | "connections">> &
+    SubsystemLayout;
   const values: Record<string, unknown> = {};
   const areas = ids.flatMap((id) => placeOf(doc, id) ?? []);
   const left = Math.min(...areas.map((p) => p.x));
@@ -366,6 +375,15 @@ export function group(
     delete outside.lines[id];
   }
 
+  // Links inside that follow the paths still need them.
+  const { floor } = doc.layout;
+  if (Object.values(layout.connections).some((it) => it.line === "paths")) {
+    layout.floor = {
+      ...(floor?.points && { points: floor.points }),
+      ...(floor?.paths && { paths: floor.paths }),
+    };
+  }
+
   const { footprint } = specOf("subsystem");
   const wide = footprint.incoming + footprint.model + footprint.outgoing;
   outside.blocks[copy] = {
@@ -490,6 +508,7 @@ export function ungroup(
       };
     }
   }
+  bringFloor(layout, view.layout.floor, dx, dy, newId);
   // Through a door, a way outside and a way inside become one.
   const join = (
     outer: string,
@@ -532,6 +551,52 @@ export function ungroup(
     }
   }
   return { doc: next, ids: [...names.values()] };
+}
+
+/**
+ * Puts the paths, areas and measurements of one floor on another. What is there
+ * already, such as the paths that a group took along, does not come twice.
+ */
+function bringFloor(
+  layout: Doc["layout"],
+  from: FloorPlan | undefined,
+  dx: number,
+  dy: number,
+  newId: () => string,
+) {
+  if (!from) return;
+  const floor = { ...layout.floor };
+  const move = <T extends Point>(it: T): T => ({
+    ...it,
+    ...{ x: it.x + dx, y: it.y + dy },
+  });
+  const points = { ...floor.points };
+  const names = new Map<string, string>();
+  for (const [id, old] of Object.entries(from.points ?? {})) {
+    const point = move(old);
+    const same = Object.keys(points).find(
+      (it) => points[it]?.x === point.x && points[it]?.y === point.y,
+    );
+    const now = same ?? newId();
+    names.set(id, now);
+    if (!same) points[now] = point;
+  }
+  const paths = { ...floor.paths };
+  for (const path of Object.values(from.paths ?? {})) {
+    const [a, b] = [names.get(path.from), names.get(path.to)];
+    const isThere = Object.values(paths).some(
+      (it) => (it.from === a && it.to === b) || (it.from === b && it.to === a),
+    );
+    if (a && b && !isThere) paths[newId()] = { ...path, from: a, to: b };
+  }
+  const areas = { ...floor.areas };
+  for (const area of Object.values(from.areas ?? {}))
+    areas[newId()] = move(area);
+  const measures = { ...floor.measures };
+  for (const it of Object.values(from.measures ?? {})) {
+    measures[newId()] = { from: move(it.from), to: move(it.to) };
+  }
+  layout.floor = { ...floor, points, paths, areas, measures };
 }
 
 /** The subsystem that has an object of a kind inside, and that object. */

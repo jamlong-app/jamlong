@@ -59,12 +59,12 @@ A project is a folder. `.jamlong` is the same folder zipped, for sharing and for
 ```text
 my-model/
   model.json         schemaVersion, units, entity types, blocks, connections, parameters
-  layout.json        positions, paths, areas, camera bookmarks
+  layout.json        positions, paths, areas, measurements, camera bookmarks
   experiments.json   replications, seed, warm-up, factors, scenarios (objectives later)
   tests.json         expected averages of the experiment, each as a range
   scripts/*.luau
   data/*.csv
-  assets/*.glb
+  assets/            pictures, later models (*.glb)
 ```
 
 - Every element has a stable random ID plus a display name. References use IDs, so renaming is safe.
@@ -72,6 +72,8 @@ my-model/
 - `schemaVersion` is an integer. Each bump ships a migration and an old fixture that must still load.
 - Quantities are stored as value and unit: `{ "value": 90, "unit": "s" }`. The compiler converts and checks dimensions.
 - A connection stores its distance as `drawn` or as a typed length, plus speed and an optional limit on how many travel at once. **The compiler measures drawn links** from the positions in `layout.json`, never the renderer, so moving an object changes the result the same way on every platform. A link runs from the OUT node of one block, through its turning points in order, to the IN node of the next. Between those points it is `straight` (default), `grid` (right angles) or `curve`. Lengths use only addition, multiplication and `sqrt`, which IEEE 754 rounds exactly, so they match on every platform. A curve is measured and drawn as the same fixed number of straight pieces.
+- A link can also follow the **paths** of its floor (`line: "paths"`): from its node straight to the nearest place on a path, the shortest way over the paths (Dijkstra; of two ways of the same length, the one whose points come first by ID), and straight to the other node. `route.rs` and `route.ts` follow the same rules and share a fixture. Without a way, the model does not run.
+- Paths, areas, measurements and the picture of the building are in `floor`, for each floor. Only paths can change a result, so the others do not make another scenario or start a run again.
 - Links have a number at each end (`exitOrder`, `entranceOrder`; absent means 0). They matter only at blocks that tell their links apart, and links with the same number are in the order of their IDs.
 - `attributes` says what is known about each entity, a number or a time. `entityTypes` gives each type a name, a colour and a `ValueSource` for each attribute. A Source names the type of its entities.
 - Node places (offsets from the back left corner of the block; absent means the middle of the edge) and turning points (floor positions) are in `layout.json`, beside the positions they belong to.
