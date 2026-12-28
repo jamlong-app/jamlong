@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "boat": {
+      "x": 0,
+      "y": 0
+    },
+    "packing": {
+      "x": 14,
+      "y": 0
+    },
+    "check": {
+      "x": 27,
+      "y": 0
+    },
+    "bin": {
+      "x": 36,
+      "y": 6
+    },
+    "truck": {
+      "x": 36,
+      "y": -1
+    }
+  },
+  "connections": {},
+  "states": {
+    "cold": {
+      "x": 0,
+      "y": 0
+    },
+    "warm": {
+      "x": 350,
+      "y": 0
+    },
+    "spoiled": {
+      "x": 740,
+      "y": 0
+    }
+  }
+}

@@ -17,6 +17,8 @@ An object offers only the moments that it has.
 | After work is done | `on_finish` | Service, Assemble, Delay |
 | Before the order leaves | `on_leave` | All others with work of their own, such as Select or Batch |
 
+[States](../states/) of a type of orders have moments too: **Coming in**, **Leaving**, and **On the way** at an arrow. Each has a diagram or a script of its own.
+
 ## Steps
 
 | Step | What it does | In a script |
@@ -28,6 +30,7 @@ An object offers only the moments that it has.
 | **Record a value** | Keeps the average, for Results | `record("Age", order.age)` |
 | **Write a line** | Writes text or a value to Output | `print("Hello")` |
 | **Use a function** | Does what a [function of your own](#functions-of-your-own) says | `walk_time(5)` |
+| **Send a message** | Tells the order something, for the [arrows between its states](../states/) that wait for it | `message("cooled")` |
 | **Give a value back** | Ends a function with a value. Only inside functions | `return 5` |
 | **Wait** | Lets time pass | Only in diagrams |
 | **Take workers** | Takes them from a Resource pool, and waits until enough are free | Only in diagrams |
@@ -43,10 +46,11 @@ Steps that let time pass are only possible when the order arrives, at objects wi
 | `order.age` | Seconds since it was created | No |
 | `order.number` | The first order is 1 | No |
 | `order.type` | The name of its type, or `""` | No |
+| `order.state` | The name of the [state](../states/) that it is in, or `""` | No |
 | `order.work_time` | Seconds that the work takes, without setup. Only before work starts | Yes |
 | `order.lines` | Your attribute *Lines* | Yes |
 
-An attribute with spaces has underscores: *Number of lines* is `order.number_of_lines`. Other names stand in brackets: `order["น้ำหนัก"]`. When you rename an attribute or a type, your logic follows.
+An attribute with spaces has underscores: *Number of lines* is `order.number_of_lines`. Other names stand in brackets: `order["น้ำหนัก"]`. When you rename an attribute, a type or a state, your logic follows.
 
 ## Functions
 
@@ -56,6 +60,7 @@ Times are in seconds, and distances in metres. In a field of a diagram you can a
 | :-- | :-- |
 | `waiting_at(n)` | How many orders wait behind exit *n* |
 | `distance_to(n)` | How far it is to the object behind exit *n* |
+| `is_in("Good")` | Whether the order is in this state, or in one inside it |
 | `time_of_day()` | Seconds since midnight |
 | `seconds(n)`, `minutes(n)`, `hours(n)` | That time in seconds |
 | `math.random()` | A number from 0 to 1. `math.random(6)` gives a whole number from 1 to 6 |

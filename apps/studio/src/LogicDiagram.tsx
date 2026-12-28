@@ -1,4 +1,10 @@
-import { type Doc, isShown, settingOf, specOf } from "@jamlong/document";
+import {
+  type Doc,
+  isShown,
+  messagesIn,
+  settingOf,
+  specOf,
+} from "@jamlong/document";
 import type { LogicStep, Settings } from "@jamlong/schema-types";
 import { useEffect, useRef } from "react";
 import type { Chosen } from "./LogicEditor";
@@ -16,6 +22,7 @@ import {
   type Spot,
   type StepKind,
   type Steps,
+  sayMoment,
   sayStep,
   valuesAt,
 } from "./logic";
@@ -37,6 +44,7 @@ const colors: Record<StepKind, string> = {
   release: "#1f7070",
   call: "#5c4a9e",
   give: "#5c4a9e",
+  message: "#a8491c",
 };
 
 /** The moments of a kind of object, and what steps there can do. */
@@ -107,7 +115,7 @@ export function ProcessDiagram(props: {
     const above = list[index - 1];
     if (above) return l.after(say(above.n));
     if (inside) return `${say(inside)} ${l.first(l[side ?? "yes"])}`;
-    return l.when[hook];
+    return sayMoment(site, hook);
   };
   return (
     <div className="diagram" ref={area}>
@@ -219,11 +227,12 @@ export function StepPicker(props: {
   list.push("count", "record", "print");
   const { functions = {} } = site.doc.model;
   if (Object.keys(functions).length > 0) list.push("call");
+  if (messagesIn(site.doc.model).length > 0) list.push("message");
   if (spot.hook === "function") list.push("give");
   return (
     <>
       <h3>{l.addHere}</h3>
-      <p className="mute">{l.when[spot.hook]}</p>
+      <p className="mute">{sayMoment(site, spot.hook)}</p>
       {list.map((it) => (
         <button
           key={it}

@@ -146,7 +146,7 @@ export function showValue(value: unknown, spec: SettingSpec, doc: Doc): string {
   if (type.type === "choice") {
     return type.options.find((o) => o.value === value)?.label ?? `${value}`;
   }
-  if (["reference", "entityType", "attribute"].includes(type.type)) {
+  if (["reference", "entityType", "attribute", "state"].includes(type.type)) {
     return titleOf(doc, `${value}`);
   }
   if (type.type === "subsystem") {

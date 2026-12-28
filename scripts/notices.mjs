@@ -14,7 +14,7 @@ import { must, root } from "./lib.mjs";
 
 const target = join(root, "apps/studio/public/licences.txt");
 // They have no licence file of their own, but belong to a package that has.
-const partOf = { "mlua-sys": "mlua" };
+const partOf = { "mlua-sys": "mlua", "react-compiler-runtime": "react" };
 
 const read = (path) =>
   readFileSync(path, "utf8").replaceAll("\r\n", "\n").trim();
@@ -77,7 +77,8 @@ function folderOf(name, from) {
 }
 function npmPackage(name, base) {
   const { version, license } = JSON.parse(read(join(base, "package.json")));
-  return { name, version, license, text: licenceIn(base) };
+  const folder = partOf[name] ? folderOf(partOf[name], base) : base;
+  return { name, version, license, text: licenceIn(folder) };
 }
 
 /** npm packages that the studio and its own packages need to run. */

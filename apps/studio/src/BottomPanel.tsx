@@ -1,6 +1,8 @@
 import {
+  asDrawn,
   type Doc,
   findIn,
+  findState,
   periodOf,
   prefixOf,
   round,
@@ -20,6 +22,7 @@ import type { Diagnostic } from "@jamlong/schema-types";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { openProperty } from "./commands";
 import { saveOutput, saveResults, saveRuns } from "./export";
+import { followOrder } from "./follow";
 import { isReadable, limitOf } from "./limits";
 import { recordsTime } from "./logic";
 import { Arrow, arrows } from "./ObjectsPanel";
@@ -213,6 +216,15 @@ function ResultsTab() {
           titleOf(run?.doc ?? doc, it.id),
           r.typed(number(it.left.mean), showDuration(it.timeInSystem.mean)),
         ]),
+        ...asDrawn((run?.doc ?? doc).model, results.states ?? []).map(
+          (it): [string, string] => [
+            titleOf(run?.doc ?? doc, it.id),
+            r.state(
+              showDuration(it.time.mean),
+              it.share.mean === null ? null : number(it.share.mean * 100),
+            ),
+          ],
+        ),
       ]
     : [];
   const { start } = periodOf(doc.model.run);
@@ -652,8 +664,13 @@ function OutputTab() {
           nameOf(line.element),
           describe(line),
           () => {
-            const id = goTo(line.element);
-            if (output.number === null) set({ selected: id });
+            // A state is nowhere on the floor, but the order is.
+            const isState = findState(get().root.model, line.element) !== null;
+            if (isState && line.number) followOrder(line.number);
+            else if (!isState) {
+              const id = goTo(line.element);
+              if (output.number === null) set({ selected: id });
+            }
             goToLine(line);
           },
         ),

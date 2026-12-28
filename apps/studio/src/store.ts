@@ -29,6 +29,7 @@ import type {
   BlockLayout,
   Diagnostic,
   ExperimentsDocument,
+  FunctionLogic,
   Logic,
   LogicStep,
   ModelDocument,
@@ -85,6 +86,21 @@ export type Popup =
   | { type: "logic"; id: string; line?: number | undefined }
   /** A function of the model. One with an unknown ID is new. */
   | { type: "function"; id: string; line?: number | undefined }
+  /** The states of a type of orders, with one of them or one of its arrows. */
+  | {
+      type: "states";
+      of: string;
+      state?: string | undefined;
+      arrow?: number | undefined;
+    }
+  /** What runs in a state. `setting` says where, such as `arrows.0.steps`. */
+  | {
+      type: "part";
+      of: string;
+      id: string;
+      setting: string;
+      line?: number | undefined;
+    }
   | { type: "experiment" }
   /** How long the logic of the model takes. */
   | { type: "timing" }
@@ -327,11 +343,22 @@ function show(root: Doc, past: Doc[], future: Doc[]) {
       ...{ past, future, editing: null, linking: null },
       // The next point begins a new path.
       tool: tool?.is === "path" ? { is: "path" as const } : null,
-      // Its table shows what was undone.
-      popup: popup?.type === "experiment" ? popup : null,
+      // They show what was undone.
+      popup: popup?.type === "experiment" ? popup : statesAfter(popup, root),
       ...{ selected: exists ? selected : null, also: [] },
     };
   });
+}
+
+/** The window with states stays, without what is gone. */
+function statesAfter(popup: Popup | null, root: Doc): Popup | null {
+  if (popup?.type !== "states") return null;
+  const { type, of, state = "", arrow = -1 } = popup;
+  const it = root.model.entityTypes?.[of];
+  if (!it) return null;
+  const now = it.states?.[state];
+  if (!now) return { type, of };
+  return now.arrows?.[arrow] ? popup : { type, of, state };
 }
 
 /** Goes to another floor: into a subsystem, or out of it. */
@@ -390,6 +417,12 @@ export const engine: {
     id: string,
     it: SharedFunction,
   ) => Promise<LogicDescription<LogicStep[]> | null>;
+  describePart: (
+    model: ModelDocument,
+    state: string,
+    setting: string,
+    it: FunctionLogic,
+  ) => Promise<LogicDescription<LogicStep[]> | null>;
   tryOut: (root: Doc, block: string) => Promise<Trial | null>;
   timeLogic: (root: Doc) => Promise<LogicTimes | null>;
   branches: (block: string) => Promise<number[]>;
@@ -416,6 +449,7 @@ export const engine: {
   onMotion: () => () => {},
   describeLogic: async () => null,
   describeFunction: async () => null,
+  describePart: async () => null,
   tryOut: async () => null,
   timeLogic: async () => null,
   branches: async () => [],

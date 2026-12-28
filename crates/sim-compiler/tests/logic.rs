@@ -11,6 +11,8 @@ use sim_schema::load::load_model;
 
 #[path = "logic/functions.rs"]
 mod functions;
+#[path = "logic/states.rs"]
+mod states;
 
 const KEY: RunKey = RunKey {
     seed: 42,

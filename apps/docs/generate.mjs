@@ -58,6 +58,8 @@ function expects({ type, ...rest }) {
       return rest.empty
         ? `A ${rest.dimension}, which may vary, or empty`
         : `A ${rest.dimension}, which may vary`;
+    case "state":
+      return "A state of a type of orders";
     case "entityType":
       return rest.empty ? "A type of orders, or empty" : "A type of orders";
     case "attribute":

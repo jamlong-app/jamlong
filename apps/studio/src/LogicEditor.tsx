@@ -4,6 +4,7 @@
 import {
   followNames,
   putBack,
+  type States,
   showDuration,
   signature,
   titleOf,
@@ -11,6 +12,7 @@ import {
 import type { LogicDescription, Trial } from "@jamlong/engine-host";
 import type {
   Diagnostic,
+  FunctionLogic,
   Logic,
   LogicStep,
   SharedFunction,
@@ -33,7 +35,16 @@ import {
 import type { ScriptHandle } from "./ScriptView";
 import { BuiltInDetails, StepDetails } from "./StepDetails";
 import { fullId } from "./scope";
-import { edit, editAll, engine, get, set, useStudio } from "./store";
+import { partOf, setPart } from "./states";
+import {
+  edit,
+  editAll,
+  engine,
+  get,
+  type Popup,
+  set,
+  useStudio,
+} from "./store";
 import { text } from "./strings";
 
 // Only those who write scripts need the code field.
@@ -46,6 +57,12 @@ export function LogicEditor() {
   if (popup?.type === "function") {
     const { id, line } = popup;
     return <Editor key={id} {...{ line }} subject={ofFunction(id)} />;
+  }
+  if (popup?.type === "part") {
+    const { of, id, setting, line } = popup;
+    const key = `${id} ${setting}`;
+    if (!doc.model.entityTypes?.[of]?.states?.[id]) return null;
+    return <Editor key={key} {...{ line }} subject={ofPart(of, id, setting)} />;
   }
   if (popup?.type !== "logic" || !doc.model.blocks[popup.id]) return null;
   const { id, line } = popup;
@@ -78,6 +95,12 @@ interface Subject {
   branches: () => Promise<number[]>;
   /** Without any logic if there is nothing in it. */
   keep: (draft: Draft, isEmpty: boolean) => void;
+  /** What opens after it. */
+  back?: Popup;
+  /** What stands above the words for scripts. */
+  about?: string;
+  /** False where an order goes nowhere, as in a state. */
+  hasExits?: boolean;
 }
 
 type Check =
@@ -180,6 +203,58 @@ function ofFunction(id: string): Subject {
   };
 }
 
+/** What runs when an order comes into a state, leaves it or takes an arrow. */
+function ofPart(of: string, id: string, setting: string): Subject {
+  const logicOf = ({ view, steps, script }: Draft): FunctionLogic =>
+    view === "diagram" ? { steps: steps.state ?? [] } : { script };
+  const { logic, arrow } = partOf(get().root, id, setting);
+  const { model } = get().root;
+  const name = (it: string) =>
+    model.entityTypes?.[of]?.states?.[it]?.name ?? "";
+  const state = model.entityTypes?.[of]?.states?.[id];
+  const own = name(id);
+  const s = text.states;
+  const to = name(state?.arrows?.[arrow ?? -1]?.to ?? "");
+  const around: [string, string] =
+    arrow !== null
+      ? [s.leaves(own), s.enters(to)]
+      : setting === "leave"
+        ? [s.leaves(own), s.isOut(own)]
+        : [s.enters(own), s.isIn(own)];
+  return {
+    start: () => ({
+      view: "script" in logic ? "script" : "diagram",
+      steps: "steps" in logic ? { state: logic.steps } : {},
+      script: "script" in logic ? logic.script : "",
+    }),
+    title: () => (arrow !== null ? s.onTheWay(own, to) : around[0]),
+    site: () => ({ doc: get().root, around }),
+    describe: async (draft) => {
+      const { model } = get().root;
+      const it = await engine.describePart(model, id, setting, logicOf(draft));
+      return it && { ...it, steps: it.steps && { state: it.steps } };
+    },
+    tryOut: (draft) => {
+      const next = produce(get().root, ({ model }) => {
+        const states = model.entityTypes?.[of]?.states ?? {};
+        setPart(states as States, id, setting, logicOf(draft));
+      });
+      return engine.tryOut(next, "");
+    },
+    isOurs: (p) => p.element === id && p.setting === setting,
+    branches: async () => [],
+    keep: (draft, isEmpty) =>
+      editAll(({ model }) => {
+        const states = model.entityTypes?.[of]?.states ?? {};
+        const next = isEmpty ? null : logicOf(draft);
+        setPart(states as States, id, setting, next);
+      }),
+    back: { type: "states", of, state: id, arrow: arrow ?? undefined },
+    about: s.wordsAbout,
+    hasExits: false,
+  };
+}
+
 const isError = (p: Diagnostic) => p.severity === "error";
 
 function Editor(props: { subject: Subject; line?: number | undefined }) {
@@ -232,7 +307,7 @@ function Editor(props: { subject: Subject; line?: number | undefined }) {
   const site = subject.site(draft);
   const title = subject.title(draft);
   const problems = info?.problems ?? [];
-  const close = () => set({ popup: null });
+  const close = () => set({ popup: subject.back ?? null });
 
   const change = (next: Partial<Draft>) => {
     setDraft({ ...draft, ...next });
@@ -419,7 +494,8 @@ function Editor(props: { subject: Subject; line?: number | undefined }) {
               {headForm}
               <Words
                 {...{ fields, functions }}
-                about={head ? f.wordsAbout : l.wordsAbout}
+                hasExits={subject.hasExits !== false}
+                about={subject.about ?? (head ? f.wordsAbout : l.wordsAbout)}
                 insert={(word) => code.current?.insert(word)}
               />
             </>
@@ -449,9 +525,11 @@ function Editor(props: { subject: Subject; line?: number | undefined }) {
             <>
               <p>{l.intro}</p>
               <p className="mute">
-                {allPlaces(site).some((it) => it.takesTime)
-                  ? l.introTime
-                  : l.introNoTime}
+                {subject.about
+                  ? text.states.introSteps
+                  : allPlaces(site).some((it) => it.takesTime)
+                    ? l.introTime
+                    : l.introNoTime}
               </p>
             </>
           )}
@@ -602,16 +680,19 @@ function Words(props: {
   about: string;
   fields: string[];
   functions: [string, string][];
+  hasExits: boolean;
   insert: (word: string) => void;
 }) {
   const g = l.wordGroups;
   const all = Object.entries(l.help);
+  const isHere = ([word]: [string, string]) =>
+    props.hasExits || !word.includes("(exit)");
   const groups: [string, [string, string][]][] = [
     [g.order, props.fields.map((field) => [field, ""])],
     [g.functions, props.functions],
-    [g.act, all.slice(0, 4)],
-    [g.ask, all.slice(4, 7)],
-    [g.numbers, all.slice(7)],
+    [g.act, all.slice(0, 5).filter(isHere)],
+    [g.ask, all.slice(5, 9).filter(isHere)],
+    [g.numbers, all.slice(9)],
   ];
   return (
     <>

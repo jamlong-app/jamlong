@@ -32,6 +32,7 @@ import blockSpecs from "@jamlong/schema-types/block-specs.json" with {
 };
 import { drawnOn, floorNameOf } from "./floor";
 import { metres, metresPerSecond, parseClock } from "./quantity";
+import { allStates, stateColor, stateName } from "./states";
 import { findIn, viewOf } from "./subsystems";
 
 export const specs = blockSpecs as unknown as BlockSpec[];
@@ -77,11 +78,10 @@ export function toDoc(
       run: model.run ?? { start: "08:00", stop: "16:00" },
     },
     layout: {
+      ...layout,
       schemaVersion: layout?.schemaVersion ?? VERSION,
       blocks: layout?.blocks ?? {},
       connections: layout?.connections ?? {},
-      ...(layout?.subsystems && { subsystems: layout.subsystems }),
-      ...(layout?.floor && { floor: layout.floor }),
     },
   };
 }
@@ -293,7 +293,10 @@ export function toFloorData(
       : [];
   });
   const types = Object.entries(doc.model.entityTypes ?? {});
-  const colors = Object.fromEntries(types.map(([id, it]) => [id, it.color]));
+  const colors = Object.fromEntries([
+    ...types.map(([id, it]) => [id, it.color]),
+    ...allStates(doc.model).map(({ id, type }) => [id, stateColor(type, id)]),
+  ]);
   const drawn = drawnOn(doc);
   return { blocks, links, colors, selected, also, pulling, dark, ...drawn };
 }
@@ -411,6 +414,7 @@ export const titleOf = (doc: Doc, id: string): string => {
   if (!link) {
     return (
       (entityTypes?.[id] ?? attributes?.[id] ?? functions?.[id])?.name ??
+      stateName(doc.model, id) ??
       floorNameOf(doc, id) ??
       ""
     );

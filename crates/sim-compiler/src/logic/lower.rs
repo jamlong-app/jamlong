@@ -2,7 +2,7 @@
 
 use super::functions::Known;
 use super::words::{self, Expr, What, is_name, quote};
-use super::{Context, reference};
+use super::{Context, reference, short_list};
 use sim_core::engine::is_taken;
 use sim_core::program::{Binary, Field, Flow, Function, Hook, Op, Print};
 use sim_schema::model::{self, LogicStep};
@@ -94,6 +94,33 @@ pub fn lower_function(
     out.wrong
 }
 
+/// Steps that run in a state. `label` says when, for messages.
+pub fn lower_state(context: &Context, label: &str, steps: &[LogicStep]) -> (Flow, Vec<Wrong>) {
+    let mut out = Lower::new(context, Hook::Finish);
+    out.steps(steps, 0);
+    out.finish(label)
+}
+
+/// A formula that belongs to an arrow between states. Its value is the first
+/// helper value. If it is `lasting`, nothing looks at it again before something
+/// of the entity changes, so only that can decide.
+pub fn lower_formula(
+    context: &Context,
+    label: &str,
+    source: &str,
+    is_test: bool,
+    lasting: bool,
+) -> (Flow, Vec<Wrong>) {
+    let mut out = Lower::new(context, Hook::Finish);
+    out.lasting = lasting;
+    out.flow.locals = 1;
+    let wanted = if is_test { Type::YesNo } else { Type::Number };
+    let result = out.formula(source, wanted);
+    out.note(&result);
+    out.emit(Op::SetLocal(0));
+    out.finish(label)
+}
+
 /// Whether every way through these steps gives a value back.
 fn always_gives(steps: &[LogicStep]) -> bool {
     steps.iter().any(|step| match step {
@@ -119,6 +146,8 @@ struct Lower<'a> {
     gives: Option<Type>,
     /// Jumps to the end of the function.
     ends: Vec<usize>,
+    /// Only what logic can change may decide here.
+    lasting: bool,
 }
 
 impl<'a> Lower<'a> {
@@ -134,7 +163,16 @@ impl<'a> Lower<'a> {
             used_by: None,
             gives: None,
             ends: Vec::new(),
+            lasting: false,
         }
+    }
+
+    fn finish(mut self, label: &str) -> (Flow, Vec<Wrong>) {
+        self.emit(Op::End);
+        let all = (label.to_owned(), 0, self.here());
+        // Functions inside of it come after it.
+        self.flow.inside.insert(0, all);
+        (self.flow, self.wrong)
     }
 
     /// New places for the inputs of a function.
@@ -220,7 +258,7 @@ impl<'a> Lower<'a> {
         let test = self.formula(test, Type::YesNo);
         self.note(&test);
         let decide = self.here();
-        let op = if self.within.is_empty() {
+        let op = if self.within.is_empty() && !self.context.in_state {
             Op::Decide
         } else {
             Op::Choose
@@ -244,6 +282,14 @@ impl<'a> Lower<'a> {
                 if is_function =>
             {
                 fault("A function takes no time and no workers. Do this in the object that uses it")
+            }
+            LogicStep::Wait { .. } | LogicStep::Seize { .. } | LogicStep::Release { .. }
+                if self.context.in_state =>
+            {
+                fault(
+                    "These steps take no time and no workers. To let time pass, use an arrow \
+                     that goes after a time",
+                )
             }
             LogicStep::Call { function, values } => {
                 let values: Vec<_> = (values.iter())
@@ -309,6 +355,23 @@ impl<'a> Lower<'a> {
                 Ok(())
             }
             LogicStep::Send { to } => self.send(to),
+            LogicStep::Message { text } => {
+                if text.trim().is_empty() {
+                    return fault("Enter the text of the message");
+                }
+                let messages = &self.context.functions.words().messages;
+                if let Some(at) = messages.iter().position(|it| it == text) {
+                    self.emit(Op::Message(at as u32));
+                } else {
+                    self.wrong.push(Wrong {
+                        step: self.step,
+                        message: format!("No arrow between states waits for {}", quote(text)),
+                        only_here: false,
+                        is_warning: true,
+                    });
+                }
+                Ok(())
+            }
             LogicStep::Wait { time } => {
                 self.takes_time()?;
                 self.formula(time, Type::Number)?;
@@ -374,6 +437,12 @@ impl<'a> Lower<'a> {
         match target.what {
             What::Field(key) => {
                 let (field, wanted) = self.field(&key)?;
+                if field == Field::State {
+                    return fault(
+                        "order.state can be read but not changed. Send a message, and let an \
+                         arrow wait for it",
+                    );
+                }
                 if matches!(field, Field::Age | Field::Number | Field::Type) {
                     return fault(format!("{} can be read but not changed", reference(&key)));
                 }
@@ -406,6 +475,9 @@ impl<'a> Lower<'a> {
     }
 
     fn send(&mut self, to: &str) -> Result<(), Fault> {
+        if self.context.in_state {
+            return fault("A state has no exits. Choose the exit in an object");
+        }
         if !self.context.has_out {
             return fault("Orders leave the model here, so there is no exit");
         }
@@ -461,9 +533,16 @@ impl<'a> Lower<'a> {
         let at = self.context.keys.iter().position(|it| it == key);
         Ok(match key {
             "rush" => (Field::Rush, Type::YesNo),
+            "age" if self.lasting => {
+                return fault(
+                    "Nothing looks at order.age again as time goes by. Use an arrow that goes \
+                     after a time",
+                );
+            }
             "age" => (Field::Age, Type::Number),
             "number" => (Field::Number, Type::Number),
             "type" => (Field::Type, Type::Text),
+            "state" => (Field::State, Type::Text),
             "work_time" if self.hook == Hook::Start => (Field::WorkTime, Type::Number),
             "work_time" => return fault("order.work_time is only known before work starts"),
             _ => match at {
@@ -500,8 +579,10 @@ impl<'a> Lower<'a> {
             What::Field(key) => {
                 let (field, kind) = self.field(key)?;
                 if kind == Type::Text {
-                    let message = "Compare order.type with a name, such as order.type == \"Red\"";
-                    return only_here(message);
+                    let field = reference(key);
+                    return only_here(format!(
+                        "Compare {field} with a name, such as {field} == \"Red\""
+                    ));
                 }
                 self.emit(Op::Read(field));
                 return Ok(kind);
@@ -535,6 +616,20 @@ impl<'a> Lower<'a> {
                 self.emit(Op::Call(Function::Floor, 1));
             }
             What::Join(..) => return only_here("A diagram cannot join texts"),
+            What::Call(name, values) if name == "is_in" => {
+                let [
+                    Expr {
+                        what: What::Text(state),
+                        ..
+                    },
+                ] = &values[..]
+                else {
+                    return fault("is_in needs the name of a state, such as is_in(\"Ready\")");
+                };
+                let at = self.name_of_state(state)?;
+                self.emit(Op::IsIn(at));
+                return Ok(Type::YesNo);
+            }
             What::Call(name, values) => {
                 let Some(known) = self.context.functions.find(name) else {
                     self.call(name, values)?;
@@ -614,6 +709,7 @@ impl<'a> Lower<'a> {
             locals,
             within,
             used_by: Some(self.used_by.unwrap_or(self.step)),
+            lasting: self.lasting,
             ..Lower::new(self.context, self.hook)
         };
         inner.body(known.steps.unwrap_or_default());
@@ -629,20 +725,29 @@ impl<'a> Lower<'a> {
     fn binary(&mut self, op: Binary, a: &Expr, b: &Expr) -> Result<Type, Fault> {
         let is_same = matches!(op, Binary::Equal | Binary::Different);
         if is_same {
-            let is_type = |it: &Expr| matches!(&it.what, What::Field(key) if key == "type");
-            let name = match (&a.what, &b.what) {
-                (_, What::Text(name)) if is_type(a) => Some(name),
-                (What::Text(name), _) if is_type(b) => Some(name),
+            let field = |it: &Expr| match &it.what {
+                What::Field(key) if key == "type" => Some(Field::Type),
+                What::Field(key) if key == "state" => Some(Field::State),
                 _ => None,
             };
-            if let Some(name) = name {
-                let at = self.context.types.iter().position(|it| it == name);
-                let at = match at {
-                    Some(at) => at as f64,
-                    None if name.is_empty() => -1.0,
-                    None => return only_here(format!("There is no type {}", quote(name))),
+            let found = match (&a.what, &b.what) {
+                (_, What::Text(name)) => field(a).map(|it| (it, name)),
+                (What::Text(name), _) => field(b).map(|it| (it, name)),
+                _ => None,
+            };
+            if let Some((field, name)) = found {
+                let at = if name.is_empty() {
+                    -1.0
+                } else if field == Field::State {
+                    f64::from(self.name_of_state(name)?)
+                } else {
+                    let at = self.context.types.iter().position(|it| it == name);
+                    let Some(at) = at else {
+                        return only_here(format!("There is no type {}", quote(name)));
+                    };
+                    at as f64
                 };
-                self.emit(Op::Read(Field::Type));
+                self.emit(Op::Read(field));
                 self.emit(Op::Number(at));
                 self.emit(Op::Binary(op));
                 return Ok(Type::YesNo);
@@ -661,10 +766,24 @@ impl<'a> Lower<'a> {
         })
     }
 
+    /// Its position among the names that states have.
+    fn name_of_state(&self, name: &str) -> Result<u32, Fault> {
+        let states = &self.context.functions.words().states;
+        let at = states.iter().position(|it| it == name);
+        at.map(|at| at as u32).ok_or_else(|| {
+            let others = short_list(states);
+            let message = match others {
+                Some(others) => format!("There is no state {}, only {others}", quote(name)),
+                None => format!("There is no state {}", quote(name)),
+            };
+            (message, false)
+        })
+    }
+
     fn call(&mut self, name: &str, values: &[Expr]) -> Result<(), Fault> {
         let known = Function::ALL.iter().find(|(_, it, ..)| *it == name);
         let Some(&(function, _, least, most)) = known else {
-            let is_step = ["count", "record", "print", "send_to"].contains(&name);
+            let is_step = ["count", "record", "print", "send_to", "message"].contains(&name);
             if is_step {
                 return fault(format!("{name} is a step of its own, and gives no value"));
             }
@@ -676,6 +795,24 @@ impl<'a> Lower<'a> {
                 fault(message)
             };
         };
+        let is_exit = matches!(function, Function::WaitingAt | Function::DistanceTo);
+        if is_exit && self.context.in_state {
+            return fault("A state has no exits. Ask for them in an object");
+        }
+        let changes_by_itself = matches!(
+            function,
+            Function::Random
+                | Function::Exponential
+                | Function::Uniform
+                | Function::Triangular
+                | Function::TimeOfDay
+        );
+        if self.lasting && changes_by_itself {
+            return fault(format!(
+                "{name} changes, but nothing looks at it again before a value of the order \
+                 does. Use an arrow that goes after a time or by chance"
+            ));
+        }
         let count = values.len() as u32;
         if !(least..=most).contains(&count) {
             let message = match (least, most) {
@@ -689,7 +826,7 @@ impl<'a> Lower<'a> {
         for value in values {
             self.typed(value, Type::Number)?;
         }
-        if matches!(function, Function::WaitingAt | Function::DistanceTo) {
+        if is_exit {
             self.is_exit(&values[0])?;
         }
         self.emit(Op::Call(function, count));

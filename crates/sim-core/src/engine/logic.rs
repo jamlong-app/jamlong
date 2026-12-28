@@ -26,7 +26,8 @@ const LIMITS: Limits = Limits {
 const MOST_NAMES: usize = 100;
 const MOST_LETTERS: usize = 200;
 /// Of an entity that scripts know besides its attributes.
-const FIELDS: [&str; 5] = ["rush", "age", "number", "type", "work_time"];
+const FIELDS: [&str; 6] = ["rush", "age", "number", "type", "work_time", "state"];
+const OWN: usize = FIELDS.len();
 
 /// What logic counted or recorded under one name.
 #[derive(Clone, Debug, PartialEq)]
@@ -88,6 +89,21 @@ struct Inside {
 }
 
 impl Logic {
+    fn new(runs: Runs, key: RunKey, element: &str, steps: u32) -> Self {
+        Self {
+            runs,
+            stream: Rc::new(RefCell::new(Stream::new(StreamKey {
+                seed: key.seed,
+                replication: key.replication,
+                element,
+                purpose: "logic",
+            }))),
+            tallies: Vec::new(),
+            branches: vec![[0; 2]; steps as usize + 1],
+            inside: VecDeque::new(),
+        }
+    }
+
     pub fn restart_statistics(&mut self) {
         self.tallies.clear();
         self.branches.fill([0; 2]);
@@ -143,6 +159,8 @@ struct Context {
     time_of_day: f64,
     /// For each exit, how many wait there and how far it is.
     exits: Vec<(f64, f64)>,
+    /// The names of the states that the entity is in, by position.
+    states: Vec<u32>,
     done: Vec<Effect>,
 }
 
@@ -150,6 +168,7 @@ enum Effect {
     Send(u32),
     Tally(String, Option<f64>),
     Print(String),
+    Message(String),
 }
 
 struct Host {
@@ -157,6 +176,7 @@ struct Host {
     context: Rc<RefCell<Context>>,
     order: Record,
     types: Vec<String>,
+    states: Rc<[String]>,
     shared: Vec<sim_script::Script>,
     /// Whether a shared function asks for an exit.
     asks_exits: bool,
@@ -231,10 +251,25 @@ impl Host {
             }
             _ => Err("record needs a name in quotes and a number".into()),
         });
+        act("message", |args| match args {
+            [Value::Text(text)] => Ok(Effect::Message(text.clone())),
+            _ => Err("message needs a text in quotes".into()),
+        });
         act("print", |args| {
             let words: Vec<_> = args.iter().map(show).collect();
             Ok(Effect::Print(words.join(" ")))
         });
+        let states: Rc<[String]> = words.states.as_slice().into();
+        let (names, source) = (Rc::clone(&states), Rc::clone(&context));
+        functions.push(HostFunction::new("is_in", move |args| {
+            let [Value::Text(name)] = args else {
+                return Err("is_in needs the name of a state in quotes".into());
+            };
+            let Some(at) = names.iter().position(|it| it == name) else {
+                return Err(format!("There is no state \"{name}\""));
+            };
+            Ok(Value::Bool(source.borrow().states.contains(&(at as u32))))
+        }));
         let scripts = ScriptHost::new(LIMITS, &functions).expect("our own functions are right");
         let source = Rc::clone(&context);
         scripts.set_random(Box::new(move || {
@@ -259,6 +294,7 @@ impl Host {
             context,
             order,
             types: words.types.clone(),
+            states,
             shared,
             asks_exits: words.functions.iter().any(|it| asks_exits(&it.body)),
         })
@@ -284,7 +320,10 @@ pub fn check_function(function: &SharedFunction) -> Result<(), Wrong> {
 /// Whether logic already knows something by this name.
 #[must_use]
 pub fn is_taken(name: &str) -> bool {
-    ["order", "count", "record", "print", "send_to"].contains(&name)
+    [
+        "order", "count", "record", "print", "send_to", "message", "is_in",
+    ]
+    .contains(&name)
         || Function::ALL.iter().any(|(_, it, ..)| *it == name)
         || Hook::ALL.iter().any(|it| it.name() == name)
         || sim_script::is_global(name)
@@ -352,18 +391,80 @@ impl Simulation {
                     continue;
                 }
             };
-            self.blocks[at].logic = Some(Box::new(Logic {
-                runs,
-                stream: Rc::new(RefCell::new(Stream::new(StreamKey {
-                    seed: key.seed,
-                    replication: key.replication,
-                    element: &block.id,
-                    purpose: "logic",
-                }))),
-                tallies: Vec::new(),
-                branches: vec![[0; 2]; steps as usize + 1],
-                inside: VecDeque::new(),
-            }));
+            self.blocks[at].logic = Some(Box::new(Logic::new(runs, key, &block.id, steps)));
+        }
+        let mut types: Vec<Option<Box<Logic>>> = Vec::new();
+        for (of, entity_type) in (0..).zip(&self.program.types) {
+            let states = self.program.states.iter().filter(|it| it.of == of);
+            if entity_type.start.is_none() {
+                types.push(None);
+                continue;
+            }
+            let is_script = |op: &Op| matches!(op, Op::Shared { .. });
+            let mut flows = states.flat_map(flows);
+            let host =
+                (flows.any(|it| it.code.iter().any(is_script))).then(|| host(&self.program.words));
+            // The compiler looks at all scripts, so this does not happen.
+            let host = host.and_then(Result::ok);
+            let runs = Runs::Flow(Rc::default(), host);
+            types.push(Some(Box::new(Logic::new(runs, key, &entity_type.id, 0))));
+        }
+        self.set_up_charts(key, types);
+    }
+
+    /// The logic of a block, or of the type that has a state.
+    fn logic(&self, site: u32) -> &Logic {
+        let logic = match self.blocks.get(site as usize) {
+            Some(block) => block.logic.as_ref(),
+            None => {
+                let of = self.program.states[(site - self.first_state()) as usize].of;
+                let charts = self.charts.as_ref().expect("there are states");
+                charts.logic[of as usize].as_ref()
+            }
+        };
+        logic.expect("it runs")
+    }
+
+    fn logic_mut(&mut self, site: u32) -> &mut Logic {
+        let first_state = self.first_state();
+        let logic = match self.blocks.get_mut(site as usize) {
+            Some(block) => block.logic.as_mut(),
+            None => {
+                let of = self.program.states[(site - first_state) as usize].of;
+                let charts = self.charts.as_mut().expect("there are states");
+                charts.logic[of as usize].as_mut()
+            }
+        };
+        logic.expect("it runs")
+    }
+
+    pub(super) fn type_tallies(&self, of: usize) -> Vec<Tally> {
+        let charts = self.charts.as_ref();
+        let logic = charts.and_then(|it| it.logic[of].as_ref());
+        logic.map_or(Vec::new(), |it| it.tallies())
+    }
+
+    /// Runs steps that take no time and belong to no moment of a block. Returns
+    /// the first helper value.
+    pub(super) fn run_alone(
+        &mut self,
+        site: u32,
+        flow: &Flow,
+        hook: Hook,
+        entity: Handle,
+    ) -> Option<f64> {
+        let mut state = Inside {
+            entity,
+            at: 0,
+            locals: vec![0.0; flow.locals.max(1) as usize],
+            wants: None,
+        };
+        match self.instructions(site, flow, hook, &mut state, &mut 0.0) {
+            Ok(_) => Some(state.locals[0]),
+            Err(message) => {
+                self.fail_at_step(site, flow, state.at, message);
+                None
+            }
         }
     }
 
@@ -434,7 +535,12 @@ impl Simulation {
             return Some(work_time);
         }
         self.timed(block, hook, 1, |this| {
-            this.run_own(block, hook, entity, work_time)
+            let result = this.run_own(block, hook, entity, work_time);
+            // A new entity comes into its first state right after this.
+            if hook != Hook::Create {
+                this.after_logic(entity);
+            }
+            result
         })
     }
 
@@ -458,13 +564,25 @@ impl Simulation {
         }
     }
 
-    fn fail(&mut self, block: u32, line: Option<u32>, message: String) {
+    pub(super) fn fail(&mut self, site: u32, line: Option<u32>, message: String) {
         // The first one explains the others.
+        let elements = vec![self.id_of(site)];
         self.failed.get_or_insert(RunError {
-            elements: vec![self.program.blocks[block as usize].id.clone()],
+            elements,
             message,
             line,
         });
+    }
+
+    fn fail_at_step(&mut self, site: u32, flow: &Flow, at: u32, message: String) {
+        // The last one that began is the innermost.
+        let is_there = |it: &&(String, u32, u32)| (it.1..it.2).contains(&at);
+        let message = match flow.inside.iter().rfind(is_there) {
+            Some((name, ..)) => format!("{name}: {message}"),
+            None => message,
+        };
+        let step = Some(flow.steps[at as usize]).filter(|&it| it > 0);
+        self.fail(site, step, message);
     }
 
     fn run_steps(
@@ -490,13 +608,7 @@ impl Simulation {
                 None
             }
             Err(message) => {
-                // The last one that began is the innermost.
-                let is_there = |it: &&(String, u32, u32)| (it.1..it.2).contains(&state.at);
-                let message = match flow.inside.iter().rfind(is_there) {
-                    Some((name, ..)) => format!("{name}: {message}"),
-                    None => message,
-                };
-                self.fail(block, Some(flow.steps[state.at as usize]), message);
+                self.fail_at_step(block, flow, state.at, message);
                 Some(work_time)
             }
         }
@@ -533,6 +645,11 @@ impl Simulation {
                 Op::Number(value) => stack.push(value),
                 Op::Local(at) => stack.push(state.locals[at as usize]),
                 Op::Read(field) => stack.push(self.read(entity, field, *work_time)),
+                Op::IsIn(name) => {
+                    let charts = self.charts.as_ref();
+                    let is_in = charts.is_some_and(|it| it.names(entity).any(|it| it == name));
+                    stack.push(yes_no(is_in));
+                }
                 Op::Not => {
                     let value = pop();
                     stack.push(yes_no(value == 0.0));
@@ -549,8 +666,7 @@ impl Simulation {
                     let values = stack.split_off(stack.len() - count as usize);
                     let now = self.time_of_day();
                     let exit = |at: usize| self.exit(block, at);
-                    let logic = self.blocks[block as usize].logic.as_ref().expect("it runs");
-                    let mut stream = logic.stream.borrow_mut();
+                    let mut stream = self.logic(block).stream.borrow_mut();
                     stack.push(evaluate(function, &values, &mut stream, now, &exit)?);
                 }
                 Op::AndThen(to) | Op::OrElse(to) => {
@@ -619,6 +735,7 @@ impl Simulation {
                     };
                     self.perform(block, hook, entity, Effect::Print(text))?;
                 }
+                Op::Message(message) => self.tell(message),
                 Op::Wait => {
                     let seconds = time(pop())?;
                     if seconds > 0.0 {
@@ -704,7 +821,9 @@ impl Simulation {
         let entity = state.entity;
         let rest = (entity, state.at, state.locals);
         let done = self.timed(block, Hook::Arrive, 0, |this| {
-            this.run_steps(block, &flow, Hook::Arrive, rest, 0.0)
+            let done = this.run_steps(block, &flow, Hook::Arrive, rest, 0.0);
+            this.after_logic(entity);
+            done
         });
         if done.is_some() {
             self.blocks[block as usize].in_steps -= 1;
@@ -743,8 +862,7 @@ impl Simulation {
         values: &[f64],
         work_time: &mut f64,
     ) -> Result<f64, String> {
-        let logic = self.blocks[block as usize].logic.as_ref();
-        let Runs::Flow(_, Some(host)) = &logic.expect("it runs").runs else {
+        let Runs::Flow(_, Some(host)) = &self.logic(block).runs else {
             unreachable!("the diagram has this step")
         };
         let host = Rc::clone(host);
@@ -773,20 +891,24 @@ impl Simulation {
         work_time: &mut f64,
         run: impl FnOnce(&mut [Value]) -> Result<T, ScriptError>,
     ) -> Result<T, Wrong> {
-        let stream = &self.blocks[block as usize].logic.as_ref();
-        let stream = Rc::clone(&stream.expect("it runs").stream);
+        let stream = Rc::clone(&self.logic(block).stream);
         {
             let mut context = host.context.borrow_mut();
             context.stream = Some(stream);
             context.time_of_day = self.time_of_day();
             context.exits.clear();
             if asks_exits {
-                let count = self.program.blocks[block as usize].exits.len();
+                let block_here = self.program.blocks.get(block as usize);
+                let count = block_here.map_or(0, |it| it.exits.len());
                 context
                     .exits
                     .extend((0..count).filter_map(|at| self.exit(block, at)));
             }
             context.done.clear();
+            context.states.clear();
+            if let Some(charts) = &self.charts {
+                context.states.extend(charts.names(entity));
+            }
         }
         let of = self.entities.get(entity).of;
         let number = |this: &mut Self, field| Value::Number(this.read(entity, field, *work_time));
@@ -798,6 +920,12 @@ impl Simulation {
             match hook {
                 Hook::Start => Value::Number(*work_time),
                 _ => Value::Nil,
+            },
+            {
+                let state = self.read(entity, Field::State, 0.0);
+                // Without one it is -1, which is no position.
+                let name = host.states.get(state as usize).filter(|_| state >= 0.0);
+                Value::Text(name.cloned().unwrap_or_default())
             },
         ];
         let attributes = self.entities.values(entity).iter();
@@ -824,7 +952,7 @@ impl Simulation {
             let field = match at {
                 0 => Field::Rush,
                 4 => Field::WorkTime,
-                5.. => Field::Attribute(at as u32 - 5),
+                OWN.. => Field::Attribute((at - OWN) as u32),
                 _ => {
                     let name = FIELDS[at];
                     return Err((None, format!("order.{name} can be read but not changed")));
@@ -855,6 +983,11 @@ impl Simulation {
             Field::Number => found.number as f64,
             Field::Type if found.of == NO_TYPE => -1.0,
             Field::Type => found.of.into(),
+            Field::State => {
+                let charts = self.charts.as_ref();
+                let name = charts.and_then(|it| it.names(entity).next_back());
+                name.map_or(-1.0, f64::from)
+            }
             Field::WorkTime => work_time,
             Field::Attribute(at) => self.entities.value(entity, at),
         }
@@ -869,10 +1002,22 @@ impl Simulation {
     ) -> Result<(), String> {
         let value = finite(value)?;
         match field {
-            Field::Rush => self.entities.get(entity).rush = value != 0.0,
+            Field::Rush => {
+                let rush = &mut self.entities.get(entity).rush;
+                if std::mem::replace(rush, value != 0.0) != *rush {
+                    self.note_change();
+                }
+            }
             Field::WorkTime => *work_time = time(value)?,
-            Field::Attribute(at) => self.entities.values(entity)[at as usize] = value,
-            Field::Age | Field::Number | Field::Type => unreachable!("the compiler refuses it"),
+            Field::Attribute(at) => {
+                let now = &mut self.entities.values(entity)[at as usize];
+                if std::mem::replace(now, value).to_bits() != value.to_bits() {
+                    self.note_change();
+                }
+            }
+            Field::Age | Field::Number | Field::Type | Field::State => {
+                unreachable!("the compiler refuses it")
+            }
         }
         Ok(())
     }
@@ -885,6 +1030,15 @@ impl Simulation {
         effect: Effect,
     ) -> Result<(), String> {
         match effect {
+            Effect::Message(text) => {
+                let mut all = (0..).zip(&self.program.words.messages);
+                if let Some((message, _)) = all.find(|it| *it.1 == text) {
+                    self.tell(message);
+                }
+            }
+            Effect::Send(_) if block as usize >= self.blocks.len() => {
+                return Err("A state has no exits. Do this in an object".into());
+            }
             Effect::Send(exit) => {
                 let exits = self.program.blocks[block as usize].exits.len() as u32;
                 let role = self.blocks[block as usize].role;
@@ -914,8 +1068,7 @@ impl Simulation {
     }
 
     fn tally(&mut self, block: u32, name: &str, value: Option<f64>) -> Result<(), String> {
-        let logic = self.blocks[block as usize].logic.as_mut();
-        logic.expect("it runs").tally(name, value)
+        self.logic_mut(block).tally(name, value)
     }
 
     fn time_of_day(&self) -> f64 {
@@ -925,7 +1078,8 @@ impl Simulation {
 
     /// How many wait at an exit, from 0, and how far it is.
     fn exit(&self, block: u32, at: usize) -> Option<(f64, f64)> {
-        let link = *self.program.blocks[block as usize].exits.get(at)?;
+        let block = self.program.blocks.get(block as usize)?;
+        let link = *block.exits.get(at)?;
         let link = &self.program.links[link as usize];
         Some((self.line_behind(link.to).0.into(), link.length))
     }
@@ -1077,4 +1231,16 @@ fn show(value: &Value) -> String {
 
 fn shorten(text: &str) -> String {
     text.chars().take(MOST_LETTERS).collect()
+}
+
+/// All that runs in a state.
+fn flows(state: &program::State) -> impl Iterator<Item = &Flow> {
+    let arrows = state.arrows.iter().flat_map(|arrow| {
+        let chance = match &arrow.when {
+            program::When::Chance(hourly) => Some(hourly),
+            _ => None,
+        };
+        chance.into_iter().chain(&arrow.test).chain(&arrow.steps)
+    });
+    state.enter.iter().chain(&state.leave).chain(arrows)
 }

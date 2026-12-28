@@ -42,10 +42,19 @@ const lines: Record<
   takenOut: (it, time) => `${it} is taken out after ${time} in its place`,
 };
 
+const nameOf = ({ load, number }: LogLine) =>
+  `${load ? "load" : "order"} ${number}`;
+
+/** An order came to another state. */
+export const sayState = (line: LogLine, name: string) =>
+  `${capital(nameOf(line))} is now ${name}`;
+
 export function describe(line: LogLine): string {
-  const { kind, number, load, seconds } = line;
+  const { kind, number, seconds } = line;
   if (line.text !== undefined) return line.text;
-  const it = `${load ? "load" : "order"} ${number}`;
+  const it = nameOf(line);
   const say = lines[kind](it, showDuration(seconds), seconds, number);
-  return say.charAt(0).toUpperCase() + say.slice(1);
+  return capital(say);
 }
+
+const capital = (say: string) => say.charAt(0).toUpperCase() + say.slice(1);

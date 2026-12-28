@@ -1,5 +1,6 @@
 import {
   allFloors,
+  allStates,
   allSteps,
   BELT_SPEED,
   BELT_WIDTH,
@@ -32,6 +33,7 @@ import {
   signature,
   specOf,
   standardUnits,
+  stateName,
   stepsOf,
   timesFrom,
   titleOf,
@@ -447,7 +449,7 @@ export function ChoiceField(props: {
   );
 }
 
-function CheckField(props: {
+export function CheckField(props: {
   label: string;
   value: boolean;
   help?: string;
@@ -688,6 +690,20 @@ export function BlockSetting(props: {
           change={(next) => change(next || null)}
         />
       );
+    case "state":
+      return (
+        <ChoiceField
+          {...common}
+          value={(value as string | null) ?? ""}
+          options={[
+            ["", allStates(doc.model).length > 0 ? t.choose : t.noStates],
+            ...allStates(doc.model).map((it): [string, string] => [
+              ...([it.id, stateName(doc.model, it.id) ?? ""] as const),
+            ]),
+          ]}
+          change={(next) => change(next || null)}
+        />
+      );
     // Rows of their own, see `CopySettings`.
     case "subsystem":
     case "shown":
@@ -897,7 +913,7 @@ function toSpread(value: ValueSource, from: Spread, doc: Doc): ValueSource {
 }
 
 /** The value itself, and below it how much it varies. */
-function ValueSetting(props: {
+export function ValueSetting(props: {
   label: string;
   help: string;
   field: string;
@@ -1181,6 +1197,18 @@ function OrderDetails({ doc }: { doc: Doc }) {
                 }
               />
             ))}
+            <div className="row">
+              <span className="label">{text.states.section}</span>
+              <button
+                type="button"
+                className="button soft"
+                onClick={() => set({ popup: { type: "states", of: id } })}
+              >
+                {Object.keys(type.states ?? {}).length > 0
+                  ? text.states.count(Object.keys(type.states ?? {}).length)
+                  : text.states.first}
+              </button>
+            </div>
             <button
               type="button"
               className="button"

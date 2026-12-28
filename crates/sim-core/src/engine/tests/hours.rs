@@ -365,6 +365,7 @@ fn interruptions_match_theory() {
         program.types.push(EntityType {
             id: id.into(),
             values: vec![fixed(class)],
+            start: None,
         });
     }
     let mut times = [Observations::default(); 2];

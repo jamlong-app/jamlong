@@ -1,8 +1,16 @@
 // The order that somebody follows: what it is, where it is, and what happened to
 // it since it was created.
 
-import { periodOf, round, showClock, showDuration } from "@jamlong/document";
+import {
+  around,
+  findState,
+  periodOf,
+  round,
+  showClock,
+  showDuration,
+} from "@jamlong/document";
 import { describe, type LogLine } from "@jamlong/engine-host";
+import type { EntityType } from "@jamlong/schema-types";
 import { useEffect, useRef, useState } from "react";
 import { goToLine } from "./BottomPanel";
 import {
@@ -18,6 +26,13 @@ import { useStudio } from "./store";
 import { text } from "./strings";
 
 const f = text.follow;
+
+/** A state with those around it, from outside to inside. */
+const stateIn = (type: EntityType | undefined, id: string) => {
+  const states = type?.states ?? {};
+  const path = [id, ...around(states, id)].reverse();
+  return path.map((it) => states[it]?.name ?? it).join(" › ");
+};
 
 export function OrderPanel({ number }: { number: number }) {
   const { root, about, frame, stops } = useStudio();
@@ -39,8 +54,9 @@ export function OrderPanel({ number }: { number: number }) {
   const title = (isLoad ? f.load : f.order)(number);
   const facts: [string, string][] = [];
   if (about) {
-    const { type, rush, created, seen } = about;
+    const { type, state, rush, created, seen } = about;
     if (type) facts.push([f.type, entityTypes[type]?.name ?? type]);
+    if (state) facts.push([f.state, stateIn(entityTypes[type ?? ""], state)]);
     if (rush) facts.push([f.rush, f.yes]);
     facts.push([f.created, showClock(start + created)]);
     facts.push([f.age, showDuration(Math.max(0, frame.time - created))]);
@@ -112,7 +128,7 @@ export function OrderPanel({ number }: { number: number }) {
               className="line"
               title={text.output.goTo}
               onClick={() => {
-                goTo(line.element);
+                if (!findState(root.model, line.element)) goTo(line.element);
                 goToLine(line);
               }}
             >

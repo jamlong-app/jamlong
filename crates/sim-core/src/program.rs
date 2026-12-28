@@ -17,6 +17,8 @@ pub struct Program {
     /// IDs of the numbers that every entity has.
     pub attributes: Vec<String>,
     pub types: Vec<EntityType>,
+    /// The states of all types, one type after the other.
+    pub states: Vec<State>,
     /// Where vehicles keep apart.
     pub roads: Roads,
     pub words: Words,
@@ -29,6 +31,10 @@ pub struct Words {
     pub fields: Vec<String>,
     /// The name of each type of the program.
     pub types: Vec<String>,
+    /// The names that states have. Those of different types may share one.
+    pub states: Vec<String>,
+    /// What the arrows between states listen to.
+    pub messages: Vec<String>,
     pub functions: Vec<SharedFunction>,
 }
 
@@ -58,6 +64,51 @@ pub struct EntityType {
     pub id: String,
     /// In the order of the attributes of the program.
     pub values: Vec<Sampler>,
+    /// The state in which its entities begin, if it has states.
+    pub start: Option<u32>,
+}
+
+/// An entity is in one state that has none inside, and in all those around it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct State {
+    /// ID in the document, for random streams and for reports.
+    pub id: String,
+    /// The type that has it.
+    pub of: u32,
+    /// Position of its name in the words.
+    pub name: u32,
+    pub inside: Option<u32>,
+    /// If it has states inside: the one in which entities begin.
+    pub start: Option<u32>,
+    pub enter: Option<Flow>,
+    pub leave: Option<Flow>,
+    /// The first one that can go is taken. Arrows of inner states come first.
+    pub arrows: Vec<Arrow>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Arrow {
+    pub to: u32,
+    pub when: When,
+    /// It goes only if this is not 0.
+    pub test: Option<Flow>,
+    /// Goes on in the states where the entity was last, inside of `to`.
+    pub back: bool,
+    pub steps: Option<Flow>,
+}
+
+/// What lets an entity take an arrow.
+#[derive(Clone, Debug, PartialEq)]
+pub enum When {
+    /// Seconds after it came into the state.
+    After(Sampler),
+    /// Times an hour, on average. Found again when something of the entity
+    /// changes.
+    Chance(Flow),
+    /// As soon as the test is true.
+    Test,
+    /// When it gets this one of the messages in the words.
+    Message(u32),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -581,6 +632,8 @@ pub enum Choice {
     /// Those with at least this much of an attribute take the first exit, all
     /// others the second.
     AtLeast { attribute: u32, value: f64 },
+    /// Those in this state take the first exit, all others the second.
+    State { state: u32 },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -699,6 +752,8 @@ pub struct Flow {
 pub enum Op {
     Number(f64),
     Read(Field),
+    /// Whether the entity is in a state with this name, or in one inside it.
+    IsIn(u32),
     Local(u32),
     Not,
     Negate,
@@ -732,6 +787,8 @@ pub enum Op {
     Count(u32),
     Record(u32),
     Print(Print),
+    /// Tells the entity this one of the messages in the words.
+    Message(u32),
     Wait,
     Seize {
         pool: u32,
@@ -753,6 +810,8 @@ pub enum Field {
     Number,
     /// Position in the types of the program, or -1.
     Type,
+    /// Position of the name of its innermost state in the words, or -1.
+    State,
     /// In seconds, when work starts.
     WorkTime,
     Attribute(u32),

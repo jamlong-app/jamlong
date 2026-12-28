@@ -19,6 +19,7 @@ use std::collections::{BTreeSet, VecDeque};
 use std::fmt;
 
 mod belt;
+mod chart;
 mod fleet;
 mod hours;
 mod logic;
@@ -28,6 +29,8 @@ mod traffic;
 mod watch;
 pub use belt::BeltReport;
 use belt::{BELT_ENDS, BELT_OPENS, BeltState, ON_BELT};
+pub use chart::StateReport;
+use chart::{ARROWS, Charts};
 use fleet::{Call, FleetState};
 pub use fleet::{FleetReport, Phase, SeenVehicle};
 use hours::{Hours, Job, Outage, Paused};
@@ -324,6 +327,28 @@ impl Line {
         self.rush.iter().copied().chain(rest.map(|i| self.rest[i]))
     }
 
+    /// After something of an entity has changed: where it stands now if it came
+    /// with that. True if it is in this line and moved.
+    fn find_new_place(&mut self, entity: Handle, entities: &Entities) -> bool {
+        let key = self.rank(entity, entities);
+        let is_at_right_place = match self.order {
+            Order::FirstCome | Order::NewestFirst => true,
+            Order::RushFirst => {
+                let line = if key == 0.0 { &self.rush } else { &self.rest };
+                line.contains(&entity)
+            }
+            Order::HighestFirst(_) | Order::LowestFirst(_) => {
+                let at = self.rest.iter().position(|&it| it == entity);
+                at.is_none_or(|at| self.keys[at] == key)
+            }
+        };
+        if is_at_right_place || !self.remove(entity) {
+            return false;
+        }
+        self.push(entity, entities);
+        true
+    }
+
     fn first(&self) -> Option<Handle> {
         let rest = if self.order == Order::NewestFirst {
             self.rest.back()
@@ -561,6 +586,7 @@ pub struct Report {
     pub blocks: Vec<BlockReport>,
     pub pools: Vec<PoolReport>,
     pub types: Vec<TypeReport>,
+    pub states: Vec<StateReport>,
     /// Conveyors, in the order of the links.
     pub belts: Vec<BeltReport>,
 }
@@ -573,6 +599,8 @@ pub struct TypeReport {
     /// Left at a Sink.
     pub left: u64,
     pub time_in_system: Observations,
+    /// What the steps of its states counted and recorded, by name.
+    pub tallies: Vec<Tally>,
 }
 
 pub struct Simulation {
@@ -595,6 +623,8 @@ pub struct Simulation {
     time_in_system: Observations,
     watch: Option<Box<Watch>>,
     timer: Option<Box<logic::Timer>>,
+    /// If a type has states.
+    charts: Option<Box<Charts>>,
     /// An error in logic, which ends the run after this event.
     failed: Option<RunError>,
     most: Limits,
@@ -663,6 +693,7 @@ impl Simulation {
             time_in_system: Observations::default(),
             watch,
             timer: None,
+            charts: None,
             failed: None,
             most: Limits::MOST,
             pause_at: Limits::NONE,
@@ -823,6 +854,7 @@ impl Simulation {
             created: entity.created,
             rush: entity.rush,
             of: Some(entity.of).filter(|&of| of != NO_TYPE),
+            state: self.state_of(u64::from(entity.generation) << 32 | u64::from(slot)),
             attributes: self.entities.values[first..first + count].to_vec(),
             seen,
         })
@@ -855,6 +887,10 @@ impl Simulation {
             LOOKS => self.todo.push_back(event.element),
             BELT_ENDS => self.comes_to_end(event.element - self.blocks.len() as u32),
             BELT_OPENS => self.room_again(event.element - self.blocks.len() as u32),
+            ARROWS.. => {
+                let state = event.element - self.first_state();
+                self.arrow_due(state, event.kind - ARROWS, event.entity);
+            }
             GATE_OPENS | GATE_CLOSES => self.turn_gate(event.element, event.kind == GATE_OPENS),
             _ => {
                 let link = event.element - self.blocks.len() as u32;
@@ -929,6 +965,9 @@ impl Simulation {
         (self.created, self.left) = (0, 0);
         (self.used, self.lost) = (0, 0);
         self.types.fill(TypeState::default());
+        if let Some(charts) = &mut self.charts {
+            charts.restart_statistics(now);
+        }
         self.time_in_system = Observations::default();
     }
 
@@ -993,6 +1032,7 @@ impl Simulation {
             index,
             rush: about(entity).rush,
             of: Some(about(entity).of).filter(|&of| of != NO_TYPE),
+            state: self.state_of(entity),
             start,
             end,
             most: 1.0,
@@ -1134,14 +1174,16 @@ impl Simulation {
                     }
                 })
                 .collect(),
-            types: (self.program.types.iter().zip(&self.types))
-                .map(|(entity_type, state)| TypeReport {
+            types: ((0..).zip(&self.program.types).zip(&self.types))
+                .map(|((of, entity_type), state)| TypeReport {
                     id: entity_type.id.clone(),
                     created: state.created,
                     left: state.left,
                     time_in_system: state.time_in_system,
+                    tallies: self.type_tallies(of),
                 })
                 .collect(),
+            states: self.state_reports(),
             belts: self.belt_reports(),
         }
     }
@@ -1211,6 +1253,9 @@ impl Simulation {
     fn id_of(&self, element: u32) -> String {
         let element = element as usize;
         match element.checked_sub(self.blocks.len()) {
+            Some(state) if state >= self.links.len() => {
+                self.program.states[state - self.links.len()].id.clone()
+            }
             Some(link) => self.program.links[link].id.clone(),
             None => self.program.blocks[element].id.clone(),
         }
@@ -1302,6 +1347,7 @@ impl Simulation {
             state.entered += 1;
             self.created += 1;
             self.run_logic(block, Hook::Create, entity, 0.0);
+            self.begin_chart(entity);
             self.blocks[block as usize].finished.push_back(entity);
         }
         self.schedule_arrival(block, 0.0);
@@ -1397,6 +1443,7 @@ impl Simulation {
         }
         self.give_back_all(entity);
         self.lost += u64::from(!self.entities.get(entity).load);
+        self.end_chart(entity);
         self.entities.remove(entity);
     }
 
@@ -1419,8 +1466,10 @@ impl Simulation {
                 state.left += 1;
                 state.time_in_system.add(time);
             }
+            self.note_end(entity);
             self.say(block, What::Leaves, entity, time);
         }
+        self.end_chart(entity);
         self.entities.remove(entity);
     }
 

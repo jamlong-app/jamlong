@@ -141,6 +141,8 @@ pub enum SettingKind {
         empty: Option<&'static str>,
     },
     Attribute,
+    /// A state that orders of some type can be in.
+    State,
     /// A `Quantity` of what the attribute in another setting measures.
     AttributeValue {
         attribute: &'static str,

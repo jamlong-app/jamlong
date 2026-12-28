@@ -1,5 +1,6 @@
 //! A diagram as a script, and a script as a diagram.
 
+use super::states::{Part, compile_part};
 use super::words::{self, Expr, Problem, Statement, What};
 use super::{Context, Functions, functions, hook, lower, lower_function, reference};
 use serde::Serialize;
@@ -95,7 +96,9 @@ pub fn describe(model: &ModelDocument, id: &str, logic: &Logic) -> Option<Descri
 
 /// What formulas can read from an entity.
 fn fields(context: &Context, has_work: bool) -> Vec<String> {
+    let has_states = !context.functions.words().states.is_empty();
     (["rush", "age", "number", "type"].into_iter())
+        .chain(has_states.then_some("state"))
         .chain(has_work.then_some("work_time"))
         .chain(context.keys.iter().map(String::as_str))
         .map(reference)
@@ -135,6 +138,46 @@ pub fn describe_function(
             match to_body(source, &function.inputs, &functions) {
                 Ok((steps, _)) => {
                     let wrong = lower_function(&context, &function.name, &function.inputs, &steps);
+                    match wrong.iter().find(|it| it.only_here) {
+                        Some(it) => out.why = Some(it.message.clone()),
+                        None => out.steps = Some(steps),
+                    }
+                }
+                Err(it) => out.why = Some(format!("Line {}: {}", it.line, it.message)),
+            }
+            out.has_comments = words::body(source).is_ok_and(|it| !it.1.is_empty());
+        }
+    }
+    out
+}
+
+/// Steps that run in a state, as they would be with this logic.
+#[must_use]
+pub fn describe_part(model: &ModelDocument, part: &Part) -> Description<Vec<LogicStep>> {
+    let functions = functions(model).0;
+    let context = Context::in_state(model, &functions);
+    let (_, problems) = compile_part(&context, part);
+    let mut out = Description {
+        script: None,
+        steps: None,
+        why: None,
+        has_comments: false,
+        problems,
+        fields: fields(&context, false),
+    };
+    match part.logic {
+        FunctionLogic::Steps(steps) => {
+            out.steps = Some(steps.clone());
+            match body_of(&[], steps) {
+                Ok(script) => out.script = Some(script),
+                Err(why) => out.why = Some(why),
+            }
+        }
+        FunctionLogic::Script(source) => {
+            out.script = Some(source.clone());
+            match to_state(source, &functions) {
+                Ok((steps, _)) => {
+                    let wrong = lower::lower_state(&context, &part.label, &steps).1;
                     match wrong.iter().find(|it| it.only_here) {
                         Some(it) => out.why = Some(it.message.clone()),
                         None => out.steps = Some(steps),
@@ -227,6 +270,7 @@ fn write(
             }
             LogicStep::Print { value } => format!("print({value})"),
             LogicStep::Send { to } => format!("send_to({to})"),
+            LogicStep::Message { text } => format!("message({})", words::quote(text)),
             LogicStep::Wait { .. } | LogicStep::Seize { .. } | LogicStep::Release { .. } => {
                 return Err("Scripts take no time, so a diagram with timed steps has none".into());
             }
@@ -275,6 +319,23 @@ pub(super) fn to_body(
         functions,
         gives: true,
         known: inputs.to_vec(),
+        lines: Vec::new(),
+    };
+    let steps = reader.steps(&body)?;
+    Ok((steps, reader.lines))
+}
+
+/// Like [`to_body`], for what runs in a state and gives nothing back.
+pub(super) fn to_state(
+    source: &str,
+    functions: &Functions,
+) -> Result<(Vec<LogicStep>, Vec<u32>), Problem> {
+    let (body, _) = words::body(source)?;
+    let mut reader = ToSteps {
+        source,
+        functions,
+        gives: false,
+        known: Vec::new(),
         lines: Vec::new(),
     };
     let steps = reader.steps(&body)?;
@@ -409,6 +470,9 @@ impl ToSteps<'_> {
                 value: self.text(value)?,
             },
             ("send_to", [to]) => LogicStep::Send { to: self.text(to)? },
+            ("message", [text]) if let What::Text(text) = &text.what => {
+                LogicStep::Message { text: text.clone() }
+            }
             _ if self.functions.find(name).is_some() => LogicStep::Call {
                 function: name.clone(),
                 values: (values.iter())

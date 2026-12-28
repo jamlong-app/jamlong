@@ -2,6 +2,7 @@
 import type {
   Diagnostic,
   ExperimentsDocument,
+  FunctionLogic,
   LayoutDocument,
   Logic,
   LogicStep,
@@ -246,6 +247,22 @@ export class WorkerHost implements EngineHost {
         ...{ type: "function", id, of },
         model: JSON.stringify(model),
         it: JSON.stringify(it),
+      }),
+      () => null,
+    );
+  }
+
+  describePart(
+    model: ModelDocument,
+    state: string,
+    setting: string,
+    logic: FunctionLogic,
+  ) {
+    return this.#ask<LogicDescription<LogicStep[]> | null>(
+      (id) => ({
+        ...{ type: "part", id, state, setting },
+        model: JSON.stringify(model),
+        logic: JSON.stringify(logic),
       }),
       () => null,
     );

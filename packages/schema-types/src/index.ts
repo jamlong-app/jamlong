@@ -96,6 +96,12 @@ export type SettingKind =
       type: "attribute";
     }
   /**
+   * A state that orders of some type can be in.
+   */
+  | {
+      type: "state";
+    }
+  /**
    * A `Quantity` of what the attribute in another setting measures.
    */
   | {
@@ -279,6 +285,13 @@ export type LogicStep =
   | {
       do: "give";
       value: string;
+    }
+  /**
+   * Tells the entity something, for the arrows between its states.
+   */
+  | {
+      do: "message";
+      text: string;
     };
 /**
  * The kind of a block and its own settings.
@@ -500,6 +513,10 @@ export type Settings =
        * Percentage that takes exit 1. Only used by the rule `chance`.
        */
       share?: number;
+      /**
+       * A state of any type of entities.
+       */
+      state?: string | null;
     }
   /**
    * Keeps entities until enough are waiting. Then all of them go.
@@ -1117,7 +1134,11 @@ export type SelectRule =
    * Those with at least `atLeast` of `attribute` take exit 1, all others
    * exit 2.
    */
-  | "attribute";
+  | "attribute"
+  /**
+   * Those in the state `state` take exit 1, all others exit 2.
+   */
+  | "state";
 /**
  * When a machine lifts.
  */
@@ -1267,6 +1288,38 @@ export type FunctionLogic =
       script: string;
     };
 /**
+ * What lets an entity take an arrow.
+ */
+export type When =
+  /**
+   * This long after it came into the state.
+   */
+  | {
+      kind: "after";
+      time: ValueSource;
+    }
+  /**
+   * By chance, this many times an hour on average. The number is found again
+   * whenever something of the entity changes.
+   */
+  | {
+      hourly: string;
+      kind: "chance";
+    }
+  /**
+   * As soon as `test` is true.
+   */
+  | {
+      kind: "test";
+    }
+  /**
+   * When a step sends it this message.
+   */
+  | {
+      kind: "message";
+      text: string;
+    };
+/**
  * What a number is about.
  */
 export type What =
@@ -1291,6 +1344,18 @@ export type What =
    * Of a type: seconds from creation to the Sink.
    */
   | "typeTime"
+  /**
+   * Of a state: its share of the entities that left at a Sink.
+   */
+  | "stateShare"
+  /**
+   * Seconds of each stay.
+   */
+  | "stateTime"
+  /**
+   * How many were in it, on average.
+   */
+  | "inState"
   /**
    * Of a block, in seconds.
    */
@@ -1559,6 +1624,13 @@ export interface LayoutDocument {
    * Same number as in `model.json`.
    */
   schemaVersion: number;
+  /**
+   * Where the states of all types stand in their diagrams, in pixels. A state
+   * with others inside is drawn around them, and has no place of its own.
+   */
+  states?: {
+    [k: string]: Point;
+  };
   /**
    * The inside of each subsystem, on a floor of its own.
    */
@@ -1869,11 +1941,78 @@ export interface EntityType {
   color: string;
   name: string;
   /**
+   * The state in which they begin.
+   */
+  start?: string | null;
+  /**
+   * What each of them can be in, such as fresh and spoiled, and how it goes
+   * from one to the next. No two states of a model have the same ID.
+   */
+  states?: {
+    [k: string]: State;
+  };
+  /**
    * By the ID of the attribute. One that is not here is 0.
    */
   values?: {
     [k: string]: ValueSource;
   };
+}
+/**
+ * An entity is in one state at a time, and in all those around it.
+ */
+export interface State {
+  /**
+   * The ways out of it. If several could go at once, the first one does.
+   */
+  arrows?: Arrow[];
+  /**
+   * `#rrggbb`. Entities have this colour while they are in it. Absent means
+   * that of the state around it, or of the type.
+   */
+  color?: string | null;
+  /**
+   * Runs when an entity comes into it.
+   */
+  enter?: FunctionLogic;
+  /**
+   * The state around this one.
+   */
+  inside?: string | null;
+  /**
+   * Runs when an entity goes to another one.
+   */
+  leave?: FunctionLogic;
+  name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
+  /**
+   * If there are states inside: the one in which entities begin.
+   */
+  start?: string | null;
+}
+/**
+ * How an entity goes from one state to another.
+ */
+export interface Arrow {
+  /**
+   * If there are states inside of where it goes: on with the one in which the
+   * entity was last, and not with the first.
+   */
+  back?: boolean;
+  /**
+   * Runs on the way, after `leave` and before `enter`.
+   */
+  steps?: FunctionLogic;
+  /**
+   * It goes only if this is true. Otherwise the time starts again, and a
+   * message is lost.
+   */
+  test?: string | null;
+  to: string;
+  when: When;
 }
 /**
  * Logic with a name. It runs where the logic of a block uses it, and works with
@@ -1977,7 +2116,7 @@ export interface ModelTest {
  */
 export interface Measure {
   /**
-   * The block, pool, type or conveyor. Inside a subsystem: `copy/block`.
+   * The block, pool, type, state or conveyor. Inside a subsystem: `copy/block`.
    */
   element?: string | null;
   /**

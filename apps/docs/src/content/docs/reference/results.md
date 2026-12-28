@@ -19,7 +19,7 @@ All numbers are about one run, from its start time to its stop time or the momen
 | The name of a **conveyor** | How many orders were on it, on average and at most, and for which share of the time the first one had to wait at its end |
 | A name of your own | What the logic of an object counted, and the average if it recorded a value. See [Logic](../logic/) |
 
-If orders have types, each type has a line of its own: how many finished, and their average time.
+If orders have types, each type has a line of its own: how many finished, and their average time. If a type has [states](../states/), each state has a line below: how long orders stayed in it on average, and which share of them left the model in it.
 
 ## The chart
 

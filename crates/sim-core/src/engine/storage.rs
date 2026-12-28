@@ -493,6 +493,7 @@ impl Simulation {
             if let Some(watch) = &mut self.watch {
                 watch.created(now, block, entity, What::Arrives, 0.0);
             }
+            self.begin_chart(entity);
             let place = self.take_place(block).expect("there are enough");
             self.put_in_place(block, place, entity);
         }

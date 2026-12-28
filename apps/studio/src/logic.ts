@@ -2,13 +2,17 @@
 // their formulas in words. What they mean is up to the engine.
 
 import {
+  allStates,
   allSteps,
   attributeKeys,
   type Doc,
   functionsFor,
   givesValue,
+  inside,
   linksAt,
   logicField,
+  logicOf,
+  messagesIn,
   parsePercent,
   parseQuantity,
   round,
@@ -20,15 +24,19 @@ import {
 import type { BuiltIn, Hook, LogicStep } from "@jamlong/schema-types";
 import { text } from "./strings";
 
-/** Where steps are: at a moment of an object, or in a function of the model. */
-export type Moment = Hook | "function";
+/** Where steps are: at a moment of an object, in a function of the model, or in
+ * a state of a type. */
+export type Moment = Hook | "function" | "state";
 export type Steps = Partial<Record<Moment, LogicStep[]>>;
 export type StepKind = LogicStep["do"];
 export type Side = "yes" | "no";
 
 /** What logic belongs to. */
 export type Site =
-  { doc: Doc; id: string; kind: string } | { doc: Doc; inputs: string[] };
+  | { doc: Doc; id: string; kind: string }
+  | { doc: Doc; inputs: string[] }
+  /** `around` says what happens before these steps, and after them. */
+  | { doc: Doc; around: [string, string] };
 
 /** A step that is always there. Those of the user come after its moment. */
 export type Fixed = Omit<BuiltIn, "hook"> & { hook?: Moment | null };
@@ -37,8 +45,19 @@ const aroundFunction: Fixed[] = [
   { name: text.functions.starts, hook: "function", settings: [] },
   { name: text.functions.ends, settings: [] },
 ];
-export const flowOf = (site: Site): Fixed[] =>
-  "id" in site ? specOf(site.kind).flow : aroundFunction;
+export function flowOf(site: Site): Fixed[] {
+  if ("id" in site) return specOf(site.kind).flow;
+  if ("inputs" in site) return aroundFunction;
+  const [before, after] = site.around;
+  return [
+    { name: before, hook: "state", settings: [] },
+    { name: after, settings: [] },
+  ];
+}
+
+/** The moment of a place, in words. */
+export const sayMoment = (site: Site, hook: Moment) =>
+  "around" in site ? site.around[0] : text.logic.when[hook];
 
 /** In the order that the engine numbers their steps. */
 export const hooks: Moment[] = [
@@ -48,6 +67,7 @@ export const hooks: Moment[] = [
   "on_finish",
   "on_leave",
   "function",
+  "state",
 ];
 
 export interface Numbered {
@@ -166,6 +186,8 @@ export const newStep = (kind: StepKind, doc: Doc): LogicStep => {
     }
     case "give":
       return { do: "give", value: "1" };
+    case "message":
+      return { do: "message", text: messagesIn(doc.model)[0] ?? "" };
   }
 };
 
@@ -178,7 +200,7 @@ export function canTakeTime(site: Site, hook: Moment) {
 }
 
 export const canSend = (site: Site, hook: Moment) => {
-  if (!("id" in site)) return true;
+  if (!("id" in site)) return "inputs" in site;
   const spec = specOf(site.kind);
   const isEarly = hook === "on_arrive" && spec.hooks.includes("on_leave");
   return spec.hasOut && !isEarly;
@@ -190,7 +212,7 @@ export interface Value {
   /** As formulas write it. */
   formula: string;
   label: string;
-  is: "yesNo" | "number" | "time" | "type";
+  is: "yesNo" | "number" | "time" | "type" | "state";
   readOnly?: boolean;
 }
 
@@ -213,6 +235,7 @@ export function valuesAt(site: Site, hook: Moment): Value[] {
     ),
     { formula: "order.rush", label: f.rush, is: "yesNo" },
     { formula: "order.type", label: f.type, is: "type", readOnly: true },
+    ...statesAt(doc),
     ...attributes,
     { formula: "order.age", label: f.age, is: "time", readOnly: true },
     { formula: "order.number", label: f.number, is: "number", readOnly: true },
@@ -233,6 +256,26 @@ export function valuesAt(site: Site, hook: Moment): Value[] {
     });
   });
   return list;
+}
+
+/** The state itself, and whether an order is in one with others inside. */
+function statesAt({ model }: Doc): Value[] {
+  const f = text.logic.fields;
+  const all = allStates(model);
+  if (all.length === 0) return [];
+  const groups = all.filter(
+    ({ type, id }) => inside(type.states ?? {}, id).length > 0,
+  );
+  const names = [...new Set(groups.map(({ state }) => state.name))];
+  return [
+    { formula: "order.state", label: f.state, is: "state", readOnly: true },
+    ...names.map(
+      (name): Value => ({
+        ...{ formula: `is_in(${toText(name)})`, label: f.isIn(name) },
+        ...{ is: "yesNo", readOnly: true },
+      }),
+    ),
+  ];
 }
 
 const UNITS = { s: "seconds", min: "minutes", h: "hours" } as const;
@@ -271,7 +314,7 @@ export type Test =
   | { on: "formula" };
 
 export function readTest(test: string, values: Value[]): Test {
-  const [, not, plain] = /^(not )?(\S+)$/.exec(test) ?? [];
+  const [, not, plain] = /^(not )?(.+)$/.exec(test) ?? [];
   const yesNo = values.find((it) => it.is === "yesNo" && it.formula === plain);
   if (yesNo) {
     return { on: "value", value: yesNo, sign: "==", to: not ? "no" : "yes" };
@@ -287,7 +330,7 @@ export function readTest(test: string, values: Value[]): Test {
     : /[<>=~]|\b(and|or)\b/.test(to ?? "");
   const isKnown = value && sign !== undefined && to !== undefined;
   if (!isKnown || isMore || value.is === "yesNo") return { on: "formula" };
-  if (value.is === "type" && !isText(to)) return { on: "formula" };
+  if (isNamed(value) && !isText(to)) return { on: "formula" };
   return { on: "value", value, sign: sign as Sign, to };
 }
 
@@ -300,13 +343,25 @@ export function writeTest(test: Exclude<Test, { on: "formula" }>): string {
   return to === "no" ? `not ${value.formula}` : value.formula;
 }
 
+/** Whether it is one of the types or states, by its name. */
+export const isNamed = ({ is }: Value) => is === "type" || is === "state";
+
 export const startTest = (value: Value, doc: Doc): string => {
   if (value.is === "yesNo") return value.formula;
   if (value.is === "time") return `${value.formula} > minutes(10)`;
   if (value.is === "number") return `${value.formula} > 1`;
-  const [first] = Object.values(doc.model.entityTypes ?? {});
-  return `${value.formula} == ${toText(first?.name ?? "")}`;
+  return `${value.formula} == ${toText(namesFor(value, doc)[0] ?? "")}`;
 };
+
+/** All types, or all states that have nothing inside. */
+export function namesFor({ is }: Value, { model }: Doc): string[] {
+  const types = Object.values(model.entityTypes ?? {});
+  if (is === "type") return types.map(({ name }) => name);
+  const states = allStates(model).filter(
+    ({ type, id }) => inside(type.states ?? {}, id).length === 0,
+  );
+  return [...new Set(states.map(({ state }) => state.name))];
+}
 
 /** How a value changes: it becomes something, or it grows by something. */
 export type Way = "=" | "+" | "*";
@@ -371,30 +426,36 @@ export const valuesFor = (doc: Doc, name: string, before: string[]) => {
   return inputs.map((_, i) => before[i] ?? "1");
 };
 
+/** A formula in words, as far as it is one of these values. */
+function sayValue(formula: string, values: Value[]): string {
+  if (formula.trim() === "") return "?";
+  if (isText(formula)) return fromText(formula);
+  const known = values.find((it) => it.formula === formula);
+  return known?.label ?? fromFormula(formula);
+}
+
+/** A condition in words. */
+export function sayTest(source: string, values: Value[]): string {
+  const l = text.logic;
+  const test = readTest(source, values);
+  if (test.on === "chance") return l.say.chance(test.percent);
+  if (test.on === "formula") return sayValue(source, values);
+  const { value, sign, to } = test;
+  if (value.is === "yesNo") {
+    return to === "no" ? l.say.notSo(value.label) : value.label;
+  }
+  return `${value.label} ${l.signs[sign]} ${sayValue(to, values)}`;
+}
+
 /** What stands on a step in the diagram. */
 export function sayStep(step: LogicStep, values: Value[], doc: Doc): string {
   const l = text.logic;
-  const label = (formula: string) =>
-    values.find((it) => it.formula === formula)?.label ?? fromFormula(formula);
-  const show = (formula: string) =>
-    formula.trim() === ""
-      ? "?"
-      : isText(formula)
-        ? fromText(formula)
-        : label(formula);
+  const show = (formula: string) => sayValue(formula, values);
   const pool = (id: string | null | undefined) =>
     id && doc.model.blocks[id] ? titleOf(doc, id) : "?";
   switch (step.do) {
-    case "if": {
-      const test = readTest(step.test, values);
-      if (test.on === "chance") return l.say.chance(test.percent);
-      if (test.on === "formula") return `${show(step.test)}?`;
-      const { value, sign, to } = test;
-      if (value.is === "yesNo") {
-        return to === "no" ? l.say.notSo(value.label) : `${value.label}?`;
-      }
-      return `${value.label} ${l.signs[sign]} ${show(to)}?`;
-    }
+    case "if":
+      return `${sayTest(step.test, values)}?`;
     case "set": {
       if (step.what === "order.rush" && step.to === "true") return l.say.rush;
       if (step.what === "order.rush" && step.to === "false") {
@@ -426,19 +487,25 @@ export function sayStep(step: LogicStep, values: Value[], doc: Doc): string {
         : "?";
     case "give":
       return l.say.give(show(step.value));
+    case "message":
+      return l.say.message(step.text || "?");
   }
 }
 
 export const readChance = (typed: string) => parsePercent(typed);
 
-/** Whether the logic of an object records a time under this name. */
+/** Whether the logic of an object, or that of the states of a type, records a
+ * time under this name. */
 export function recordsTime(doc: Doc, id: string, name: string): boolean {
   const { logic, settings } = doc.model.blocks[id] ?? {};
-  if (!logic || !settings) return false;
+  const states = Object.values(doc.model.entityTypes?.[id]?.states ?? {});
+  const own = logic
+    ? [logic]
+    : states.flatMap((it) => logicOf(it).map((part) => part.logic));
   const start = `record(${toText(name)}, `;
-  // A function records for the object that uses it.
-  const used = Object.values(functionsFor(doc.model, [logic]));
-  const formulas = [logic, ...used.map((it) => it.logic)].flatMap((it) => [
+  // A function records for whoever uses it.
+  const used = Object.values(functionsFor(doc.model, own));
+  const formulas = [...own, ...used.map((it) => it.logic)].flatMap((it) => [
     ...allSteps(stepsOf(it)).flatMap((step) =>
       step.do === "record" && step.name === name ? [step.value] : [],
     ),
@@ -447,7 +514,9 @@ export function recordsTime(doc: Doc, id: string, name: string): boolean {
       return text.startsWith(start) ? [text.slice(start.length, -1)] : [];
     }),
   ]);
-  const site = { doc, id, kind: settings.kind };
+  const site: Site = settings
+    ? { doc, id, kind: settings.kind }
+    : { doc, inputs: [] };
   const times = valuesAt(site, "on_start").filter((it) => it.is === "time");
   return (
     formulas.length > 0 &&

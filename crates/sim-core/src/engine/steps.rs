@@ -179,6 +179,10 @@ impl Simulation {
                 let first = state.waiting.first().expect("checked by the caller");
                 u32::from(self.entities.value(first, attribute) < value)
             }
+            Choice::State { state: wanted } => {
+                let first = state.waiting.first().expect("checked by the caller");
+                u32::from(!self.is_in(first, wanted))
+            }
             Choice::Chance { share } => {
                 let stream = state.choice.as_mut().expect("it has a stream");
                 let others = self.program.blocks[block as usize].exits.len().max(2) - 1;
@@ -226,6 +230,7 @@ impl Simulation {
             self.finish(block, inside, ANY_EXIT);
         }
         self.give_back_all(entity);
+        self.end_chart(entity);
         self.entities.remove(entity);
     }
 
@@ -246,6 +251,7 @@ impl Simulation {
         if let Some(watch) = &mut self.watch {
             watch.created(now, block, copy, What::Copied, 0.0);
         }
+        self.copy_chart(entity, copy);
         self.finish(block, copy, 1);
     }
 
@@ -271,6 +277,7 @@ impl Simulation {
             self.used += 1;
             self.say(block, What::UsedUp, entity, 0.0);
         }
+        self.end_chart(entity);
         self.entities.remove(entity);
     }
 

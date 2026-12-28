@@ -39,7 +39,7 @@ export function floorItem(doc: Doc, id: string | null): FloorItem | null {
  * or choosing a colour does not make another scenario.
  */
 export function countingLayout(layout: Doc["layout"]) {
-  const { floor, subsystems, blocks, connections, ...rest } = layout;
+  const { floor, subsystems, blocks, connections, states: _, ...rest } = layout;
   const places = (all: Record<string, BlockLayout> = {}) =>
     map(all, ({ x, y, width, length, inNode, outNode }) => ({
       ...{ x, y, width, length, inNode, outNode },

@@ -4,7 +4,7 @@
 //! Hosts run [`Prepared::run`] for each scenario and replication, in any order
 //! and on any worker. [`evaluate`] puts the outcomes together.
 
-use crate::{Kpi, busy_workers, prepare};
+use crate::{Kpi, busy_workers, prepare, share_that_ends};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sim_core::engine::{Report, RunError, RunKey, Simulation};
@@ -223,6 +223,17 @@ fn values(report: &Report) -> Vec<(Measure, f64)> {
     for of in &report.types {
         add(What::TypeTime, Some(&of.id), None, of.time_in_system.mean());
         add(What::TypeLeft, Some(&of.id), None, Some(of.left as f64));
+        for tally in &of.tallies {
+            let name = Some(&tally.name);
+            add(What::Count, Some(&of.id), name, Some(tally.count as f64));
+            add(What::Recorded, Some(&of.id), name, tally.values.mean());
+        }
+    }
+    for state in &report.states {
+        let id = Some(&state.id);
+        add(What::StateShare, id, None, share_that_ends(report, state));
+        add(What::StateTime, id, None, state.time.mean());
+        add(What::InState, id, None, Some(state.inside.0));
     }
     for block in &report.blocks {
         let id = Some(&block.id);

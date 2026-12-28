@@ -65,6 +65,25 @@ pub fn describe_function(model: &str, id: &str, function: &str) -> String {
     json!(found()).to_string()
 }
 
+/// Like [`describe_logic`], for what runs in a state: its ID, and where in the
+/// state it stands, such as `enter` or `arrows.0.steps`.
+#[wasm_bindgen(js_name = describePart)]
+#[must_use]
+pub fn describe_part(model: &str, state: &str, setting: &str, logic: &str) -> String {
+    let found = || {
+        let logic = serde_json::from_str(logic).ok()?;
+        let model = load_model(model).ok()?;
+        let all = logic::Parts::of(&model).into_iter();
+        let mut part = all.filter(|it| it.state == state && it.setting == setting);
+        let part = logic::Part {
+            logic: &logic,
+            ..part.next()?
+        };
+        Some(logic::describe_part(&model, &part))
+    };
+    json!(found()).to_string()
+}
+
 #[wasm_bindgen]
 extern "C" {
     /// Milliseconds, in a page as well as in a worker.
@@ -128,6 +147,8 @@ impl StudioRun {
             "links": program.links.iter().map(|l| &l.id).collect::<Vec<_>>(),
             "pools": program.pools.iter().map(|p| &p.id).collect::<Vec<_>>(),
             "types": program.types.iter().map(|t| &t.id).collect::<Vec<_>>(),
+            "states": program.states.iter().map(|s| &s.id).collect::<Vec<_>>(),
+            "arrows": program.states.iter().map(|s| s.arrows.len()).collect::<Vec<_>>(),
         })
         .to_string()
     }
@@ -270,7 +291,8 @@ impl StudioRun {
     }
 
     /// Entities to draw, 7 numbers each: slot, generation, element, place (plus
-    /// 4 if it is a rush order, and 8 for each position in the types, from 1),
+    /// 4 if it is a rush order, and 8 for each position in the types and then
+    /// in the states of all types, from 1),
     /// index (on a conveyor: the share of the trip where it has to stand), and
     /// the start and end of its work or trip in seconds from now. If there are more than `most`, lines are cut
     /// short first, and then storages and links show an even part, always of
@@ -334,7 +356,9 @@ impl StudioRun {
                 (e.generation & 0xff_ffff) as f32,
                 e.element as f32,
                 {
-                    let kind = e.of.map_or(0, |of| of + 1);
+                    let types = run.program().types.len() as u32;
+                    let state = e.state.map(|state| types + state);
+                    let kind = state.or(e.of).map_or(0, |at| at + 1);
                     (e.place as u32 + if e.rush { 4 } else { 0 } + 8 * kind) as f32
                 },
                 if e.place == Where::Travelling {
@@ -407,7 +431,9 @@ impl StudioRun {
         let stops: Vec<StopAt> = serde_json::from_str(stops).map_err(|e| e.to_string())?;
         let program = self.run.simulation().program();
         let blocks = program.blocks.iter().map(|b| &b.id);
-        let ids: Vec<&String> = blocks.chain(program.links.iter().map(|l| &l.id)).collect();
+        let links = program.links.iter().map(|l| &l.id);
+        let states = program.states.iter().map(|s| &s.id);
+        let ids: Vec<&String> = blocks.chain(links).chain(states).collect();
         let stops = (stops.into_iter())
             .map(|it| {
                 let at = |id: String| ids.iter().position(|other| **other == id);
@@ -469,6 +495,7 @@ impl StudioRun {
                 "created": it.created.as_seconds(),
                 "rush": it.rush,
                 "type": it.of.map(|of| &program.types[of as usize].id),
+                "state": it.state.map(|state| &program.states[state as usize].id),
                 "attributes": attributes.map(|(id, v)| (id.clone(), json!(v)))
                     .collect::<serde_json::Map<_, _>>(),
                 "seen": seen,
@@ -515,6 +542,15 @@ impl StudioRun {
     pub fn written(&self, line: f64) -> Option<String> {
         let text = self.run.simulation().written(line as usize);
         text.map(str::to_owned)
+    }
+
+    /// How many entities are in each state now, and then how often each arrow
+    /// was taken: those of the first state, of the second and so on.
+    #[must_use]
+    pub fn states(&self) -> Vec<f64> {
+        let run = self.run.simulation();
+        let inside = run.live_states().map(f64::from);
+        inside.chain(run.arrows_taken().map(|n| n as f64)).collect()
     }
 
     /// How often each step in the diagram of a block went on with yes and with

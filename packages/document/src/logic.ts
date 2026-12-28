@@ -9,8 +9,9 @@ import type {
   ModelDocument,
   SharedFunction,
 } from "@jamlong/schema-types";
+import { allStates, logicOf } from "./states";
 
-const reserved = ["rush", "age", "number", "type", "work_time"];
+const reserved = ["rush", "age", "number", "type", "work_time", "state"];
 const keywords =
   "and break continue do else elseif end export false for function if in local nil not or repeat return then true type until while".split(
     " ",
@@ -107,8 +108,9 @@ const TEXT = `"(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*'`;
 const parts = new RegExp(
   [
     `(?<comment>--[^\\n]*)`,
-    `\\border\\s*\\.\\s*type\\s*(?<sign>==|~=)\\s*(?<right>${TEXT})`,
-    `(?<left>${TEXT})\\s*(?<mark>==|~=)\\s*order\\s*\\.\\s*type\\b`,
+    `\\border\\s*\\.\\s*(?<what>type|state)\\s*(?<sign>==|~=)\\s*(?<right>${TEXT})`,
+    `(?<left>${TEXT})\\s*(?<mark>==|~=)\\s*order\\s*\\.\\s*(?<of>type|state)\\b`,
+    `(?<![\\w.:])is_in\\s*\\(\\s*(?<state>${TEXT})`,
     `\\border\\s*(?:\\.\\s*(?<plain>\\w+)|\\[\\s*(?<named>${TEXT})\\s*\\])`,
     `(?<text>${TEXT})`,
     `(?<![\\w.:])(?<call>[A-Za-z_]\\w*)(?=\\s*\\()`,
@@ -121,19 +123,22 @@ type Names = Record<string, string>;
 interface NewNames {
   fields: Names;
   types: Names;
+  states: Names;
   functions: Names;
 }
 
 function rewrite(source: string, names: NewNames): string {
-  const { fields, types, functions } = names;
-  const type = (text = "") => {
-    const next = types[unquote(text)];
+  const { fields, types, states, functions } = names;
+  const other = (text = "", what = "state") => {
+    const next = (what === "type" ? types : states)[unquote(text)];
     return next === undefined ? text : quote(next);
   };
   return source.replace(parts, (...all) => {
     const [whole, found] = [all[0] as string, all.at(-1) as Names];
-    if (found.right) return `order.type ${found.sign} ${type(found.right)}`;
-    if (found.left) return `${type(found.left)} ${found.mark} order.type`;
+    const { what, sign, right, left, mark, of, state } = found;
+    if (right) return `order.${what} ${sign} ${other(right, what)}`;
+    if (left) return `${other(left, of)} ${mark} order.${of}`;
+    if (state) return `is_in(${other(state)}`;
     if (found.call) return functions[found.call] ?? whole;
     const key = found.plain ?? (found.named && unquote(found.named));
     const next = key === undefined ? undefined : fields[key];
@@ -149,8 +154,8 @@ function renamed(before: Names, now: Names): Names {
 }
 
 /**
- * After attributes, types or functions got other names, logic uses the new
- * ones. Null if nothing changes.
+ * After attributes, types, states or functions got other names, logic uses the
+ * new ones. Null if nothing changes.
  */
 export function followNames<M extends ModelDocument>(
   before: ModelDocument,
@@ -165,9 +170,15 @@ export function followNames<M extends ModelDocument>(
   }
   const names = (all: Record<string, { name: string }> | undefined) =>
     Object.fromEntries(sorted(all).map(([id, it]) => [id, it.name]));
+  const states = (it: ModelDocument) =>
+    Object.fromEntries(allStates(it).map(({ id, state }) => [id, state.name]));
+  // Where another state still has the old name, that one may be meant.
+  const kept = new Set(Object.values(states(model)));
+  const others = Object.entries(renamed(states(before), states(model)));
   const next: NewNames = {
     fields: renamed(attributeKeys(before), attributeKeys(model)),
     types: renamed(names(before.entityTypes), names(model.entityTypes)),
+    states: Object.fromEntries(others.filter(([name]) => !kept.has(name))),
     functions: renamed(names(before.functions), names(model.functions)),
   };
   const count = Object.values(next).flatMap((it) => Object.keys(it)).length;
@@ -203,7 +214,7 @@ export const usesFunction = (
   !!logic &&
   // It does if another name for the function changes it.
   reword(structuredClone(logic), {
-    ...{ fields: {}, types: {} },
+    ...{ fields: {}, types: {}, states: {} },
     functions: { [name]: "" },
   });
 
@@ -241,6 +252,21 @@ function withNames<M extends ModelDocument>(
       }),
     );
   const next = { ...model, blocks: change(model.blocks) };
+  if (allStates(model).length > 0) {
+    const types = structuredClone(model.entityTypes ?? {});
+    const old = count;
+    for (const { state } of allStates({ ...model, entityTypes: types })) {
+      for (const { logic } of logicOf(state)) if (reword(logic, names)) count++;
+      for (const arrow of state.arrows ?? []) {
+        const { when } = arrow;
+        const was = JSON.stringify([arrow.test, when]);
+        if (arrow.test) arrow.test = rewrite(arrow.test, names);
+        if (when.kind === "chance") when.hourly = rewrite(when.hourly, names);
+        if (JSON.stringify([arrow.test, when]) !== was) count++;
+      }
+    }
+    if (count > old) next.entityTypes = types;
+  }
   if (model.functions) {
     next.functions = Object.fromEntries(
       Object.entries(model.functions).map(([id, it]) => {

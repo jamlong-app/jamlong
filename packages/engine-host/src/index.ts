@@ -1,6 +1,7 @@
 import type {
   Diagnostic,
   ExperimentsDocument,
+  FunctionLogic,
   Hook,
   LayoutDocument,
   Logic,
@@ -67,6 +68,16 @@ export interface EngineHost {
     model: ModelDocument,
     id: string,
     it: SharedFunction,
+  ): Promise<LogicDescription<LogicStep[]> | null>;
+  /**
+   * The same for what runs in a state of the model. `setting` says where it
+   * stands there, such as `enter` or `arrows.0.steps`.
+   */
+  describePart(
+    model: ModelDocument,
+    state: string,
+    setting: string,
+    logic: FunctionLogic,
   ): Promise<LogicDescription<LogicStep[]> | null>;
   /** Runs a model apart from the run there is, and measures its logic. */
   timeLogic(model: ModelDocument, layout: LayoutDocument): Promise<LogicTimes>;
@@ -140,6 +151,7 @@ export interface About {
   created: number;
   rush: boolean;
   type: string | null;
+  state: string | null;
   attributes: Record<string, number>;
   /** Null while it is part of a load. */
   seen: {
@@ -251,6 +263,13 @@ export interface LivePool {
   size: number;
 }
 
+export interface LiveState {
+  /** How many orders are in it now, or in those inside it. */
+  now: number;
+  /** How often each of its arrows was taken so far. */
+  taken: number[];
+}
+
 /** How full everything was, in even steps over the run. */
 export interface Samples {
   /** Number of the first sample here. At 0, a new run begins. */
@@ -269,6 +288,7 @@ export interface Samples {
 export interface Motion {
   rate: number;
   elements: string[];
+  /** Types of orders, and then their states. */
   types: string[];
   run: number;
   inUse: Record<string, number>;
@@ -307,7 +327,7 @@ export interface LogLine {
   seconds: number;
   /** Whether it is about a load of orders. */
   load: boolean;
-  /** What logic wrote. */
+  /** What logic wrote, or the state that the order came to. */
   text?: string;
 }
 
@@ -323,6 +343,8 @@ export interface Frame {
   /** How many set out on each link so far. */
   trips: Record<string, number>;
   pools: Record<string, LivePool>;
+  /** Those of all types of orders. Absent without any. */
+  states?: Record<string, LiveState>;
   /** Computing without a pause up to this time, for a jump or an edit. */
   goal?: number;
   /** Samples that were taken since the last frame. */
@@ -373,6 +395,8 @@ export interface Results {
   belts?: BeltResults[];
   /** Absent without any. */
   types?: TypeResults[];
+  /** Each state of the types. Absent without any. */
+  states?: StateResults[];
   /** What logic counted and recorded. Absent without any. */
   tallies?: TallyResults[];
 }
@@ -450,6 +474,20 @@ export interface TypeResults {
   timeInSystem: Kpi;
 }
 
+export interface StateResults {
+  id: string;
+  /** The type that has it. */
+  of: string;
+  entered: Kpi;
+  /** How many were in it, on average and at most. */
+  average: Kpi;
+  most: Kpi;
+  /** Seconds of each stay. */
+  time: Kpi;
+  /** Of those that left at a Sink, the share that was in it, from 0 to 1. */
+  share: Kpi;
+}
+
 export interface BlockResults {
   id: string;
   entered: Kpi;
@@ -471,6 +509,14 @@ export type ToWorker =
   | { type: "log"; id: number; query: LogQuery }
   | { type: "logic"; id: number; model: string; block: string; logic: string }
   | { type: "function"; id: number; model: string; of: string; it: string }
+  | {
+      type: "part";
+      id: number;
+      model: string;
+      state: string;
+      setting: string;
+      logic: string;
+    }
   | { type: "time"; id: number; model: string; layout: string }
   | {
       type: "try";

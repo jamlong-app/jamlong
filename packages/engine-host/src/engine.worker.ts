@@ -5,6 +5,7 @@ import init, {
   checkModel,
   describeFunction,
   describeLogic,
+  describePart,
   evaluateExperiment,
   StudioRun,
   selfCheckHash,
@@ -23,7 +24,7 @@ import {
   type Trial,
 } from "./index";
 import { standardLimits } from "./limits";
-import { namesFrom, reader, search } from "./search";
+import { elementsOf, namesFrom, reader, search } from "./search";
 import { SEED } from "./seed";
 
 const FRAME_MS = 100;
@@ -46,7 +47,11 @@ interface Goal {
 let run: StudioRun | null = null;
 let source = { model: "", layout: "", run: "" };
 let names: Record<string, string> = {};
-let ids = { blocks: [""], links: [""], pools: [""], types: [""] };
+let ids = {
+  ...{ blocks: [""], links: [""], pools: [""], types: [""], states: [""] },
+  /** How many each state has. */
+  arrows: [0],
+};
 let limits = { ...standardLimits };
 /** Limits that the run passed, because somebody let it go on. */
 let passed = { orders: false, events: false };
@@ -137,6 +142,10 @@ function answer(data: ToWorker, why: string | null) {
     const { id, model, of, it } = data;
     const answer = why ? null : JSON.parse(describeFunction(model, of, it));
     reply({ type: "answer", id, answer });
+  } else if (data.type === "part") {
+    const { id, model, state, setting, logic } = data;
+    const say = () => JSON.parse(describePart(model, state, setting, logic));
+    reply({ type: "answer", id, answer: why ? null : say() });
   } else if (data.type === "time") {
     reply({ type: "answer", id: data.id, answer: timed(data, why) });
   } else if (data.type === "try") {
@@ -412,7 +421,7 @@ function goOn() {
 
 /** Whether the run stopped by itself, at a stop or at a limit. */
 function tookStop(now: StudioRun): boolean {
-  const elements = () => [...ids.blocks, ...ids.links];
+  const elements = () => elementsOf(ids);
   const found = now.takeHit();
   if (found) {
     const [stop = 0, at = 0, element = 0, number = 0, load] = found;
@@ -493,6 +502,16 @@ function send() {
       const [size = 0, part = 0] = [sizes[i], shares[i]];
       frame.pools[id] = { used: used[i] ?? 0, share: part, size };
     });
+    if (ids.states.length > 0) {
+      const all = reader(run.states());
+      const now = ids.states.map(all.next);
+      frame.states = Object.fromEntries(
+        ids.states.map((id, i) => {
+          const taken = Array.from({ length: ids.arrows[i] ?? 0 }, all.next);
+          return [id, { now: now[i] ?? 0, taken }];
+        }),
+      );
+    }
     if (status === "finished" || status === "stopped") {
       frame.results = JSON.parse(run.report());
     }
@@ -529,7 +548,7 @@ function sendMotion() {
   const motion = {
     rate: status === "running" ? speed : 0,
     elements: [...ids.blocks, ...ids.links],
-    types: ids.types,
+    types: [...ids.types, ...ids.states],
     run: runs,
     ...{ inUse, staff, down },
     ...{ values, vehicles },

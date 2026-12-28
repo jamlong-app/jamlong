@@ -110,6 +110,16 @@ export function totalsOf(doc: Doc, it: Results): [string, string, Kpi, Unit][] {
     all.push([name, c.left, t.left, "count"]);
     all.push([name, c.timeInSystem, t.timeInSystem, "time"]);
   }
+  for (const s of it.states ?? []) {
+    const name = titleOf(doc, s.id);
+    all.push(
+      [name, c.state.entered, s.entered, "count"],
+      [name, c.state.average, s.average, "count"],
+      [name, c.state.most, s.most, "count"],
+      [name, c.state.time, s.time, "time"],
+      [name, c.state.share, s.share, "share"],
+    );
+  }
   return all.flatMap(([of, what, kpi, unit]) =>
     kpi && kpi.mean !== null ? [[of, what, kpi, unit]] : [],
   );

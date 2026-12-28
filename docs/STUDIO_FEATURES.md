@@ -77,6 +77,18 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | Functions: logic with a name and inputs, used by many objects and changed in one place | `FunctionList`, `LogicEditor` | 4.1 |
 | [x] | How much of a run the logic of each object takes | `TimingWindow` | 4.1 |
 
+## States
+
+| Done | Feature | Part | Milestone |
+| :-: | :-- | :-- | :-: |
+| [x] | A type of orders can have states, drawn as a diagram: drag from a state to make an arrow or the next state | `StatesEditor` | 4.2 |
+| [x] | Arrows after a time, by chance, on a condition or on a message, each with a condition | `StatesEditor` | 4.2 |
+| [x] | States inside a group, by dragging or in the form | `StatesEditor` | 4.2 |
+| [x] | Steps on coming in, on leaving and on the way, as a diagram or a script | `LogicEditor` | 4.2 |
+| [x] | During a run: orders in each state, how often each arrow was taken, and the state of the followed order | `StatesEditor`, `OrderPanel` | 4.2 |
+| [x] | Orders have the colour of their state on the floor | `FloorView` | 4.2 |
+| [x] | Stop the run when an order comes into a state | `StatesEditor`, `StopList` | 4.2 |
+
 ## Menus, panels and shortcuts
 
 | Done | Feature | Part | Milestone |

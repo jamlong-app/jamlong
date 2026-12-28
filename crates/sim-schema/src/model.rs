@@ -93,6 +93,77 @@ pub struct EntityType {
     /// By the ID of the attribute. One that is not here is 0.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub values: BTreeMap<Id, ValueSource>,
+    /// What each of them can be in, such as fresh and spoiled, and how it goes
+    /// from one to the next. No two states of a model have the same ID.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub states: BTreeMap<Id, State>,
+    /// The state in which they begin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<Id>,
+}
+
+/// An entity is in one state at a time, and in all those around it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct State {
+    pub name: String,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    /// `#rrggbb`. Entities have this colour while they are in it. Absent means
+    /// that of the state around it, or of the type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = r"^#[0-9a-fA-F]{6}$"))]
+    pub color: Option<String>,
+    /// The state around this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inside: Option<Id>,
+    /// If there are states inside: the one in which entities begin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<Id>,
+    /// Runs when an entity comes into it.
+    #[serde(default, skip_serializing_if = "FunctionLogic::is_empty")]
+    pub enter: FunctionLogic,
+    /// Runs when an entity goes to another one.
+    #[serde(default, skip_serializing_if = "FunctionLogic::is_empty")]
+    pub leave: FunctionLogic,
+    /// The ways out of it. If several could go at once, the first one does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub arrows: Vec<Arrow>,
+}
+
+/// How an entity goes from one state to another.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Arrow {
+    pub to: Id,
+    pub when: When,
+    /// It goes only if this is true. Otherwise the time starts again, and a
+    /// message is lost.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test: Option<Formula>,
+    /// If there are states inside of where it goes: on with the one in which the
+    /// entity was last, and not with the first.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub back: bool,
+    /// Runs on the way, after `leave` and before `enter`.
+    #[serde(default, skip_serializing_if = "FunctionLogic::is_empty")]
+    pub steps: FunctionLogic,
+}
+
+/// What lets an entity take an arrow.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum When {
+    /// This long after it came into the state.
+    After { time: ValueSource },
+    /// By chance, this many times an hour on average. The number is found again
+    /// whenever something of the entity changes.
+    Chance { hourly: Formula },
+    /// As soon as `test` is true.
+    Test,
+    /// When a step sends it this message.
+    Message { text: String },
 }
 
 /// Blocks that belong together. Each block of the kind `subsystem` is a copy of
@@ -218,6 +289,22 @@ pub enum FunctionLogic {
     Script(String),
 }
 
+impl Default for FunctionLogic {
+    fn default() -> Self {
+        Self::Steps(Vec::new())
+    }
+}
+
+impl FunctionLogic {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        match self {
+            Self::Steps(steps) => steps.is_empty(),
+            Self::Script(source) => source.trim().is_empty(),
+        }
+    }
+}
+
 /// A moment at which the logic of a block runs.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
@@ -276,6 +363,8 @@ pub enum LogicStep {
     },
     /// Ends a function. The formula that uses the function gets this value.
     Give { value: Formula },
+    /// Tells the entity something, for the arrows between its states.
+    Message { text: String },
 }
 
 const fn one() -> u32 {
@@ -809,6 +898,8 @@ pub enum SelectRule {
     /// Those with at least `atLeast` of `attribute` take exit 1, all others
     /// exit 2.
     Attribute,
+    /// Those in the state `state` take exit 1, all others exit 2.
+    State,
 }
 
 /// Sends each entity to one of its exits.
@@ -825,6 +916,9 @@ pub struct Select {
     pub entity_type: Option<Id>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attribute: Option<Id>,
+    /// A state of any type of entities.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<Id>,
     pub at_least: Quantity,
 }
 
@@ -836,6 +930,7 @@ impl Default for Select {
             share: 50.0,
             entity_type: None,
             attribute: None,
+            state: None,
             at_least: Quantity::new(1.0, Unit::One),
         }
     }

@@ -10,6 +10,7 @@ mod hours;
 pub mod logic;
 mod roads;
 pub mod route;
+mod states;
 mod steps;
 mod storage;
 
@@ -266,6 +267,7 @@ impl<'a> Compiler<'a> {
             pools,
             attributes: model.attributes.keys().cloned().collect(),
             types: self.types(),
+            states: self.states(functions),
             ..Program::default()
         };
         self.check_flow(&program);

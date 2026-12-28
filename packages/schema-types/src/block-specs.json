@@ -1098,6 +1098,10 @@
               "label": "Attribute"
             },
             {
+              "value": "state",
+              "label": "State"
+            },
+            {
               "value": "chance",
               "label": "Chance"
             },
@@ -1190,6 +1194,24 @@
             ]
           }
         ]
+      },
+      {
+        "key": "state",
+        "section": "Decision",
+        "label": "Exit 1 state",
+        "help": "Orders that are in this state when they leave take exit 1, all others exit 2.",
+        "type": {
+          "type": "state"
+        },
+        "when": [
+          {
+            "key": "rule",
+            "filled": true,
+            "values": [
+              "state"
+            ]
+          }
+        ]
       }
     ],
     "defaults": {
@@ -1229,7 +1251,8 @@
           "share",
           "entityType",
           "attribute",
-          "atLeast"
+          "atLeast",
+          "state"
         ],
         "hook": "on_leave"
       },

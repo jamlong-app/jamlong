@@ -78,6 +78,38 @@
         "length"
       ]
     },
+    "Arrow": {
+      "description": "How an entity goes from one state to another.",
+      "type": "object",
+      "properties": {
+        "back": {
+          "description": "If there are states inside of where it goes: on with the one in which the\nentity was last, and not with the first.",
+          "type": "boolean"
+        },
+        "steps": {
+          "description": "Runs on the way, after `leave` and before `enter`.",
+          "$ref": "#/$defs/FunctionLogic"
+        },
+        "test": {
+          "description": "It goes only if this is true. Otherwise the time starts again, and a\nmessage is lost.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "type": "string"
+        },
+        "when": {
+          "$ref": "#/$defs/When"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "to",
+        "when"
+      ]
+    },
     "AtStop": {
       "description": "What happens to work when its worker has to stop.",
       "oneOf": [
@@ -714,6 +746,20 @@
         "name": {
           "type": "string"
         },
+        "start": {
+          "description": "The state in which they begin.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "states": {
+          "description": "What each of them can be in, such as fresh and spoiled, and how it goes\nfrom one to the next. No two states of a model have the same ID.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/State"
+          }
+        },
         "values": {
           "description": "By the ID of the attribute. One that is not here is 0.",
           "type": "object",
@@ -1048,6 +1094,13 @@
           "type": "integer",
           "format": "uint32",
           "minimum": 0
+        },
+        "states": {
+          "description": "Where the states of all types stand in their diagrams, in pixels. A state\nwith others inside is drawn around them, and has no place of its own.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Point"
+          }
         },
         "subsystems": {
           "description": "The inside of each subsystem, on a floor of its own.",
@@ -1431,6 +1484,24 @@
             "do",
             "value"
           ]
+        },
+        {
+          "description": "Tells the entity something, for the arrows between its states.",
+          "type": "object",
+          "properties": {
+            "do": {
+              "type": "string",
+              "const": "message"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "text"
+          ]
         }
       ]
     },
@@ -1491,7 +1562,7 @@
       "type": "object",
       "properties": {
         "element": {
-          "description": "The block, pool, type or conveyor. Inside a subsystem: `copy/block`.",
+          "description": "The block, pool, type, state or conveyor. Inside a subsystem: `copy/block`.",
           "type": [
             "string",
             "null"
@@ -1945,6 +2016,11 @@
           "description": "Those with at least `atLeast` of `attribute` take exit 1, all others\nexit 2.",
           "type": "string",
           "const": "attribute"
+        },
+        {
+          "description": "Those in the state `state` take exit 1, all others exit 2.",
+          "type": "string",
+          "const": "state"
         }
       ]
     },
@@ -2138,6 +2214,19 @@
             "type": {
               "type": "string",
               "const": "attribute"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "A state that orders of some type can be in.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "state"
             }
           },
           "required": [
@@ -2769,6 +2858,13 @@
               "type": "number",
               "format": "double",
               "default": 50
+            },
+            "state": {
+              "description": "A state of any type of entities.",
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "additionalProperties": false,
@@ -3836,6 +3932,60 @@
         }
       ]
     },
+    "State": {
+      "description": "An entity is in one state at a time, and in all those around it.",
+      "type": "object",
+      "properties": {
+        "arrows": {
+          "description": "The ways out of it. If several could go at once, the first one does.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Arrow"
+          }
+        },
+        "color": {
+          "description": "`#rrggbb`. Entities have this colour while they are in it. Absent means\nthat of the state around it, or of the type.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "enter": {
+          "description": "Runs when an entity comes into it.",
+          "$ref": "#/$defs/FunctionLogic"
+        },
+        "inside": {
+          "description": "The state around this one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "leave": {
+          "description": "Runs when an entity goes to another one.",
+          "$ref": "#/$defs/FunctionLogic"
+        },
+        "name": {
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
+          "type": "string"
+        },
+        "start": {
+          "description": "If there are states inside: the one in which entities begin.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
     "StoredBy": {
       "description": "Who moves entities between the front and their places.",
       "oneOf": [
@@ -4173,6 +4323,21 @@
           "const": "typeTime"
         },
         {
+          "description": "Of a state: its share of the entities that left at a Sink.",
+          "type": "string",
+          "const": "stateShare"
+        },
+        {
+          "description": "Seconds of each stay.",
+          "type": "string",
+          "const": "stateTime"
+        },
+        {
+          "description": "How many were in it, on average.",
+          "type": "string",
+          "const": "inState"
+        },
+        {
           "description": "Of a block, in seconds.",
           "type": "string",
           "const": "waitingTime"
@@ -4241,6 +4406,79 @@
           "description": "The average of what logic recorded under a name.",
           "type": "string",
           "const": "recorded"
+        }
+      ]
+    },
+    "When": {
+      "description": "What lets an entity take an arrow.",
+      "oneOf": [
+        {
+          "description": "This long after it came into the state.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "after"
+            },
+            "time": {
+              "$ref": "#/$defs/ValueSource"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "time"
+          ]
+        },
+        {
+          "description": "By chance, this many times an hour on average. The number is found again\nwhenever something of the entity changes.",
+          "type": "object",
+          "properties": {
+            "hourly": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "chance"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "hourly"
+          ]
+        },
+        {
+          "description": "As soon as `test` is true.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "test"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "When a step sends it this message.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "message"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "text"
+          ]
         }
       ]
     },
