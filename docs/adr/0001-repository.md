@@ -21,6 +21,8 @@ Agreed with the project owner. Both are build tools and are not part of the ship
 | `lightningcss` and its platform packages | MPL-2.0 | Vite |
 | `argparse` | PSF-2.0 | `json-schema-to-typescript` |
 
+The font Barlow (SIL Open Font License 1.1) is agreed for the landing page alone, `apps/landing`. Its files are in the repository and its licence is on the website, as that licence asks. It is not in the studio, the desktop app or the documentation.
+
 The npm list is in `scripts/licences.mjs`; the Rust list is in `deny.toml`, with no exceptions.
 
 ## Packages left out of the website

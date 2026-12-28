@@ -3,6 +3,7 @@
 // that every object has a page, and that every model and number it names exists.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
+import { buildPages } from "./build-pages.mjs";
 import { must, root } from "./lib.mjs";
 
 const problems = [];
@@ -36,11 +37,7 @@ for (const file of stdout.split("\n").filter(Boolean)) {
 if (!existsSync(join(root, "packages/engine-host/src/generated/wasm"))) {
   await must(process.execPath, ["scripts/build-wasm.mjs"], { echo: false });
 }
-await must("pnpm", ["--filter", "@jamlong/docs", "build"], {
-  echo: false,
-  env: { ASTRO_TELEMETRY_DISABLED: "1", BASE: "/" },
-});
-const dist = join(root, "apps/docs/dist");
+const dist = await buildPages({ echo: false, env: { BASE: "/" } });
 const pages = readdirSync(dist, { recursive: true })
   .map((name) => join(dist, name))
   .filter(

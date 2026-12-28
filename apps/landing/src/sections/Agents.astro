@@ -1,0 +1,332 @@
+---
+import { prompts } from "../prompts";
+
+const reasons = [
+  {
+    name: "A published schema",
+    text: "The agent knows every setting, and a wrong one gets an error that names the object.",
+  },
+  {
+    name: "Tests as guard rails",
+    text: "Pass or fail in seconds, with an exit code. The agent can try, check and try again.",
+  },
+  {
+    name: "You approve a diff",
+    text: "Four objects added, one line changed. You read it before you keep it.",
+  },
+];
+---
+
+<section id="ai">
+  <div class="wrap opening">
+    <div class="intro">
+      <h2 data-rise="1">AI-ready. Say it, and the floor changes.</h2>
+      <p data-rise="2">
+        Bring the coding agent you already use. A model is text, so the agent
+        can build it, change it, run it and check its own work.
+      </p>
+    </div>
+  </div>
+
+  <div class="floor">
+    <canvas role="img" aria-label="An empty floor"></canvas>
+    <div class="plate far">
+      <strong>Packing</strong>
+      <span class="waits"><span class="number">0</span> waiting</span>
+    </div>
+    <div class="chat">
+      <div class="title">
+        Your agent
+        <button class="again" type="button">Start over</button>
+      </div>
+      <ol class="said">
+        {
+          prompts.map(({ ask, did, change }) => (
+            <li>
+              <p class="ask">{ask}</p>
+              <p class="did">
+                {did} <strong>{change}</strong>
+              </p>
+            </li>
+          ))
+        }
+      </ol>
+      <div class="next">
+        <p class="typing">Your turn.</p>
+        <div class="steps" role="group" aria-label="Go to a prompt">
+          {
+            prompts.map(({ ask }, i) => (
+              <button
+                class="choice"
+                type="button"
+                aria-pressed="false"
+                aria-label={`Prompt ${i + 1}: ${ask}`}
+              >
+                {i + 1}
+              </button>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap closing">
+    <p class="example">An example of such a session, played on this page.</p>
+    <div class="columns">
+      {
+        reasons.map(({ name, text }, i) => (
+          <div data-rise={i + 1}>
+            <h3>{name}</h3>
+            <p>{text}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<script>
+  import { prompts } from "../prompts";
+  import { GrowingFloor } from "../scenes/growing-floor";
+  import { iso } from "../scenes/sprites";
+  import { find, findAll, pin, press, say } from "../scripts/dom";
+  import { drawWhileVisible, isPlaying, whenNear } from "../scripts/motion";
+
+  const LAST = prompts.length - 1;
+  /** Seconds to look at the floor after each prompt, and before the first. */
+  const LOOK = [8, 7, 14];
+  const LOOK_FIRST = 0.6;
+  const LETTERS_PER_SECOND = 34;
+
+  const section = find("#ai");
+  const stage = find(".floor", section);
+  const canvas = find<HTMLCanvasElement>("canvas", section);
+  const plate = find(".plate", section);
+  const typing = find(".typing", section);
+  const said = find(".said", section);
+  const messages = findAll("li", said);
+  const steps = findAll(".steps button", section);
+  const floor = new GrowingFloor();
+  let now: "looking" | "typing" | "working" = "looking";
+  let seconds = 0;
+
+  function goTo(prompt: number, live = false) {
+    if (prompt < 0) floor.clear();
+    else floor.carryOut(prompt, live);
+    now = "looking";
+    seconds = 0;
+    typing.classList.remove("busy");
+    say(typing, prompt < LAST ? "What should change next?" : "Your turn.");
+    messages.forEach((message, i) => {
+      message.hidden = i > prompt;
+    });
+    said.scrollTop = said.scrollHeight;
+    press(steps, steps[prompt]);
+    canvas.setAttribute(
+      "aria-label",
+      prompt < 0
+        ? "An empty floor"
+        : `The floor after prompt ${prompt + 1}: ${prompts[prompt].did}`,
+    );
+  }
+
+  /** Types a prompt, sends it, changes the floor, looks at it, and goes on. */
+  function talk(dt: number) {
+    const { prompt } = floor;
+    const started = prompt >= 0 || now !== "looking";
+    const belowScreen = typing.getBoundingClientRect().top > innerHeight - 20;
+    if (prompt >= LAST || (!started && belowScreen)) return;
+    seconds += dt;
+    if (now === "looking" && seconds > (LOOK[prompt] ?? LOOK_FIRST)) {
+      now = "typing";
+      seconds = 0;
+      typing.classList.add("busy");
+    } else if (now === "typing") {
+      const { ask } = prompts[prompt + 1];
+      const letters = Math.floor(seconds * LETTERS_PER_SECOND);
+      say(typing, ask.slice(0, letters));
+      if (letters > ask.length + 14) {
+        now = "working";
+        seconds = 0;
+        typing.classList.remove("busy");
+        say(typing, "Changing the model…");
+      }
+    } else if (now === "working" && seconds > 0.8) goTo(prompt + 1, true);
+  }
+
+  goTo(-1);
+  find(".again", section).addEventListener("click", () =>
+    goTo(isPlaying() ? -1 : 0),
+  );
+  steps.forEach((step, i) => {
+    step.addEventListener("click", () => goTo(i));
+  });
+
+  whenNear([section], () => iso.load());
+  drawWhileVisible(stage, (dt, still) => {
+    // Without motion, the whole session is there at once.
+    if (still && floor.prompt < 0) goTo(LAST);
+    if (!still) {
+      talk(dt);
+      floor.step(dt);
+    }
+    // On a wide screen the chat stands on the floor, at the left.
+    const chat = innerWidth > 900 ? find(".chat", stage) : null;
+    const covered = chat ? chat.offsetLeft + chat.offsetWidth + 4 : 0;
+    floor.draw(canvas, still, covered);
+    say(find(".number", plate), floor.waiting);
+    pin(plate, canvas, floor.line);
+    plate.style.visibility =
+      iso.ready && floor.prompt >= 0 ? "visible" : "hidden";
+  });
+</script>
+
+<style>
+  section {
+    background: #1f4f80;
+    color: #fff;
+  }
+  .opening {
+    padding-block: clamp(72px, 8vw, 128px) 48px;
+  }
+  h2 {
+    font-size: clamp(44px, 6vw, 84px);
+    line-height: 0.96;
+    letter-spacing: -0.015em;
+  }
+  .intro p {
+    font-size: 20px;
+  }
+
+  .floor {
+    position: relative;
+    overflow: hidden;
+    background: var(--floor);
+    color: var(--ink);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: clamp(600px, 50vw, 860px);
+  }
+  .plate {
+    visibility: hidden;
+  }
+  .chat {
+    position: absolute;
+    top: 28px;
+    bottom: 28px;
+    left: max(24px, calc(50vw - 660px));
+    display: flex;
+    flex-direction: column;
+    width: 380px;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--paper);
+    box-shadow: 0 10px 40px rgb(29 31 27 / 28%);
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 12px 11px 18px;
+    border-bottom: 1px solid #d5d5cd;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .again {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid #b9b9af;
+    border-radius: 5px;
+    background: transparent;
+    font-size: 15px;
+  }
+  .again:hover {
+    background: #fff;
+  }
+  .said {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 9px;
+    min-height: 0;
+    margin: 0;
+    padding: 14px 14px 6px;
+    overflow-y: auto;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ask {
+    align-self: flex-end;
+    max-width: 88%;
+    padding: 8px 12px;
+    border-radius: 8px 8px 2px;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .did {
+    max-width: 92%;
+    padding: 2px 4px;
+  }
+  .did strong {
+    color: var(--green);
+    white-space: nowrap;
+  }
+  .next {
+    padding: 10px 14px 14px;
+    border-top: 1px solid #d5d5cd;
+  }
+  .typing {
+    min-height: 68px;
+    padding: 9px 12px;
+    border: 1px solid #b9b9af;
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ink-soft);
+  }
+  .typing.busy {
+    color: var(--ink);
+  }
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .steps .choice {
+    min-height: 44px;
+  }
+
+  .closing {
+    padding-block: 20px clamp(72px, 8vw, 120px);
+  }
+  .example {
+    margin-bottom: 44px;
+    color: #d5e1ec;
+    font-size: 15px;
+  }
+
+  @media (max-width: 900px) {
+    canvas {
+      height: min(74vw, 520px);
+    }
+    .chat {
+      position: static;
+      width: auto;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .said {
+      flex: none;
+      height: 216px;
+    }
+  }
+</style>

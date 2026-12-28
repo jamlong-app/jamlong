@@ -1,0 +1,146 @@
+---
+const rows = [
+  {
+    question: "What does it cost?",
+    others: "A licence, at a price on request",
+    jamlong: "Nothing, also at work",
+  },
+  {
+    question: "What does the free one leave out?",
+    others: "Large models and commercial work",
+    jamlong: "There is only one edition, and it is whole",
+  },
+  {
+    question: "Can I read the engine?",
+    others: "No, the source is closed",
+    jamlong: "All of it, under AGPL-3.0",
+  },
+  {
+    question: "Who owns the file format?",
+    others: "The vendor",
+    jamlong: "You may use it anywhere: open JSON, MIT or Apache-2.0",
+  },
+  {
+    question: "Where does it run?",
+    others: "In a desktop program, often for Windows",
+    jamlong: "In your browser, also offline, and on the command line",
+  },
+  {
+    question: "Will my colleague get my numbers?",
+    others: "Ask: on every system?",
+    jamlong: "To the last bit, on every system we test",
+  },
+  {
+    question: "What changed since Tuesday?",
+    others: "Ask: can I read the difference?",
+    jamlong: "One line in Git, and a test that says what it does",
+  },
+];
+---
+
+<section id="compare">
+  <div class="wrap band stack">
+    <div class="intro">
+      <h2 data-rise="1">No seats. No sales call. No trial that ends.</h2>
+      <p data-rise="2">
+        Seven questions to ask any simulation software. The middle column is
+        typical of commercial tools, not true of every one, so ask yours.
+      </p>
+    </div>
+    <div class="table">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Question</th>
+            <th scope="col">Commercial tools, often</th>
+            <th scope="col">Jamlong</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            rows.map(({ question, others, jamlong }) => (
+              <tr>
+                <th scope="row">{question}</th>
+                <td>{others}</td>
+                <td>{jamlong}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="ahead" data-rise="1">
+      <h3>Where they are ahead today</h3>
+      <p>
+        Decades of use in real projects. Support contracts and training. Large
+        libraries of 3D models. Optimisers, and Excel in and out. Some of that
+        is on our roadmap. If you need it this month, use one of them.
+      </p>
+    </div>
+  </div>
+</section>
+
+<style>
+  section {
+    background: var(--paper);
+  }
+  .table {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    overflow: clip;
+    border-collapse: separate;
+    border-radius: 8px;
+    border-spacing: 0;
+    line-height: 1.4;
+    text-align: left;
+  }
+  th,
+  td {
+    width: 36%;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  th {
+    font-weight: 600;
+  }
+  th:first-child {
+    width: 24%;
+  }
+  thead th {
+    border-bottom: 3px solid var(--ink);
+  }
+  thead th:last-child {
+    background: var(--yellow);
+  }
+  td:last-child {
+    border-color: #e0c45f;
+    background: #fbe9b0;
+  }
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  .ahead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 48px;
+    padding: 28px clamp(20px, 3vw, 36px);
+    border-radius: 8px;
+    background: #e2e1db;
+  }
+  .ahead h3 {
+    flex: 1 1 260px;
+  }
+  .ahead p {
+    flex: 999 1 480px;
+  }
+  @media (max-width: 560px) {
+    th,
+    td {
+      padding: 12px 10px;
+      font-size: 15px;
+    }
+  }
+</style>

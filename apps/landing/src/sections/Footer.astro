@@ -1,0 +1,88 @@
+---
+import name from "../assets/pictures/name-on-dark.svg?url";
+import { links } from "../site";
+
+const lists = [
+  {
+    name: "Learn",
+    items: [
+      { name: "Documentation", href: links.docs },
+      { name: "First lesson", href: links.firstLesson },
+      { name: "Guides", href: links.guides },
+      { name: "Examples", href: links.examples },
+    ],
+  },
+  {
+    name: "Project",
+    items: [
+      { name: "GitHub", href: links.repository },
+      { name: "Roadmap", href: links.roadmap },
+      { name: "Architecture", href: links.architecture },
+      { name: "Report a problem", href: links.issues },
+    ],
+  },
+  {
+    name: "Legal",
+    items: [
+      { name: "Licence", href: links.licence },
+      { name: "Trademark policy", href: links.trademark },
+      { name: "Licence of the font", href: links.fontLicence },
+    ],
+  },
+];
+---
+
+<footer>
+  <div class="wrap columns">
+    <div>
+      <img src={name} alt="Jamlong" width="134" height="32" />
+      <p>See where orders wait, before you build the warehouse.</p>
+    </div>
+    {
+      lists.map(({ name, items }) => (
+        <nav aria-label={name}>
+          <strong>{name}</strong>
+          {items.map(({ name, href }) => (
+            <a {href}>{name}</a>
+          ))}
+        </nav>
+      ))
+    }
+  </div>
+  <p class="wrap small">
+    Jamlong™ and its logo are trademarks. The warehouse films on this page are
+    illustrations. The studio draws simpler shapes.
+  </p>
+</footer>
+
+<style>
+  footer {
+    background: var(--ink);
+    color: var(--on-dark);
+    font-size: 16px;
+  }
+  .columns {
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    padding-block: 64px 40px;
+  }
+  img {
+    margin-bottom: 16px;
+  }
+  nav {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  strong {
+    color: #fff;
+  }
+  a:hover {
+    color: var(--yellow);
+  }
+  .small {
+    padding-bottom: 48px;
+    color: var(--on-dark-soft);
+    font-size: 15px;
+  }
+</style>

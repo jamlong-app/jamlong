@@ -1,0 +1,90 @@
+---
+import { links } from "../site";
+
+const steps = [
+  {
+    ...{ name: "Works now", line: "solid" },
+    text: "Process models, conveyors, forklifts, racks and cranes, shifts, breakdowns, experiments, tests, 2D and 3D.",
+  },
+  {
+    ...{ name: "On the bench", line: "yellow" },
+    text: "Your own order lists from CSV, runs over several days, weekly shifts, costs. Then the 0.5 beta.",
+  },
+  {
+    ...{ name: "Next", line: "dashed" },
+    text: "Agents that decide for themselves, and stocks and flows. All three methods in one model.",
+  },
+  {
+    ...{ name: "Version 1.0", line: "dotted" },
+    text: "Desktop app, optimisation, Excel, and a player to show a model to people who only want to watch.",
+  },
+];
+---
+
+<section id="roadmap">
+  <div class="wrap band stack">
+    <h2 data-rise="1">Built in the open, one finished piece at a time.</h2>
+    <ol>
+      {
+        steps.map(({ name, line, text }, i) => (
+          <li data-rise={i + 1} class={line}>
+            <h3>{name}</h3>
+            <p>{text}</p>
+          </li>
+        ))
+      }
+    </ol>
+    <p>
+      <a href={links.roadmap}>Read the full roadmap</a>, with a “done when” test
+      for every step.
+    </p>
+  </div>
+</section>
+
+<style>
+  h2 {
+    max-width: 900px;
+  }
+  ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+    gap: 36px 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li::before {
+    display: block;
+    height: 12px;
+    margin-bottom: 20px;
+    background: var(--ink);
+    content: "";
+  }
+  .yellow::before {
+    background: var(--yellow);
+  }
+  .dashed::before {
+    background: repeating-linear-gradient(
+      90deg,
+      var(--ink) 0 18px,
+      transparent 18px 30px
+    );
+  }
+  .dotted::before {
+    background: repeating-linear-gradient(
+      90deg,
+      #7b7d74 0 6px,
+      transparent 6px 24px
+    );
+  }
+  h3 {
+    margin-bottom: 8px;
+    font: 600 21px / 1.4 var(--text);
+  }
+  li p {
+    padding-right: 28px;
+  }
+  a {
+    font-weight: 600;
+  }
+</style>

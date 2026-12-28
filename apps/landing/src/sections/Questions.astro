@@ -1,0 +1,125 @@
+---
+import { links } from "../site";
+---
+
+<section id="questions">
+  <div class="wrap band">
+    <h2>Fair questions</h2>
+    <div class="list">
+      <details open>
+        <summary>Is it ready for real work?</summary>
+        <p>
+          For learning, trying ideas and first models, yes. It is in early
+          development and has no numbered release yet. Compare any model with
+          numbers you know before you spend money on it.
+        </p>
+      </details>
+      <details>
+        <summary>What kind of simulation is it?</summary>
+        <p>
+          Discrete-event simulation. The model jumps from one event to the next:
+          an order arrives, a machine stops, a forklift puts down its pallet.
+          That is the usual method for warehouse simulation and for production
+          lines. Agent-based models and system dynamics are on the roadmap.
+        </p>
+      </details>
+      <details>
+        <summary>Do I need to write code?</summary>
+        <p>
+          No. The Warehouse template, with 30 forklifts and more than 10,000
+          pallets in its racks, has no script in it. The studio opens in your
+          browser, with nothing to install. The <a href={links.firstLesson}
+            >first lesson</a
+          > builds a model step by step.
+        </p>
+      </details>
+      <details>
+        <summary>May I use it at my company?</summary>
+        <p>
+          Yes, for free, and the models you build are yours. The AGPL asks for
+          one thing: if you offer a changed version of Jamlong to others, also
+          over a network, you offer them its source too.
+        </p>
+      </details>
+      <details>
+        <summary>Where does my data go?</summary>
+        <p>
+          Nowhere. The engine runs inside your browser. There is no account and
+          no server, and it keeps working with the network off.
+        </p>
+      </details>
+      <details>
+        <summary>Can I trust the numbers?</summary>
+        <p>
+          The engine is checked against queueing theory, published formulas and
+          traces worked out by hand, and the checks are in the repository. Your
+          model is a simpler picture of your floor, so its answers are only as
+          good as what you put in. Read <a href={links.whenNotToTrust}
+            >when not to trust a model</a
+          >.
+        </p>
+      </details>
+      <details>
+        <summary>What does the name mean?</summary>
+        <p>
+          It is Thai: <span lang="th">จำลอง</span>, “to simulate”. The logo is
+          the letter <span lang="th">จ</span>, the letter J, and a link that
+          carries an order to its place.
+        </p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<style>
+  section {
+    background: var(--paper);
+  }
+  .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px 80px;
+  }
+  h2 {
+    flex: 1 1 300px;
+  }
+  .list {
+    flex: 999 1 560px;
+    min-width: 0;
+    border-top: 3px solid var(--ink);
+  }
+  details {
+    border-bottom: 1px solid var(--line);
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px 0;
+    font-size: 21px;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  /* A plus that turns into a cross. */
+  summary::after {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    background:
+      linear-gradient(var(--ink) 0 0) center / 100% 2.5px no-repeat,
+      linear-gradient(var(--ink) 0 0) center / 2.5px 100% no-repeat;
+    content: "";
+    transition: transform 0.2s;
+  }
+  [open] > summary::after {
+    transform: rotate(45deg);
+  }
+  details p {
+    padding: 0 40px 22px 0;
+  }
+</style>

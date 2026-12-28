@@ -10,6 +10,12 @@ const types = {
   ".svg": "image/svg+xml",
   ".json": "application/json",
   ".wasm": "application/wasm",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".mp4": "video/mp4",
+  ".woff2": "font/woff2",
+  ".txt": "text/plain",
+  ".xml": "application/xml",
   ".webmanifest": "application/manifest+json",
 };
 const dist = join(import.meta.dirname, "../dist");

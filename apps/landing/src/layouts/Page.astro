@@ -1,0 +1,60 @@
+---
+import textFont from "../assets/fonts/barlow-latin-400-normal.woff2?url";
+import displayFont from "../assets/fonts/barlow-semi-condensed-latin-600-normal.woff2?url";
+import { links, page } from "../site";
+import "../styles/page.css";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const address = new URL(links.home, Astro.site).href;
+const picture = new URL(page.picture, Astro.site).href;
+// The name that search engines show above the address.
+const website = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Jamlong",
+  url: address,
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{page.title}</title>
+    <meta name="description" content={page.description} />
+    <link rel="canonical" href={address} />
+    <link rel="icon" href={`${base}/favicon.ico`} sizes="32x32" />
+    <link rel="icon" href={`${base}/icon-small.svg`} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={`${base}/apple-touch-icon.png`} />
+    <meta name="theme-color" content="#f3f3ef" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Jamlong" />
+    <meta property="og:title" content={page.title} />
+    <meta property="og:description" content={page.description} />
+    <meta property="og:url" content={address} />
+    <meta property="og:image" content={picture} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={page.pictureText} />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    {
+      [textFont, displayFont].map((href) => (
+        <link rel="preload" {href} as="font" type="font/woff2" crossorigin />
+      ))
+    }
+    <script
+      is:inline
+      type="application/ld+json"
+      set:html={JSON.stringify(website)}
+    />
+  </head>
+  <body>
+    <slot />
+    <script>
+      import "../scripts/rise";
+    </script>
+  </body>
+</html>

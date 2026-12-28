@@ -1,0 +1,138 @@
+---
+import heatmap from "../assets/pictures/studio-heatmap.jpg";
+import line from "../assets/pictures/studio-production-line.jpg";
+import { links } from "../site";
+
+const pictures = [
+  {
+    name: "Production line, 3D",
+    picture: line,
+    alt: "The studio with a production line: cut, weld, paint. A chart shows how many parts waited at the welding station since six in the morning",
+  },
+  {
+    name: "Warehouse, heatmap",
+    picture: heatmap,
+    alt: "The studio with a warehouse of six aisles and 30 forklifts from above, and a heatmap of where orders wait",
+  },
+];
+const facts = [
+  {
+    name: "Forms first, scripts second",
+    text: "Every rule can be a form or a flowchart. Prefer code? Write the same rule in Lua and get the same result.",
+  },
+  {
+    name: "Better, or just lucky?",
+    text: "Compare ideas over many days. Jamlong says when a difference is clear and when it could be chance.",
+  },
+  {
+    name: "Follow one order",
+    text: "Pick any order and read its whole day. Jump back to the moment it got stuck.",
+  },
+  {
+    name: "Learn by doing",
+    text: "Eight lessons run inside the studio and check your work. The first one ends with a queue you built yourself.",
+  },
+];
+---
+
+<section id="studio">
+  <div class="wrap band stack">
+    <div class="intro">
+      <h2 data-rise="1">Drag it. Link it. Run it. Code only if you like.</h2>
+      <p data-rise="2">
+        This is the studio as it runs today, not a mock-up. Build, watch and
+        present on one floor drawn to scale, where a longer walk really takes
+        longer. <a href={links.quickStart}>Read the quick start</a>.
+      </p>
+    </div>
+    <div>
+      <div class="choices" role="group" aria-label="Pictures of the studio">
+        {
+          pictures.map(({ name }, i) => (
+            <button
+              class="choice"
+              type="button"
+              aria-pressed={i === 0 ? "true" : "false"}
+            >
+              {name}
+            </button>
+          ))
+        }
+      </div>
+      <div class="screen" data-rise="1">
+        {
+          pictures.map(({ picture, alt }, i) => (
+            <img
+              src={picture.src}
+              {alt}
+              width={picture.width}
+              height={picture.height}
+              loading="lazy"
+              class:list={{ shown: i === 0 }}
+            />
+          ))
+        }
+      </div>
+    </div>
+    <div class="columns">
+      {
+        facts.map(({ name, text }, i) => (
+          <div data-rise={i + 1}>
+            <h3>{name}</h3>
+            <p>{text}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<script>
+  import { findAll, press } from "../scripts/dom";
+
+  const buttons = findAll("#studio .choice");
+  const pictures = findAll("#studio .screen img");
+  buttons.forEach((button, i) => {
+    button.addEventListener("click", () => {
+      press(buttons, button);
+      pictures.forEach((picture, k) => {
+        picture.classList.toggle("shown", k === i);
+      });
+    });
+  });
+</script>
+
+<style>
+  section {
+    background: var(--paper);
+  }
+  .choices {
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  .choice {
+    font-size: 17px;
+  }
+  .screen {
+    display: grid;
+    overflow: hidden;
+    border-radius: 10px;
+    box-shadow:
+      0 0 0 1px rgb(29 31 27 / 18%),
+      0 30px 60px -20px rgb(29 31 27 / 35%);
+  }
+  img {
+    display: block;
+    grid-area: 1 / 1;
+    width: 100%;
+    height: auto;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  img.shown {
+    opacity: 1;
+  }
+  h3 {
+    font: 600 21px / 1.4 var(--text);
+  }
+</style>

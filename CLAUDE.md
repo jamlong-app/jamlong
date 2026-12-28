@@ -34,7 +34,8 @@ crates/
 apps/
   studio/           React app (also the PWA)
   desktop/          Tauri v2 shell; thin
-  docs/             Astro Starlight website with live models
+  docs/             Astro Starlight documentation with live models
+  landing/          The front page of jamlong.app, static; nothing else in it
 packages/
   document/         A model and its layout in TypeScript: reading, defaults, units
   engine-host/      EngineHost interface: Worker and Tauri implementations
@@ -93,7 +94,8 @@ pnpm check        fmt, clippy, tsc, lint, licences, stale generated files
 pnpm test         cargo test + vitest
 pnpm test:golden  trace hashes, native and WASM
 pnpm test:e2e     Playwright, on the studio and the website
-pnpm build:site   website with the studio under /studio/, in apps/docs/dist
+pnpm build:site   website: landing page, docs, studio under /studio/, in apps/docs/dist
+pnpm landing:dev  landing page alone, with hot reload
 pnpm docs:dev     docs website with live models
 pnpm docs:check   coverage, example results, lessons, links
 pnpm vendor:luau  recreates vendor/luau0-src from the crate and our patch

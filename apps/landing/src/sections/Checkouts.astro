@@ -1,0 +1,339 @@
+---
+import {
+  chart,
+  EVENING_FIRST,
+  evenings,
+  figures,
+  verdict,
+} from "../simulation/evening";
+
+const { every, open } = EVENING_FIRST;
+const now = evenings(every, open);
+const { wait, most, busy } = figures(now);
+const { path, mark, markY } = chart(now.played);
+---
+
+<section id="checkouts" aria-labelledby="checkouts-name">
+  <div class="wrap">
+    <div class="ask">
+      <h2 id="checkouts-name" data-rise="1">
+        Would one more cashier pay off? Run the evening.
+      </h2>
+      <p>
+        Shoppers push their cart to the shortest line, unload, pay, pack and
+        walk out. That takes about two and a half minutes. Change the two
+        settings: this page runs 30 evenings each time.
+      </p>
+      <div>
+        <label for="every"
+          >One shopper every <span class="every">{every.toFixed(1)}</span> minutes</label
+        >
+        <input
+          class="slider"
+          id="every"
+          type="range"
+          min="0.8"
+          max="3"
+          step="0.1"
+          value={every}
+        />
+      </div>
+      <div class="choices" role="group" aria-label="Cashiers">
+        <strong>Cashiers</strong>
+        {
+          [1, 2, 3, 4].map((n) => (
+            <button
+              class="choice"
+              type="button"
+              data-open={n}
+              aria-pressed={n === open ? "true" : "false"}
+            >
+              {n}
+            </button>
+          ))
+        }
+      </div>
+      <p class="verdict" aria-live="polite">
+        {verdict(now, evenings(every, open + 1))}
+      </p>
+    </div>
+
+    <div class="card">
+      <dl>
+        <div><dt>average wait</dt><dd data-figure="wait">{wait}</dd></div>
+        <div><dt>most in line</dt><dd data-figure="most">{most}</dd></div>
+        <div><dt>checkouts busy</dt><dd data-figure="busy">{busy}</dd></div>
+      </dl>
+      <div class="now number">
+        <strong class="time">16:00</strong>
+        <span><strong class="waiting">0</strong>&nbsp;in line</span>
+      </div>
+      <canvas role="img" aria-label="Supermarket checkouts from above"></canvas>
+      <div class="chart">
+        <svg
+          viewBox="0 0 720 100"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label="Shoppers waiting between 16:00 and 19:00"
+        >
+          <clipPath id="so-far"
+            ><rect width="720" height="100"></rect></clipPath
+          >
+          <line class="mark" x1="0" x2="720" y1={markY} y2={markY}></line>
+          <g clip-path="url(#so-far)"><path d={path}></path></g>
+          <line class="base" x1="0" x2="720" y1="100" y2="100"></line>
+        </svg>
+        <span class="scale" style={`top: ${markY}%`}
+          ><span>{mark}</span> waiting</span
+        >
+        <div class="head" aria-hidden="true"></div>
+      </div>
+      <div class="hours">
+        <span>16:00</span><span>17:30</span><span>19:00</span>
+      </div>
+      <p class="about">
+        One of the 30 evenings, at 30 times real speed. This is a small
+        simulation made for this page, not the Jamlong engine.
+      </p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { Checkouts } from "../scenes/checkouts";
+  import { shop } from "../scenes/sprites";
+  import { clock, find, findAll, press, say } from "../scripts/dom";
+  import { drawWhileVisible, isCalm, whenNear } from "../scripts/motion";
+  import {
+    chart,
+    EVENING,
+    EVENING_FIRST,
+    type Evenings,
+    evenings,
+    figures,
+    verdict,
+  } from "../simulation/evening";
+
+  const section = find("#checkouts");
+  const canvas = find<HTMLCanvasElement>("canvas", section);
+  const buttons = findAll("[data-open]", section);
+  const slider = find<HTMLInputElement>("#every");
+  let { every, open } = EVENING_FIRST;
+
+  const known = new Map<string, Evenings>();
+  function run(cashiers: number) {
+    const key = `${every}/${cashiers}`;
+    const result = known.get(key) ?? evenings(every, cashiers);
+    known.set(key, result);
+    return result;
+  }
+
+  const scene = new Checkouts();
+  function show() {
+    const now = run(open);
+    for (const [name, value] of Object.entries(figures(now))) {
+      say(find(`[data-figure="${name}"]`, section), value);
+    }
+    say(find(".every", section), every.toFixed(1));
+    const more = open < 4 ? run(open + 1) : null;
+    say(find(".verdict", section), verdict(now, more));
+    press(buttons, buttons[open - 1]);
+    canvas.setAttribute(
+      "aria-label",
+      `Supermarket checkouts from above, ${open} of 4 open. Shoppers with carts wait in line, unload, pay, pack and walk out`,
+    );
+
+    const { path, mark, markY } = chart(now.played);
+    find("path", section).setAttribute("d", path);
+    find(".chart svg", section).setAttribute(
+      "aria-label",
+      `Shoppers waiting between 16:00 and 19:00, at most ${now.played.most}`,
+    );
+    const line = find(".mark", section);
+    line.setAttribute("y1", String(markY));
+    line.setAttribute("y2", String(markY));
+    const scale = find(".scale", section);
+    scale.style.top = `${markY}%`;
+    say(find("span", scale), mark);
+  }
+  function change() {
+    show();
+    scene.change(run(open).played, open);
+    if (isCalm()) return;
+    find("#so-far rect", section).animate(
+      [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
+      { duration: 900, easing: "cubic-bezier(0.3, 0.1, 0.3, 1)" },
+    );
+  }
+  slider.addEventListener("input", () => {
+    every = Number(slider.value);
+    change();
+  });
+  buttons.forEach((button, i) => {
+    button.addEventListener("click", () => {
+      open = i + 1;
+      change();
+    });
+  });
+  // After a reload, a browser may keep the slider where it was.
+  every = Number(slider.value);
+  show();
+  scene.start(run(open).played, open);
+
+  whenNear([section], () => shop.load());
+  const [time, waiting, head] = [".time", ".waiting", ".head"].map((name) =>
+    find(name, section),
+  );
+  drawWhileVisible(canvas, (dt, still) => {
+    if (!still) scene.step(dt);
+    scene.draw(canvas, dt, still);
+    say(time, clock(16 * 60 + scene.minute));
+    say(waiting, scene.waiting);
+    head.style.left = `${(scene.minute / EVENING) * 100}%`;
+  });
+</script>
+
+<style>
+  section {
+    background: var(--paper);
+  }
+  .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 48px 72px;
+    padding-block: clamp(56px, 6vw, 88px) clamp(72px, 8vw, 120px);
+  }
+  .ask {
+    display: flex;
+    flex: 1 1 360px;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+    max-width: 480px;
+  }
+  h2 {
+    font-size: clamp(32px, 3.6vw, 48px);
+    line-height: 1.04;
+    letter-spacing: 0;
+  }
+  label {
+    font-weight: 600;
+  }
+  .choice {
+    --choice-fill: #fff;
+    padding: 0;
+  }
+  .verdict {
+    min-height: 2.8em;
+    font-size: 21px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .card {
+    --edge: clamp(16px, 2.4vw, 32px);
+    flex: 999 1 520px;
+    min-width: 0;
+    padding: 24px var(--edge) 20px;
+    border-radius: 8px;
+    background: #fff;
+  }
+  dl {
+    display: flex;
+    gap: 12px clamp(18px, 3vw, 40px);
+    margin: 0 0 18px;
+  }
+  dl div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+  }
+  dt {
+    color: var(--ink-soft);
+    font-size: 16px;
+  }
+  dd {
+    margin: 0;
+    font: 600 clamp(30px, 3.4vw, 44px) / 1 var(--display);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .now {
+    display: flex;
+    justify-content: space-between;
+    margin-inline: calc(-1 * var(--edge));
+    padding: 7px var(--edge);
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 17px;
+  }
+  .waiting {
+    color: var(--yellow);
+  }
+  canvas {
+    display: block;
+    width: calc(100% + 2 * var(--edge));
+    margin-inline: calc(-1 * var(--edge));
+    background: var(--floor);
+    aspect-ratio: 18 / 7.7;
+  }
+  .chart {
+    position: relative;
+    margin-top: 20px;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: 92px;
+    overflow: visible;
+  }
+  path {
+    fill: var(--blue);
+  }
+  line {
+    vector-effect: non-scaling-stroke;
+  }
+  .mark {
+    stroke: #d9d9d2;
+  }
+  .base {
+    stroke: var(--ink);
+  }
+  .scale {
+    position: absolute;
+    left: 0;
+    padding-right: 5px;
+    background: rgb(255 255 255 / 85%);
+    font-size: 15px;
+    line-height: 1.25;
+    transform: translateY(-100%);
+  }
+  .head {
+    position: absolute;
+    top: -6px;
+    bottom: 0;
+    left: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--yellow);
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+  .hours {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    color: var(--ink-soft);
+    font-size: 15px;
+  }
+  .about {
+    margin-top: 8px;
+    color: var(--ink-soft);
+    font-size: 15px;
+  }
+  @media (max-width: 560px) {
+    canvas {
+      aspect-ratio: 12.6 / 7.7;
+    }
+  }
+</style>
