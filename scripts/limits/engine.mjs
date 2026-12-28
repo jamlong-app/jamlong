@@ -14,6 +14,8 @@ const { memory } = initSync({
   module: readFileSync(new URL(wasm, import.meta.url)),
 });
 const ALL = 0xffffffff;
+/** Work without an end, and the most orders on screen. */
+const [ANY, MOST] = [Number.MAX_SAFE_INTEGER, 20_000];
 const megabytes = () => memory.buffer.byteLength / 2 ** 20;
 const round = (n, digits = 3) => Number(n.toPrecision(digits));
 const time = (work, times = 1) => {
@@ -42,7 +44,7 @@ const parts = {
       );
       const plain = time(() => runModel(...texted, 1, 42));
       const run = new StudioRun(...texted, 42);
-      const watched = time(() => run.runUntil(3600));
+      const watched = time(() => run.runFor(3600, ANY));
       // Arrival and end of work.
       const orders = JSON.parse(run.report()).created.mean;
       const events = orders * 2;
@@ -70,12 +72,12 @@ const parts = {
       const every = 10;
       const texted = texts(lines({ count, every, work: 5, travel, hours: 4 }));
       const run = new StudioRun(...texted, 42);
-      run.runUntil(3600);
-      const motion = run.motion(300);
+      run.runFor(3600, ANY);
+      const motion = run.motion(MOST);
       rows.push({
         blocks: count * 3,
         entities: motion.length / 7,
-        "motion, ms": round(time(() => run.motion(300), 5)),
+        "motion, ms": round(time(() => run.motion(MOST), 5)),
         "motion, MB": round((motion.length * 4) / 2 ** 20),
         "live and heat, ms": round(time(() => [run.live(), run.heat()], 5)),
         "report, ms": round(time(() => run.report())),
@@ -93,7 +95,7 @@ const parts = {
     const rows = [];
     for (const count of [33, 333, 1666, 3333, 6666]) {
       const texted = texts(lines({ count }));
-      const check = time(() => checkModel(...texted));
+      const check = time(() => checkModel(...texted, 3000));
       let run;
       const start = time(() => {
         run = new StudioRun(...texted, 42);
@@ -122,7 +124,7 @@ const parts = {
       let failed = "";
       const ms = time(() => {
         try {
-          run.runUntil(at + 0.5);
+          run.runFor(at + 0.5, ANY);
         } catch (error) {
           failed = String(error).slice(0, 60);
         }
@@ -142,7 +144,7 @@ const parts = {
   log() {
     const texted = texts(lines({ every: 0.1, work: 0.05, hours: 12 }));
     const run = new StudioRun(...texted, 42);
-    run.runUntil(43200);
+    run.runFor(43200, ANY);
     const events = JSON.parse(run.report()).created.mean * 2;
     const last = run.log(Number.MAX_SAFE_INTEGER, ALL, -1, 0, 1);
     const made = (last[0] ?? 0) + 1;
@@ -182,7 +184,7 @@ const parts = {
     let [rows, size, after] = [0, 0, -1];
     const ms = time(() => {
       for (let at = piece; at <= 10_800; at += piece) {
-        run.runUntil(at);
+        run.runFor(at, ANY);
         const found = [];
         let before = Number.MAX_SAFE_INTEGER;
         while (before > after + 1) {
@@ -219,7 +221,7 @@ const parts = {
       const texted = texts(lines({ every, work: every / 2, hours: 1 }));
       const run = new StudioRun(...texted, 42);
       // The first piece of the worker is 60 simulated seconds.
-      const ms = time(() => run.runUntil(every < 1e-4 ? 6 : 60));
+      const ms = time(() => run.runFor(every < 1e-4 ? 6 : 60, ANY));
       rows.push({
         "orders per second": 1 / every,
         "first piece, ms": Math.round(every < 1e-4 ? ms * 10 : ms),

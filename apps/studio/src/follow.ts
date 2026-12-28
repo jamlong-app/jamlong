@@ -3,6 +3,7 @@
 
 import { periodOf, showClock } from "@jamlong/document";
 import {
+  type Full,
   type Hit,
   type LogKind,
   type LogLine,
@@ -134,6 +135,23 @@ function sayHit(hit: Hit): string {
   return f.stopped(time, nameOf(hit.element), who, what);
 }
 
+function sayFull({ what, most, element, wasFast }: Full): string {
+  const { fastForward, continue: goOn } = text.commands;
+  const next = wasFast ? fastForward : goOn;
+  return text.limits.paused[what](most, nameOf(element), next);
+}
+
+/** Says why a run paused at a limit, and where to look. */
+function showFull(full: Full | undefined, old: Full | undefined) {
+  if (!full) {
+    if (old && get().notice === sayFull(old)) set({ notice: "" });
+    return;
+  }
+  if (old?.what === full.what && old.most === full.most) return;
+  set({ notice: sayFull(full) });
+  if (get().followed === null) set({ selected: goTo(full.element) });
+}
+
 /** Keeps the followed order fresh, and shows where a run stopped by itself. */
 export function watchFollowed(): () => void {
   return useStudio.subscribe((now, before) => {
@@ -144,6 +162,7 @@ export function watchFollowed(): () => void {
     }
     if (now.frame === before.frame) return;
     if (now.followed !== null) refresh();
+    showFull(now.frame.full, before.frame.full);
     const { hit } = now.frame;
     const old = before.frame.hit;
     if (!hit) {

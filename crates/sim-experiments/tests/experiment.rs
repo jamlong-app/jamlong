@@ -170,3 +170,23 @@ fn tests_of_a_model_compare_averages_and_wait_for_all_runs() {
     let partly = evaluate(&experiments, &outcomes);
     assert_eq!(passes(&partly), [None, None, no, no, no]);
 }
+
+#[test]
+fn an_outcome_does_not_depend_on_the_pieces() {
+    let warm_up = r#""warmUp": {"value": 1, "unit": "h"},"#;
+    let experiments = ideas(2, warm_up);
+    let ready = Prepared::new(MODEL, LAYOUT, &experiments, 0).unwrap();
+    let whole = serde_json::to_string(&ready.run(1).unwrap()).unwrap();
+    for most in [1, 7, 1000] {
+        let mut run = ready.begin(1);
+        let mut pieces = 1;
+        let outcome = loop {
+            if let Some(outcome) = run.go_on(most).unwrap() {
+                break outcome;
+            }
+            pieces += 1;
+        };
+        assert!(pieces > 1 || most == 1000, "{pieces}");
+        assert_eq!(serde_json::to_string(&outcome).unwrap(), whole);
+    }
+}

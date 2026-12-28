@@ -1557,3 +1557,119 @@ proptest! {
         prop_assert_eq!(alone.report(), simulation.report());
     }
 }
+
+/* Limits */
+
+/// `at_a_time` arrive each second, and one worker needs a day for each.
+fn flood(at_a_time: u32) -> Program {
+    let mut arrivals = source(fixed(1.0));
+    let Kind::Source(it) = &mut arrivals else {
+        unreachable!()
+    };
+    it.at_a_time = at_a_time;
+    let work = service(None, Workers::Own(1), fixed(86_400.0), None);
+    let kinds = vec![arrivals, work, Kind::Sink];
+    program(1000.0, kinds, &[(0, 1, 0.0), (1, 2, 0.0)])
+}
+
+#[test]
+fn a_run_with_too_many_entities_names_the_longest_line() {
+    let mut run = Simulation::new(flood(10), KEY);
+    run.fail_at(Limits {
+        entities: 95,
+        ..Limits::MOST
+    });
+    let error = run.run_to_end().unwrap_err();
+    // The tenth arrival makes the 100th entity.
+    assert_eq!(run.now(), SimTime(10_000_000_000));
+    assert_eq!(error.elements, ["b1"]);
+    assert!(error.message.starts_with("More than 95 orders"), "{error}");
+}
+
+#[test]
+fn entities_that_multiply_at_one_moment_reach_the_limit() {
+    let split = |copies| Kind::Step {
+        waiting: Waiting::default(),
+        step: Step::Split { copies },
+    };
+    let kinds = vec![source(fixed(1.0)), split(1000), split(1000), split(1000)];
+    let mut kinds = kinds;
+    kinds.push(Kind::Sink);
+    let links = [(0, 1, 0.0), (1, 2, 0.0), (2, 3, 0.0), (3, 4, 0.0)];
+    let mut run = Simulation::new(program(100.0, kinds, &links), KEY);
+    run.fail_at(Limits {
+        entities: 20_000,
+        ..Limits::MOST
+    });
+    let error = run.run_to_end().unwrap_err();
+    assert!(error.message.starts_with("More than 20,000"), "{error}");
+}
+
+#[test]
+fn a_run_with_too_many_events_ends() {
+    let mut run = Simulation::new(flood(1), KEY);
+    run.fail_at(Limits {
+        events: 500,
+        ..Limits::MOST
+    });
+    let error = run.run_to_end().unwrap_err();
+    assert_eq!(run.events(), 500);
+    assert!(error.message.starts_with("This run has 500 events"));
+}
+
+/// Where it pauses does not depend on how it is run, and the trace is the same.
+#[test]
+fn a_run_pauses_at_a_limit_and_goes_on() {
+    let mut whole = Simulation::new(flood(10), KEY);
+    whole.run_to_end().unwrap();
+    for most in [1, 100, u64::MAX] {
+        let mut run = Simulation::new(flood(10), KEY);
+        run.pause_at(Limits {
+            entities: 505,
+            events: 600,
+        });
+        let end = SimTime(u64::MAX);
+        let mut found = Vec::new();
+        while !run.run_for(end, most).unwrap() {
+            if let Some(full) = run.take_full() {
+                found.push((full.events, full.element, run.events(), run.now().0));
+            }
+        }
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert_eq!((found[0].0, found[0].1), (false, 1));
+        assert_eq!(found[0].3, 51_000_000_000);
+        assert_eq!((found[1].0, found[1].2), (true, 600));
+        assert_eq!(run.trace_hash(), whole.trace_hash());
+    }
+}
+
+#[test]
+fn a_piece_of_a_run_counts_what_happens_and_not_the_time() {
+    let mut run = Simulation::new(flood(1000), KEY);
+    assert!(!run.run_for(SimTime(u64::MAX), 10).unwrap());
+    // One arrival is one event, but a lot of work.
+    assert_eq!(run.events(), 1);
+    assert!(run.work() > 1000, "{}", run.work());
+}
+
+#[test]
+fn lines_that_are_kept_are_those_that_were_dropped() {
+    let mut all = Simulation::watched(flood(1000), KEY);
+    all.keep_lines();
+    all.run_to_end().unwrap();
+    let (first, next) = all.line_numbers();
+    assert_eq!(first, 0);
+    assert!(next > 1_000_000, "{next}");
+
+    let mut short = Simulation::watched(flood(1000), KEY);
+    short.run_to_end().unwrap();
+    assert_eq!(short.line_numbers(), (next - 100_000, next));
+    let some = |run: &Simulation| -> Vec<_> {
+        let lines = run.log(usize::MAX).take(50_000);
+        lines.map(|(number, line)| (number, *line)).collect()
+    };
+    assert_eq!(some(&short), some(&all));
+    all.forget_lines();
+    assert_eq!(all.line_numbers(), (next, next));
+    assert_eq!(all.log(usize::MAX).count(), 0);
+}

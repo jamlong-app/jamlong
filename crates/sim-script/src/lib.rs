@@ -263,6 +263,13 @@ impl ScriptHost {
         (result, random.expect("only this function takes the source"))
     }
 
+    /// How many interrupt checks the last call took, as a measure of its time
+    /// that is the same everywhere.
+    #[must_use]
+    pub fn last_checks(&self) -> u64 {
+        self.limits.interrupt_checks - self.budget.left.get().min(self.limits.interrupt_checks)
+    }
+
     #[must_use]
     pub fn used_memory(&self) -> usize {
         self.lua.used_memory()

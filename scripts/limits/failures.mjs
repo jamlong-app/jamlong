@@ -11,6 +11,8 @@ import { lines, texts } from "./models.mjs";
 
 const wasm = "../../packages/engine-host/src/generated/wasm/sim_wasm_bg.wasm";
 const PATIENCE = 15_000;
+/** Work without an end. */
+const ANY = Number.MAX_SAFE_INTEGER;
 const HUGE = 4_000_000_000;
 const seconds = (value) => ({ value, unit: "s" });
 
@@ -97,7 +99,7 @@ if (process.argv[2] === "--one") {
   };
   try {
     run = new StudioRun(...cases[one](), 42);
-    run.runUntil(60);
+    run.runFor(60, ANY);
     say(`ran to ${run.now()} s`);
   } catch (error) {
     let what = String(error);
@@ -105,7 +107,7 @@ if (process.argv[2] === "--one") {
     // Whether the engine still answers after this.
     let after = "answers after it";
     try {
-      new StudioRun(...line(() => {}), 42).runUntil(60);
+      new StudioRun(...line(() => {}), 42).runFor(60, ANY);
     } catch (next) {
       after = `then: ${next}`;
     }

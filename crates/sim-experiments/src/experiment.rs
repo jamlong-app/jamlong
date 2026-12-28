@@ -7,7 +7,7 @@
 use crate::{Kpi, busy_workers, prepare};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sim_core::engine::{Report, RunKey, Simulation};
+use sim_core::engine::{Report, RunError, RunKey, Simulation};
 use sim_core::program::Program;
 use sim_core::time::SimTime;
 use sim_schema::diagnostics::{Diagnostic, Severity};
@@ -123,39 +123,79 @@ impl Prepared {
 
     /// Runs one replication from start to end.
     pub fn run(&self, replication: u64) -> Result<Outcome, Diagnostic> {
+        let mut run = self.begin(replication);
+        loop {
+            if let Some(outcome) = run.go_on(u64::MAX)? {
+                return Ok(outcome);
+            }
+        }
+    }
+
+    /// One replication that has not run yet, to run in pieces.
+    #[must_use]
+    pub fn begin(&self, replication: u64) -> Running {
         let key = RunKey {
             seed: self.seed,
             replication,
         };
-        let mut run = Simulation::new(self.program.clone(), key);
-        let mut inside = vec![run.inside()];
-        let mut is_warm = self.warm_up == SimTime(0);
-        let mut all = || {
-            for sample in 1..=SAMPLES {
-                let length = u128::from(self.program.length.0);
-                let time = length * u128::from(sample) / u128::from(SAMPLES);
-                let time = SimTime(time as u64);
-                if !is_warm && self.warm_up <= time {
-                    run.run_until(self.warm_up)?;
-                    run.restart_statistics();
-                    is_warm = true;
-                }
-                run.run_until(time)?;
-                inside.push(run.inside());
-            }
-            run.run_to_end()
-        };
-        all().map_err(|e| Diagnostic {
+        let run = Simulation::new(self.program.clone(), key);
+        Running {
+            inside: vec![run.inside()],
+            run,
+            warm_up: Some(self.warm_up).filter(|&it| it > SimTime(0)),
+        }
+    }
+}
+
+/// A replication that is on its way.
+pub struct Running {
+    run: Simulation,
+    /// At each sample so far.
+    inside: Vec<u32>,
+    /// Until it is over.
+    warm_up: Option<SimTime>,
+}
+
+impl Running {
+    /// Goes on for about this much work, see [`Simulation::run_for`]. Gives the
+    /// outcome at the end. It does not depend on the pieces.
+    pub fn go_on(&mut self, most: u64) -> Result<Option<Outcome>, Diagnostic> {
+        let is_done = self.run_for(most).map_err(|e| Diagnostic {
             severity: Severity::Error,
             element: e.elements.first().cloned(),
             setting: e.line.map(|_| "logic".to_owned()),
             line: e.line,
             message: e.message,
         })?;
-        Ok(Outcome {
-            values: values(&run.report()),
-            inside,
-        })
+        Ok(is_done.then(|| Outcome {
+            values: values(&self.run.report()),
+            inside: std::mem::take(&mut self.inside),
+        }))
+    }
+
+    fn run_for(&mut self, most: u64) -> Result<bool, RunError> {
+        let enough = self.run.work().saturating_add(most);
+        let run_to = |run: &mut Simulation, time| {
+            let left = enough.saturating_sub(run.work());
+            run.run_for(time, left)
+        };
+        let length = u128::from(self.run.program().length.0);
+        while self.inside.len() as u64 <= SAMPLES {
+            let time = length * self.inside.len() as u128 / u128::from(SAMPLES);
+            let time = SimTime(time as u64);
+            if let Some(warm_up) = self.warm_up.filter(|&it| it <= time) {
+                if !run_to(&mut self.run, warm_up)? {
+                    return Ok(false);
+                }
+                self.run.restart_statistics();
+                self.warm_up = None;
+            }
+            if !run_to(&mut self.run, time)? {
+                return Ok(false);
+            }
+            self.inside.push(self.run.inside());
+        }
+        run_to(&mut self.run, SimTime(u64::MAX))
     }
 }
 

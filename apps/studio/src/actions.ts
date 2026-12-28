@@ -425,6 +425,7 @@ export function menus(): Record<MenuName, Action[]> {
         ...{ label: c.tiles, ticked: preferences.tiles },
         run: () => prefer({ tiles: !preferences.tiles }),
       },
+      { label: c.limits, run: () => set({ popup: { type: "limits" } }) },
       ...heatKinds.map((it, i) => ({
         ...{ label: c.heat(text.heat.kinds[it]), gap: i === 0 },
         ticked: get().heat === it,

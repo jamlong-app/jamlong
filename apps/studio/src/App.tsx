@@ -11,6 +11,7 @@ import { FloorView } from "./FloorView";
 import { loadAutosave, restoreAssets, startAutosave } from "./files";
 import { watchFollowed } from "./follow";
 import { LessonPanel } from "./LessonPanel";
+import { LimitsWindow } from "./LimitsWindow";
 import { LogicEditor } from "./LogicEditor";
 import { Logo } from "./Logo";
 import { openAddress } from "./lesson";
@@ -48,8 +49,8 @@ function onKeyDown(event: KeyboardEvent) {
   }
   // In a field, only undo and redo are ours, so both always mean the model.
   if (typing && !["Ctrl+Z", "Ctrl+Y"].includes(keys)) return;
-  if (popup?.type === "about" || target.closest("[role=menu], [role=menubar]"))
-    return;
+  const isWindow = popup?.type === "about" || popup?.type === "limits";
+  if (isWindow || target.closest("[role=menu], [role=menubar]")) return;
   const step = arrowKeys[event.key];
   if (step && selected && !target.matches("[type=range]")) {
     event.preventDefault();
@@ -135,6 +136,7 @@ export function App() {
       <StatusBar />
       <ContextMenu />
       <AboutWindow />
+      <LimitsWindow />
       <LogicEditor />
       <ExperimentWindow />
     </div>

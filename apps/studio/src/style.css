@@ -437,6 +437,17 @@ textarea.field {
 .message[data-below] {
   top: 48px;
 }
+.shown {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 12px;
+  padding: 4px 10px;
+  border-radius: var(--radius-panel);
+  box-shadow: 0 0 0 1px var(--line);
+  pointer-events: none;
+}
 .message strong {
   font-weight: 600;
   white-space: nowrap;
@@ -768,6 +779,24 @@ textarea.field {
   display: flex;
   justify-content: space-between;
 }
+.output-tab {
+  height: 164px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+.output-tab .output {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.output-pages {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px 0 12px;
+}
 .output {
   overflow: auto;
   background: var(--field);
@@ -1085,6 +1114,45 @@ dialog::backdrop {
 }
 .about svg {
   overflow: visible;
+}
+
+.limits {
+  width: 640px;
+  padding: 20px 24px;
+  display: grid;
+  gap: 10px;
+}
+.limits h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.limits table {
+  border-collapse: collapse;
+}
+.limits :is(th, td) {
+  padding: 5px 0 5px 14px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  font-weight: 400;
+}
+.limits th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.limits small {
+  display: block;
+}
+.limits small.error {
+  color: var(--err);
+}
+.limits .field {
+  width: 110px;
+  text-align: right;
+}
+.limits footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 /* The dot travels along the J once, then rests. */

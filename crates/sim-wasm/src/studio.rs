@@ -2,19 +2,41 @@
 
 use serde::Deserialize;
 use serde_json::json;
-use sim_compiler::{compile_text, logic};
-use sim_core::engine::{RunError, RunKey, Stop, Where};
+use sim_compiler::{compile_text_up_to, logic};
+use sim_core::engine::{Limits, RunError, RunKey, Stop, Where, grouped};
 use sim_core::program::Kind;
 use sim_core::time::SimTime;
 use sim_experiments::{Watched, prepare, summarise, to_json};
+use sim_schema::diagnostics::Diagnostic;
 use sim_schema::load::load_model;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-/// Problems of a model, as a JSON list of `Diagnostic`.
+/// How many objects a model in the studio may have, with all copies of
+/// subsystems. The CLI has no screen to draw, so it allows more.
+const MOST_OBJECTS: usize = 20_000;
+
+/// Of entities to draw in each line. More do not fit on the largest objects.
+const MOST_IN_LINE: u32 = 300;
+
+/// Problems of a model, as a JSON list of `Diagnostic`. One with more than
+/// `many` objects gets a warning.
 #[wasm_bindgen(js_name = checkModel)]
 #[must_use]
-pub fn check_model(model: &str, layout: &str) -> String {
-    json!(compile_text(model, layout).diagnostics).to_string()
+pub fn check_model(model: &str, layout: &str, many: usize) -> String {
+    let found = compile_text_up_to(model, layout, MOST_OBJECTS);
+    let mut diagnostics = found.diagnostics;
+    if let Some(program) = found.program {
+        let count = program.blocks.len() + program.pools.len();
+        if count > many {
+            let count = grouped(count as u64);
+            let message = format!("This model has {count} objects, which can make the studio slow");
+            diagnostics.push(Diagnostic {
+                element: None,
+                ..Diagnostic::warning("", message)
+            });
+        }
+    }
+    json!(diagnostics).to_string()
 }
 
 /// A `sim_compiler::logic::Description` as JSON, or null if the block or the
@@ -33,6 +55,7 @@ pub fn describe_logic(model: &str, id: &str, logic: &str) -> String {
 pub struct StudioRun {
     run: Watched,
     seed: u64,
+    drawn: u32,
 }
 
 #[wasm_bindgen]
@@ -48,6 +71,7 @@ impl StudioRun {
         Ok(Self {
             run: Watched::new(program, key),
             seed: key.seed,
+            drawn: 0,
         })
     }
 
@@ -75,11 +99,57 @@ impl StudioRun {
         self.run.simulation().program().length.as_seconds()
     }
 
-    /// Runs to a time in seconds. Fails with a JSON list of `Diagnostic`.
-    #[wasm_bindgen(js_name = runUntil)]
-    pub fn run_until(&mut self, seconds: f64) -> Result<(), String> {
+    /// Runs to a time in seconds, but not much further than `most` units of
+    /// work, as `sim_core::engine::Simulation::run_for` counts them. False if it
+    /// ended before that time. Fails with a JSON list of `Diagnostic`.
+    #[wasm_bindgen(js_name = runFor)]
+    pub fn run_for(&mut self, seconds: f64, most: f64) -> Result<bool, String> {
         let time = SimTime::from_seconds(seconds.max(0.0)).unwrap_or(SimTime(u64::MAX));
-        self.run.run_until(time).map_err(|e| problem(&e))
+        // A cast keeps to the range of the integer.
+        self.run.run_for(time, most as u64).map_err(|e| problem(&e))
+    }
+
+    /// Pauses the run at this many entities at once, and at this many events.
+    #[wasm_bindgen(js_name = pauseAt)]
+    pub fn pause_at(&mut self, entities: f64, events: f64) {
+        self.run.pause_at(Limits {
+            entities: entities as u64,
+            events: events as u64,
+        });
+    }
+
+    /// Why it paused, if it came to a limit: 1 for the events or 0 for the
+    /// entities, and the element with most of them. Then it can go on.
+    #[wasm_bindgen(js_name = takeFull)]
+    pub fn take_full(&mut self) -> Option<Vec<u32>> {
+        let full = self.run.take_full()?;
+        Some(vec![u32::from(full.events), full.element])
+    }
+
+    /// How many events there were so far.
+    #[must_use]
+    pub fn events(&self) -> f64 {
+        self.run.simulation().events() as f64
+    }
+
+    /// The number of the first line of the log that is still there, and of the
+    /// one that comes next.
+    #[wasm_bindgen(js_name = lineNumbers)]
+    #[must_use]
+    pub fn line_numbers(&self) -> Vec<f64> {
+        let (first, next) = self.run.simulation().line_numbers();
+        vec![first as f64, next as f64]
+    }
+
+    /// Keeps all lines of the log until `forgetLines`.
+    #[wasm_bindgen(js_name = keepLines)]
+    pub fn keep_lines(&mut self) {
+        self.run.keep_lines();
+    }
+
+    #[wasm_bindgen(js_name = forgetLines)]
+    pub fn forget_lines(&mut self) {
+        self.run.forget_lines();
     }
 
     /// Runs one event. False at the end.
@@ -158,13 +228,43 @@ impl StudioRun {
     /// Entities to draw, 7 numbers each: slot, generation, element, place (plus
     /// 4 if it is a rush order, and 8 for each position in the types, from 1),
     /// index, and the start and end of its work or
-    /// trip in seconds from now.
+    /// trip in seconds from now. If there are more than `most`, lines are cut
+    /// short first, and then links show an even part, always of the same entities.
     #[must_use]
-    pub fn motion(&self, most: usize) -> Vec<f32> {
+    pub fn motion(&mut self, most: usize) -> Vec<f32> {
         let run = self.run.simulation();
         let now = run.now().as_seconds();
+        let in_lines = |cut: u32| -> usize {
+            let counts = run.live_blocks().map(|b| {
+                let all = [b.waiting, b.working + b.blocked, b.finished];
+                all.map(|count| count.min(cut) as usize)
+                    .iter()
+                    .sum::<usize>()
+            });
+            counts.sum()
+        };
+        let mut cut = MOST_IN_LINE;
+        while cut > 1 && in_lines(cut) > most / 2 {
+            cut /= 2;
+        }
+        let room = most.saturating_sub(in_lines(cut)).max(1);
+        let moving: usize = run.live_links().map(|count| count as usize).sum();
+        // The highest bits of a mixed slot number are zero: for all, for half of
+        // them, for a quarter and so on.
+        let halvings = (0..31).find(|&n| moving >> n <= room).unwrap_or(31);
+        let is_shown = |slot: u32| {
+            let mixed = slot.wrapping_mul(0x9E37_79B1);
+            u64::from(mixed) < 1 << (32 - halvings)
+        };
+        let mut drawn = 0;
         let mut all = Vec::new();
-        run.seen(most, |e| {
+        run.seen(cut as usize, |e| {
+            if e.place == Where::Travelling {
+                if !is_shown(e.slot) {
+                    return;
+                }
+                drawn += 1;
+            }
             all.extend([
                 e.slot as f32,
                 // f32 is exact up to 2^24.
@@ -179,7 +279,14 @@ impl StudioRun {
                 (e.end.as_seconds() - now) as f32,
             ]);
         });
+        self.drawn = drawn;
         all
+    }
+
+    /// How many entities on links were in the last [`Self::motion`].
+    #[must_use]
+    pub fn drawn(&self) -> u32 {
+        self.drawn
     }
 
     /// Where runs stop by themselves: a JSON list of `StopAt`. Elements that are

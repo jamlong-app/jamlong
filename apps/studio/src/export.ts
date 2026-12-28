@@ -19,7 +19,7 @@ import {
 import { wordsOf } from "./experiment";
 import { saveAs } from "./files";
 import { nameOf } from "./scope";
-import { engine, get } from "./store";
+import { engine, get, set } from "./store";
 import { text } from "./strings";
 
 const c = text.csv;
@@ -112,21 +112,21 @@ const clock = (doc: Doc, time: number) => {
   return `${pad(Math.floor(whole / 3600))}:${pad(Math.floor(whole / 60) % 60)}:${pad(whole % 60)}`;
 };
 
-const MOST_LINES = 200_000;
-
-/** The lines that the output shows, and all others like them. */
+/** Every line of the run that fits the filters, however many there are. */
 export async function saveOutput(query: LogQuery) {
   const { root } = get();
-  const lines = await engine.log({ ...query, most: MOST_LINES });
-  save(c.files.output, [
-    [c.clock, c.seconds, c.object, c.number, c.event, c.says],
-    ...lines
-      .reverse()
-      .map((line) => [
-        ...[clock(root, line.time), line.time, nameOf(line.element)],
-        ...[line.number || null, line.kind, describe(line)],
-      ]),
-  ]);
+  const head = [c.clock, c.seconds, c.object, c.number, c.event, c.says];
+  const parts: Blob[] = [new Blob([`\uFEFF${toCsv([head])}`])];
+  const isWhole = await engine.readLog(query, (lines) => {
+    const rows = lines.map((line) => [
+      ...[clock(root, line.time), line.time, nameOf(line.element)],
+      ...[line.number || null, line.kind, describe(line)],
+    ]);
+    // The browser can put these on the disk, unlike text.
+    parts.push(new Blob([toCsv(rows)]));
+  });
+  if (!isWhole) return set({ notice: c.notRead });
+  saveAs(`${root.model.name} ${c.files.output}`, "csv", parts);
 }
 
 /** Averages of each scenario, with what is sure about them. */

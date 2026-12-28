@@ -1,7 +1,7 @@
 //! Replications for JavaScript.
 
 use serde_json::json;
-use sim_experiments::experiment::{self, Outcome, Prepared, check, check_tests, evaluate};
+use sim_experiments::experiment::{self, Outcome, Prepared, Running, check, check_tests, evaluate};
 use sim_experiments::{
     describe, load_experiments, load_tests, prepare, replicate, summarise, to_json,
 };
@@ -42,11 +42,25 @@ impl ScenarioRuns {
         made.map(Self).map_err(|p| json!(p).to_string())
     }
 
-    /// An `Outcome` as JSON. Fails with a JSON list of `Diagnostic`.
-    pub fn run(&self, replication: u32) -> Result<String, String> {
-        let outcome = self.0.run(replication.into());
+    #[must_use]
+    pub fn begin(&self, replication: u32) -> ScenarioRun {
+        ScenarioRun(self.0.begin(replication.into()))
+    }
+}
+
+/// One replication, which runs in pieces.
+#[wasm_bindgen]
+pub struct ScenarioRun(Running);
+
+#[wasm_bindgen]
+impl ScenarioRun {
+    /// Goes on for about this much work. At the end it gives an `Outcome` as
+    /// JSON. Fails with a JSON list of `Diagnostic`.
+    #[wasm_bindgen(js_name = goOn)]
+    pub fn go_on(&mut self, most: f64) -> Result<Option<String>, String> {
+        let outcome = self.0.go_on(most as u64);
         let outcome = outcome.map_err(|p| json!([p]).to_string())?;
-        Ok(json!(outcome).to_string())
+        Ok(outcome.map(|it| json!(it).to_string()))
     }
 }
 

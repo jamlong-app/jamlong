@@ -10,7 +10,7 @@ use sim_schema::model::{
     SetupWhen,
 };
 use sim_schema::units::Dimension;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const DAY: u64 = 24 * 3600 * 1_000_000_000;
 /// More than any real place has, and small enough for exact numbers.
@@ -211,10 +211,11 @@ impl Compiler<'_> {
 
     /// A Schedule that nobody follows is probably forgotten.
     pub(crate) fn check_schedules(&mut self, program: &Program) {
+        let blocks = program.blocks.iter().filter_map(|b| b.kind.schedule());
+        let pools = program.pools.iter().filter_map(|p| p.schedule);
+        let followed: BTreeSet<u32> = blocks.chain(pools).collect();
         for (i, block) in (0..).zip(&program.blocks) {
-            let follows = program.blocks.iter().any(|b| b.kind.schedule() == Some(i))
-                || program.pools.iter().any(|p| p.schedule == Some(i));
-            if matches!(block.kind, Kind::Schedule(_)) && !follows {
+            if matches!(block.kind, Kind::Schedule(_)) && !followed.contains(&i) {
                 let name = &self.model.blocks[&block.id].name;
                 let message = format!(
                     "Nothing follows {name}. Choose it at a Source, Service, Resource pool or Gate"

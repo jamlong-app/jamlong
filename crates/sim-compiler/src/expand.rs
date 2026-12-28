@@ -7,6 +7,7 @@
 use crate::geometry::{self, Place};
 use crate::route::Network;
 use serde_json::Value;
+use sim_core::engine::grouped;
 use sim_schema::diagnostics::Diagnostic;
 use sim_schema::layout::{BlockLayout, ConnectionLayout, FloorPlan, LayoutDocument, Line};
 use sim_schema::model::{
@@ -17,17 +18,24 @@ use sim_schema::spec::{SettingKind, spec_of};
 use sim_schema::units::{Quantity, Unit};
 use std::collections::BTreeMap;
 
-/// Copies inside copies multiply quickly.
-const MOST_BLOCKS: usize = 100_000;
+/// Copies inside copies multiply quickly. The studio allows fewer.
+pub const MOST_BLOCKS: usize = 100_000;
+
+pub fn too_large(most: usize) -> String {
+    let most = grouped(most as u64);
+    format!("This model has more than {most} objects, the most there can be")
+}
 
 /// The same model without subsystems.
 pub struct Expanded {
     pub model: ModelDocument,
     pub layout: LayoutDocument,
     pub diagnostics: Vec<Diagnostic>,
+    /// Then the rest of the objects is missing.
+    pub is_too_large: bool,
 }
 
-pub fn expand(model: &ModelDocument, layout: &LayoutDocument) -> Expanded {
+pub fn expand(model: &ModelDocument, layout: &LayoutDocument, most: usize) -> Expanded {
     let mut all = Expander {
         model,
         layout,
@@ -46,8 +54,11 @@ pub fn expand(model: &ModelDocument, layout: &LayoutDocument) -> Expanded {
                 ..layout.clone()
             },
             diagnostics: Vec::new(),
+            is_too_large: false,
         },
         inside: Vec::new(),
+        count: 0,
+        most,
     };
     let floor = Floor {
         blocks: &model.blocks,
@@ -78,6 +89,9 @@ struct Expander<'a> {
     out: Expanded,
     /// The subsystems that we are in, from outside to inside.
     inside: Vec<&'a str>,
+    /// How many blocks and copies there are so far, and how many there may be.
+    count: usize,
+    most: usize,
 }
 
 impl<'a> Expander<'a> {
@@ -101,11 +115,10 @@ impl<'a> Expander<'a> {
                 self.error(&full, None, "An ID cannot contain a slash");
                 continue;
             }
-            if self.out.model.blocks.len() >= MOST_BLOCKS {
-                let message = format!("This model has more than {MOST_BLOCKS} objects");
-                if !self.out.diagnostics.iter().any(|d| d.message == message) {
-                    self.error(&full, None, message);
-                }
+            // Copies count too, because empty ones inside others also multiply.
+            self.count += 1;
+            self.out.is_too_large |= self.count > self.most;
+            if self.out.is_too_large {
                 return;
             }
             let is_way = matches!(block.settings, Settings::WayIn(_) | Settings::WayOut(_));

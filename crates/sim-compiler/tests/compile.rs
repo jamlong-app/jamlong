@@ -36,6 +36,26 @@ fn length_of(program: &Program, link: &str) -> f64 {
 }
 
 #[test]
+fn what_makes_orders_at_once_has_a_limit() {
+    let path = "/blocks/orders/settings/atATime";
+    let of = |count: u64| {
+        let compiled = compile_with(&[(path, Some(json!(count)))], &[]);
+        let found = compiled.diagnostics.into_iter();
+        let found = found.map(|d| (d.severity, d.element, d.setting, d.message));
+        found.collect::<Vec<_>>()
+    };
+    let element = || Some("orders".to_owned());
+    let setting = || Some("atATime".to_owned());
+    assert_eq!(of(10_000), []);
+    let message = "Orders makes 10,001 orders at once, which can be slow".to_owned();
+    let warning = (Severity::Warning, element(), setting(), message);
+    assert_eq!(of(10_001), [warning]);
+    let message = "This can be at most 100,000".to_owned();
+    let error = (Severity::Error, element(), setting(), message);
+    assert_eq!(of(4_000_000_000), [error]);
+}
+
+#[test]
 fn the_hand_written_model_compiles() {
     let compiled = compile_text(MODEL, LAYOUT);
     assert_eq!(compiled.diagnostics, []);

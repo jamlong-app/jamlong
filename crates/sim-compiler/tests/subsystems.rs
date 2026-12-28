@@ -1,7 +1,7 @@
 //! Copies of subsystems become plain blocks.
 
 use serde_json::{Value, json};
-use sim_compiler::{Compiled, compile_text};
+use sim_compiler::{Compiled, compile_text, compile_text_up_to};
 use sim_core::engine::{RunKey, Simulation};
 use sim_core::program::{Kind, Program, Workers};
 
@@ -249,4 +249,57 @@ fn a_copy_that_is_off_is_a_straight_way_through() {
     assert!(ids.contains(&"a") && !ids.contains(&"a/work"));
     let a = program.blocks.iter().find(|b| b.id == "a").unwrap();
     assert_eq!((&a.kind, a.exits.len()), (&Kind::PassThrough, 2));
+}
+
+/// Levels of `copies` copies each. The innermost holds one Queue, or nothing.
+fn nested(levels: usize, copies: usize, holds: &str) -> String {
+    let floor = |of: usize| -> String {
+        let copy = |i: usize| {
+            format!(r#""c{i}":{{"name":"C{i}","settings":{{"kind":"subsystem","of":"s{of}"}}}}"#)
+        };
+        (0..copies).map(copy).collect::<Vec<_>>().join(",")
+    };
+    let subsystems: Vec<String> = (0..levels)
+        .map(|level| {
+            let blocks = match level {
+                0 => holds.to_owned(),
+                _ => floor(level - 1),
+            };
+            format!(r#""s{level}":{{"name":"S{level}","blocks":{{{blocks}}},"connections":{{}}}}"#)
+        })
+        .collect();
+    format!(
+        r#"{{"schemaVersion":1,"name":"N","run":{{"start":"08:00","stop":"09:00"}},"blocks":{{{}}},"connections":{{}},"subsystems":{{{}}}}}"#,
+        floor(levels - 1),
+        subsystems.join(",")
+    )
+}
+
+#[test]
+fn copies_that_multiply_are_refused_at_once() {
+    let queue = r#""q":{"name":"Q","settings":{"kind":"queue"}}"#;
+    for holds in [queue, ""] {
+        let model = nested(12, 10, holds);
+        let found = compile_text_up_to(&model, r#"{"schemaVersion":1}"#, 20_000);
+        assert!(found.program.is_none());
+        assert_eq!(found.diagnostics.len(), 1, "{:?}", found.diagnostics);
+        assert_eq!(
+            found.diagnostics[0].message,
+            "This model has more than 20,000 objects, the most there can be"
+        );
+    }
+    let small = nested(2, 10, queue);
+    let found = compile_text_up_to(&small, r#"{"schemaVersion":1}"#, 210);
+    assert!(
+        !found
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("more than"))
+    );
+    let found = compile_text_up_to(&small, r#"{"schemaVersion":1}"#, 209);
+    assert!(
+        found.diagnostics[0]
+            .message
+            .contains("more than 209 objects")
+    );
 }
