@@ -233,6 +233,9 @@ fn values(report: &Report) -> Vec<(Measure, f64)> {
             add(What::VehicleWait, id, None, fleet.waited.mean());
             add(What::Delivered, id, None, Some(fleet.trips as f64));
             add(What::DrivenEmpty, id, None, Some(fleet.metres.0));
+            if fleet.held_up.is_some() {
+                add(What::HeldUp, id, None, fleet.held_up);
+            }
         }
         if let Some(storage) = &block.storage {
             add(What::StayTime, id, None, storage.stays.mean());

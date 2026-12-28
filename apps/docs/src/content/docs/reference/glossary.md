@@ -23,6 +23,8 @@ description: The words of the studio and of simulation.
 
 **Confidence interval.** The range behind ±. The true average is in it, 95% sure.
 
+**Deadlock.** Some wait for each other in a ring, so none of them can ever go on. Vehicles that keep apart can get into one.
+
 **Downtime.** Time in which a machine or a place cannot work, such as a breakdown or maintenance.
 
 **Fleet.** Vehicles or people that carry orders over links. Which one goes where is called *dispatching* in simulation books.
@@ -33,7 +35,7 @@ description: The words of the studio and of simulation.
 
 **Heatmap.** Colours on the floor that show how much goes on at each place.
 
-**Path.** A way on the floor that links can follow, such as an aisle. It can be one way.
+**Path.** A way on the floor that links can follow, such as an aisle. It can be one way, or too narrow for two vehicles that meet.
 
 **Preemption.** Urgent work that interrupts other work. The studio says *interrupt*.
 

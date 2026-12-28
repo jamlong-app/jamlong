@@ -12,6 +12,7 @@ import { angles, toFloor, toScreen, type View } from "./camera";
 import { cornersOf, type Floor, type FloorBlock } from "./floor";
 import { along, distance, lengthOf, standardWidth } from "./geometry";
 import { type HeatSpot, heatColor } from "./heat";
+import { laneOf } from "./lanes";
 import { Looks } from "./looks";
 import { Pace } from "./pace";
 import { Picture } from "./picture";
@@ -439,6 +440,20 @@ export class FloorScene {
         });
         const chevron = [at(-0.5, -1), at(0.5, 0), at(-0.5, 1)];
         ground.ribbon(chevron, size * 0.35, -0.006, colors.edge);
+      }
+    }
+    // Two lanes, if that makes a difference to somebody.
+    if (floor.blocks.some((block) => block.vehicles?.keepsApart)) {
+      for (const path of floor.paths) {
+        const total = distance(...path.ends);
+        if (laneOf(path) === 0 || total === 0) continue;
+        const count = Math.max(1, Math.round(total / 2));
+        for (let i = 0; i < count; i++) {
+          const dash = [0.25, 0.75].map((part) =>
+            along(path.ends, (i + part) / count),
+          );
+          ground.ribbon(dash, 0.1, -0.006, colors.edge);
+        }
       }
     }
     for (const { id, from, to } of floor.measures) {

@@ -365,6 +365,8 @@ export interface FleetResults {
   handling: Kpi;
   loaded: Kpi;
   charging: Kpi;
+  /** They wait for others on their way. Absent if they pass each other. */
+  heldUp?: Kpi;
 }
 
 export interface StorageResults {

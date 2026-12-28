@@ -50,10 +50,41 @@ Set **Runs on** to a battery. A vehicle with less than **Charge below** drives t
   ]}
 />
 
+## Let them keep apart
+
+Vehicles pass each other at first, as if there were always room. On a real floor, more of them also means more traffic.
+
+1. Select the Fleet, and choose **Keep apart** under **On a path, they**.
+2. Set the **Room for each**: how long a vehicle is, with the space that it keeps to the next one.
+3. Select the links that it serves, and choose **Along the paths** as their **Line**.
+4. Select each aisle that is too narrow for two, and choose **Take turns** under **Vehicles that meet**.
+
+Now nobody drives into the one ahead, and only one at a time crosses where paths meet. On a path for both ways, each side has its lane. In a narrow aisle, those from one side wait until those from the other side are out. An amber light on a vehicle means that it is held up. Results says for which share of the time.
+
+<Live
+  example="one-aisle"
+  description="Carts bring parts from the warehouse to assembly, and take goods back, through one narrow aisle."
+  controls={[
+    { block: "carts", setting: "size", label: "Carts", min: 3, max: 16 },
+  ]}
+/>
+
+The experiment of this example shows what such an aisle does. With 6 carts, about 428 orders are finished. With 12, only about 404, and the carts are held up more than half of their time. Let two carts pass each other in the aisle, and 12 of them finish about 711.
+
+### When nobody can go on
+
+Two vehicles can block each other for good: each waits for the place where the other one stands. The run ends then, and a message says who is stuck. These vehicles have a red mark on the floor.
+
+- Make the paths **One way**, so that they form a loop.
+- Let vehicles pass each other where there is room.
+- Use fewer vehicles.
+
+If it happens in one run of many only, it can happen on the real floor too.
+
 ## Choose what they look like
 
 Select the Fleet, and choose a forklift, a transport robot, a person with a cart, or your own `.glb` model under **Vehicles look like**.
 
 ## What is not in it
 
-Vehicles do not speed up or slow down, and they drive through each other. Where many meet in a narrow aisle, the real floor is slower than the model.
+Vehicles do not speed up or slow down. Those that keep apart don't take another way around a jam, and nobody is in the way beside a path: any number can load at the same place. If Fleets with different room share a floor, all of them keep the largest.

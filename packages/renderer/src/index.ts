@@ -5,6 +5,7 @@ export * from "./geometry";
 export * from "./glb";
 export * from "./heat";
 export * from "./importer";
+export * from "./lanes";
 export * from "./models";
 export * from "./racks";
 export * from "./route";

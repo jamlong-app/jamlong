@@ -200,8 +200,14 @@ fn compare(
         .collect::<Result<Vec<_>, _>>()?;
     let runs = u64::from(experiments.replications);
     let outcomes = on_all_threads(runs * scenarios.len() as u64, |i| {
-        let run = scenarios[(i / runs) as usize].run(i % runs);
-        run.map(Some).map_err(|p| describe(&[p]))
+        let (scenario, run) = ((i / runs) as usize, i % runs);
+        scenarios[scenario].run(run).map(Some).map_err(|p| {
+            let name = match scenario {
+                0 => "As it is",
+                _ => &experiments.scenarios[scenario - 1].name,
+            };
+            format!("{name}, run {}: {}", run + 1, describe(&[p]))
+        })
     })?;
     let mut rest = outcomes.into_iter();
     let outcomes: Vec<Vec<Option<Outcome>>> = (scenarios.iter())
@@ -267,6 +273,7 @@ fn say_measure(measure: &Measure) -> (String, f64) {
         What::VehicleWait => ("Waiting for a vehicle (s) of", 1.0),
         What::Delivered => ("Delivered by", 1.0),
         What::DrivenEmpty => ("Driven empty (m) by", 1.0),
+        What::HeldUp => ("Held up by others (%)", 100.0),
         What::OnBelt => ("Orders on the conveyor", 1.0),
         What::BeltBlocked => ("First one waits (%) on the conveyor", 100.0),
         What::StayTime => ("Time in storage (s) in", 1.0),
@@ -413,6 +420,9 @@ fn table(summary: &Summary) -> String {
             percent(fleet.loaded),
             percent(fleet.charging)
         );
+        if let Some(held_up) = fleet.held_up {
+            let _ = writeln!(text, "  held up by others {} %", percent(held_up));
+        }
     }
     for storage in &summary.storages {
         let _ = writeln!(

@@ -933,7 +933,7 @@ function ScenarioDetails(props: {
 
 function ExperimentControls({ root, it }: { root: Doc; it: Experiments }) {
   const { experiment, problems: ofModel } = useStudio();
-  const { is, done, total, problems } = experiment;
+  const { is, done, total, problems, failedIn } = experiment;
   const cannot = ofModel.some((p) => p.severity === "error");
   const isEmpty = Object.keys(root.model.blocks).length === 0;
   const isRunning = is === "running";
@@ -944,6 +944,7 @@ function ExperimentControls({ root, it }: { root: Doc; it: Experiments }) {
         <ul>
           {problems.map((p) => (
             <li key={`${p.element} ${p.message}`} className="error">
+              {failedIn && <strong>{failedIn} </strong>}
               {p.element ? `${titleOfFull(root, p.element)}: ` : ""}
               {p.message}
             </li>

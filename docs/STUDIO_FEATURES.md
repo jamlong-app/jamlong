@@ -36,6 +36,8 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | A picture of the building below the model, put to scale with one known length | `PlanSection` | 3.1 |
 | [x] | Vehicles or people of a Fleet carry the orders of a link, and are seen driving, loading and charging | `Vehicles`, `DetailsPanel` | 3.3 |
 | [x] | A link can get a new Fleet from its own form, in one step | `DetailsPanel` | 3.3 |
+| [x] | Vehicles can keep apart: lanes, narrow aisles, a light on those that are held up, and a mark on those that are stuck | `Vehicles`, `DrawnDetails`, `DetailsPanel` | 3.6 |
+| [x] | An experiment that fails says in which scenario and run | `ExperimentWindow` | 3.6 |
 | [x] | A link can be a conveyor, with room for each order, and shows how many are on it and how many fit | `Conveyor`, `DetailsPanel`, `LinkTag` | 3.4 |
 | [x] | Racks of a Storage show each stored order in its place, and the machines that move them | `Racks` | 3.5 |
 | [x] | The first Storage of a model is set at every Store and Retrieve that has none | `ObjectsPanel` | 3.5 |

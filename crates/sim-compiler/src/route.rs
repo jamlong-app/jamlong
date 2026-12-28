@@ -13,15 +13,37 @@ use std::collections::{BTreeMap, BinaryHeap};
 pub struct Network {
     points: Vec<Point>,
     ways: Vec<Way>,
-    /// From each point: the next one, and how far it is.
-    next: Vec<Vec<(usize, f64)>>,
+    /// From each point: the next one, how far it is, and over which path.
+    next: Vec<Vec<(usize, f64, usize)>>,
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Way {
-    from: usize,
-    to: usize,
-    one_way: bool,
+pub struct Way {
+    pub from: usize,
+    pub to: usize,
+    pub one_way: bool,
+    /// Vehicles that keep apart cannot pass each other there.
+    pub narrow: bool,
+}
+
+/// A part of a path on the way of a vehicle.
+#[derive(Clone, Copy, Debug)]
+pub struct Part {
+    pub way: usize,
+    /// Against the direction in which the path was drawn.
+    pub is_back: bool,
+    /// Metres along the path, as it is driven.
+    pub on: f64,
+    pub off: f64,
+}
+
+/// The shortest ways from one place to every point.
+pub struct Spread {
+    place: Point,
+    start: Access,
+    far: Vec<f64>,
+    /// The point before each one, and the path from there.
+    before: Vec<Option<(usize, usize)>>,
 }
 
 /// The place on a path that is nearest to somewhere beside it.
@@ -68,16 +90,20 @@ impl Network {
         let ways: Vec<Way> = (plan.paths.values())
             .filter_map(|path| {
                 let (from, to) = (*index.get(&path.from)?, *index.get(&path.to)?);
-                let one_way = path.one_way;
-                (from != to).then_some(Way { from, to, one_way })
+                (from != to).then_some(Way {
+                    from,
+                    to,
+                    one_way: path.one_way,
+                    narrow: path.narrow,
+                })
             })
             .collect();
         let mut next = vec![Vec::new(); points.len()];
-        for way in &ways {
+        for (i, way) in ways.iter().enumerate() {
             let far = distance(points[way.from], points[way.to]);
-            next[way.from].push((way.to, far));
+            next[way.from].push((way.to, far, i));
             if !way.one_way {
-                next[way.to].push((way.from, far));
+                next[way.to].push((way.from, far, i));
             }
         }
         Self { points, ways, next }
@@ -86,6 +112,29 @@ impl Network {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.ways.is_empty()
+    }
+
+    #[must_use]
+    pub fn ways(&self) -> &[Way] {
+        &self.ways
+    }
+
+    /// In metres.
+    #[must_use]
+    pub fn length(&self, way: usize) -> f64 {
+        let way = self.ways[way];
+        distance(self.points[way.from], self.points[way.to])
+    }
+
+    /// The paths that begin or end at each point.
+    #[must_use]
+    pub fn ends(&self) -> Vec<Vec<usize>> {
+        let mut ends = vec![Vec::new(); self.points.len()];
+        for (i, way) in self.ways.iter().enumerate() {
+            ends[way.from].push(i);
+            ends[way.to].push(i);
+        }
+        ends
     }
 
     fn access(&self, p: Point) -> Option<Access> {
@@ -134,7 +183,7 @@ impl Network {
         let access: Vec<_> = places.iter().map(|&p| self.access(p)).collect();
         let mut all = Vec::with_capacity(places.len() * places.len());
         for (i, start) in access.iter().enumerate() {
-            let far = start.map(|start| self.spread(start));
+            let far = start.map(|start| self.spread(start).0);
             for (j, goal) in access.iter().enumerate() {
                 let between = || {
                     let (start, goal) = ((*start)?, (*goal)?);
@@ -166,9 +215,74 @@ impl Network {
             .flatten()
     }
 
-    /// How far it is to every point (Dijkstra).
-    fn spread(&self, start: Access) -> Vec<f64> {
+    /// The shortest ways from a place beside the paths. None without paths.
+    #[must_use]
+    pub fn from(&self, place: Point) -> Option<Spread> {
+        let start = self.access(place)?;
+        let (far, before) = self.spread(start);
+        Some(Spread {
+            place,
+            start,
+            far,
+            before,
+        })
+    }
+
+    /// The paths of [`Self::route`], and the metres beside them before and after.
+    #[must_use]
+    pub fn parts(&self, from: &Spread, to: Point) -> Option<(Vec<Part>, f64, f64)> {
+        let (start, goal) = (from.start, self.access(to)?);
+        let beside = (distance(from.place, start.at), distance(goal.at, to));
+        let part = |way: usize, is_back: bool, on: f64, off: f64| {
+            let long = self.length(way);
+            let along = |share: f64| long * if is_back { 1.0 - share } else { share };
+            Part {
+                way,
+                is_back,
+                on: along(on),
+                off: along(off),
+            }
+        };
+        let way = self.ways[start.way];
+        let mut parts = Vec::new();
+        if start.way == goal.way && (!way.one_way || goal.share >= start.share) {
+            let is_back = goal.share < start.share;
+            parts.push(part(start.way, is_back, start.share, goal.share));
+        } else {
+            // Of the same length, the one that a search would find first.
+            let last = self.ways[goal.way];
+            let mut point = (self.ends_of(goal))
+                .filter(|&end| from.far[end].is_finite())
+                .min_by(|&a, &b| {
+                    let all = |end: usize| from.far[end] + distance(self.points[end], goal.at);
+                    (all(a).total_cmp(&all(b)))
+                        .then(from.far[a].total_cmp(&from.far[b]))
+                        .then(a.cmp(&b))
+                })?;
+            let is_back = point == last.to;
+            let begin = if is_back { 1.0 } else { 0.0 };
+            parts.push(part(goal.way, is_back, begin, goal.share));
+            while let Some((before, way)) = from.before[point] {
+                let is_back = self.ways[way].from == point;
+                let (begin, end) = if is_back { (1.0, 0.0) } else { (0.0, 1.0) };
+                parts.push(part(way, is_back, begin, end));
+                point = before;
+            }
+            let is_back = point == way.from;
+            let end = if is_back { 0.0 } else { 1.0 };
+            parts.push(part(start.way, is_back, start.share, end));
+            parts.reverse();
+        }
+        // Who gets on at a point may seem to come over a path that ends there.
+        parts.retain(|it| it.off > it.on);
+        Some((parts, beside.0, beside.1))
+    }
+
+    /// How far it is to every point, and which one comes before it (Dijkstra).
+    #[allow(clippy::type_complexity)]
+    fn spread(&self, start: Access) -> (Vec<f64>, Vec<Option<(usize, usize)>>) {
         let mut far = vec![f64::INFINITY; self.points.len()];
+        let mut before = vec![None; self.points.len()];
         let mut open = BinaryHeap::new();
         let first = self.ways[start.way];
         let is_open = !first.one_way || start.share == 0.0;
@@ -183,14 +297,15 @@ impl Network {
             if now > far[point] {
                 continue;
             }
-            for &(next, step) in &self.next[point] {
+            for &(next, step, way) in &self.next[point] {
                 if now + step < far[next] {
                     far[next] = now + step;
+                    before[next] = Some((point, way));
                     open.push(Reverse((Far(far[next]), next)));
                 }
             }
         }
-        far
+        (far, before)
     }
 
     /// The points on the way (Dijkstra).
@@ -223,7 +338,7 @@ impl Network {
                     best = Some((all, point));
                 }
             }
-            for &(next, step) in &self.next[point] {
+            for &(next, step, _) in &self.next[point] {
                 if now + step < far[next] {
                     far[next] = now + step;
                     before[next] = Some(point);
@@ -298,7 +413,14 @@ mod tests {
             }
             for (i, &(from, to, one_way)) in ways.iter().enumerate() {
                 let (from, to) = (from.to_string(), to.to_string());
-                let path = Path { from, to, name: String::new(), one_way, width: None };
+                let path = Path {
+                    from,
+                    to,
+                    name: String::new(),
+                    one_way,
+                    narrow: false,
+                    width: None,
+                };
                 plan.paths.insert(format!("{i:02}"), path);
             }
             let network = Network::new(&plan);
@@ -307,6 +429,49 @@ mod tests {
                 .map(|&(x, y)| Point { x: half(x), y: half(y) })
                 .collect();
             let all = network.distances(&places);
+            for &from in &places {
+                let spread = network.from(from);
+                for &to in &places {
+                    // Vehicles that keep apart drive along the same line.
+                    let parts = spread.as_ref().and_then(|it| network.parts(it, to));
+                    let route = network.route(from, to);
+                    prop_assert_eq!(parts.is_some(), route.is_some());
+                    let (Some((parts, before, after)), Some(route)) = (parts, route) else {
+                        continue;
+                    };
+                    let ends = [from, to].map(|it| network.access(it).unwrap().at);
+                    let mut line = vec![from, ends[0]];
+                    for part in &parts {
+                        let way = network.ways[part.way];
+                        let (a, b) = if part.is_back { (way.to, way.from) } else { (way.from, way.to) };
+                        let (a, b) = (network.points[a], network.points[b]);
+                        let along = |far: f64| {
+                            let share = far / network.length(part.way);
+                            Point { x: a.x + share * (b.x - a.x), y: a.y + share * (b.y - a.y) }
+                        };
+                        line.extend([along(part.on), along(part.off)]);
+                    }
+                    line.extend([ends[1], to]);
+                    let sum: f64 = parts.iter().map(|it| it.off - it.on).sum();
+                    prop_assert!((length(&line) - length(&route)).abs() < 1e-9);
+                    prop_assert!((before + sum + after - length(&route)).abs() < 1e-9);
+                    // Nobody who follows both would notice a difference.
+                    let short = |line: Vec<Point>| {
+                        let mut line = line;
+                        line.dedup_by(|a, b| distance(*a, *b) < 1e-9);
+                        line
+                    };
+                    let (line, route) = (short(line), short(route));
+                    let is_on = |p: &Point, line: &[Point]| line.windows(2).any(|pair| {
+                        let all = distance(pair[0], pair[1]);
+                        (distance(pair[0], *p) + distance(*p, pair[1]) - all).abs() < 1e-6
+                    });
+                    if line.len() > 1 && route.len() > 1 {
+                        prop_assert!(route.iter().all(|p| is_on(p, &line)));
+                        prop_assert!(line.iter().all(|p| is_on(p, &route)));
+                    }
+                }
+            }
             for (i, &from) in places.iter().enumerate() {
                 for (j, &to) in places.iter().enumerate() {
                     let far = all[i * places.len() + j];
@@ -339,7 +504,14 @@ mod tests {
             }
             for (i, &(from, to, one_way)) in ways.iter().enumerate() {
                 let (from, to) = (from.to_string(), to.to_string());
-                let path = Path { from, to, name: String::new(), one_way, width: None };
+                let path = Path {
+                    from,
+                    to,
+                    name: String::new(),
+                    one_way,
+                    narrow: false,
+                    width: None,
+                };
                 plan.paths.insert(format!("{i:02}"), path);
             }
             let network = Network::new(&plan);
@@ -347,7 +519,7 @@ mod tests {
             let mut far = vec![vec![f64::INFINITY; n]; n];
             for (a, next) in network.next.iter().enumerate() {
                 far[a][a] = 0.0;
-                for &(b, step) in next {
+                for &(b, step, _) in next {
                     far[a][b] = far[a][b].min(step);
                 }
             }

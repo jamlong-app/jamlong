@@ -8,6 +8,7 @@ mod fleet;
 pub mod geometry;
 mod hours;
 pub mod logic;
+mod roads;
 pub mod route;
 mod steps;
 mod storage;
@@ -17,7 +18,7 @@ use expand::MOST_BLOCKS;
 use fleet::Plan;
 use geometry::Place;
 use sim_core::engine::grouped;
-use sim_core::program::{self, Kind, Program, Sampler, Waiting, Workers};
+use sim_core::program::{self, Kind, Program, Roads, Sampler, Waiting, Workers};
 use sim_core::time::SimTime;
 use sim_schema::diagnostics::{Diagnostic, Severity};
 use sim_schema::layout::LayoutDocument;
@@ -78,14 +79,19 @@ fn compile_up_to(model: &ModelDocument, layout: &LayoutDocument, most: usize) ->
         return too_large();
     }
     if expand::is_plain(model, layout) {
-        return compile_plain(model, layout, &BTreeMap::new());
+        return compile_plain(model, layout, &BTreeMap::new(), Roads::default());
     }
     let expanded = expand::expand(model, layout, most);
     if expanded.is_too_large {
         // Parts are missing, so other problems would mislead.
         return too_large();
     }
-    let mut compiled = compile_plain(&expanded.model, &expanded.layout, &expanded.fleets);
+    let mut compiled = compile_plain(
+        &expanded.model,
+        &expanded.layout,
+        &expanded.fleets,
+        expanded.roads,
+    );
     // What is wrong with a copy comes first: other problems often follow from it.
     let mut diagnostics = expanded.diagnostics;
     if !diagnostics.is_empty() {
@@ -104,6 +110,7 @@ fn compile_plain(
     model: &ModelDocument,
     layout: &LayoutDocument,
     fleets: &BTreeMap<String, Plan>,
+    roads: Roads,
 ) -> Compiled {
     let mut compiler = Compiler {
         model,
@@ -118,7 +125,10 @@ fn compile_plain(
         uses_attributes: false,
         run: (SimTime(0), SimTime(0)),
     };
-    let program = compiler.program();
+    let program = Program {
+        roads,
+        ..compiler.program()
+    };
     let failed = compiler
         .diagnostics
         .iter()
@@ -242,6 +252,7 @@ impl<'a> Compiler<'a> {
             pools,
             attributes: model.attributes.keys().cloned().collect(),
             types: self.types(),
+            roads: Roads::default(),
         };
         self.check_flow(&program);
         self.check_schedules(&program);

@@ -1,11 +1,12 @@
 use super::*;
 use crate::program::{
-    self, AtStop, Battery, Belt, Binary, Downtime, EntityType, Field, Fleet, Flow, Link, Machines,
-    NextCall, NextJob, Op, Patience, Pool, PutAt, Retrieve, Ride, Sampler, Sends, Source, Stops,
-    Storage, TakeFirst, Waiting, Wants,
+    self, AtStop, Battery, Belt, Binary, Downtime, EntityType, Field, Fleet, Flow, Lane, Link,
+    Machines, NextCall, NextJob, Op, Patience, Pool, PutAt, Retrieve, Ride, Roads, Sampler, Sends,
+    Source, Stops, Storage, TakeFirst, Waiting, Wants, Way,
 };
 use proptest::prelude::*;
 use sim_stats::{Interval, confidence_interval};
+use std::collections::BTreeMap;
 
 mod belt;
 mod fleet;
@@ -74,6 +75,7 @@ fn program(seconds: f64, kinds: Vec<Kind>, links: &[(u32, u32, f64)]) -> Program
         blocks[link.0 as usize].exits.push(i as u32);
     }
     Program {
+        roads: Roads::default(),
         start: SimTime(0),
         length: duration(seconds),
         blocks,
@@ -1552,10 +1554,12 @@ fn any_program() -> impl Strategy<Value = Program> {
 fn any_fleet() -> impl Strategy<Value = (u32, Fleet, Vec<prop::sample::Index>)> {
     let battery = prop::option::of((1..60_u32, 0..60_u32, 0..=4_u32, limits()));
     let times = prop::collection::vec(any_sampler(), 2);
-    let rules = (0..3_usize, 0..3_usize, any::<bool>());
+    // Whether its vehicles keep apart, on a ring or in an aisle.
+    let roads = prop::option::of(any::<bool>());
+    let rules = (0..3_usize, 0..3_usize, any::<bool>(), roads);
     let links = prop::collection::vec(any::<prop::sample::Index>(), 1..4);
     (1..4_u32, times, rules, battery, links).prop_map(
-        |(size, times, (next, sends, goes_home), battery, links)| {
+        |(size, times, (next, sends, goes_home, roads), battery, links)| {
             let fleet = Fleet {
                 pool: 0,
                 speed: 1.5,
@@ -1572,6 +1576,14 @@ fn any_fleet() -> impl Strategy<Value = (u32, Fleet, Vec<prop::sample::Index>)> 
                 }),
                 stops: vec![],
                 distances: vec![],
+                ways: roads.map(|is_ring| {
+                    let lane = if is_ring { 0 } else { 1 };
+                    let way = Way {
+                        lanes: vec![(lane, 0.0, 0.0)],
+                        ..Way::default()
+                    };
+                    BTreeMap::from([((0, 0), way)]).into()
+                }),
             };
             (size, fleet, links)
         },
@@ -1592,6 +1604,7 @@ fn add_fleet(program: &mut Program, size: u32, mut fleet: Fleet, links: &[prop::
                 fleet: at,
                 pick_up: stop,
                 put_down: stop + 1,
+                on_paths: true,
             });
         }
     }
@@ -1601,6 +1614,30 @@ fn add_fleet(program: &mut Program, size: u32, mut fleet: Fleet, links: &[prop::
     let stops = &fleet.stops;
     let far = (stops.iter()).flat_map(|a| stops.iter().map(move |b| (a.0 - b.0).abs()));
     fleet.distances = far.collect();
+    if let Some(ways) = &mut fleet.ways {
+        let is_ring = ways[&(0, 0)].lanes[0].0 == 0;
+        let mut all = BTreeMap::new();
+        for (from, a) in (0..).zip(stops) {
+            for (to, b) in (0..).zip(stops) {
+                let (a, b) = (a.0, b.0);
+                let lanes = match (is_ring, a <= b) {
+                    (true, true) => vec![(0, a, b)],
+                    (true, false) => vec![(0, a, 7.0), (0, 0.0, b)],
+                    (false, true) => vec![(1, a, b)],
+                    (false, false) => vec![(2, 7.0 - a, 7.0 - b)],
+                };
+                let far = lanes.iter().map(|(_, on, off)| off - on).sum();
+                fleet.distances[from as usize * stops.len() + to as usize] = far;
+                let way = Way {
+                    lanes,
+                    ..Way::default()
+                };
+                all.insert((from, to), way);
+            }
+        }
+        *ways = all.into();
+        program.roads = small_roads();
+    }
     program.pools.push(Pool {
         id: format!("b{at}"),
         size,
@@ -1614,6 +1651,30 @@ fn add_fleet(program: &mut Program, size: u32, mut fleet: Fleet, links: &[prop::
         route: Route::default(),
         logic: None,
     });
+}
+
+/// A one-way ring of 7 m, with less room than there can be vehicles, and an
+/// aisle of 7 m in both directions.
+fn small_roads() -> Roads {
+    let lane = |first, sections: u32, aisle| Lane {
+        length: 7.0,
+        start: 0.0,
+        section: 7.0 / f64::from(sections),
+        sections,
+        first,
+        crossings: [None; 2],
+        aisle,
+    };
+    Roads {
+        lanes: vec![
+            lane(0, 4, None),
+            lane(4, 3, Some((0, true))),
+            lane(7, 3, Some((0, false))),
+        ],
+        sections: 10,
+        crossings: 0,
+        aisles: 1,
+    }
 }
 
 fn limits() -> impl Strategy<Value = Option<u32>> {
@@ -1838,8 +1899,13 @@ proptest! {
             let entities = &simulation.entities;
             let inside: usize = entities.extras.iter().map(|e| e.contents.len()).sum();
             prop_assert_eq!(seen.len(), entities.len() + entities.loads - inside);
-            prop_assert!(more.is_ok(), "{more:?}");
             check(&simulation)?;
+            if simulation.vehicles().any(|it| it.is_stuck) {
+                let error = more.unwrap_err();
+                prop_assert_eq!(Simulation::new(program, KEY).run_to_end(), Err(error));
+                return Ok(());
+            }
+            prop_assert!(more.is_ok(), "{more:?}");
             if more == Ok(false) {
                 break;
             }

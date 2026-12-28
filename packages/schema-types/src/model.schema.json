@@ -1453,6 +1453,21 @@
         "to"
       ]
     },
+    "Meet": {
+      "description": "What vehicles do that meet on a path.",
+      "oneOf": [
+        {
+          "description": "Nobody is ever in the way of anybody.",
+          "type": "string",
+          "const": "pass"
+        },
+        {
+          "description": "They wait for each other. That can end in a deadlock.",
+          "type": "string",
+          "const": "keepApart"
+        }
+      ]
+    },
     "ModelDocument": {
       "description": "The contents of `model.json`.\n\nElements are stored by ID in sorted order, so a small change is a small diff.",
       "type": "object",
@@ -1629,6 +1644,10 @@
         },
         "name": {
           "type": "string"
+        },
+        "narrow": {
+          "description": "Vehicles that keep apart cannot pass each other here, so they take turns\nif they come from both sides.",
+          "type": "boolean"
         },
         "oneWay": {
           "description": "Only in the direction from `from` to `to`.",
@@ -2555,9 +2574,21 @@
                 "value": 1.5
               }
             },
+            "meet": {
+              "$ref": "#/$defs/Meet",
+              "default": "pass"
+            },
             "next": {
               "$ref": "#/$defs/NextCall",
               "default": "oldest"
+            },
+            "room": {
+              "description": "The length of floor that a vehicle needs, with the space to the next one.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "m",
+                "value": 3
+              }
             },
             "sends": {
               "$ref": "#/$defs/Sends",
@@ -4053,6 +4084,11 @@
           "description": "Metres that its vehicles drove without a load.",
           "type": "string",
           "const": "drivenEmpty"
+        },
+        {
+          "description": "Share of the time that they waited for others on their way.",
+          "type": "string",
+          "const": "heldUp"
         },
         {
           "description": "Of a conveyor: how many were on it, on average.",

@@ -450,7 +450,12 @@ export type Settings =
        * Instead of the speed of the link.
        */
       loadedSpeed?: Quantity;
+      meet?: Meet;
       next?: NextCall;
+      /**
+       * The length of floor that a vehicle needs, with the space to the next one.
+       */
+      room?: Quantity;
       sends?: Sends;
       /**
        * How many vehicles there are.
@@ -1025,6 +1030,18 @@ export type Energy =
    */
   | "endless";
 /**
+ * What vehicles do that meet on a path.
+ */
+export type Meet =
+  /**
+   * Nobody is ever in the way of anybody.
+   */
+  | "pass"
+  /**
+   * They wait for each other. That can end in a deadlock.
+   */
+  | "keepApart";
+/**
  * The call that a vehicle takes when it is free.
  */
 export type NextCall =
@@ -1263,6 +1280,10 @@ export type What =
    * Metres that its vehicles drove without a load.
    */
   | "drivenEmpty"
+  /**
+   * Share of the time that they waited for others on their way.
+   */
+  | "heldUp"
   /**
    * Of a conveyor: how many were on it, on average.
    */
@@ -1622,6 +1643,11 @@ export interface Path {
    */
   from: string;
   name?: string;
+  /**
+   * Vehicles that keep apart cannot pass each other here, so they take turns
+   * if they come from both sides.
+   */
+  narrow?: boolean;
   /**
    * Only in the direction from `from` to `to`.
    */

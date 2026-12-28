@@ -518,6 +518,8 @@ impl Simulation {
                 },
                 start: it.start,
                 end: it.end,
+                way: (0.0, 1.0),
+                is_stuck: false,
             })
         })
     }

@@ -213,7 +213,10 @@ export const useStudio = create<Studio>(() => ({
   naming: null,
   ...{ history: null, ended: null },
   output: { hidden: [], only: false, find: "", number: null },
-  experiment: { is: "idle", done: 0, total: 0, problems: [], results: null },
+  experiment: {
+    ...{ is: "idle", done: 0, total: 0 },
+    ...{ problems: [], failedIn: null, results: null },
+  },
   ...{ stops: [], followed: null, about: null },
   ...{ problems: [], frame: noFrame, preferences: loadPreferences() },
   ...{ isSilent: false, pace: null },

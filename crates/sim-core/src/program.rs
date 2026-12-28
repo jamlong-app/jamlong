@@ -2,6 +2,8 @@
 //! `sim-compiler`. Blocks, links and pools refer to each other by position.
 
 use crate::time::SimTime;
+use std::collections::BTreeMap;
+use std::sync::Arc;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Program {
@@ -15,6 +17,8 @@ pub struct Program {
     /// IDs of the numbers that every entity has.
     pub attributes: Vec<String>,
     pub types: Vec<EntityType>,
+    /// Where vehicles keep apart.
+    pub roads: Roads,
 }
 
 impl Program {
@@ -174,12 +178,124 @@ pub struct Fleet {
     pub stops: Vec<(f64, f64)>,
     /// Metres from each stop to each, one row after the other.
     pub distances: Vec<f64>,
+    /// If vehicles keep apart: the way from one stop to another. Where there is
+    /// none, they pass each other.
+    pub ways: Option<Arc<BTreeMap<(u32, u32), Way>>>,
 }
 
 impl Fleet {
     #[must_use]
     pub fn distance(&self, from: u32, to: u32) -> f64 {
         self.distances[from as usize * self.stops.len() + to as usize]
+    }
+}
+
+/// The paths of all floors on which vehicles keep apart. A path is cut into
+/// sections with room for one vehicle each. Where paths meet, there is a
+/// crossing between their sections. Paths that are too short for a vehicle to
+/// stand on belong to a crossing.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Roads {
+    pub lanes: Vec<Lane>,
+    pub sections: u32,
+    pub crossings: u32,
+    pub aisles: u32,
+}
+
+/// One direction of a path, or of several paths behind each other.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lane {
+    /// In metres, from the point where it begins to the one where it ends.
+    pub length: f64,
+    /// Where its first section begins, and how long each one is.
+    pub start: f64,
+    pub section: f64,
+    /// How many there are, and the number of the first. Without any, all of it
+    /// lies in a crossing.
+    pub sections: u32,
+    pub first: u32,
+    /// The crossings at both ends.
+    pub crossings: [Option<u32>; 2],
+    /// Only one direction at a time can use an aisle. This is the aisle, and
+    /// which direction this is.
+    pub aisle: Option<(u32, bool)>,
+}
+
+/// A way of a vehicle from one stop to another.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Way {
+    /// Each lane, with the metres along it where the vehicle gets on and off.
+    pub lanes: Vec<(u32, f64, f64)>,
+    /// Metres beside the paths, before and after.
+    pub before: f64,
+    pub after: f64,
+}
+
+/// A part of a way after which a vehicle can stand and wait.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Leg {
+    /// The part of the way that is done then, from 0 to 1.
+    pub end: f64,
+    /// Where it drives, and waits then if this is not the end of the way.
+    pub section: Option<u32>,
+    /// What it passes before, or where it stands at the end of the way.
+    pub crossing: Option<u32>,
+    pub aisle: Option<(u32, bool)>,
+}
+
+impl Roads {
+    /// Adds the legs of a way.
+    pub fn legs(&self, way: &Way, legs: &mut Vec<Leg>) {
+        /// Shorter pieces only come from rounding.
+        const LEAST: f64 = 1e-9;
+        let first = legs.len();
+        let mut done = way.before;
+        // The crossing that it comes through.
+        let mut crossing = None;
+        for (i, &(lane, on, off)) in way.lanes.iter().enumerate() {
+            let lane = &self.lanes[lane as usize];
+            let is_last = i + 1 == way.lanes.len();
+            let begin = done - on;
+            let end = lane.start + f64::from(lane.sections) * lane.section;
+            if on < lane.start {
+                crossing = lane.crossings[0];
+            }
+            for k in 0..lane.sections {
+                let from = lane.start + f64::from(k) * lane.section;
+                let to = if k + 1 == lane.sections {
+                    end
+                } else {
+                    from + lane.section
+                };
+                if to - on > LEAST && off - from > LEAST {
+                    legs.push(Leg {
+                        end: begin + to.min(off),
+                        section: Some(lane.first + k),
+                        crossing: crossing.take(),
+                        aisle: lane.aisle,
+                    });
+                }
+            }
+            done = begin + off;
+            // It ends in a crossing, which is not in the aisle.
+            let is_behind = off - end > LEAST;
+            if is_last && (is_behind || crossing.is_some()) {
+                let at = if is_behind { lane.crossings[1] } else { None };
+                legs.push(Leg {
+                    end: done,
+                    section: None,
+                    crossing: at.or(crossing),
+                    aisle: None,
+                });
+            }
+        }
+        let all = done + way.after;
+        for leg in &mut legs[first..] {
+            leg.end = if all > 0.0 { leg.end / all } else { 1.0 };
+        }
+        if let Some(last) = legs[first..].last_mut() {
+            last.end = 1.0;
+        }
     }
 }
 
@@ -222,6 +338,8 @@ pub struct Ride {
     pub fleet: u32,
     pub pick_up: u32,
     pub put_down: u32,
+    /// Whether vehicles that keep apart do so here, too.
+    pub on_paths: bool,
 }
 
 /// Racks along one aisle, and machines that fill and empty them. No entity

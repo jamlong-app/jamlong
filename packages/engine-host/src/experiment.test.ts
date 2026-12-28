@@ -102,6 +102,6 @@ test("says which scenario has a run that always crashes", async () => {
   }
   const ending = await ended;
   if (!Array.isArray(ending)) throw new Error("It failed");
-  expect(ending.scenario).toBe(0);
+  expect(ending).toMatchObject({ scenario: 0, replication: 0 });
   expect(ending[0]?.message).toContain("crashed, also when it ran alone");
 });

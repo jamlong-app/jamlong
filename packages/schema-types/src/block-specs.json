@@ -2539,6 +2539,60 @@
         "when": []
       },
       {
+        "key": "meet",
+        "section": "Vehicles",
+        "label": "On a path, they",
+        "help": "Vehicles that keep apart wait for each other on the paths and where paths meet. Beside a path, where they load and unload, nobody is in the way.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "pass",
+              "label": "Pass each other"
+            },
+            {
+              "value": "keepApart",
+              "label": "Keep apart"
+            }
+          ]
+        },
+        "when": [
+          {
+            "key": "drives",
+            "filled": true,
+            "values": [
+              "paths"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "room",
+        "section": "Vehicles",
+        "label": "Room for each",
+        "help": "The length of a vehicle, with the space that it keeps to the next one.",
+        "type": {
+          "type": "quantity",
+          "dimension": "length"
+        },
+        "when": [
+          {
+            "key": "drives",
+            "filled": true,
+            "values": [
+              "paths"
+            ]
+          },
+          {
+            "key": "meet",
+            "filled": true,
+            "values": [
+              "keepApart"
+            ]
+          }
+        ]
+      },
+      {
         "key": "load",
         "section": "Loading",
         "label": "Loading",
@@ -2751,7 +2805,12 @@
         "unit": "m/s",
         "value": 1.5
       },
+      "meet": "pass",
       "next": "oldest",
+      "room": {
+        "unit": "m",
+        "value": 3
+      },
       "sends": "nearest",
       "size": 2,
       "speed": {

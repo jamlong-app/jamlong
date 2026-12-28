@@ -17,6 +17,8 @@ const MOST_OBJECTS: usize = 20_000;
 
 /// Of entities to draw in each line. More do not fit on the largest objects.
 const MOST_IN_LINE: u32 = 300;
+/// The phase of vehicles that wait for each other.
+const STUCK: f64 = 6.0;
 
 /// Problems of a model, as a JSON list of `Diagnostic`. One with more than
 /// `many` objects gets a warning.
@@ -306,11 +308,12 @@ impl StudioRun {
         all
     }
 
-    /// Vehicles to draw, 11 numbers each: the block of the Fleet, index, phase
-    /// (as `sim_core::engine::Phase`), link, slot of the entity on it (-1 for
-    /// none), from where and to where on the floor in metres, and the start and
-    /// end of what it does in seconds from now. Exact, so that the renderer
-    /// finds the same way over the paths. For the machines of a Storage, a
+    /// Vehicles to draw, 13 numbers each: the block of the Fleet, index, phase
+    /// (as `sim_core::engine::Phase`, or 6 if it is stuck), link, slot of the
+    /// entity on it (-1 for none), from where and to where on the floor in
+    /// metres, the start and end of what it does in seconds from now, and the
+    /// parts of its way that are done then, from 0 to 1. Exact, so that the
+    /// renderer finds the same way over the paths. For the machines of a Storage, a
     /// place is the metres along the aisle and above the floor.
     #[must_use]
     pub fn vehicles(&self, most: usize) -> Vec<f64> {
@@ -328,7 +331,11 @@ impl StudioRun {
             [
                 it.fleet.into(),
                 it.index.into(),
-                f64::from(it.phase as u8),
+                if it.is_stuck {
+                    STUCK
+                } else {
+                    f64::from(it.phase as u8)
+                },
                 or_none(it.link),
                 or_none(it.load),
                 from.0,
@@ -337,6 +344,8 @@ impl StudioRun {
                 to.1,
                 it.start.as_seconds() - now,
                 it.end.as_seconds() - now,
+                it.way.0,
+                it.way.1,
             ]
         });
         all.collect()

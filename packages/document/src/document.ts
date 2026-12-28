@@ -327,7 +327,12 @@ function vehiclesOf(doc: Doc, id: string): FloorBlock["vehicles"] {
   const isStraight =
     settingOf(block.settings, "drives") === "straight" ||
     Object.keys(floor?.paths ?? {}).length === 0;
-  return { look: lookOf(doc, id), plan: isStraight ? null : (floor ?? null) };
+  return {
+    look: lookOf(doc, id),
+    plan: isStraight ? null : (floor ?? null),
+    keepsApart:
+      !isStraight && settingOf(block.settings, "meet") === "keepApart",
+  };
 }
 
 /** What an object looks like. Null for its standard tile, or if a file is gone. */

@@ -191,6 +191,10 @@ pub struct Path {
     /// Only in the direction from `from` to `to`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub one_way: bool,
+    /// Vehicles that keep apart cannot pass each other here, so they take turns
+    /// if they come from both sides.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub narrow: bool,
     /// In metres. Absent means 2. It only changes the drawing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<f64>,

@@ -131,6 +131,8 @@ export class Path {
   y = 0;
   dx = 1;
   dy = 0;
+  /** The piece of the way where that is, counted from 0. */
+  piece = 0;
 
   /** `room` is what each order takes up on a conveyor, or null elsewhere. */
   constructor(
@@ -149,11 +151,16 @@ export class Path {
   /** `inset` metres at both ends stay free. */
   find(share: number, inset = 0) {
     const room = Math.max(0, this.length - 2 * inset);
-    const at = inset + Math.max(0, Math.min(1, share)) * room;
+    this.findAt(inset + Math.max(0, Math.min(1, share)) * room);
+  }
+
+  /** The place so many metres from its beginning. */
+  findAt(at: number) {
     let i = 0;
     while (i < this.#ends.length - 1 && (this.#ends[i] ?? 0) < at) i++;
     const [a, b] = [this.#points[i], this.#points[i + 1]];
     if (!a || !b) return;
+    this.piece = i;
     const start = i > 0 ? (this.#ends[i - 1] ?? 0) : 0;
     const long = (this.#ends[i] ?? 0) - start || 1;
     this.dx = (b.x - a.x) / long;
