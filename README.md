@@ -117,10 +117,10 @@ flowchart LR
 
 | Phase | Goal |
 | :-- | :-- |
-| **0. Prove the risky parts** (now) | Scripts in the browser, identical results everywhere, fast drawing |
+| 0. Prove the risky parts | Scripts in the browser, identical results everywhere, fast drawing |
 | 1. One queue, end to end | Build, run and watch a first model. **Release 0.1 alpha** |
 | 2. A trustworthy process simulator | All process objects, own logic, experiments |
-| 3. Layout, 3D and material flow | Vehicles, conveyors, storage. **Release 0.5 beta** |
+| **3. Layout, 3D and material flow** (now) | Vehicles, conveyors, storage. **Release 0.5 beta** |
 | 4. Agents and system dynamics | And hybrids of all three |
 | 5. Version 1.0 | Desktop app, optimisation, results explorer |
 | 6 and 7. After 1.0 | Specialist libraries, then the ecosystem around them |

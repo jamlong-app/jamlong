@@ -418,3 +418,34 @@ test("a link becomes a conveyor with its own speed, and goes back", () => {
   moveBy(id, null);
   expect(link()?.speed).toEqual(speed);
 });
+
+test("a part of a pack is there once, until somebody changes it", () => {
+  const parts = () => get().root.model.subsystems ?? {};
+  const ofLast = () => {
+    const it = get().doc.model.blocks[get().selected as string]?.settings;
+    return it?.kind === "subsystem" ? it.of : undefined;
+  };
+  addObject("pack:warehousing-packing");
+  expect(ofLast()).toBe("warehousing-packing");
+  expect(parts()["warehousing-packing"]?.name).toBe("Packing");
+  addObject("pack:warehousing-packing");
+  expect(Object.keys(parts())).toHaveLength(1);
+  expect(names()).toEqual(["Packing", "Packing 2"]);
+
+  // Changed inside, it is one of the model. The pack still gives the first one.
+  openCopy(get().selected as string);
+  edit(({ model }) => {
+    if (model.blocks.pack) model.blocks.pack.name = "Pack by hand";
+  });
+  goOut();
+  addObject("pack:warehousing-packing");
+  expect(Object.keys(parts())).toHaveLength(2);
+  expect(ofLast()).not.toBe("warehousing-packing");
+  expect(parts()[ofLast() ?? ""]?.blocks?.pack?.name).toBe("Pack");
+
+  // Inside itself, it would never end.
+  openCopy(get().selected as string);
+  const open = get().path.at(-1)?.of;
+  addObject("pack:warehousing-packing");
+  expect(ofLast()).not.toBe(open);
+});

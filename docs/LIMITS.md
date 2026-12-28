@@ -74,6 +74,15 @@ Windows, Core i7-14700 (28 threads), GeForce RTX 5070 Ti, 16 GB for Linux. The s
 | 50,000 | 179 | 50% | 179, 97% busy | 176, 96% busy | | |
 | 100,000 | | | 135, 100% busy | 83, 100% busy | | |
 
+**Orders that lie in racks.** The template Warehouse: 10,170 pallets in racks, 30 forklifts, 6 cranes and 100 to 200 other orders, at 60 times real time, measured on the same computer at 2002 x 994. Until 3.7 the pallets in the racks were placed again in each frame, like those that move. Now that happens only when one is put away or taken out, and they do not count as orders that glide.
+
+| | Frames per second | Drawing, each frame | 95% of frames below | Page busy |
+| :-- | --: | --: | --: | --: |
+| Plan | 179 | 0.9 ms | 3.5 ms | 26% |
+| Before | 179 | 2.0 ms | 5.7 ms | 53% |
+| 3D | 180 | 0.8 ms | 2.6 ms | 25% |
+| Before | 179 | 1.9 ms | 5.6 ms | 51% |
+
 Without a graphics card each picture takes about 75 ms before the first order, at this size of the window. So fewer orders cannot bring more than 13 frames per second. In a window of 1280 x 720 it was 30.
 
 **Objects.** Before, each name plate looked through all objects, 10 times a second.

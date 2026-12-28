@@ -199,6 +199,45 @@ Parcels are scanned and sorted by size, on conveyors all the way. When the packe
   ]}
 />
 
+## Warehouse
+
+A template, made of parts from the [Warehousing pack](../reference/packs/warehousing/). 10,200 pallets in stock, 30 forklifts and six cranes. Its experiment compares 24, 27, 30 and 36 forklifts.
+
+<Live
+  example="warehouse"
+  description="Forklifts bring pallets from the dock to six aisles of racks, and take others to wrapping and shipping. Small orders are picked, packed, and leave on a conveyor."
+/>
+
+## Small warehouse, half built
+
+Pallets go into the racks, and nothing takes them out. Lesson 7 begins with this one.
+
+<Live example="small-warehouse" description="Pallets go from a dock into racks. Orders leave with a truck, but without a pallet." />
+
+## Small warehouse with racks
+
+A Retrieve fetches a pallet for each order. The pallets move by themselves.
+
+<Live example="small-warehouse-racks" description="Pallets go from a dock into racks, and from there to a truck." />
+
+## Small warehouse with forklifts
+
+Two forklifts carry the pallets, straight across the floor.
+
+<Live example="small-warehouse-fleet" description="Forklifts bring pallets from the dock to the racks, and others from the racks to the truck." />
+
+## Small warehouse with a path
+
+The forklifts follow a path, so they drive further. Its experiment adds a third one.
+
+<Live
+  example="small-warehouse-paths"
+  description="Forklifts drive along a path between the dock, the racks and the truck."
+  controls={[
+    { block: "fleet", setting: "size", label: "Forklifts", min: 1, max: 5 },
+  ]}
+/>
+
 ## High-bay warehouse
 
 Pallets go into racks with 240 places, and out again for the orders of the day. One crane does both. Its experiment compares a second crane with two other rules.

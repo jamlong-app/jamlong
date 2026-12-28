@@ -1,5 +1,5 @@
 // What a lesson is made of. Writing one needs no code: see lessons.ts.
-import type { Logic, ValueSource } from "@jamlong/schema-types";
+import type { Logic, Point, ValueSource } from "@jamlong/schema-types";
 
 export interface Lesson {
   id: string;
@@ -58,6 +58,10 @@ export type Check =
   | { check: "names"; kind: string; key: string; of: string }
   /** A setting that is one of a list. */
   | { check: "choice"; kind: string; key: string; is: string }
+  /** Vehicles of a Fleet carry what goes over this link. */
+  | { check: "carried"; from: string; to: string }
+  /** So many links of a Fleet follow paths that are on the floor. */
+  | { check: "onPaths"; min: number }
   /** The number of a Schedule at a time of day. */
   | { check: "level"; at: string; min?: number; max?: number }
   /** An object of this kind is inside a subsystem that is on the floor. */
@@ -81,6 +85,8 @@ export type Check =
     }
   /** The experiment as it is now is done, with so many runs of each scenario. */
   | { check: "compared"; min: number; max?: number }
+  /** The floor shows in 3D. */
+  | { check: "in3d" }
   /** The run has begun, or is over. */
   | { check: "started" }
   /** The model as it is now has run to its stop time. */
@@ -88,12 +94,23 @@ export type Check =
   | { check: "answered" };
 
 export type Action =
-  | { do: "add"; kind: string; after?: string }
+  /** `at` is where its middle goes, in metres. `into` is a link, by its ends. */
+  | {
+      do: "add";
+      kind: string;
+      after?: string;
+      at?: Point;
+      into?: [from: string, to: string];
+    }
   | { do: "link"; from: string; to: string }
   /** `id` as in the check. */
   | { do: "set"; kind: string; key: string; value: unknown; id?: string }
   /** Names the object of a kind in a setting. */
   | { do: "name"; kind: string; key: string; of: string }
+  /** Lets the Fleet carry what goes over a link. */
+  | { do: "carry"; from: string; to: string }
+  /** Draws a path, and lets all links of the Fleet follow it. */
+  | { do: "path"; points: Point[] }
   /** Puts all objects of a kind into one subsystem. */
   | { do: "group"; kind: string }
   /** Lets each copy set this for itself. */
@@ -108,6 +125,8 @@ export type Action =
   | { do: "scenario"; name: string; kind: string; key: string; value: unknown }
   /** Opens the experiment and runs it, with so many runs of each scenario. */
   | { do: "experiment"; runs: number }
+  /** Shows the floor in 3D. */
+  | { do: "look" }
   | { do: "run" }
   | { do: "fastForward" }
   | { do: "answer" };

@@ -30,6 +30,12 @@ A Fleet that is busy nearly all the time makes orders wait long. One that is mos
 
 The example has such an experiment. One forklift is too few there, and a third one hardly helps.
 
+## Let all orders call
+
+Vehicles can be free although many orders wait. A Select, a Batch or a Subsystem passes its orders on one at a time: only the first calls a vehicle, and the next one calls when the first is gone. A warning at the link tells you.
+
+Put a **Queue** before the link. It is the area where goods stand until somebody fetches them, and all orders in it call at once.
+
 ## Send the right one
 
 - **Goes next to** says whom a free vehicle fetches: who called first, the nearest, or rush orders first.

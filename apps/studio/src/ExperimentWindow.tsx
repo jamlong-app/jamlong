@@ -845,6 +845,15 @@ function ScenarioDetails(props: {
     const of = changeableOf(root, factor);
     return of && factor.id in values ? [{ id: factor.id, of }] : [];
   });
+  /** What other scenarios change is what this one most likely changes too. */
+  const others = it.factors.flatMap((factor) => {
+    const of = changeableOf(root, factor);
+    return of && !(factor.id in values) ? [{ id: factor.id, of }] : [];
+  });
+  const begin = (of: Changeable) => {
+    setValue(number, of.factor, of.now ?? null);
+    setAdded(added + 1);
+  };
   return (
     <>
       <TextField
@@ -888,6 +897,20 @@ function ScenarioDetails(props: {
       ))}
       <section aria-label={x.changeOne}>
         <h3>{x.changeOne}</h3>
+        {others.length > 0 && (
+          <div className="logic-buttons">
+            {others.map(({ id, of }) => (
+              <button
+                key={id}
+                type="button"
+                className="button soft"
+                onClick={() => begin(of)}
+              >
+                {x.alsoChange(of.object, of.spec.label.toLowerCase())}
+              </button>
+            ))}
+          </div>
+        )}
         <PlaceFields
           key={added}
           root={root}
@@ -898,11 +921,7 @@ function ScenarioDetails(props: {
             )
           }
           setting={NONE}
-          pick={(of) => {
-            if (!of) return;
-            setValue(number, of.factor, of.now ?? null);
-            setAdded(added + 1);
-          }}
+          pick={(of) => of && begin(of)}
         />
       </section>
       <div className="logic-buttons">

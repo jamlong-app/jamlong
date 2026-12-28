@@ -7,6 +7,7 @@ export * from "./heat";
 export * from "./importer";
 export * from "./lanes";
 export * from "./models";
+export * from "./names";
 export * from "./racks";
 export * from "./route";
 export * from "./spots";

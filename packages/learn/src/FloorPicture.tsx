@@ -1,7 +1,7 @@
 // A model as a plain picture. The website shows it before the engine is loaded
 // and where scripts are off, so it is drawn while the page is built.
 import { type Doc, toFloorData } from "@jamlong/document";
-import { extent, groupColors, icon } from "@jamlong/renderer";
+import { extent, groupColors, icon, namesWithRoom } from "@jamlong/renderer";
 import type { Point } from "@jamlong/schema-types";
 
 const path = (points: Point[]) =>
@@ -16,6 +16,10 @@ export function FloorPicture({ doc, label }: { doc: Doc; label: string }) {
   ];
   const width = Math.max(...corners.map(({ x }) => x)) + 1.5 - left;
   const height = Math.max(...corners.map(({ y }) => y)) + 2.6 - top;
+  const nameOf = (id: string) => doc.model.blocks[id]?.name ?? "";
+  const named = namesWithRoom(floor.blocks, nameOf, (point) => point, {
+    ...{ letter: 0.62, padding: 0, height: 1.2 },
+  });
   return (
     <svg
       className="jl-picture"
@@ -55,9 +59,11 @@ export function FloorPicture({ doc, label }: { doc: Doc; label: string }) {
               />
               <path d={it.fills} fill="#fff" />
             </g>
-            <text x={p.x + p.width / 2} y={p.y + p.length + 1.3}>
-              {doc.model.blocks[id]?.name}
-            </text>
+            {named.has(id) && (
+              <text x={p.x + p.width / 2} y={p.y + p.length + 1.3}>
+                {nameOf(id)}
+              </text>
+            )}
           </g>
         );
       })}

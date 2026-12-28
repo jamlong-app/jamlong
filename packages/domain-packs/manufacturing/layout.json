@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "blanks": {
+      "x": 0,
+      "y": 0
+    },
+    "cut": {
+      "x": 12,
+      "y": -1
+    },
+    "mill": {
+      "x": 26,
+      "y": 8
+    },
+    "cell": {
+      "x": 42,
+      "y": -1
+    },
+    "check": {
+      "x": 56,
+      "y": 8
+    },
+    "screws": {
+      "x": 58,
+      "y": 0
+    },
+    "build": {
+      "x": 74,
+      "y": -1
+    },
+    "ready": {
+      "x": 92,
+      "y": 0
+    }
+  },
+  "connections": {},
+  "subsystems": {
+    "manufacturing-workstation": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "machine": {
+          "x": 8,
+          "y": 0
+        },
+        "breakdown": {
+          "x": 12,
+          "y": 7
+        },
+        "out": {
+          "x": 28,
+          "y": 0
+        }
+      },
+      "connections": {}
+    },
+    "manufacturing-operatedMachine": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "free": {
+          "x": 8,
+          "y": 0
+        },
+        "load": {
+          "x": 20,
+          "y": 0
+        },
+        "run": {
+          "x": 40,
+          "y": 0
+        },
+        "unload": {
+          "x": 56,
+          "y": 0
+        },
+        "done": {
+          "x": 76,
+          "y": 0
+        },
+        "operators": {
+          "x": 42,
+          "y": 8
+        },
+        "out": {
+          "x": 88,
+          "y": 0
+        }
+      },
+      "connections": {}
+    },
+    "manufacturing-workCell": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "free": {
+          "x": 8,
+          "y": 0
+        },
+        "first": {
+          "x": 20,
+          "y": 0
+        },
+        "second": {
+          "x": 40,
+          "y": 0
+        },
+        "third": {
+          "x": 60,
+          "y": 0
+        },
+        "done": {
+          "x": 80,
+          "y": 0
+        },
+        "people": {
+          "x": 42,
+          "y": 8
+        },
+        "out": {
+          "x": 92,
+          "y": 0
+        }
+      },
+      "connections": {}
+    },
+    "manufacturing-inspection": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "inspect": {
+          "x": 8,
+          "y": 0
+        },
+        "sort": {
+          "x": 28,
+          "y": 0
+        },
+        "repair": {
+          "x": 16,
+          "y": 8
+        },
+        "out": {
+          "x": 40,
+          "y": 0
+        }
+      },
+      "connections": {}
+    },
+    "manufacturing-assemblyStation": {
+      "blocks": {
+        "base": {
+          "x": 0,
+          "y": 0
+        },
+        "parts": {
+          "x": 0,
+          "y": 6
+        },
+        "build": {
+          "x": 10,
+          "y": 2
+        },
+        "out": {
+          "x": 30,
+          "y": 3
+        }
+      },
+      "connections": {}
+    }
+  }
+}

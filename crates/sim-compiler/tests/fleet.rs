@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use sim_compiler::{Compiled, compile_text};
 use sim_core::engine::{RunKey, Simulation};
 use sim_core::program::{Fleet, Kind, Program};
-use sim_schema::diagnostics::Severity;
+use sim_schema::diagnostics::{Diagnostic, Severity};
 
 /// A source at (0, 0) and a sink 20 m to the right. The home of the vehicles is
 /// at (10, 10).
@@ -184,6 +184,30 @@ fn a_fleet_without_links_brings_a_warning() {
     };
     assert_eq!(warning.element.as_deref(), Some("trucks"));
     assert!(warning.message.contains("nothing to carry"));
+}
+
+/// A Select holds one order at its exits. With a Queue behind it, all can call.
+#[test]
+fn a_line_behind_one_call_brings_a_warning() {
+    let compiled = |kind: &str| {
+        compile(&json!({}), &json!({}), |model, layout| {
+            model["blocks"]["last"] = json!({ "name": "Last", "settings": { "kind": kind } });
+            model["connections"]["first"] = json!({ "from": "in", "to": "last" });
+            model["connections"]["l"]["from"] = "last".into();
+            layout["blocks"]["last"] = json!({ "x": 4, "y": 0 });
+        })
+    };
+    let found = compiled("select").diagnostics;
+    let [warning] = &found[..] else {
+        panic!("{found:?}")
+    };
+    assert_eq!(warning.severity, Severity::Warning);
+    assert_eq!(warning.element.as_deref(), Some("l"));
+    assert_eq!(warning.setting.as_deref(), Some("movedBy"));
+    assert!(warning.message.contains("Only one order at a time"));
+    for kind in ["queue", "service", "delay"] {
+        assert_eq!(compiled(kind).diagnostics, [], "{kind}");
+    }
 }
 
 /// Two copies of a hall with a fleet inside: each has its own vehicles, and the
@@ -431,7 +455,9 @@ fn each_copy_of_a_subsystem_has_its_own_roads() {
         } },
     });
     let compiled = compile_text(&model.to_string(), &layout.to_string());
-    assert_eq!(compiled.diagnostics, []);
+    // Only that one order at a time waits at the door for a cart.
+    let expected = |it: &Diagnostic| it.setting.as_deref() == Some("movedBy");
+    assert!(compiled.diagnostics.iter().all(expected));
     let roads = compiled.program.unwrap().roads;
     let lanes: Vec<_> = (roads.lanes.iter())
         .map(|it| (it.first, it.sections, it.section))

@@ -1,5 +1,6 @@
-// The models in examples/, with their results. Pages name a model and never
-// contain one, and every number in the text comes from here.
+// The models in examples/ and those of the packs, with their results. Pages
+// name a model and never contain one, and every number in the text comes from
+// here.
 import type {
   ExperimentsDocument,
   LayoutDocument,
@@ -27,17 +28,23 @@ export interface Example {
   results: Results;
 }
 
-const files = import.meta.glob<unknown>("../../../examples/*/*.json", {
-  eager: true,
-  import: "default",
-});
-export const names = [
-  ...new Set(Object.keys(files).map((path) => path.split("/").at(-2) ?? "")),
-].sort();
+const files = import.meta.glob<unknown>(
+  [
+    "../../../examples/*/*.json",
+    "../../../packages/domain-packs/*/{model,layout,results}.json",
+  ],
+  { eager: true, import: "default" },
+);
+const folderOf = new Map(
+  Object.keys(files).map((path) => {
+    const folder = path.slice(0, path.lastIndexOf("/"));
+    return [folder.slice(folder.lastIndexOf("/") + 1), folder] as const;
+  }),
+);
+export const names = [...folderOf.keys()].sort();
 
 export function example(name: string): Example {
-  const read = (file: string) =>
-    files[`../../../examples/${name}/${file}.json`];
+  const read = (file: string) => files[`${folderOf.get(name)}/${file}.json`];
   if (!read("model")) throw new Error(`There is no example "${name}"`);
   return {
     model: read("model"),

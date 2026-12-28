@@ -81,7 +81,7 @@ const compare = async (name, file, what, cli, inWasm) => {
     must(jamlong, cli, quiet),
     wasm(...inWasm),
   ]);
-  const path = join(root, "examples", name, file);
+  const path = join(root, name, file);
   if (update && a === b) writeFileSync(path, a);
   const expected = existsSync(path) ? readFileSync(path, "utf8") : "";
   const problem =
@@ -92,16 +92,24 @@ const compare = async (name, file, what, cli, inWasm) => {
     const [pair, left, right] = problem;
     const line = firstDifference(left, right);
     console.error(
-      `examples/${name}: ${pair} differ at line ${line + 1}:\n` +
+      `${name}: ${pair} differ at line ${line + 1}:\n` +
         `  ${left.split("\n")[line]}\n  ${right.split("\n")[line]}`,
     );
     process.exitCode = 1;
   } else {
-    console.log(`ok   examples/${name}: ${what}, CLI and WASM`);
+    console.log(`ok   ${name}: ${what}, CLI and WASM`);
   }
 };
-for (const name of readdirSync(join(root, "examples")).sort()) {
-  const folder = join(root, "examples", name);
+const inside = (folder) =>
+  readdirSync(join(root, folder))
+    .sort()
+    .map((name) => `${folder}/${name}`)
+    .filter((it) => existsSync(join(root, it, "model.json")));
+for (const name of [
+  ...inside("examples"),
+  ...inside("packages/domain-packs"),
+]) {
+  const folder = join(root, name);
   const model = join(folder, "model.json");
   await compare(
     ...[name, "results.json", `${REPLICATIONS} runs`],

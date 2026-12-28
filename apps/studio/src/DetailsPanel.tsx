@@ -569,6 +569,8 @@ export function BlockSetting(props: {
           empty={type.empty ?? undefined}
           // Before it is made, an order has no attributes yet.
           asksOrder={kind !== "source"}
+          // A copy can show several, one below the other.
+          titled={own !== undefined}
           value={value as ValueSource | null}
           usual={usual as ValueSource | null}
         />

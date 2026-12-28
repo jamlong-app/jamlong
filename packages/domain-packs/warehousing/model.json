@@ -1,0 +1,770 @@
+{
+  "schemaVersion": 1,
+  "name": "Warehousing",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "receiving": {
+      "name": "Receiving dock",
+      "settings": {
+        "kind": "subsystem",
+        "of": "warehousing-receivingDock",
+        "values": {}
+      }
+    },
+    "racks": {
+      "name": "Into the racks",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "small": {
+      "name": "Small orders",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 2,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "large": {
+      "name": "Large orders",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        }
+      }
+    },
+    "batches": {
+      "name": "Batch picking",
+      "settings": {
+        "kind": "subsystem",
+        "of": "warehousing-batchPicking",
+        "values": {}
+      }
+    },
+    "waves": {
+      "name": "Wave picking",
+      "settings": {
+        "kind": "subsystem",
+        "of": "warehousing-wavePicking",
+        "values": {}
+      }
+    },
+    "packing": {
+      "name": "Packing",
+      "settings": {
+        "kind": "subsystem",
+        "of": "warehousing-packing",
+        "values": {}
+      }
+    },
+    "shipping": {
+      "name": "Shipping dock",
+      "settings": {
+        "kind": "subsystem",
+        "of": "warehousing-shippingDock",
+        "values": {}
+      }
+    }
+  },
+  "connections": {
+    "a": {
+      "from": "receiving",
+      "to": "racks",
+      "fromWay": "out"
+    },
+    "b": {
+      "from": "small",
+      "to": "batches",
+      "toWay": "in"
+    },
+    "c": {
+      "from": "large",
+      "to": "waves",
+      "toWay": "in"
+    },
+    "d": {
+      "from": "batches",
+      "to": "packing",
+      "fromWay": "out",
+      "toWay": "in"
+    },
+    "e": {
+      "from": "waves",
+      "to": "packing",
+      "fromWay": "out",
+      "toWay": "in"
+    },
+    "f": {
+      "from": "packing",
+      "to": "shipping",
+      "fromWay": "out",
+      "toWay": "in"
+    }
+  },
+  "subsystems": {
+    "warehousing-receivingDock": {
+      "name": "Receiving dock",
+      "notes": "Trucks bring pallets. They are unloaded at the doors, checked, and leave one by one.",
+      "settings": {
+        "every": {
+          "name": "A truck comes every",
+          "block": "trucks",
+          "key": "every"
+        },
+        "pallets": {
+          "name": "Pallets in each truck",
+          "block": "trucks",
+          "key": "atATime"
+        },
+        "type": {
+          "name": "Type of the pallets",
+          "block": "trucks",
+          "key": "entityType"
+        },
+        "doors": {
+          "name": "Doors",
+          "block": "unload",
+          "key": "workers"
+        },
+        "unload": {
+          "name": "Unloading each pallet",
+          "block": "unload",
+          "key": "time"
+        },
+        "checkers": {
+          "name": "People who check",
+          "block": "check",
+          "key": "workers"
+        },
+        "check": {
+          "name": "Checking each pallet",
+          "block": "check",
+          "key": "time"
+        }
+      },
+      "blocks": {
+        "trucks": {
+          "name": "Trucks",
+          "settings": {
+            "kind": "source",
+            "every": {
+              "from": "exponential",
+              "mean": {
+                "value": 40,
+                "unit": "min"
+              }
+            },
+            "atATime": 20
+          }
+        },
+        "unload": {
+          "name": "Doors",
+          "settings": {
+            "kind": "service",
+            "workers": 2,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 1,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 1.5,
+                "unit": "min"
+              },
+              "max": {
+                "value": 3,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "check": {
+          "name": "Check",
+          "settings": {
+            "kind": "service",
+            "workers": 1,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 0.5,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 1,
+                "unit": "min"
+              },
+              "max": {
+                "value": 2,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "out": {
+          "name": "Pallets",
+          "settings": {
+            "kind": "wayOut"
+          }
+        }
+      },
+      "connections": {
+        "trucks-unload": {
+          "from": "trucks",
+          "to": "unload",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "unload-check": {
+          "from": "unload",
+          "to": "check",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "check-out": {
+          "from": "check",
+          "to": "out",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        }
+      }
+    },
+    "warehousing-wavePicking": {
+      "name": "Wave picking",
+      "notes": "Orders wait for the next wave. Then the pickers get all of them at once.",
+      "settings": {
+        "every": {
+          "name": "A wave starts every",
+          "block": "waves",
+          "key": "every"
+        },
+        "pickers": {
+          "name": "Pickers",
+          "block": "pick",
+          "key": "workers"
+        },
+        "time": {
+          "name": "Picking each order",
+          "block": "pick",
+          "key": "time"
+        }
+      },
+      "blocks": {
+        "in": {
+          "name": "Orders",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "waves": {
+          "name": "Waves",
+          "settings": {
+            "kind": "gate",
+            "every": {
+              "value": 60,
+              "unit": "min"
+            },
+            "open": {
+              "value": 1,
+              "unit": "min"
+            }
+          }
+        },
+        "pick": {
+          "name": "Pickers",
+          "settings": {
+            "kind": "service",
+            "workers": 4,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 3,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 5,
+                "unit": "min"
+              },
+              "max": {
+                "value": 12,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "out": {
+          "name": "Picked",
+          "settings": {
+            "kind": "wayOut"
+          }
+        }
+      },
+      "connections": {
+        "in-waves": {
+          "from": "in",
+          "to": "waves",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "waves-pick": {
+          "from": "waves",
+          "to": "pick",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "pick-out": {
+          "from": "pick",
+          "to": "out",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        }
+      }
+    },
+    "warehousing-batchPicking": {
+      "name": "Batch picking",
+      "notes": "A picker takes several orders on one tour through the shelves, and they are sorted afterwards. The last orders of the day wait until a tour is full.",
+      "settings": {
+        "orders": {
+          "name": "Orders on each tour",
+          "block": "collect",
+          "key": "size"
+        },
+        "pickers": {
+          "name": "Pickers",
+          "block": "tour",
+          "key": "workers"
+        },
+        "tour": {
+          "name": "Time for each tour",
+          "block": "tour",
+          "key": "time"
+        },
+        "sorters": {
+          "name": "People who sort",
+          "block": "sort",
+          "key": "workers"
+        },
+        "sort": {
+          "name": "Sorting each order",
+          "block": "sort",
+          "key": "time"
+        }
+      },
+      "blocks": {
+        "in": {
+          "name": "Orders",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "collect": {
+          "name": "Fill a tour",
+          "settings": {
+            "kind": "batch",
+            "size": 6
+          }
+        },
+        "tour": {
+          "name": "Pickers",
+          "settings": {
+            "kind": "service",
+            "workers": 3,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 8,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 12,
+                "unit": "min"
+              },
+              "max": {
+                "value": 20,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "unpack": {
+          "name": "Back from the tour",
+          "settings": {
+            "kind": "unbatch"
+          }
+        },
+        "sort": {
+          "name": "Sort",
+          "settings": {
+            "kind": "service",
+            "workers": 1,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 10,
+                "unit": "s"
+              },
+              "mode": {
+                "value": 20,
+                "unit": "s"
+              },
+              "max": {
+                "value": 40,
+                "unit": "s"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "out": {
+          "name": "Picked",
+          "settings": {
+            "kind": "wayOut"
+          }
+        }
+      },
+      "connections": {
+        "in-collect": {
+          "from": "in",
+          "to": "collect",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "collect-tour": {
+          "from": "collect",
+          "to": "tour",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "tour-unpack": {
+          "from": "tour",
+          "to": "unpack",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "unpack-sort": {
+          "from": "unpack",
+          "to": "sort",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "sort-out": {
+          "from": "sort",
+          "to": "out",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        }
+      }
+    },
+    "warehousing-packing": {
+      "name": "Packing",
+      "notes": "Orders are packed, then weighed and labelled.",
+      "settings": {
+        "packers": {
+          "name": "Packers",
+          "block": "pack",
+          "key": "workers"
+        },
+        "time": {
+          "name": "Packing each order",
+          "block": "pack",
+          "key": "time"
+        },
+        "scales": {
+          "name": "Scales",
+          "block": "weigh",
+          "key": "workers"
+        },
+        "weigh": {
+          "name": "Weighing each order",
+          "block": "weigh",
+          "key": "time"
+        }
+      },
+      "blocks": {
+        "in": {
+          "name": "Orders",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "pack": {
+          "name": "Pack",
+          "settings": {
+            "kind": "service",
+            "workers": 3,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 1,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 2,
+                "unit": "min"
+              },
+              "max": {
+                "value": 6,
+                "unit": "min"
+              }
+            },
+            "maxFinished": 3
+          }
+        },
+        "weigh": {
+          "name": "Weigh and label",
+          "settings": {
+            "kind": "service",
+            "workers": 1,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 15,
+                "unit": "s"
+              },
+              "mode": {
+                "value": 25,
+                "unit": "s"
+              },
+              "max": {
+                "value": 45,
+                "unit": "s"
+              }
+            },
+            "maxFinished": null,
+            "maxWaiting": 6
+          }
+        },
+        "out": {
+          "name": "Packed",
+          "settings": {
+            "kind": "wayOut"
+          }
+        }
+      },
+      "connections": {
+        "in-pack": {
+          "from": "in",
+          "to": "pack",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "pack-weigh": {
+          "from": "pack",
+          "to": "weigh",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "weigh-out": {
+          "from": "weigh",
+          "to": "out",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        }
+      }
+    },
+    "warehousing-shippingDock": {
+      "name": "Shipping dock",
+      "notes": "Orders wait until a truck is full. Then it is loaded at a door, and drives off. The last orders of the day wait for a full truck.",
+      "settings": {
+        "orders": {
+          "name": "Orders on each truck",
+          "block": "fill",
+          "key": "size"
+        },
+        "doors": {
+          "name": "Doors",
+          "block": "load",
+          "key": "workers"
+        },
+        "time": {
+          "name": "Loading each truck",
+          "block": "load",
+          "key": "time"
+        }
+      },
+      "blocks": {
+        "in": {
+          "name": "Orders",
+          "settings": {
+            "kind": "wayIn"
+          }
+        },
+        "fill": {
+          "name": "Fill a truck",
+          "settings": {
+            "kind": "batch",
+            "size": 20
+          }
+        },
+        "load": {
+          "name": "Doors",
+          "settings": {
+            "kind": "service",
+            "workers": 2,
+            "time": {
+              "from": "triangular",
+              "min": {
+                "value": 20,
+                "unit": "min"
+              },
+              "mode": {
+                "value": 30,
+                "unit": "min"
+              },
+              "max": {
+                "value": 50,
+                "unit": "min"
+              }
+            },
+            "maxFinished": null
+          }
+        },
+        "count": {
+          "name": "Truck leaves",
+          "settings": {
+            "kind": "unbatch"
+          }
+        },
+        "road": {
+          "name": "On the road",
+          "settings": {
+            "kind": "sink"
+          }
+        }
+      },
+      "connections": {
+        "in-fill": {
+          "from": "in",
+          "to": "fill",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "fill-load": {
+          "from": "fill",
+          "to": "load",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "load-count": {
+          "from": "load",
+          "to": "count",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        },
+        "count-road": {
+          "from": "count",
+          "to": "road",
+          "distance": {
+            "mode": "typed",
+            "length": {
+              "value": 0,
+              "unit": "m"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,287 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 362.99999999999994,
+    "halfWidth": 7.300131960696891
+  },
+  "left": {
+    "mean": 159.66666666666666,
+    "halfWidth": 3.7396368370365125
+  },
+  "used": {
+    "mean": 159.69999999999993,
+    "halfWidth": 3.757358763256195
+  },
+  "timeInSystem": {
+    "mean": 58.12052969289626,
+    "halfWidth": 0.8383435220884727
+  },
+  "mostWaiting": {
+    "mean": 2.966666666666666,
+    "halfWidth": 0.18301848999121856
+  },
+  "utilisation": null,
+  "blocks": [
+    {
+      "id": "dock",
+      "entered": {
+        "mean": 163.03333333333333,
+        "halfWidth": 5.12503372335216
+      },
+      "left": {
+        "mean": 163.03333333333333,
+        "halfWidth": 5.12503372335216
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "orders",
+      "entered": {
+        "mean": 159.9333333333333,
+        "halfWidth": 3.7902081292948333
+      },
+      "left": {
+        "mean": 159.9333333333333,
+        "halfWidth": 3.7902081292948333
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "pallets",
+      "entered": {
+        "mean": 163.0666666666667,
+        "halfWidth": 5.11982439257192
+      },
+      "left": {
+        "mean": 163.0666666666667,
+        "halfWidth": 5.11982439257192
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "putAway",
+      "entered": {
+        "mean": 162.96666666666664,
+        "halfWidth": 5.142827515368863
+      },
+      "left": {
+        "mean": 162.8333333333333,
+        "halfWidth": 5.133095396570383
+      },
+      "averageWaiting": {
+        "mean": 0.09529727934820602,
+        "halfWidth": 0.0061126887848996815
+      },
+      "mostWaiting": {
+        "mean": 2.333333333333334,
+        "halfWidth": 0.17903453912494127
+      },
+      "waitingTime": {
+        "mean": 16.74911042708695,
+        "halfWidth": 0.6147015027087194
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "retrieve",
+      "entered": {
+        "mean": 159.90000000000006,
+        "halfWidth": 3.7869296672327963
+      },
+      "left": {
+        "mean": 159.69999999999993,
+        "halfWidth": 3.757358763256195
+      },
+      "averageWaiting": {
+        "mean": 0.17454888649917474,
+        "halfWidth": 0.005790046186545301
+      },
+      "mostWaiting": {
+        "mean": 2.9,
+        "halfWidth": 0.20452296421327018
+      },
+      "waitingTime": {
+        "mean": 31.45361894749333,
+        "halfWidth": 0.8383827152787313
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "truck",
+      "entered": {
+        "mean": 159.66666666666666,
+        "halfWidth": 3.7396368370365125
+      },
+      "left": {
+        "mean": 159.66666666666666,
+        "halfWidth": 3.7396368370365125
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": [
+    {
+      "id": "racks",
+      "inUse": {
+        "mean": 42.452456473611235,
+        "halfWidth": 3.625567912746382
+      },
+      "utilisation": {
+        "mean": 0.5306557059201404,
+        "halfWidth": 0.045319598909329774
+      }
+    }
+  ],
+  "storages": [
+    {
+      "id": "racks",
+      "average": {
+        "mean": 42.452456473611235,
+        "halfWidth": 3.625567912746382
+      },
+      "most": {
+        "mean": 55.13333333333333,
+        "halfWidth": 3.7861466468985263
+      },
+      "stored": {
+        "mean": 162.79999999999998,
+        "halfWidth": 5.118384243325483
+      },
+      "taken": {
+        "mean": 159.86666666666673,
+        "halfWidth": 3.7975584946857746
+      },
+      "stayTime": {
+        "mean": 6566.865132272467,
+        "halfWidth": 524.450990562656
+      },
+      "machines": {
+        "waitingTime": {
+          "mean": 7.4981570174800956,
+          "halfWidth": 0.607930907023774
+        },
+        "idle": {
+          "mean": 0.7145103015074895,
+          "halfWidth": 0.008328185701383727
+        },
+        "empty": {
+          "mean": 0.024990435710810187,
+          "halfWidth": 0.0018822925123820869
+        },
+        "handling": {
+          "mean": 0.2240744942631817,
+          "halfWidth": 0.005068027446134205
+        },
+        "loaded": {
+          "mean": 0.03642476851851852,
+          "halfWidth": 0.0025618979011400246
+        }
+      }
+    }
+  ],
+  "types": [
+    {
+      "id": "orders",
+      "created": {
+        "mean": 179.9333333333333,
+        "halfWidth": 3.7902081292948333
+      },
+      "left": {
+        "mean": 159.66666666666666,
+        "halfWidth": 3.7396368370365125
+      },
+      "timeInSystem": {
+        "mean": 58.12052969289626,
+        "halfWidth": 0.8383435220884727
+      }
+    },
+    {
+      "id": "pallets",
+      "created": {
+        "mean": 183.0666666666667,
+        "halfWidth": 5.11982439257192
+      },
+      "left": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "timeInSystem": {
+        "mean": null,
+        "halfWidth": null
+      }
+    }
+  ]
+}

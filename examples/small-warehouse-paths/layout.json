@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "orders": {
+      "x": 4,
+      "y": 14
+    },
+    "pallets": {
+      "x": -16,
+      "y": 3
+    },
+    "dock": {
+      "x": -4,
+      "y": 3
+    },
+    "putAway": {
+      "x": 21,
+      "y": 3
+    },
+    "racks": {
+      "x": 30,
+      "y": 1,
+      "width": 20,
+      "length": 6
+    },
+    "truck": {
+      "x": 50,
+      "y": 14
+    },
+    "retrieve": {
+      "x": 21,
+      "y": 14
+    },
+    "fleet": {
+      "x": 10,
+      "y": 5.5
+    }
+  },
+  "connections": {
+    "l2": {
+      "line": "paths"
+    },
+    "retrievesink": {
+      "line": "paths"
+    }
+  },
+  "floor": {
+    "areas": {
+      "hall": {
+        "name": "Hall",
+        "x": -18,
+        "y": -4,
+        "width": 78,
+        "length": 26,
+        "color": "#2b6cab"
+      }
+    },
+    "points": {
+      "p1": {
+        "x": 4,
+        "y": 10
+      },
+      "p2": {
+        "x": 48,
+        "y": 10
+      }
+    },
+    "paths": {
+      "aisle": {
+        "from": "p1",
+        "to": "p2"
+      }
+    }
+  }
+}

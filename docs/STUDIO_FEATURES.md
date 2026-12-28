@@ -131,6 +131,9 @@ Not asked for by name. They came with the design and were in the versions the ow
 | [x] | Objects can be grouped into a subsystem, which opens as a floor of its own and can be taken apart again | `PathBar` | 2.3 |
 | [x] | A subsystem can be used many times, each copy with its own values for the settings that it shows | `CopySettings` | 2.3 |
 | [x] | Subsystems of the model are in the object library, and go to another model by copy and paste | `ObjectsPanel` | 2.3 |
+| [x] | Ready-made parts for warehouses and factories are in the object library, and belong to the model once they are added | `ObjectsPanel` | 3.7 |
+| [x] | Names that would cover each other are left out until there is room; pointing at an object shows its name | `NamePlate`, `LinkTag` | 3.7 |
+| [x] | A new scenario offers the settings that others change, with one click | `ScenarioDetails` | 3.7 |
 | [x] | Experiment (E): scenarios change settings of the model, each compared with the model as it is, over many runs on all cores | `ExperimentWindow`, `ScenarioTable` | 2.5 |
 | [x] | A difference is explained in words: real, or chance and about how many runs would tell | `ScenarioTable` | 2.5 |
 | [x] | A range of numbers becomes one scenario for each step | `RangeForm` | 2.5 |

@@ -11,7 +11,7 @@ The note *Showing 20,000 of 64,000 moving orders* at the bottom of the floor mea
 
 On a computer without a graphics card, fewer show, so that the picture keeps moving. Close other programs that draw a lot, or use **Fast-forward**, which draws nothing on the way.
 
-With many objects in view their names are left out. Zoom in, and they come back.
+A name that would cover another one is left out, and so are all names if very many objects are in view. Zoom in, and they come back. Point at an object to see its name at once.
 
 ## The output waits
 
@@ -45,5 +45,7 @@ If something was too much after all, the engine starts again by itself. Your mod
 | Orders in the model at once | 1,000,000 | 5,000,000 |
 | Events in a run | 100,000,000 | 5,000,000,000 |
 | Memory for an experiment, MB | 2,048 | 4,096 |
+
+Orders that lie still in a Storage don't count as orders that glide.
 
 One **Source** can bring at most 100,000 orders at a time.

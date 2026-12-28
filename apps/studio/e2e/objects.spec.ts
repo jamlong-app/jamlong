@@ -29,7 +29,11 @@ for (const name of readdirSync(examples)) {
     await open(page, name);
     await expect(status(page)).toHaveText("Ready");
     await page.getByRole("button", { name: "Fast-forward" }).click();
-    await expect(status(page)).toHaveText(/^Finished/);
+    // The lesson about a warehouse begins with racks that nothing leaves.
+    const isStart = name === "small-warehouse";
+    await expect(status(page)).toHaveText(
+      isStart ? /^1 warning Computed/ : /^Finished/,
+    );
     if (process.env.SHOTS) {
       await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
     }

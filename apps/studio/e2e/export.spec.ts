@@ -140,9 +140,10 @@ test("a report is one page that needs nothing else", async ({
   }
 });
 
-for (const [name, finds] of [
-  ["Call centre", "Support team"],
-  ["Production line", "Weld"],
+for (const [name, finds, runs] of [
+  ["Call centre", "Support team", 100],
+  ["Production line", "Weld", 100],
+  ["Warehouse", "Receiving dock", 80],
 ] as const) {
   test(`the template ${name} opens, runs and passes its tests`, async ({
     page,
@@ -163,7 +164,7 @@ for (const [name, finds] of [
     const sheet = page.getByRole("dialog", { name: "Experiment" });
     await sheet.getByRole("button", { name: "Run experiment" }).click();
     await expect(page.getByTestId("experiment-status")).toHaveText(
-      "All 100 runs are done",
+      `All ${runs} runs are done`,
     );
     const tests = sheet.getByRole("region", { name: "Tests" });
     await expect(tests.getByText("✓ As expected").first()).toBeVisible();

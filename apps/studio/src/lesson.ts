@@ -27,17 +27,21 @@ import {
   addLink,
   addNext,
   addObject,
+  changeLinkLayout,
   choose,
   duplicateLinked,
   groupChosen,
   linkLike,
   linkProblem,
+  look,
+  moveBy,
   openAsEdit,
   openCopy,
   openDoc,
   toggleShown,
   zoomToFit,
 } from "./commands";
+import { addPathPoint, endTool } from "./drawing";
 import {
   change,
   comparedRuns,
@@ -67,7 +71,11 @@ const files = import.meta.glob<{ default: unknown }>(
   "../../../examples/*/{model,layout,experiments,tests}.json",
 );
 /** Examples to start a model of one's own from. */
-export const templates = ["call-centre-teams", "production-line"] as const;
+export const templates = [
+  "warehouse",
+  "production-line",
+  "call-centre-teams",
+] as const;
 
 export const openTemplate = async (name: (typeof templates)[number]) =>
   openDoc(await loadExample(name));
@@ -119,7 +127,7 @@ export function nextStep() {
 }
 
 export function situation(): Situation | null {
-  const { root: doc, frame, runs, preferences } = get();
+  const { root: doc, frame, runs, preferences, view } = get();
   const { lesson } = preferences;
   if (!lesson) return null;
   const finished = runs.some(
@@ -130,7 +138,8 @@ export function situation(): Situation | null {
   );
   const started = finished || !["ready", "failed"].includes(frame.status);
   const compared = comparedRuns(doc);
-  return { doc, started, finished, compared, answer: lesson.answer };
+  const { answer } = lesson;
+  return { doc, in3d: !view.plan, started, finished, compared, answer };
 }
 
 /** Marks the step as done when it is. The panel calls this on every change. */
@@ -148,6 +157,15 @@ const idOf = (kind: string) => {
   return Object.keys(blocks).find((id) => blocks[id]?.settings.kind === kind);
 };
 
+/** The link between objects of these kinds. */
+const linkOf = (ends: [from: string, to: string] | undefined) => {
+  const { connections } = get().doc.model;
+  const [from, to] = ends?.map(idOf) ?? [];
+  return Object.keys(connections).find(
+    (id) => connections[id]?.from === from && connections[id]?.to === to,
+  );
+};
+
 /** "Do it for me". Leaves alone what the learner did already. */
 export function perform(actions: Action[]) {
   for (const action of actions) {
@@ -156,7 +174,7 @@ export function perform(actions: Action[]) {
         if (idOf(action.kind)) break;
         const after = action.after && idOf(action.after);
         if (after) addNext(after, action.kind);
-        else addObject(action.kind);
+        else addObject(action.kind, action.at, { into: linkOf(action.into) });
         zoomToFit();
         break;
       }
@@ -165,6 +183,32 @@ export function perform(actions: Action[]) {
         if (from && to && !linkProblem(get().doc, from, to)) addLink(from, to);
         break;
       }
+      case "carry": {
+        const fleet = idOf("fleet");
+        const link = linkOf([action.from, action.to]);
+        if (link && fleet) moveBy(link, fleet);
+        break;
+      }
+      case "path": {
+        const { doc } = get();
+        const isThere = Object.keys(doc.layout.floor?.paths ?? {}).length > 0;
+        if (!isThere) {
+          set({ tool: { is: "path" } });
+          for (const point of action.points) addPathPoint(point);
+          endTool();
+        }
+        for (const [id, link] of Object.entries(doc.model.connections)) {
+          if (link.movedBy) {
+            changeLinkLayout(id, (it) => {
+              it.line = "paths";
+            });
+          }
+        }
+        break;
+      }
+      case "look":
+        look({ plan: false });
+        break;
       case "group": {
         const { blocks } = get().doc.model;
         choose(

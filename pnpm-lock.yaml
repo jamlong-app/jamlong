@@ -269,6 +269,9 @@ importers:
       '@jamlong/document':
         specifier: workspace:*
         version: link:../../packages/document
+      '@jamlong/domain-packs':
+        specifier: workspace:*
+        version: link:../../packages/domain-packs
       '@jamlong/engine-host':
         specifier: workspace:*
         version: link:../../packages/engine-host
@@ -327,6 +330,16 @@ importers:
       '@jamlong/renderer':
         specifier: workspace:*
         version: link:../renderer
+      '@jamlong/schema-types':
+        specifier: workspace:*
+        version: link:../schema-types
+    devDependencies:
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+
+  packages/domain-packs:
+    dependencies:
       '@jamlong/schema-types':
         specifier: workspace:*
         version: link:../schema-types

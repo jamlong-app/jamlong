@@ -15,6 +15,8 @@ import type { Check, Step } from "./lesson";
 /** What a lesson can see of the studio. */
 export interface Situation {
   doc: Doc;
+  /** Whether the floor shows in 3D. */
+  in3d: boolean;
   started: boolean;
   /** Whether the model as it is now has run to its stop time. */
   finished: boolean;
@@ -50,7 +52,7 @@ export function numberOf(value: unknown): number | null {
 }
 
 function holds(check: Check, situation: Situation): boolean {
-  const { doc, started, finished, compared, answer } = situation;
+  const { doc, in3d, started, finished, compared, answer } = situation;
   // Also inside subsystems.
   const blocks = allFloors(doc).flatMap((it) => Object.values(it));
   const copies = Object.entries(doc.model.blocks).flatMap(([id, it]) =>
@@ -96,6 +98,21 @@ function holds(check: Check, situation: Situation): boolean {
       );
     case "choice":
       return some(check.kind, check.key, (value) => value === check.is);
+    case "carried":
+      return Object.values(doc.model.connections).some(
+        ({ from, to, movedBy }) =>
+          kindOf(from) === check.from &&
+          kindOf(to) === check.to &&
+          kindOf(movedBy ?? "") === "fleet",
+      );
+    case "onPaths": {
+      const { connections, floor } = doc.layout;
+      const links = Object.entries(doc.model.connections).filter(
+        ([id, { movedBy }]) => movedBy && connections?.[id]?.line === "paths",
+      );
+      const hasPath = Object.keys(floor?.paths ?? {}).length > 0;
+      return hasPath && links.length >= check.min;
+    }
     case "level":
       return blocks.some(({ settings }) => {
         if (settings.kind !== "schedule") return false;
@@ -174,6 +191,8 @@ function holds(check: Check, situation: Situation): boolean {
     }
     case "compared":
       return compared >= check.min && compared <= (check.max ?? Infinity);
+    case "in3d":
+      return in3d;
     case "started":
       return started;
     case "finished":

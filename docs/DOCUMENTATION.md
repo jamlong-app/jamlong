@@ -27,7 +27,7 @@ Rules:
 
 - Load the engine only when a component scrolls into view, and share one WASM module per page. At most two models run at once.
 - Every component has a static fallback picture, a text description, keyboard control and a reduced-motion mode.
-- Models live in `examples/`, never inline in a page. A page names the model and the parameters it exposes.
+- Models live in `examples/`, or in a pack, never inline in a page. A page names the model and the parameters it exposes.
 
 ## Lessons in the studio
 
@@ -69,6 +69,7 @@ lesson: id, title, minutes, goal, starting model
 ## Generated, never typed by hand
 
 - Block, step and script API reference from `BlockSpec` and the Rust doc comments, plus a short hand-written "When to use it" and one `<LiveModel>` each.
+- One page for each pack from its model: parts, notes, settings and what is inside.
 - File format from the JSON Schema. CLI pages from `--help`.
 - Screenshots by Playwright in light and dark themes. A UI change updates them in the same pull request.
 

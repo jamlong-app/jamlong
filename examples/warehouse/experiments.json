@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "replications": 20,
+  "seed": 42,
+  "factors": [
+    {
+      "id": "size",
+      "block": "forklifts",
+      "key": "size"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "s24",
+      "name": "24 forklifts",
+      "values": {
+        "size": 24
+      }
+    },
+    {
+      "id": "s27",
+      "name": "27 forklifts",
+      "values": {
+        "size": 27
+      }
+    },
+    {
+      "id": "s36",
+      "name": "36 forklifts",
+      "values": {
+        "size": 36
+      }
+    }
+  ]
+}

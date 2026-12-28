@@ -69,7 +69,7 @@ import { addBetween, addPathPoint, placeDrawn } from "./drawing";
 import { followMover } from "./follow";
 import { HeatPanel } from "./Heatmap";
 import { heatOn } from "./heat";
-import { labelsFor } from "./labels";
+import { labelsFor, spotOf } from "./labels";
 import { openTemplate, startLesson, templates } from "./lesson";
 import { limitOf } from "./limits";
 import { DRAG_TYPE, ObjectTile } from "./ObjectsPanel";
@@ -197,10 +197,23 @@ export function FloorView() {
   }, [ready, gliding]);
 
   const mostLabels = limitOf(preferences.limits, "labels");
+  const nameOf = useMemo(() => {
+    const known = new Map<string, string>();
+    return (id: string) => {
+      const name =
+        known.get(id) ?? doc.model.blocks[id]?.name ?? tagOf(doc, id);
+      known.set(id, name);
+      return name;
+    };
+  }, [doc]);
   const labels = useMemo(() => {
     const ids = selected ? [selected, ...also] : also;
-    return labelsFor(floor, view, state.size, mostLabels, ids);
-  }, [floor, view, state.size, mostLabels, selected, also]);
+    return labelsFor(floor, view, state.size, mostLabels, ids, nameOf);
+  }, [floor, view, state.size, mostLabels, selected, also, nameOf]);
+  // One without its name shows it while the pointer is there.
+  const [pointed, setPointed] = useState<string | null>(null);
+  const named = [...labels.blocks];
+  if (pointed && !labels.blocks.has(pointed)) named.push(pointed);
 
   useEffect(() => {
     if (ready) scene.current?.heat(heated?.spots ?? [], dark);
@@ -425,6 +438,7 @@ export function FloorView() {
           const last = tool?.is === "path" && tool.from;
           const start = last && doc.layout.floor?.points?.[last];
           if (start) setPulling([start, under(event)]);
+          setPointed(hit(floor, under(event), view.zoom));
         }}
         onPointerDown={(event) => {
           down.current = local(event);
@@ -466,7 +480,7 @@ export function FloorView() {
                 onContextMenu={openMenu}
               />
             ))}
-          {[...labels.blocks].map((id) => (
+          {named.map((id) => (
             <NamePlate
               key={id}
               id={id}
@@ -717,6 +731,20 @@ function NamePlate(props: {
   );
 }
 
+/** What stands at a link: its name, its place at both ends, and its length. */
+function tagOf(doc: Doc, id: string) {
+  const { name } = doc.model.connections[id] ?? {};
+  const { exit, entrance } = numbersOf(doc, id);
+  const { value, unit } = linkLength(doc, id);
+  const parts = [
+    name,
+    exit !== null && text.link.exit(exit),
+    entrance !== null && text.link.entrance(entrance),
+    `${Math.round(value * 10) / 10} ${unit}`,
+  ];
+  return parts.filter(Boolean).join(", ");
+}
+
 function LinkTag(props: {
   link: Floor["links"][number];
   floor: Floor;
@@ -725,26 +753,9 @@ function LinkTag(props: {
   const { link, floor } = props;
   const { doc, selected, view, linking } = useStudio();
   const frame = useLive();
-  // Slides along the line until it covers no object, or stays in the middle.
-  const spot = useMemo(() => {
-    const free = [0.5, 0.4, 0.6, 0.3, 0.7].map((share) =>
-      along(link.points, share),
-    );
-    const clear = (p: Point) =>
-      floor.blocks.every(
-        ({ place: q }) =>
-          p.x < q.x ||
-          p.x > q.x + q.width ||
-          p.y < q.y ||
-          p.y > q.y + q.length + 2,
-      );
-    return free.find(clear) ?? along(link.points, 0.5);
-  }, [link, floor]);
   const data = doc.model.connections[link.id];
   if (!data) return null;
-  const place = toScreen(view, spot);
-  const length = linkLength(doc, link.id);
-  const { exit, entrance } = numbersOf(doc, link.id);
+  const place = toScreen(view, spotOf(floor, link));
   const moving = frame.links[link.id];
   const most = data.belt
     ? placesOn(doc, link.id)
@@ -768,10 +779,7 @@ function LinkTag(props: {
         props.onContextMenu(event, link.id);
       }}
     >
-      {data.name ? `${data.name}, ` : ""}
-      {exit !== null && `${text.link.exit(exit)}, `}
-      {entrance !== null && `${text.link.entrance(entrance)}, `}
-      {Math.round(length.value * 10) / 10} {length.unit}
+      {tagOf(doc, link.id)}
       {busy}
     </button>
   );

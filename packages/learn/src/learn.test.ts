@@ -17,6 +17,7 @@ import {
   starterDoc,
   toDoc,
 } from "@jamlong/document";
+import { standardWidth } from "@jamlong/renderer";
 import type { Settings } from "@jamlong/schema-types";
 import { expect, test } from "vitest";
 import { isDone, numberOf } from "./checks";
@@ -38,7 +39,7 @@ const example = (name: string): Doc => {
 };
 
 const situation = (doc: Doc) => ({
-  ...{ doc, started: false, finished: false },
+  ...{ doc, in3d: false, started: false, finished: false },
   compared: 0,
   answer: null as number | null,
 });
@@ -60,9 +61,38 @@ function act(now: ReturnType<typeof situation>, action: Action) {
     Object.keys(model.blocks).find(
       (id) => model.blocks[id]?.settings.kind === kind,
     ) as string;
+  const linkOf = (from: string, to: string) =>
+    Object.keys(model.connections).find((id) => {
+      const link = model.connections[id];
+      return link?.from === idOf(from) && link.to === idOf(to);
+    });
   if (action.do === "add") {
     const settings = { ...specOf(action.kind).defaults } as Settings;
     model.blocks[action.kind] = { name: action.kind, settings };
+    if (action.at) {
+      const { footprint, name } = specOf(action.kind);
+      const [x, y] = [
+        action.at.x - standardWidth(footprint) / 2,
+        action.at.y - footprint.length / 2,
+      ];
+      model.blocks[action.kind] = { name, settings };
+      now.doc.layout.blocks[action.kind] = { x, y };
+      if (action.into) {
+        const [from, to] = action.into;
+        const old = linkOf(from, to);
+        if (old) delete model.connections[old];
+        model.connections[from + action.kind] = {
+          ...{ from: idOf(from), to: action.kind },
+        };
+        model.connections[action.kind + to] = {
+          ...{ from: action.kind, to: idOf(to) },
+        };
+      }
+      // It finds the only Storage by itself.
+      if (["store", "retrieve"].includes(action.kind)) {
+        Object.assign(settings, { storage: idOf("storage") });
+      }
+    }
   } else if (action.do === "link") {
     const { from, to } = action;
     model.connections[from + to] = { from: idOf(from), to: idOf(to) };
@@ -90,6 +120,22 @@ function act(now: ReturnType<typeof situation>, action: Action) {
     const { id = "" } = shown.find((it) => it.spec.key === action.key) ?? {};
     if (last) last.values = { ...last.values, [id]: action.value };
   }
+  if (action.do === "carry") {
+    const link = model.connections[linkOf(action.from, action.to) ?? ""];
+    if (link) link.movedBy = idOf("fleet");
+  }
+  if (action.do === "path") {
+    const { layout } = now.doc;
+    const points = action.points.map((at, i) => [`p${i + 1}`, at]);
+    const path = { from: "p1", to: "p2" };
+    layout.floor = {
+      ...layout.floor,
+      ...{ points: Object.fromEntries(points), paths: { aisle: path } },
+    };
+    for (const [id, { movedBy }] of Object.entries(model.connections)) {
+      if (movedBy) layout.connections[id] = { line: "paths" };
+    }
+  }
   if (action.do === "logic") {
     const block = model.blocks[idOf(action.kind)];
     if (block) block.logic = action.logic;
@@ -110,10 +156,13 @@ function act(now: ReturnType<typeof situation>, action: Action) {
     now.doc.experiments = it;
     now.compared = action.runs;
   }
-  const others = ["run", "fastForward", "answer", "scenario", "experiment"];
+  const others = [
+    ...["run", "look", "fastForward", "answer", "scenario", "experiment"],
+  ];
   if (!others.includes(action.do)) {
     now.finished = false;
   }
+  if (action.do === "look") now.in3d = true;
   if (action.do === "run") now.started = true;
   if (action.do === "fastForward") now.finished = true;
   if (action.do === "answer") now.answer = 0;
@@ -274,6 +323,34 @@ test("lesson 6 makes the examples that its numbers come from", () => {
   };
   // The numbers that the lesson says.
   expect(steps.map(([folder]) => time(folder))).toEqual([8, 6, 4]);
+});
+
+test("lesson 7 makes the examples that its numbers come from", () => {
+  const lesson = lessons.find(({ id }) => id === "build-a-warehouse");
+  const now = situation(structuredClone(example("small-warehouse")));
+  const seen = lesson?.steps.map((step) => {
+    for (const action of step.solve) act(now, action);
+    return structuredClone(now.doc);
+  });
+  const steps: [string, number, string][] = [
+    ["small-warehouse-racks", 1, "A small warehouse"],
+    ["small-warehouse-fleet", 2, "A small warehouse with forklifts"],
+    ["small-warehouse-paths", 5, "A small warehouse with forklifts on a path"],
+  ];
+  for (const [folder, step, name] of steps)
+    keepExample(folder, name, seen?.[step]);
+  const read = (file: string) =>
+    JSON.parse(readFileSync(new URL(file, examples), "utf8"));
+  const time = (name: string) =>
+    Math.round(read(`${name}/results.json`).timeInSystem.mean);
+  // The numbers that the lesson says, in seconds.
+  expect(time("small-warehouse-racks")).toBeCloseTo(60, -1);
+  expect(time("small-warehouse-fleet")).toBeCloseTo(110, -1);
+  const compared = read("small-warehouse-paths/experiment-results.json");
+  const { scenarios } = compared.measures[0];
+  expect(Math.round(scenarios[0].mean)).toBe(121);
+  expect(Math.round(scenarios[1].difference.mean)).toBe(-7);
+  expect(scenarios[1].difference.isClear).toBe(true);
 });
 
 test("lesson 8 passes through the examples that its numbers come from", () => {

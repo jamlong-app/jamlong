@@ -232,7 +232,10 @@ test("keys, right-click menu, quick add and search", async ({ page }) => {
   await expect(plate(page, "Resource pool")).toBeVisible();
 
   await page.locator("#find-object").fill("wait");
-  await expect(page.locator(".objects .tile")).toHaveText([
+  // Objects come first, and then the parts of packs that say it.
+  const found = page.locator(".objects .tile");
+  await expect(found.nth(3)).toBeVisible();
+  expect((await found.allTextContents()).slice(0, 3)).toEqual([
     "Queue",
     "Hold",
     "Match",

@@ -1,0 +1,478 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "receiving": {
+      "x": -34,
+      "y": 6
+    },
+    "staging": {
+      "x": -16,
+      "y": 6
+    },
+    "orders": {
+      "x": 20,
+      "y": -18
+    },
+    "whichAisle": {
+      "x": 37,
+      "y": -18
+    },
+    "store1": {
+      "x": 30,
+      "y": 0
+    },
+    "take1": {
+      "x": 30,
+      "y": 4,
+      "inNode": {
+        "x": 6,
+        "y": 1.5
+      },
+      "outNode": {
+        "x": 0,
+        "y": 1.5
+      }
+    },
+    "aisle1": {
+      "x": 40,
+      "y": 0,
+      "width": 72,
+      "length": 7
+    },
+    "store2": {
+      "x": 30,
+      "y": 10
+    },
+    "take2": {
+      "x": 30,
+      "y": 14,
+      "inNode": {
+        "x": 6,
+        "y": 1.5
+      },
+      "outNode": {
+        "x": 0,
+        "y": 1.5
+      }
+    },
+    "aisle2": {
+      "x": 40,
+      "y": 10,
+      "width": 72,
+      "length": 7
+    },
+    "store3": {
+      "x": 30,
+      "y": 20
+    },
+    "take3": {
+      "x": 30,
+      "y": 24,
+      "inNode": {
+        "x": 6,
+        "y": 1.5
+      },
+      "outNode": {
+        "x": 0,
+        "y": 1.5
+      }
+    },
+    "aisle3": {
+      "x": 40,
+      "y": 20,
+      "width": 72,
+      "length": 7
+    },
+    "store4": {
+      "x": 30,
+      "y": 30
+    },
+    "take4": {
+      "x": 30,
+      "y": 34,
+      "inNode": {
+        "x": 6,
+        "y": 1.5
+      },
+      "outNode": {
+        "x": 0,
+        "y": 1.5
+      }
+    },
+    "aisle4": {
+      "x": 40,
+      "y": 30,
+      "width": 72,
+      "length": 7
+    },
+    "store5": {
+      "x": 30,
+      "y": 40
+    },
+    "take5": {
+      "x": 30,
+      "y": 44,
+      "inNode": {
+        "x": 6,
+        "y": 1.5
+      },
+      "outNode": {
+        "x": 0,
+        "y": 1.5
+      }
+    },
+    "aisle5": {
+      "x": 40,
+      "y": 40,
+      "width": 72,
+      "length": 7
+    },
+    "store6": {
+      "x": 30,
+      "y": 50
+    },
+    "take6": {
+      "x": 30,
+      "y": 54,
+      "inNode": {
+        "x": 6,
+        "y": 1.5
+      },
+      "outNode": {
+        "x": 0,
+        "y": 1.5
+      }
+    },
+    "aisle6": {
+      "x": 40,
+      "y": 50,
+      "width": 72,
+      "length": 7
+    },
+    "wrap": {
+      "x": -16,
+      "y": 24,
+      "inNode": {
+        "x": 6,
+        "y": 0.8
+      },
+      "outNode": {
+        "x": 6,
+        "y": 2.2
+      }
+    },
+    "shipping": {
+      "x": -34,
+      "y": 46,
+      "inNode": {
+        "x": 6,
+        "y": 1.5
+      }
+    },
+    "ready": {
+      "x": -34,
+      "y": 33,
+      "inNode": {
+        "x": 6,
+        "y": 0.8
+      },
+      "outNode": {
+        "x": 6,
+        "y": 2.2
+      }
+    },
+    "small": {
+      "x": -40,
+      "y": 68
+    },
+    "picking": {
+      "x": -20,
+      "y": 68
+    },
+    "pack": {
+      "x": 2,
+      "y": 68
+    },
+    "parcels": {
+      "x": 26,
+      "y": 68
+    },
+    "forklifts": {
+      "x": 7,
+      "y": 23,
+      "width": 12,
+      "length": 6
+    }
+  },
+  "connections": {
+    "in1": {
+      "line": "paths"
+    },
+    "ask1": {
+      "line": "grid"
+    },
+    "out1": {
+      "line": "paths"
+    },
+    "in2": {
+      "line": "paths"
+    },
+    "ask2": {
+      "line": "grid"
+    },
+    "out2": {
+      "line": "paths"
+    },
+    "in3": {
+      "line": "paths"
+    },
+    "ask3": {
+      "line": "grid"
+    },
+    "out3": {
+      "line": "paths"
+    },
+    "in4": {
+      "line": "paths"
+    },
+    "ask4": {
+      "line": "grid"
+    },
+    "out4": {
+      "line": "paths"
+    },
+    "in5": {
+      "line": "paths"
+    },
+    "ask5": {
+      "line": "grid"
+    },
+    "out5": {
+      "line": "paths"
+    },
+    "in6": {
+      "line": "paths"
+    },
+    "ask6": {
+      "line": "grid"
+    },
+    "out6": {
+      "line": "paths"
+    },
+    "loaded": {
+      "line": "paths"
+    }
+  },
+  "subsystems": {
+    "warehousing-receivingDock": {
+      "blocks": {
+        "trucks": {
+          "x": 0,
+          "y": 0
+        },
+        "unload": {
+          "x": 12,
+          "y": 0
+        },
+        "check": {
+          "x": 32,
+          "y": 0
+        },
+        "out": {
+          "x": 52,
+          "y": 0
+        }
+      },
+      "connections": {}
+    },
+    "warehousing-batchPicking": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "collect": {
+          "x": 8,
+          "y": 0
+        },
+        "tour": {
+          "x": 22,
+          "y": 0
+        },
+        "unpack": {
+          "x": 42,
+          "y": 0
+        },
+        "sort": {
+          "x": 54,
+          "y": 0
+        },
+        "out": {
+          "x": 74,
+          "y": 0
+        }
+      },
+      "connections": {}
+    },
+    "warehousing-packing": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "pack": {
+          "x": 8,
+          "y": 0
+        },
+        "weigh": {
+          "x": 28,
+          "y": 0
+        },
+        "out": {
+          "x": 48,
+          "y": 0
+        }
+      },
+      "connections": {}
+    },
+    "warehousing-shippingDock": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "fill": {
+          "x": 8,
+          "y": 0
+        },
+        "load": {
+          "x": 22,
+          "y": 0
+        },
+        "count": {
+          "x": 42,
+          "y": 0
+        },
+        "road": {
+          "x": 54,
+          "y": 0
+        }
+      },
+      "connections": {}
+    }
+  },
+  "floor": {
+    "points": {
+      "w0": {
+        "x": 0,
+        "y": -3
+      },
+      "e0": {
+        "x": 26,
+        "y": -3
+      },
+      "w1": {
+        "x": 0,
+        "y": 18
+      },
+      "e1": {
+        "x": 26,
+        "y": 18
+      },
+      "w2": {
+        "x": 0,
+        "y": 37
+      },
+      "e2": {
+        "x": 26,
+        "y": 37
+      },
+      "w3": {
+        "x": 0,
+        "y": 57
+      },
+      "e3": {
+        "x": 26,
+        "y": 57
+      }
+    },
+    "paths": {
+      "w1-w0": {
+        "from": "w1",
+        "to": "w0",
+        "oneWay": true
+      },
+      "e0-e1": {
+        "from": "e0",
+        "to": "e1",
+        "oneWay": true
+      },
+      "w2-w1": {
+        "from": "w2",
+        "to": "w1",
+        "oneWay": true
+      },
+      "e1-e2": {
+        "from": "e1",
+        "to": "e2",
+        "oneWay": true
+      },
+      "w3-w2": {
+        "from": "w3",
+        "to": "w2",
+        "oneWay": true
+      },
+      "e2-e3": {
+        "from": "e2",
+        "to": "e3",
+        "oneWay": true
+      },
+      "w0-e0": {
+        "from": "w0",
+        "to": "e0",
+        "oneWay": true
+      },
+      "e1-w1": {
+        "from": "e1",
+        "to": "w1",
+        "oneWay": true
+      },
+      "w2-e2": {
+        "from": "w2",
+        "to": "e2",
+        "oneWay": true
+      },
+      "e3-w3": {
+        "from": "e3",
+        "to": "w3",
+        "oneWay": true
+      }
+    },
+    "areas": {
+      "docks": {
+        "name": "Docks and stations",
+        "x": -42,
+        "y": -5,
+        "width": 40,
+        "length": 64,
+        "color": "#38804a"
+      },
+      "racks": {
+        "name": "High racks",
+        "x": 29,
+        "y": -5,
+        "width": 85,
+        "length": 64,
+        "color": "#2b6cab"
+      },
+      "picking": {
+        "name": "Small orders",
+        "x": -42,
+        "y": 62,
+        "width": 80,
+        "length": 14,
+        "color": "#c98a1b"
+      }
+    }
+  }
+}

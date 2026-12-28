@@ -55,6 +55,8 @@ export interface Mover {
   generation: number;
 }
 const FIELDS = 7;
+/** So many of them say what an order in its place looks like. */
+const LASTING = 5;
 const [WAITING, WORKING, , TRAVELLING] = [0, 1, 2, 3];
 
 /** Longest time in ms to go on without news from the engine. */
@@ -63,6 +65,8 @@ const AHEAD = 100;
 const SLOW = 100;
 /** How fast entities glide to a new place in an object, in ms. */
 const GLIDE = 55;
+/** An order this near to its place has reached it, in metres. */
+const NEAR = 0.01;
 const RING_PARTS = 12;
 
 const PARCEL_SIZE = SIZE.width;
@@ -80,6 +84,16 @@ const UNLIT = "#7d837a";
  */
 const isIn = (slot: number, halvings: number) =>
   Math.imul(slot, 0x9e3779b1) >>> 0 < 2 ** (32 - halvings);
+
+/** The colour of an order, and whether its rush shows on top of that. */
+function colorOf(
+  code: number,
+  colors: (string | undefined)[],
+): [string, boolean] {
+  const isRush = code % 8 >= 4;
+  const own = code >= 8 ? colors[Math.floor(code / 8) - 1] : undefined;
+  return [own ?? (isRush ? RUSH : PARCEL), isRush && own !== undefined];
+}
 
 /** What is drawn for entities. */
 class Crowd {
@@ -116,6 +130,15 @@ export class Traffic {
   /** Those that glide, and those that move now and then. */
   readonly #quick = new Crowd();
   readonly #slow = new Crowd();
+  /** Those in their places in racks. There are many, and they seldom change. */
+  readonly #stored = new Crowd();
+  /** The first numbers of each of those, as they are drawn. */
+  #storedAs = new Float32Array(0);
+  #storedLength = -1;
+  /** Where the others begin in the values of the motion. */
+  #active: number[] = [];
+  /** Whether the engine sent news since these were told apart. */
+  #isNew = true;
   readonly #people = new Swarm((batch) => {
     batch.prism(box(0, 0, 0.3, 0.24), 0, 0.75, "#3b4a5c");
     batch.prism(box(0, 0, 0.56, 0.32), 0.75, 0.65, "#d9772b");
@@ -166,11 +189,14 @@ export class Traffic {
   #followed: Mover | null = null;
 
   constructor() {
-    const crowds = [...this.#quick.all, ...this.#slow.all];
-    for (const swarm of [...this.#others, ...crowds]) {
+    for (const swarm of [...this.#others, ...this.#crowds]) {
       this.group.add(swarm.group);
     }
     this.group.add(this.#vehicles.group, this.#cranes.group);
+  }
+
+  get #crowds() {
+    return [this.#stored, this.#slow, this.#quick].flatMap(({ all }) => all);
   }
 
   setFloor(floor: Floor) {
@@ -187,12 +213,14 @@ export class Traffic {
     ]);
     this.#vehicles.setFloor(floor);
     this.#cranes.setFloor(floor);
+    this.#storedLength = -1;
     this.#findPlaces();
   }
 
   setMotion(motion: Motion | null) {
     if (motion?.run !== this.#motion?.run) {
       this.#last.fill(-1);
+      this.#storedLength = -1;
       this.#vehicles.forget();
     }
     this.#motion = motion;
@@ -203,19 +231,22 @@ export class Traffic {
   #findPlaces() {
     const { elements = [] } = this.#motion ?? {};
     this.#places = elements.map((id) => this.#byId.get(id));
+    this.#isNew = true;
   }
 
   follow(mover: Mover | null) {
     // The one that is followed always glides, so somebody changes sides.
     if (mover?.slot !== this.#followed?.slot) this.#slowDrawn = 0;
     this.#followed = mover;
+    this.#isNew = true;
   }
 
   /** The entity for which `far` is smallest, if it is at most 1. */
   find(far: (x: number, y: number, z: number) => number): Mover | null {
     let best = 1;
     let found: Mover | null = null;
-    for (const slot of [...this.#slow.shown, ...this.#quick.shown]) {
+    const crowds = [this.#stored, this.#slow, this.#quick];
+    for (const slot of crowds.flatMap(({ shown }) => shown)) {
       const [generation = 0, x = 0, y = 0, z = 0] = this.#last.subarray(
         slot * 4,
         slot * 4 + 4,
@@ -262,8 +293,12 @@ export class Traffic {
     this.#cranes.draw(this.#motion, ahead, loads);
     const busy = new Map<Station, "working" | "blocked">();
     this.#atWork.clear();
+    if (this.#isNew) this.#tellApart(values, colors, loads);
     let halvings = 0;
-    while (halvings < 31 && this.count / 2 ** halvings > this.gliding) {
+    while (
+      halvings < 31 &&
+      this.#active.length / 2 ** halvings > this.gliding
+    ) {
       halvings++;
     }
     // Whoever changes sides must not be missing, or there twice.
@@ -275,7 +310,7 @@ export class Traffic {
       this.#slow.shown.length = 0;
     }
 
-    for (let i = 0; i < values.length; i += FIELDS) {
+    for (const i of this.#active) {
       const place = this.#places[values[i + 2] as number];
       if (!place) continue;
       const slot = values[i] as number;
@@ -294,10 +329,7 @@ export class Traffic {
       const isSlow = crowd === this.#slow;
       // With a worker there are few, and what they do has to show.
       const isResting = isSlow && !isTurn;
-      const isRush = code % 8 >= 4;
-      const own = code >= 8 ? colors[Math.floor(code / 8) - 1] : undefined;
-      const color = own ?? (isRush ? RUSH : PARCEL);
-      const isMarked = isRush && own !== undefined;
+      const [color, isMarked] = colorOf(code, colors);
       const where = code % 4;
       const share = end > start ? (ahead - start) / (end - start) : 1;
       const isOnLink = place instanceof Path;
@@ -374,6 +406,77 @@ export class Traffic {
     for (const swarm of this.#others) swarm.finish();
     this.#quick.finish();
     if (isTurn) this.#slow.finish();
+  }
+
+  /**
+   * Finds the orders in racks that are in their places, and draws those again
+   * if they are not the same as before. All others are drawn in each frame.
+   */
+  #tellApart(
+    values: Float32Array,
+    colors: (string | undefined)[],
+    loads: ReadonlyMap<number, unknown>,
+  ) {
+    this.#isNew = false;
+    this.#active = [];
+    const stored: number[] = [];
+    for (let i = 0; i < values.length; i += FIELDS) {
+      const place = this.#places[values[i + 2] as number];
+      const slot = values[i] as number;
+      const isStored =
+        place !== undefined &&
+        !(place instanceof Path) &&
+        place.rack !== null &&
+        (values[i + 3] as number) % 4 === WAITING &&
+        slot !== this.#followed?.slot &&
+        !loads.has(slot) &&
+        this.#isThere(slot, values[i + 1] as number, () =>
+          place.rack?.spot(values[i + 4] as number),
+        );
+      (isStored ? stored : this.#active).push(i);
+    }
+    const length = stored.length * LASTING;
+    let isSame = length === this.#storedLength;
+    if (this.#storedAs.length < length) {
+      this.#storedAs = new Float32Array(length * 2);
+    }
+    for (const [n, i] of stored.entries()) {
+      for (let k = 0; k < LASTING; k++) {
+        const value = values[i + k] as number;
+        if (this.#storedAs[n * LASTING + k] !== value) isSame = false;
+        this.#storedAs[n * LASTING + k] = value;
+      }
+    }
+    if (isSame) return;
+    this.#storedLength = length;
+    this.#stored.shown.length = 0;
+    for (const i of stored) {
+      const { rack } = this.#places[values[i + 2] as number] as Station;
+      if (!rack) continue;
+      const { x, y, z } = rack.spot(values[i + 4] as number);
+      const [color, isMarked] = colorOf(values[i + 3] as number, colors);
+      const { parcels, labels } = this.#stored;
+      parcels.add(x, y, z, color, rack.size, 0, rack.tall);
+      if (isMarked) labels.add(x, y, z, RUSH, rack.size, 0, rack.tall);
+      const [slot = 0, generation = 0] = values.subarray(i, i + 2);
+      this.#keep(this.#stored, slot, generation, x, y, z);
+    }
+    this.#stored.finish();
+  }
+
+  /** Whether an order was drawn at its place last, or not at all. */
+  #isThere(
+    slot: number,
+    generation: number,
+    find: () => { x: number; y: number; z: number } | undefined,
+  ) {
+    const at = slot * 4;
+    if (this.#last[at] !== generation) return true;
+    const spot = find();
+    if (!spot) return false;
+    const off = (i: number, to: number) =>
+      Math.abs((this.#last[at + i] as number) - to);
+    return off(1, spot.x) + off(2, spot.y) + off(3, spot.z) < NEAR;
   }
 
   /** Workers who are always there, free workers of pools, and the lights. */
@@ -460,8 +563,7 @@ export class Traffic {
   }
 
   dispose() {
-    const crowds = [...this.#quick.all, ...this.#slow.all];
-    for (const swarm of [...this.#others, ...crowds]) swarm.dispose();
+    for (const swarm of [...this.#others, ...this.#crowds]) swarm.dispose();
     this.#vehicles.dispose();
     this.#cranes.dispose();
   }
