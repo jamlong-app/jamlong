@@ -59,6 +59,7 @@ pub enum Group {
     Grouping,
     Resources,
     Timing,
+    Storage,
     Subsystems,
 }
 
@@ -392,6 +393,9 @@ pub fn block_specs() -> Vec<BlockSpec> {
         stop_timer(),
         zone_start(),
         zone_end(),
+        storage(),
+        store(),
+        retrieve(),
         subsystem(),
         way_in(),
         way_out(),
@@ -462,12 +466,13 @@ fn flow_of(spec: &BlockSpec) -> Vec<BuiltIn> {
                 .filter(|s| s.section != INCOMING && s.section != OUTGOING)
                 .map(|s| s.key)
                 .collect();
-            vec![
+            let mut all = vec![
                 step("Order arrives", &[], Some(Hook::OnArrive)),
                 step("Wait in IN", LINE, None),
                 step(spec.name, &own, Some(Hook::OnLeave)),
-                send(),
-            ]
+            ];
+            all.extend(spec.has_out.then(send));
+            all
         }
     }
 }
@@ -500,6 +505,9 @@ fn plain_spec_of(settings: &Settings) -> BlockSpec {
         Settings::StopTimer(_) => stop_timer(),
         Settings::ZoneStart(_) => zone_start(),
         Settings::ZoneEnd(_) => zone_end(),
+        Settings::Storage(_) => storage(),
+        Settings::Store(_) => store(),
+        Settings::Retrieve(_) => retrieve(),
         Settings::Schedule(_) => schedule(),
         Settings::Downtime(_) => downtime(),
         Settings::Subsystem(_) => subsystem(),
@@ -1202,6 +1210,8 @@ fn way_out() -> BlockSpec {
     }
 }
 
+mod storage;
+use storage::{retrieve, storage, store};
 mod steps;
 use steps::{
     assemble, batch, combine, drop_off, enter, exit, gate, hold, match_, pick_up, release, seize,

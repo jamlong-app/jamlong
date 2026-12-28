@@ -7,7 +7,7 @@ Jamlong runs on your own computer, and every computer has an end. Before it come
 
 ## The floor shows only some orders
 
-The note *Showing 20,000 of 64,000 moving orders* at the bottom of the floor means that an even part of them is drawn. All numbers still count every order.
+The note *Showing 20,000 of 64,000 moving orders* at the bottom of the floor means that an even part of them is drawn. Orders in a [Storage](../../reference/objects/storage/) count too, so its racks can look emptier than they are. All numbers still count every order.
 
 On a computer without a graphics card, fewer show, so that the picture keeps moving. Close other programs that draw a lot, or use **Fast-forward**, which draws nothing on the way.
 

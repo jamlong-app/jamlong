@@ -234,6 +234,14 @@ fn values(report: &Report) -> Vec<(Measure, f64)> {
             add(What::Delivered, id, None, Some(fleet.trips as f64));
             add(What::DrivenEmpty, id, None, Some(fleet.metres.0));
         }
+        if let Some(storage) = &block.storage {
+            add(What::StayTime, id, None, storage.stays.mean());
+            add(What::TakenOut, id, None, Some(storage.taken as f64));
+            if let Some([idle, ..]) = storage.shares {
+                add(What::MachineWait, id, None, storage.waited.mean());
+                add(What::MachinesBusy, id, None, Some(1.0 - idle));
+            }
+        }
         if block.is_aside {
             continue;
         }

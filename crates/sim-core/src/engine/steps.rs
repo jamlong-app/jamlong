@@ -13,8 +13,14 @@ impl Simulation {
     pub(super) fn take_step(&mut self, block: u32) -> bool {
         let state = &mut self.blocks[block as usize];
         let Role::Step(step) = state.role else {
-            return false;
+            return state.storage.is_some() && self.run_storage(block);
         };
+        match step {
+            Step::Retrieve(retrieve) => return self.ask_storage(block, retrieve),
+            // Its Storage does it.
+            Step::Store { .. } => return false,
+            _ => {}
+        }
         if !state.finished.is_empty() {
             return false;
         }
@@ -105,6 +111,7 @@ impl Simulation {
                 timers.retain(|&(start, _)| start != block);
                 timers.push((block, now));
             }
+            Step::Store { .. } | Step::Retrieve(_) => unreachable!("done above"),
             Step::StopTimer { start } => {
                 let entity = self.pass(block, ANY_EXIT);
                 let timers = &self.entities.extra(entity).timers;
@@ -150,7 +157,7 @@ impl Simulation {
         self.blocks[block as usize].stats.waiting_time.add(waited);
     }
 
-    fn finish(&mut self, block: u32, entity: Handle, exit: u32) {
+    pub(super) fn finish(&mut self, block: u32, entity: Handle, exit: u32) {
         self.entities.get(entity).exit = exit;
         self.run_logic(block, Hook::Leave, entity, 0.0);
         self.blocks[block as usize].finished.push_back(entity);

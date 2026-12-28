@@ -73,6 +73,22 @@ export function totalsOf(doc: Doc, it: Results): [string, string, Kpi, Unit][] {
       ),
     );
   }
+  for (const s of it.storages ?? []) {
+    const name = titleOf(doc, s.id);
+    all.push(
+      [name, c.inUse, s.average, "count"],
+      [name, c.mostInUse, s.most, "count"],
+      [name, c.stored, s.stored, "count"],
+      [name, c.takenOut, s.taken, "count"],
+      [name, c.stayTime, s.stayTime, "time"],
+    );
+    const { machines } = s;
+    if (!machines) continue;
+    all.push([name, c.machineWait, machines.waitingTime, "time"]);
+    for (const key of ["idle", "empty", "handling", "loaded"] as const) {
+      all.push([name, c.machine[key], machines[key], "share"]);
+    }
+  }
   for (const b of it.belts ?? []) {
     const name = titleOf(doc, b.id);
     all.push(

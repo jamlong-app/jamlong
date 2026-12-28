@@ -15,6 +15,7 @@ import { type HeatSpot, heatColor } from "./heat";
 import { Looks } from "./looks";
 import { Pace } from "./pace";
 import { Picture } from "./picture";
+import { drawRack, RackPlan } from "./racks";
 import { grid } from "./spots";
 import {
   drawSymbol,
@@ -239,11 +240,8 @@ export class FloorScene {
     this.#blocks.finish();
   }
 
-  #drawBlock(
-    { spec, place, height, color, off, limits, look }: FloorBlock,
-    dark: boolean,
-    isLost: boolean,
-  ) {
+  #drawBlock(block: FloorBlock, dark: boolean, isLost: boolean) {
+    const { spec, place, height, color, off, limits, look, rack } = block;
     const colors = palettes[dark ? "dark" : "light"];
     const batch = this.#blocks;
     const { footprint } = spec;
@@ -307,10 +305,12 @@ export class FloorScene {
       x: place.x + (start + tile.x) * sx,
       y: place.y + tile.y * sy,
     };
-    const size = { x: tile.width * sx, y: tile.length * sy };
+    // Long racks do not make their tile longer.
+    const wide = rack ? Math.min(sx, sy) : sx;
+    const size = { x: tile.width * wide, y: tile.length * sy };
     if (!flat)
       batch.prism(
-        box(start + tile.x, tile.y, tile.width, tile.length),
+        box(start + tile.x, tile.y, (tile.width * wide) / sx, tile.length),
         0,
         z,
         colors.base,
@@ -320,6 +320,7 @@ export class FloorScene {
       for (const y of [0.35, 2.53])
         batch.prism(box(1.75, y, 4.25, 0.12), 0.2, 0.12, fill);
     }
+    if (rack) drawRack(batch, new RackPlan(block, rack), fill);
     const outline = shapes[spec.group].map((p) => ({
       x: area.x + p.x * size.x,
       y: area.y + p.y * size.y,
@@ -329,8 +330,8 @@ export class FloorScene {
     // The symbol lies just above the tile.
     const scale = tile.symbol * Math.min(sx, sy);
     const move = (p: Point) => ({
-      x: area.x + size.x / 2 + tile.shift * sx + p.x * scale,
-      y: area.y + size.y / 2 + p.y * scale,
+      x: area.x + size.x / 2 + tile.shift * wide + p.x * scale,
+      y: area.y + size.y / 2 + (tile.below ?? 0) * sy + p.y * scale,
     });
     const mark = isBright(fill) ? DARK : "#ffffff";
     const top = z + height + 0.02;

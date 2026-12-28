@@ -154,6 +154,9 @@ impl<'a> Compiler<'a> {
             | Settings::Delay(_)
             | Settings::ResourcePool(_)
             | Settings::Fleet(_)
+            | Settings::Storage(_)
+            | Settings::Store(_)
+            | Settings::Retrieve(_)
             | Settings::Schedule(_)
             | Settings::Downtime(_)
             | Settings::Sink(_)
@@ -171,7 +174,7 @@ impl<'a> Compiler<'a> {
         (kind, route)
     }
 
-    fn wrong(&mut self, element: &str, setting: &str, message: impl Into<String>) {
+    pub(crate) fn wrong(&mut self, element: &str, setting: &str, message: impl Into<String>) {
         self.error(At { element, setting }, message);
     }
 
@@ -209,6 +212,7 @@ impl<'a> Compiler<'a> {
             "startTimer" => "Start timer",
             "zoneStart" => "Zone start",
             "schedule" => "Schedule",
+            "storage" => "Storage",
             _ => "Enter",
         };
         let found = self.other(At { element, setting }, named, kind, name);

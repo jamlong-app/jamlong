@@ -16,6 +16,7 @@ import {
   references,
   STANDARD_ROOM,
   STANDARD_SPEED,
+  settingOf,
   shownOf,
   specOf,
   standardUnits,
@@ -296,6 +297,17 @@ export function addObject(
       );
       if (empty == null && fits.length === 1) {
         Object.assign(settings, { [key]: fits[0]?.[0] });
+      }
+    }
+    // Others may have waited for the first one of its kind.
+    const isFirst = Object.values(doc.model.blocks).every(
+      (it) => it.settings.kind !== kind,
+    );
+    for (const other of isFirst ? Object.values(model.blocks) : []) {
+      for (const { key, kinds, empty } of references(other.settings)) {
+        if (empty != null || !kinds.includes(kind)) continue;
+        if (settingOf(other.settings, key)) continue;
+        Object.assign(other.settings, { [key]: id });
       }
     }
     const title = model.subsystems?.[known ?? ""]?.name ?? name;

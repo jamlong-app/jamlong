@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "drinksIn": {
+      "x": 0,
+      "y": 0
+    },
+    "snacksIn": {
+      "x": 0,
+      "y": 6
+    },
+    "putAway": {
+      "x": 10,
+      "y": 3
+    },
+    "racks": {
+      "x": 18,
+      "y": 2,
+      "width": 28,
+      "length": 5
+    },
+    "drinksOut": {
+      "x": 0,
+      "y": 13
+    },
+    "snacksOut": {
+      "x": 0,
+      "y": 19
+    },
+    "fetch": {
+      "x": 10,
+      "y": 16
+    },
+    "load": {
+      "x": 22,
+      "y": 16
+    },
+    "gone": {
+      "x": 38,
+      "y": 16
+    }
+  },
+  "connections": {}
+}

@@ -23,6 +23,7 @@ mod fleet;
 mod hours;
 mod logic;
 mod steps;
+mod storage;
 mod watch;
 pub use belt::BeltReport;
 use belt::{BELT_ENDS, BELT_OPENS, BeltState, ON_BELT};
@@ -31,6 +32,8 @@ pub use fleet::{FleetReport, Phase, SeenVehicle};
 use hours::{Hours, Job, Outage, Paused};
 use logic::Logic;
 pub use logic::{Tally, check_script};
+pub use storage::StorageReport;
+use storage::{Asking, LOOKS, MACHINE, StorageState};
 use watch::Watch;
 pub use watch::{About, Hit, Line as LogLine, Seen, Stop, What, Where};
 
@@ -413,6 +416,9 @@ struct State {
     leaving: VecDeque<Handle>,
     called: usize,
     fleet: Option<Box<FleetState>>,
+    storage: Option<Box<StorageState>>,
+    /// Of a Retrieve.
+    asking: Option<Box<Asking>>,
     /// Of a Gate.
     open: bool,
     /// How many a Hold still lets go.
@@ -493,6 +499,8 @@ pub struct LiveBlock {
     pub timed: Option<f64>,
     /// The number of a Schedule now, or 1 while a Downtime goes on.
     pub level: f64,
+    /// In the places of a Storage and on its machines.
+    pub stored: u32,
 }
 
 /// Results of one block.
@@ -525,6 +533,7 @@ pub struct BlockReport {
     /// Share of the time of its own workers. Absent without a fixed number.
     pub utilisation: Option<f64>,
     pub fleet: Option<FleetReport>,
+    pub storage: Option<StorageReport>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -663,6 +672,7 @@ impl Simulation {
         }
         simulation.set_up_hours();
         simulation.set_up_logic(key);
+        simulation.set_up_storages(key);
         simulation
     }
 
@@ -834,6 +844,8 @@ impl Simulation {
             BREAKS => self.break_down(event.element),
             REPAIRED => self.repaired(event.element),
             VEHICLE => self.vehicle_ready(event.element, event.entity as u32),
+            MACHINE => self.machine_ready(event.element, event.entity as usize),
+            LOOKS => self.todo.push_back(event.element),
             BELT_ENDS => self.comes_to_end(event.element - self.blocks.len() as u32),
             BELT_OPENS => self.room_again(event.element - self.blocks.len() as u32),
             GATE_OPENS | GATE_CLOSES => self.turn_gate(event.element, event.kind == GATE_OPENS),
@@ -892,6 +904,9 @@ impl Simulation {
             if let Some(fleet) = &mut state.fleet {
                 fleet.restart_statistics(now);
             }
+            if let Some(storage) = &mut state.storage {
+                storage.restart_statistics(now);
+            }
         }
         for link in &mut self.links {
             link.moving.restart(now);
@@ -929,24 +944,29 @@ impl Simulation {
             let share = |level: &Level| {
                 own_workers(block).and_then(|count| state.hours.share(level, count, now))
             };
-            // A Fleet says it of its vehicles: trips, and the wait for one.
+            // A Fleet says it of its vehicles: trips, and the wait for one. A
+            // Storage says it of its machines, and how many went out.
             let fleet = state.fleet.as_ref();
+            let storage = state.storage.as_ref();
+            let waited = fleet.map(|it| it.waited());
+            let waited = waited.or(storage.map(|it| it.waited()));
+            let passed = fleet.map(|it| it.trips());
+            let passed = passed.or(storage.map(|it| it.taken()));
             LiveBlock {
                 waiting: state.all_waiting(),
                 capacity: state.hours.now,
                 working: state.working,
                 blocked: state.held.len() as u32,
                 finished: state.finished.len() as u32,
-                passed: fleet.map_or(state.left, |it| it.trips()),
+                passed: passed.unwrap_or(state.left),
                 gave_up: state.gave_up,
                 busy_share: share(&state.stats.working),
                 blocked_share: share(&state.stats.held),
-                waiting_time: fleet
-                    .map_or(&state.stats.waiting_time, |it| it.waited())
-                    .mean(),
+                waiting_time: waited.unwrap_or(&state.stats.waiting_time).mean(),
                 average_waiting: state.stats.waiting.average(now),
                 timed: state.stats.timed.mean(),
                 level: state.level,
+                stored: storage.map_or(0, |it| it.inside()),
             }
         })
     }
@@ -987,6 +1007,10 @@ impl Simulation {
             }
             for (i, &entity) in (0..).zip(&state.finished).take(most) {
                 show(seen(element, Where::Finished, i, entity, none, none));
+            }
+            // The numbers of their places.
+            for (i, entity) in (state.storage.iter()).flat_map(|it| it.contents()) {
+                show(seen(element, Where::Waiting, i, entity, none, none));
             }
         }
         for link in 0..self.links.len() as u32 {
@@ -1086,6 +1110,7 @@ impl Simulation {
                         utilisation: own
                             .and_then(|count| state.hours.share(&stats.working, count, now)),
                         fleet: state.fleet.as_ref().map(|fleet| fleet.report(now)),
+                        storage: self.storage_report(block, state),
                     }
                 })
                 .collect(),
@@ -1159,7 +1184,8 @@ impl Simulation {
             let others = state.leaving.len()
                 + state.held.len()
                 + state.finished.len()
-                + state.in_steps as usize;
+                + state.in_steps as usize
+                + state.storage.as_ref().map_or(0, |it| it.inside()) as usize;
             match ever {
                 true => state.entered,
                 false => u64::from(lines + state.working) + others as u64,
@@ -1307,8 +1333,14 @@ impl Simulation {
     }
 
     fn join_line(&mut self, block: u32, entity: Handle) {
-        let line = &mut self.blocks[block as usize].waiting;
-        line.push(entity, &self.entities);
+        let state = &mut self.blocks[block as usize];
+        state.waiting.push(entity, &self.entities);
+        if matches!(
+            state.role,
+            Role::Step(Step::Store { .. } | Step::Retrieve(_))
+        ) {
+            self.joins_storage_line(block, entity);
+        }
         self.lose_patience(block, entity);
     }
 
@@ -1340,6 +1372,7 @@ impl Simulation {
         state.gave_up += 1;
         let waited = seconds_between(since, now);
         state.stats.waiting_time.add(waited);
+        self.leaves_storage_line(block, entity);
         self.entities.get(entity).exit = ANY_EXIT;
         self.say(block, What::GivesUp, entity, waited);
         let patience = self.program.blocks[block as usize].kind.waiting().patience;
@@ -1945,7 +1978,9 @@ impl State {
             Kind::Step { step, .. } => Role::Step(*step),
             Kind::Sink => Role::Sink,
             Kind::PassThrough => Role::PassThrough,
-            Kind::Schedule(_) | Kind::Downtime(_) | Kind::Fleet(_) => Role::Aside,
+            Kind::Schedule(_) | Kind::Downtime(_) | Kind::Fleet(_) | Kind::Storage(_) => {
+                Role::Aside
+            }
         };
         let can_stop = hours::can_stop(index, block, downtimes);
         let is_downtime = matches!(block.kind, Kind::Downtime(_));
@@ -1987,6 +2022,8 @@ impl State {
             leaving: VecDeque::new(),
             called: 0,
             fleet: FleetState::new(block, program, key).map(Box::new),
+            storage: StorageState::new(block, key).map(Box::new),
+            asking: storage::asking(block),
             open: true,
             releasing: 0,
             choice: chooses.then(|| stream("choice")).flatten(),
@@ -2029,7 +2066,8 @@ impl State {
     }
 
     fn all_waiting(&self) -> u32 {
-        let calls = self.fleet.as_ref().map_or(0, |fleet| fleet.calls());
+        let calls = self.fleet.as_ref().map_or(0, |fleet| fleet.calls())
+            + self.storage.as_ref().map_or(0, |storage| storage.jobs());
         let others = self.leaving.len() + self.paused.len();
         self.waiting.len() + self.second.len() + others as u32 + self.in_steps + calls
     }

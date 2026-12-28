@@ -3,7 +3,9 @@
 import type { Point } from "@jamlong/schema-types";
 import { Group } from "three/webgpu";
 import { BELT_TOP } from "./belt";
+import { Cranes } from "./cranes";
 import type { Floor, FloorBlock } from "./floor";
+import { RackPlan, PARCEL as SIZE } from "./racks";
 import {
   isStaffed,
   PARCEL_HEIGHT,
@@ -41,7 +43,8 @@ export interface Motion {
    * 11 numbers for each vehicle: index of its Fleet in the elements, its number
    * there, phase (0 for idle, then empty, handling, loaded and charging), index
    * of the link and slot of the entity on it (-1 for none), from where and to
-   * where on the floor, start and end of what it does in seconds from now.
+   * where on the floor, start and end of what it does in seconds from now. For
+   * a machine of a Storage, a place is metres along the aisle and up.
    */
   vehicles: Float64Array;
 }
@@ -61,7 +64,7 @@ const SLOW = 100;
 const GLIDE = 55;
 const RING_PARTS = 12;
 
-const PARCEL_SIZE = 0.66;
+const PARCEL_SIZE = SIZE.width;
 const YELLOW = "#f2b90f";
 const PARCEL = "#b98a52";
 const RUSH = "#8a4a9c";
@@ -80,7 +83,7 @@ const isIn = (slot: number, halvings: number) =>
 /** What is drawn for entities. */
 class Crowd {
   readonly parcels = new Swarm((batch) =>
-    batch.prism(box(0, 0, PARCEL_SIZE, PARCEL_SIZE), 0, 0.58, "#ffffff"),
+    batch.prism(box(0, 0, PARCEL_SIZE, PARCEL_SIZE), 0, SIZE.height, "#ffffff"),
   );
   /** On top of a rush order that has the colour of its type. */
   readonly labels = new Swarm((batch) =>
@@ -101,6 +104,8 @@ class Crowd {
 interface Station {
   block: FloorBlock;
   spots: Spots;
+  /** Of a Storage, where those that wait are in their places. */
+  rack: RackPlan | null;
 }
 
 export class Traffic {
@@ -139,6 +144,7 @@ export class Traffic {
     ...[this.#rings, this.#posts, this.#lights],
   ];
   readonly #vehicles = new Vehicles();
+  readonly #cranes = new Cranes();
   /** How many entities may glide. */
   gliding = Number.POSITIVE_INFINITY;
   /** When the slow ones were drawn last, and how they were chosen. */
@@ -163,7 +169,7 @@ export class Traffic {
     for (const swarm of [...this.#others, ...crowds]) {
       this.group.add(swarm.group);
     }
-    this.group.add(this.#vehicles.group);
+    this.group.add(this.#vehicles.group, this.#cranes.group);
   }
 
   setFloor(floor: Floor) {
@@ -172,12 +178,14 @@ export class Traffic {
     this.#stations = floor.blocks.map((block) => ({
       block,
       spots: spotsOf(block),
+      rack: block.rack && new RackPlan(block, block.rack),
     }));
     this.#byId = new Map<string, Station | Path>([
       ...this.#stations.map((s) => [s.block.id, s] as const),
       ...floor.links.map((l) => [l.id, new Path(l.points, l.room)] as const),
     ]);
     this.#vehicles.setFloor(floor);
+    this.#cranes.setFloor(floor);
     this.#findPlaces();
   }
 
@@ -250,6 +258,7 @@ export class Traffic {
     const ahead = (Math.min(AHEAD, now - this.#arrived) / 1000) * rate;
     this.#vehicles.draw(this.#motion, ahead, glide);
     const { loads } = this.#vehicles;
+    this.#cranes.draw(this.#motion, ahead, loads);
     const busy = new Map<Station, "working" | "blocked">();
     this.#atWork.clear();
     let halvings = 0;
@@ -290,15 +299,16 @@ export class Traffic {
       const isMarked = isRush && own !== undefined;
       const where = code % 4;
       const share = end > start ? (ahead - start) / (end - start) : 1;
-      if (place instanceof Path) {
-        if (where !== TRAVELLING || isResting) continue;
-        if (load) {
-          const { x, y, z, dx, dy } = load;
-          crowd.parcels.add(x, y, z, color, dx, dy);
-          if (isMarked) crowd.labels.add(x, y, z, RUSH, dx, dy);
-          this.#keep(crowd, slot, generation, x, y, z);
-          continue;
-        }
+      const isOnLink = place instanceof Path;
+      if (isOnLink && (where !== TRAVELLING || isResting)) continue;
+      if (load) {
+        const { x, y, z, dx, dy, tall } = load;
+        crowd.parcels.add(x, y, z, color, dx, dy, tall);
+        if (isMarked) crowd.labels.add(x, y, z, RUSH, dx, dy, tall);
+        this.#keep(crowd, slot, generation, x, y, z);
+        continue;
+      }
+      if (isOnLink) {
         if (place.room !== null) {
           // On a conveyor `index` is the share where it has to stand. It lies
           // behind its front, so the middle is never at an end.
@@ -319,7 +329,8 @@ export class Traffic {
         this.#keep(crowd, slot, generation, x, y, 0.18);
         continue;
       }
-      const { spots, block } = place;
+      const { spots, block, rack } = place;
+      const [size, tall] = rack ? [rack.size, rack.tall] : [1, 1];
       let x: number;
       let y: number;
       let z: number;
@@ -336,6 +347,10 @@ export class Traffic {
         this.#atWork.add(worker);
         this.#ring(worker, isBlocked ? 1 : share, isBlocked);
         [x, y, z] = [worker.x, worker.y - 0.52, 0.75];
+      } else if (rack) {
+        // The others are on machines, which are gone if it was just changed.
+        if (where !== WAITING) continue;
+        ({ x, y, z } = rack.spot(index));
       } else {
         const pile =
           where === WAITING
@@ -349,7 +364,10 @@ export class Traffic {
       }
       if (isResting) continue;
       const part = isSlow ? 1 : glide;
-      this.#glide(crowd, slot, generation, x, y, z, part, color, isMarked);
+      [x, y, z] = this.#glide(slot, generation, x, y, z, part);
+      crowd.parcels.add(x, y, z, color, size, 0, tall);
+      if (isMarked) crowd.labels.add(x, y, z, RUSH, size, 0, tall);
+      this.#keep(crowd, slot, generation, x, y, z);
     }
     this.#drawStaff(busy);
     for (const swarm of this.#others) swarm.finish();
@@ -423,34 +441,28 @@ export class Traffic {
 
   /** Goes part of the way from where it was drawn last. */
   #glide(
-    crowd: Crowd,
     slot: number,
     generation: number,
     x: number,
     y: number,
     z: number,
     part: number,
-    color: string,
-    isMarked: boolean,
-  ) {
+  ): [number, number, number] {
     const last = this.#last;
     const at = slot * 4;
-    if (last[at] === generation) {
-      const from = (i: number, to: number) => {
-        const old = last[at + i] as number;
-        return old + (to - old) * part;
-      };
-      [x, y, z] = [from(1, x), from(2, y), from(3, z)];
-    }
-    crowd.parcels.add(x, y, z, color);
-    if (isMarked) crowd.labels.add(x, y, z, RUSH);
-    this.#keep(crowd, slot, generation, x, y, z);
+    if (last[at] !== generation) return [x, y, z];
+    const from = (i: number, to: number) => {
+      const old = last[at + i] as number;
+      return old + (to - old) * part;
+    };
+    return [from(1, x), from(2, y), from(3, z)];
   }
 
   dispose() {
     const crowds = [...this.#quick.all, ...this.#slow.all];
     for (const swarm of [...this.#others, ...crowds]) swarm.dispose();
     this.#vehicles.dispose();
+    this.#cranes.dispose();
   }
 }
 

@@ -27,6 +27,7 @@ import {
   type FloorBlock,
   groupColors,
   icon,
+  RackPlan,
   standardWidth,
 } from "@jamlong/renderer";
 import type { Point, SettingSpec } from "@jamlong/schema-types";
@@ -112,16 +113,36 @@ function drawn({ areas, paths, measures }: Floor): string {
   ].join("");
 }
 
-function drawBlock({ spec, place: p, color, off }: FloorBlock): string {
+/** Rows of places, with a line between them if they are not too narrow. */
+function drawRacks(block: FloorBlock, fill: string): string {
+  if (!block.rack) return "";
+  const { left, right, rows, depth } = new RackPlan(block, block.rack);
+  const { bays } = block.rack;
+  const wide = (right - left) / bays;
+  const lines = Array.from({ length: wide < 0.3 ? 0 : bays - 1 }, (_, i) =>
+    n(left + (i + 1) * wide),
+  );
+  return rows
+    .map((y) => {
+      const [back, front] = [y - depth / 2, y + depth / 2].map(n);
+      return `<path d="M${n(left)} ${back}H${n(right)}V${front}H${n(left)}z${lines.map((x) => `M${x} ${back}V${front}`).join("")}" fill="none" stroke="${fill}" stroke-width="0.08"/>`;
+    })
+    .join("");
+}
+
+function drawBlock(block: FloorBlock): string {
+  const { spec, place: p, color, off, rack } = block;
   const it = icon(spec.kind, spec.symbol, spec.group);
   const { incoming, model, outgoing, length } = spec.footprint;
   const [sx, sy] = [p.width / standardWidth(spec.footprint), p.length / length];
+  // As on the floor, long racks do not make their tile longer.
+  const wide = rack ? Math.min(sx, sy) : sx;
   const fill = off ? "#9a9d93" : safe(color ?? groupColors[spec.group]);
   const zone = (at: number, wide: number, tape: string) =>
     wide > 0
       ? `<rect x="${n(at + 0.1)}" y="0.4" width="${n(wide - 0.2)}" height="${n(length - 0.8)}" fill="none" stroke="${tape}" stroke-width="0.09" stroke-dasharray="0.28"/>`
       : "";
-  return `<g transform="translate(${n(p.x)} ${n(p.y)}) scale(${n(sx)} ${n(sy)})">${zone(0, incoming, "#1f5a94")}${zone(incoming + model, outgoing, "#2c6b3b")}<g transform="translate(${n(incoming)} 0)"><path d="${it.outline}" fill="${fill}"/><path d="${it.strokes}" fill="none" stroke="#fff" stroke-width="${n(it.strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${it.fills}" fill="#fff"/></g></g>`;
+  return `<g transform="translate(${n(p.x)} ${n(p.y)}) scale(${n(wide)} ${n(sy)})">${zone(0, incoming, "#1f5a94")}${zone(incoming + model, outgoing, "#2c6b3b")}<g transform="translate(${n(incoming)} 0)"><path d="${it.outline}" fill="${fill}"/><path d="${it.strokes}" fill="none" stroke="#fff" stroke-width="${n(it.strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${it.fills}" fill="#fff"/></g></g>${drawRacks(block, fill)}`;
 }
 
 /* The comparison */

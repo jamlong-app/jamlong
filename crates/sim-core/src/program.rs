@@ -80,6 +80,7 @@ pub enum Kind {
     Schedule(Vec<(SimTime, f64)>),
     Downtime(Downtime),
     Fleet(Fleet),
+    Storage(Storage),
     /// A block that is turned off. Entities pass straight through.
     PassThrough,
 }
@@ -223,6 +224,145 @@ pub struct Ride {
     pub put_down: u32,
 }
 
+/// Racks along one aisle, and machines that fill and empty them. No entity
+/// enters it by a link: a Store hands it over, and a Retrieve asks for it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Storage {
+    /// The pool that counts its places.
+    pub pool: u32,
+    /// One rack, or two that face each other.
+    pub sides: u32,
+    /// Places next to each other in a rack.
+    pub bays: u32,
+    /// Places above each other.
+    pub levels: u32,
+    /// Of one place, in metres.
+    pub width: f64,
+    pub height: f64,
+    pub put: PutAt,
+    pub take: TakeFirst,
+    /// Entities that are there when the run starts, and their type. Without
+    /// one, the types of the program take turns.
+    pub stock: u32,
+    pub stock_of: Option<u32>,
+    /// Without any, nothing here takes time.
+    pub machines: Option<Machines>,
+}
+
+impl Storage {
+    /// Where all machines begin, take over and hand over: at the floor, at the
+    /// end of the racks.
+    pub const FRONT: u32 = u32::MAX;
+
+    #[must_use]
+    pub fn places(&self) -> u32 {
+        self.sides * self.bays * self.levels
+    }
+
+    /// Metres along the aisle and above the floor. Places are counted over the
+    /// two sides first, then along the aisle, and then upwards.
+    #[must_use]
+    pub fn position(&self, place: u32) -> (f64, f64) {
+        if place == Self::FRONT {
+            return (0.0, 0.0);
+        }
+        let bay = place / self.sides;
+        (
+            (f64::from(bay % self.bays) + 0.5) * self.width,
+            f64::from(bay / self.bays) * self.height,
+        )
+    }
+
+    /// Seconds that a machine needs from one place to another.
+    #[must_use]
+    pub fn travel(&self, from: u32, to: u32) -> f64 {
+        let Some(machines) = self.machines else {
+            return 0.0;
+        };
+        let ((x, y), (to_x, to_y)) = (self.position(from), self.position(to));
+        let across = (to_x - x).abs() / machines.across;
+        if machines.lifts_while_moving {
+            return across.max((to_y - y).abs() / machines.up);
+        }
+        // Down to the floor first, unless it stays in front of the same bay.
+        let metres = if x == to_x {
+            (to_y - y).abs()
+        } else {
+            y + to_y
+        };
+        across + metres / machines.up
+    }
+}
+
+/// What moves entities between the front and their places, one each.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Machines {
+    pub count: u32,
+    /// Metres per second.
+    pub across: f64,
+    pub up: f64,
+    /// Whether it does both at once, as a crane does.
+    pub lifts_while_moving: bool,
+    /// To pick up an entity, and again to put it down.
+    pub handling: Sampler,
+    pub next: NextJob,
+}
+
+/// Which free place an entity gets.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PutAt {
+    /// The fastest to reach from the front.
+    #[default]
+    Nearest,
+    Random,
+}
+
+/// Which entity comes out, if several would do.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TakeFirst {
+    /// The one that has been there for the longest time.
+    #[default]
+    Oldest,
+    Newest,
+    Nearest,
+}
+
+/// What a machine does when it is free and there is something to put away and
+/// something to fetch.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NextJob {
+    /// Whoever asked first.
+    #[default]
+    Oldest,
+    FetchFirst,
+    /// The other of the two, to come back with something on every trip.
+    TakeTurns,
+}
+
+/// What a Retrieve asks for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Wants {
+    #[default]
+    Any,
+    /// The type of the entity that asks.
+    SameType,
+    Type(u32),
+}
+
+/// How a block gets entities out of a Storage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Retrieve {
+    pub storage: u32,
+    pub wants: Wants,
+    /// Nobody has to ask: it fetches as long as it has space for what is ready.
+    pub by_itself: bool,
+    /// What was stored goes on, and the entity that asked is used up. Otherwise
+    /// it is the other way round.
+    pub gives_stored: bool,
+    /// How many are on their way out or wait for space ahead.
+    pub max_finished: Option<u32>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stops {
     Block(u32),
@@ -282,6 +422,11 @@ pub enum Step {
     StopTimer {
         start: u32,
     },
+    /// Its entities wait for a place in a Storage, and leave no other way.
+    Store {
+        storage: u32,
+    },
+    Retrieve(Retrieve),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

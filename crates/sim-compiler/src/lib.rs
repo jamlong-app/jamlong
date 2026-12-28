@@ -10,6 +10,7 @@ mod hours;
 pub mod logic;
 pub mod route;
 mod steps;
+mod storage;
 
 use clock_time::parse_clock_time;
 use expand::MOST_BLOCKS;
@@ -188,12 +189,18 @@ impl<'a> Compiler<'a> {
         // An area with room for 3 is a pool of 3 places, and so are 3 vehicles.
         let mut pool_at = pool_at;
         for (id, block) in &blocks {
-            let (setting, size) = match &block.settings {
-                Settings::ZoneStart(zone) => ("most", zone.most),
-                Settings::Fleet(fleet) => ("size", fleet.size),
+            let size = match &block.settings {
+                Settings::ZoneStart(zone) => zone.most,
+                Settings::Fleet(fleet) => fleet.size,
+                Settings::Storage(storage) => storage::places(storage),
                 _ => continue,
             };
-            self.at_least_one(id, setting, size);
+            match &block.settings {
+                Settings::ZoneStart(_) => self.at_least_one(id, "most", size),
+                Settings::Fleet(_) => self.at_least_one(id, "size", size),
+                // It looks at each of its numbers.
+                _ => {}
+            }
             pool_at.insert(id.as_str(), pools.len() as u32);
             pools.push(program::Pool {
                 id: (*id).clone(),
@@ -239,6 +246,7 @@ impl<'a> Compiler<'a> {
         self.check_flow(&program);
         self.check_schedules(&program);
         self.check_fleets(&program);
+        self.check_storages(&program);
         self.check_types();
         program
     }
@@ -361,6 +369,9 @@ impl<'a> Compiler<'a> {
             Settings::Schedule(s) => (Kind::Schedule(self.times(id, s)), Route::default()),
             Settings::Downtime(d) => (self.downtime(id, d, pools, blocks), Route::default()),
             Settings::Fleet(f) => (self.fleet(id, f, pools[id]), Route::default()),
+            Settings::Storage(s) => (self.storage(id, s, pools[id]), Route::default()),
+            Settings::Store(s) => (self.store(id, s, blocks), Route::default()),
+            Settings::Retrieve(s) => (self.retrieve(id, s, blocks), s.route),
             Settings::WayIn(s) | Settings::WayOut(s) => (Kind::PassThrough, s.route),
             Settings::Subsystem(_) => unreachable!("they are expanded before"),
             Settings::ResourcePool(_) => unreachable!("pools are compiled on their own"),
@@ -373,7 +384,9 @@ impl<'a> Compiler<'a> {
         program::Block {
             id: id.to_owned(),
             logic: logic.filter(|_| !block.off),
-            kind: if block.off && !matches!(kind, Kind::Sink) {
+            // Orders would have nowhere to go from a Sink or a Store.
+            kind: if block.off && !matches!(block.settings, Settings::Sink(_) | Settings::Store(_))
+            {
                 Kind::PassThrough
             } else {
                 kind
@@ -662,7 +675,8 @@ impl<'a> Compiler<'a> {
 
     /// Every entity needs a way in and a way out.
     fn check_flow(&mut self, program: &Program) {
-        let sources = |b: &program::Block| matches!(b.kind, Kind::Source(_));
+        let sources =
+            |b: &program::Block| matches!(b.kind, Kind::Source(_)) || storage::begins(b, program);
         if !program.blocks.iter().any(sources) {
             let message = "Nothing arrives in this model. Add a Source";
             self.diagnostics
@@ -678,6 +692,7 @@ impl<'a> Compiler<'a> {
                 next.extend(exits.iter().map(|&l| program.links[l as usize].to as usize));
                 let patience = program.blocks[block].kind.waiting().patience;
                 next.extend(patience.and_then(|p| p.to).map(|to| to as usize));
+                next.extend(storage::comes_out(block, program));
             }
         }
         for (i, block) in program.blocks.iter().enumerate() {

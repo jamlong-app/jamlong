@@ -203,7 +203,7 @@ function LiveFacts({ id }: { id: string }) {
   } else if (live) {
     const kind = doc.model.blocks[id]?.settings.kind;
     const { busyShare, blockedShare, waitingTime, timed } = live;
-    if (pool && kind === "fleet") {
+    if (pool && (kind === "fleet" || kind === "storage")) {
       list.push([f.inUse, `${pool.used}/${pool.size}`]);
     }
     if (pool) list.push([f.average, percent(pool.share)]);
@@ -218,6 +218,9 @@ function LiveFacts({ id }: { id: string }) {
     else if (kind === "fleet") {
       list.push([f.wait, showDuration(waitingTime)]);
       list.push([f.delivered, `${live.passed}`]);
+    } else if (kind === "storage") {
+      if (waitingTime !== null) list.push([f.wait, showDuration(waitingTime)]);
+      list.push([f.takenOut, `${live.passed}`]);
     } else {
       if (kind !== "subsystem") {
         list.push([f.waitIn, showDuration(waitingTime)]);

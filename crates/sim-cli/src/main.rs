@@ -269,6 +269,10 @@ fn say_measure(measure: &Measure) -> (String, f64) {
         What::DrivenEmpty => ("Driven empty (m) by", 1.0),
         What::OnBelt => ("Orders on the conveyor", 1.0),
         What::BeltBlocked => ("First one waits (%) on the conveyor", 100.0),
+        What::StayTime => ("Time in storage (s) in", 1.0),
+        What::TakenOut => ("Taken out of", 1.0),
+        What::MachineWait => ("Waiting for a machine (s) of", 1.0),
+        What::MachinesBusy => ("Machines busy (%) in", 100.0),
         What::Down => ("Down (%) by", 100.0),
         What::Count => ("Counted at", 1.0),
         What::Recorded => ("Average at", 1.0),
@@ -409,6 +413,29 @@ fn table(summary: &Summary) -> String {
             percent(fleet.loaded),
             percent(fleet.charging)
         );
+    }
+    for storage in &summary.storages {
+        let _ = writeln!(
+            text,
+            "\nStorage {}: {} places in use on average, {} at most, {} put away, {} taken out after {} s",
+            storage.id,
+            value(storage.average),
+            value(storage.most),
+            value(storage.stored),
+            value(storage.taken),
+            value(storage.stay_time)
+        );
+        if let Some(machines) = &storage.machines {
+            let _ = writeln!(
+                text,
+                "  {} s until a machine comes, free {} %, empty {} %, picking up and putting down {} %, with a load {} %",
+                value(machines.waiting_time),
+                percent(machines.idle),
+                percent(machines.empty),
+                percent(machines.handling),
+                percent(machines.loaded)
+            );
+        }
     }
     for (i, belt) in summary.belts.iter().enumerate() {
         let before = if i == 0 { "\n" } else { "" };

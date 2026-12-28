@@ -3,7 +3,7 @@
 import { namesOf, toDoc } from "@jamlong/document";
 import type { StudioRun } from "./generated/wasm/sim_wasm.js";
 import type { LogLine, LogQuery } from "./index";
-import { logKinds } from "./log-kinds";
+import { bitsOf, logKinds } from "./log-kinds";
 import { describe } from "./words";
 
 export interface Ids {
@@ -46,8 +46,7 @@ export function search(
   if (!elements.some((id) => id.startsWith(inside))) {
     return { lines: [], isAll: true };
   }
-  let bits = 0;
-  for (const kind of kinds) bits |= 1 << logKinds.indexOf(kind);
+  const bits = bitsOf(kinds);
   const word = find.trim().toLowerCase();
   const [first = 0] = run.lineNumbers();
   const isShort = after === undefined;

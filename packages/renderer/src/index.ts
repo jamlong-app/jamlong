@@ -6,6 +6,7 @@ export * from "./glb";
 export * from "./heat";
 export * from "./importer";
 export * from "./models";
+export * from "./racks";
 export * from "./route";
 export * from "./spots";
 export * from "./symbols";

@@ -657,7 +657,7 @@ function NamePlate(props: {
       if (value === "inside")
         counts.push(["--ink", t.stays, of(pool?.used ?? 0, "most")]);
       if (value === "inUse")
-        counts.push(["--ink", t.used, of(pool?.used ?? 0, "size")]);
+        counts.push(["--ink", t.used, of(pool?.used ?? 0, "size", pool?.size)]);
       if (value === "level") counts.push(["--ink", t.now, `${live.level}`]);
       if (value === "timed")
         counts.push(["--ink", t.timed, showDuration(live.timed)]);
@@ -1248,7 +1248,7 @@ function ShownNote({ isCut }: { isCut: boolean }) {
   const { drawn } = frame;
   const isSlow = pace !== null && pace < limitOf(preferences.limits, "shown");
   const says = [
-    drawn && t.drawn(drawn.shown, drawn.moving),
+    drawn && t.drawn(drawn.shown, drawn.moving, drawn.stored),
     drawn && isSlow && t.slow,
   ].filter(Boolean);
   if (says.length === 0 && !isCut) return null;

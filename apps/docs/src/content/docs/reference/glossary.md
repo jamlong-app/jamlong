@@ -53,6 +53,8 @@ description: The words of the studio and of simulation.
 
 **Seed.** The number that decides which random numbers a run gets. The same seed gives the same day.
 
+**Storage.** Racks with places for orders, and the machines that serve them. A crane that runs by itself in one aisle is also called an *AS/RS*, for automated storage and retrieval system.
+
 **Stop.** A place where a run pauses by itself, to look at what happens there. Programmers say *breakpoint*.
 
 **Subsystem.** A part of a model that is one block on the floor and has a floor of its own. All copies share the inside.

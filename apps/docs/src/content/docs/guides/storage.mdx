@@ -1,0 +1,61 @@
+---
+title: Store orders in racks
+description: Build a warehouse with racks and cranes, start with stock in it, and find out what makes orders wait.
+---
+import Live from "../../../components/Live.astro";
+
+A warehouse has three parts here: a [Storage](../../reference/objects/storage/) with the places, a [Store](../../reference/objects/store/) that fills them, and a [Retrieve](../../reference/objects/retrieve/) that empties them.
+
+## Build it
+
+1. Add a **Storage**. Set its racks: how many places there are along the aisle, how many levels, and how large a place is.
+2. Add a **Store**, and draw a link to it from where the goods arrive.
+3. Add a **Retrieve**. Draw a link to it from where the orders come from, and one from it to the next step.
+
+A Store and a Retrieve choose the Storage by themselves if there is only one. The size of the Storage on the floor changes nothing. Its places are as large as you typed them.
+
+## Start with stock
+
+An empty warehouse has nothing to ship. **In stock** puts orders into the places before the run starts. If you have [types](../kinds-of-orders/), choose one, or let all types take turns.
+
+These orders do not count as put away. They count as taken out when they leave.
+
+## Move them
+
+Under **Moved by** there are two choices:
+
+- **Machines** take time. Set their speed along the aisle, their lifting speed, and how long they pick up or put down. A crane lifts **while moving**. A forklift truck lifts **standing still**.
+- **Nobody, at once** only counts the places. Use it if the way does not matter, or if a [Fleet](../forklifts-and-robots/) already brings the orders to the racks.
+
+<Live
+  example="high-bay"
+  description="A crane puts pallets into racks on both sides of an aisle, and fetches them for orders of drinks and snacks."
+  controls={[
+    { block: "racks", setting: "machines", label: "Cranes", min: 1, max: 3 },
+  ]}
+/>
+
+## Find out why orders wait
+
+Results says for each Storage how full it was and how long orders stayed in it. The file from **CSV** also has how long they waited for a machine, and what the machines did in that time.
+
+- **The wait for a machine is long:** the machines are the reason. Look at which part of their time is large. If they pick up and put down for half of the time, a faster crane helps little.
+- **The wait for a machine is short, but orders wait at the Retrieve:** what they want is not there. More stock helps, and more machines do not.
+- **Orders wait at the Store:** all places are full, or the machines serve others first.
+
+In the example, one crane is busy for two thirds of the day, and an order takes 3 minutes. The [experiment](../compare-two-ideas/) compares three changes:
+
+| Change | An order takes |
+| :-- | :-- |
+| A second crane | 30 s less |
+| **What goes out** first | 20 s less, but pallets wait longer to be put away |
+| **Any free place** instead of the nearest | 39 s more |
+
+So a new rule brings two thirds of what a second crane does, and costs nothing.
+
+## What is not in it
+
+- Each place holds one order, and every order fits in every place.
+- Machines in the same aisle pass each other. Real cranes on one rail cannot.
+- A Storage has no working hours and no breakdowns. To stop what comes in or goes out, put a [Hold](../../reference/objects/hold/) in front of the Store or the Retrieve.
+- Workers of a [Resource pool](../../reference/objects/resourcepool/) cannot be the machines.

@@ -8,7 +8,7 @@ The eight parts that are always on screen, and what they hold:
 AppHeader
 MenuBar            Menu
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool, FloorTools
-FloorView          ObjectModel, Link, Conveyor, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
+FloorView          ObjectModel, Link, Conveyor, Racks, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
                    AddButton, QuickAdd, PathBar, MessageBar, ShownNote, ViewControls, RenameField, EmptyFloor, StickyNote,
                    DrawnLabels, DrawnGrips, HeatPanel
 LessonPanel
@@ -77,7 +77,7 @@ The library of everything that can be placed on the floor. Code: `apps/studio`.
 
 One family of object types, with its own colour and tile shape. Code: `apps/studio`.
 
-- **On screen:** Flow, Routing, Grouping, Resources, Timing and limits, Subsystems, Storage.
+- **On screen:** Flow, Routing, Grouping, Resources, Timing and limits, Storage, Subsystems. Subsystems changed its colour in 3.5, because the agreed one for Storage was nearly the same.
 - **Contains:** Header with colour, name, count and arrow; three ObjectTiles in a row.
 - **States:** Open or collapsed, remembered per person. Search opens it.
 - **Behaviour:** Click the header to collapse or expand.
@@ -177,6 +177,15 @@ The vehicles or people of a Fleet. Code: `packages/renderer`. Built in 3.3 witho
 - **States:** Parked beside its Fleet, on the way, loading, carrying, unloading, waiting where it is, charging.
 - **Behaviour:** Drives over the paths, and turns into its way. Vehicles at the same place stand side by side. Vehicles that do not fit beside the Fleet are not drawn.
 - **Data:** Motion straight from the engine, never through React; the look of the Fleet.
+
+### Racks
+
+The places of a Storage and its machines. Code: `packages/renderer`. Built in 3.5 without a design first; it still needs one, together with the forms of Storage, Store and Retrieve. Their tiles and symbols are from the design.
+
+- **On screen:** A row of open frames on one or both sides of an aisle, with orders in their places, and for each machine a mast with forks.
+- **States:** Empty, filled, a machine on its way, picking up, carrying, putting down, waiting where it is. Uprights have the colour of the object.
+- **Behaviour:** Fits its places into the object. Orders are drawn smaller if a place is smaller than they are. Above the display limit an even part of the stored orders shows.
+- **Data:** Sides, places along, levels and sizes from the settings; motion straight from the engine, never through React.
 
 ### Conveyor
 
@@ -291,7 +300,7 @@ Says what stops the model from running, one problem at a time, or what to do nex
 
 Says so when the floor does not show everything. Code: `apps/studio`.
 
-- **On screen:** Showing 20,000 of 64,000 moving orders.
+- **On screen:** Showing 20,000 of 64,000 moving orders. With a Storage: moving and stored orders.
 - **Contains:** How many orders show, and why if the computer is slow. Zoom in to see all names.
 - **States:** Hidden, fewer orders, fewer names, both.
 - **Behaviour:** At the bottom left of the floor. It lets clicks through.

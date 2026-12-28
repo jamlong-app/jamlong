@@ -5,6 +5,7 @@ import {
   distanceToSegment,
   type Place,
 } from "./geometry";
+import type { Rack } from "./racks";
 
 /** What is drawn on the floor itself. */
 export interface FloorDrawing {
@@ -68,6 +69,8 @@ export interface FloorBlock {
   stops: string | null;
   /** Of a Fleet: what they look like, and the paths they follow, if any. */
   vehicles: { look: FloorLook | null; plan: FloorPlan | null } | null;
+  /** Of a Storage. */
+  rack: Rack | null;
 }
 
 /** `turn` is in degrees clockwise, in steps of 90. */

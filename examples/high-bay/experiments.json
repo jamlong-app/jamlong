@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "replications": 50,
+  "seed": 42,
+  "factors": [
+    {
+      "id": "f1",
+      "block": "racks",
+      "key": "machines"
+    },
+    {
+      "id": "f2",
+      "block": "racks",
+      "key": "next"
+    },
+    {
+      "id": "f3",
+      "block": "racks",
+      "key": "put"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "s1",
+      "name": "Two cranes",
+      "values": {
+        "f1": 2
+      }
+    },
+    {
+      "id": "s2",
+      "name": "What goes out first",
+      "values": {
+        "f2": "fetchFirst"
+      }
+    },
+    {
+      "id": "s3",
+      "name": "Any free place",
+      "values": {
+        "f3": "random"
+      }
+    }
+  ]
+}

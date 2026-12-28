@@ -1,0 +1,23 @@
+## When to use it
+
+Use a Storage for racks and shelves, when it matters how many places there are, or how long it takes to reach one. If orders only wait their turn, a [Queue](../queue/) is enough.
+
+A Storage stands beside the flow. A [Store](../store/) brings orders into it, and a [Retrieve](../retrieve/) takes them out. Several of them can share one Storage.
+
+<Live
+  example="high-bay"
+  description="A crane puts pallets into racks on both sides of an aisle, and fetches them for orders of drinks and snacks."
+  controls={[
+    { block: "racks", setting: "machines", label: "Cranes", min: 1, max: 3 },
+  ]}
+/>
+
+The machines start at the front of the racks, beside the tile. One picks up the order there, takes it to its place, and stays where it is until there is more to do.
+
+## Good to know
+
+- With **Takes out** at **The oldest**, no order stays for much longer than the others. **The nearest** saves the machines some way.
+- **What goes out** under **Goes next to** serves those that wait for something first. What comes in then waits longer.
+- Each place holds one order. That can be a load, made by a [Batch](../batch/).
+- A Storage is one aisle, and its machines pass each other in it. For several aisles, use several Storages.
+- It holds at most 20,000 places and 100 machines.

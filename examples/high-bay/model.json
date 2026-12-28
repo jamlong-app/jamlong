@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "name": "High-bay warehouse",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "entityTypes": {
+    "drinks": {
+      "name": "Drinks",
+      "color": "#2b6cab"
+    },
+    "snacks": {
+      "name": "Snacks",
+      "color": "#c98a1b"
+    }
+  },
+  "blocks": {
+    "drinksIn": {
+      "name": "Drinks arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "entityType": "drinks"
+      }
+    },
+    "snacksIn": {
+      "name": "Snacks arrive",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "entityType": "snacks"
+      }
+    },
+    "putAway": {
+      "name": "Put away",
+      "settings": {
+        "kind": "store",
+        "storage": "racks"
+      }
+    },
+    "racks": {
+      "name": "High bay",
+      "settings": {
+        "kind": "storage",
+        "sides": "both",
+        "bays": 20,
+        "levels": 6,
+        "placeWidth": {
+          "value": 1.2,
+          "unit": "m"
+        },
+        "levelHeight": {
+          "value": 1.6,
+          "unit": "m"
+        },
+        "stock": 120,
+        "machines": 1,
+        "speed": {
+          "value": 2,
+          "unit": "m/s"
+        },
+        "liftSpeed": {
+          "value": 0.5,
+          "unit": "m/s"
+        },
+        "handling": {
+          "from": "triangular",
+          "min": {
+            "value": 10,
+            "unit": "s"
+          },
+          "mode": {
+            "value": 15,
+            "unit": "s"
+          },
+          "max": {
+            "value": 20,
+            "unit": "s"
+          }
+        }
+      }
+    },
+    "drinksOut": {
+      "name": "Orders for drinks",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "entityType": "drinks"
+      }
+    },
+    "snacksOut": {
+      "name": "Orders for snacks",
+      "settings": {
+        "kind": "source",
+        "every": {
+          "from": "exponential",
+          "mean": {
+            "value": 4,
+            "unit": "min"
+          }
+        },
+        "entityType": "snacks"
+      }
+    },
+    "fetch": {
+      "name": "Fetch pallet",
+      "settings": {
+        "kind": "retrieve",
+        "storage": "racks",
+        "wants": "sameType",
+        "maxFinished": 3
+      }
+    },
+    "load": {
+      "name": "Load truck",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "triangular",
+          "min": {
+            "value": 40,
+            "unit": "s"
+          },
+          "mode": {
+            "value": 60,
+            "unit": "s"
+          },
+          "max": {
+            "value": 90,
+            "unit": "s"
+          }
+        },
+        "workers": 1
+      }
+    },
+    "gone": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "drinksIn",
+      "to": "putAway"
+    },
+    "l2": {
+      "from": "snacksIn",
+      "to": "putAway"
+    },
+    "l3": {
+      "from": "drinksOut",
+      "to": "fetch"
+    },
+    "l4": {
+      "from": "snacksOut",
+      "to": "fetch"
+    },
+    "l5": {
+      "from": "fetch",
+      "to": "load"
+    },
+    "l6": {
+      "from": "load",
+      "to": "gone"
+    }
+  }
+}
