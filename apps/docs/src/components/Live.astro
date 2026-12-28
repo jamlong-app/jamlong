@@ -8,10 +8,11 @@ interface Props {
   controls?: Control[];
 }
 const { example: name, description, controls = [] } = Astro.props;
-const { model, layout } = example(name);
+const { model, layout, experiments, tests } = example(name);
 ---
 
 <LiveModel
   client:visible
-  {...{ model, layout, description, controls, studio }}
+  {...{ model, layout, experiments, tests }}
+  {...{ description, controls, studio }}
 />

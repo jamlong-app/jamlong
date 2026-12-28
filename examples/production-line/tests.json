@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "tests": [
+    {
+      "id": "t1",
+      "measure": {
+        "what": "timeInSystem"
+      },
+      "min": 2200,
+      "max": 3400
+    },
+    {
+      "id": "t2",
+      "scenario": "s1",
+      "measure": {
+        "what": "timeInSystem"
+      },
+      "min": 1550,
+      "max": 2350
+    },
+    {
+      "id": "t3",
+      "measure": {
+        "what": "left"
+      },
+      "min": 255,
+      "max": 280
+    },
+    {
+      "id": "t4",
+      "measure": {
+        "what": "down",
+        "element": "weld/breakdown"
+      },
+      "min": 0.06,
+      "max": 0.14
+    },
+    {
+      "id": "t5",
+      "scenario": "s1",
+      "measure": {
+        "what": "down",
+        "element": "weld/breakdown"
+      },
+      "min": 0,
+      "max": 0.04
+    }
+  ]
+}

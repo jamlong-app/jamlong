@@ -8,29 +8,25 @@ import {
   type Doc,
   type Experiments,
   experimentsOf,
-  findIn,
   floorOf,
   namesOf,
   numberOf,
   parseCount,
+  parsePercent,
   parseQuantity,
   periodOf,
   round,
   showDuration,
   showQuantity,
   titleOf,
-  viewOf,
 } from "@jamlong/document";
-import type {
-  Evaluation,
-  MeasureResults,
-  Spread,
-  What,
-} from "@jamlong/engine-host";
+import type { Evaluation, MeasureResults, Spread } from "@jamlong/engine-host";
+import type { Measure, ModelTest } from "@jamlong/schema-types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BlockSetting,
   ChoiceField,
+  DraftInput,
   SettingRow,
   TextField,
 } from "./DetailsPanel";
@@ -39,16 +35,21 @@ import {
   addScenario,
   cancelExperiment,
   change,
+  changeTests,
   isNumber,
+  keepAsTest,
   MOST_RUNS,
   MOST_SCENARIOS,
   measureKey,
+  removeScenario,
   runExperiment,
   sayValue,
   setValue,
+  wordsOf,
 } from "./experiment";
+import { saveExperiment, saveExperimentRuns } from "./export";
 import { LessonPanel } from "./LessonPanel";
-import { recordsTime } from "./logic";
+import { saveReport } from "./report";
 import { set, useStudio } from "./store";
 import { text } from "./strings";
 
@@ -100,6 +101,32 @@ function Experiment() {
           {results && (
             <ScenarioPictures {...{ root, it, results, chosen, measure }} />
           )}
+          <ExperimentTests {...{ root, it, results, chosen, measure }} />
+          {results?.scenarios.some(({ runs }) => runs > 0) && (
+            <div className="logic-buttons">
+              <button
+                type="button"
+                className="button soft"
+                onClick={() => saveExperiment(root, results)}
+              >
+                {x.csv}
+              </button>
+              <button
+                type="button"
+                className="button soft"
+                onClick={() => saveExperimentRuns(root, results)}
+              >
+                {x.csvRuns}
+              </button>
+              <button
+                type="button"
+                className="button soft"
+                onClick={saveReport}
+              >
+                {text.commands.report}
+              </button>
+            </div>
+          )}
         </div>
         <aside className="logic-side">
           <LessonPanel inExperiment />
@@ -121,35 +148,7 @@ function Experiment() {
 
 /* The table */
 
-/** How to write a number of a measure, and what it is called. */
-function useWords(root: Doc) {
-  return useMemo(() => {
-    const names = namesOf(root);
-    const percent = (value: number) =>
-      `${round(Math.round(value * 1000) / 10)}%`;
-    const plain = (value: number) => `${round(Number(value.toPrecision(3)))}`;
-    const shares: What[] = [
-      ...(["utilisation", "blockUtilisation"] as const),
-      ...(["poolUtilisation", "down"] as const),
-    ];
-    const times: What[] = ["timeInSystem", "typeTime", "waitingTime", "timed"];
-    const show = ({ what, element = "", name = "" }: MeasureResults) => {
-      if (shares.includes(what)) return percent;
-      const { path, id } = findIn(root, element);
-      const floor = viewOf(root, path);
-      const isTime =
-        times.includes(what) ||
-        (what === "recorded" && recordsTime(floor, id, name));
-      return isTime ? showDuration : plain;
-    };
-    const title = ({ what, element, name }: MeasureResults) =>
-      x.measures[what](
-        element ? (names[element] ?? titleOf(root, element)) : "",
-        name ?? "",
-      );
-    return { show, title };
-  }, [root]);
-}
+const useWords = (root: Doc) => useMemo(() => wordsOf(root), [root]);
 
 function ScenarioTable(props: {
   root: Doc;
@@ -530,6 +529,155 @@ function OverTime(props: {
 const seconds = ({ value, unit }: { value: number; unit: string }) =>
   value * ({ ms: 0.001, min: 60, h: 3600, d: 86400 }[unit] ?? 1);
 
+/* Tests */
+
+/** What people expect of the scenarios, and a way to expect what is there now. */
+function ExperimentTests(props: {
+  root: Doc;
+  it: Experiments;
+  results: Evaluation | null;
+  chosen: number;
+  measure: string;
+}) {
+  const { root, it, results, chosen, measure } = props;
+  const { show, title, kindOf } = useWords(root);
+  const [wrong, setWrong] = useState<string | null>(null);
+  const tests = root.tests?.tests ?? [];
+  const measures = results?.measures ?? [];
+  const of = measures.find((m) => measureKey(m) === measure) ?? measures[0];
+  const now = of?.scenarios[chosen];
+  if (tests.length === 0 && !now) return null;
+  const e = x.tests;
+  const nameOf = (id?: string | null) =>
+    id ? it.scenarios.find((s) => s.id === id)?.name : x.asItIs;
+  const write = (of: Measure, value: number) => {
+    const kind = kindOf(of);
+    if (kind === "share") return `${round(value * 100)}%`;
+    if (kind === "plain") return `${round(value)}`;
+    if (value < 60) return `${round(value)} s`;
+    if (value < 7200) return `${round(value / 60)} min`;
+    return `${round(value / 3600)} h`;
+  };
+  const read = (of: Measure, typed: string) => {
+    const kind = kindOf(of);
+    if (kind === "share") {
+      const percent = parsePercent(typed);
+      return percent === null ? null : percent / 100;
+    }
+    if (kind === "plain") {
+      const value = Number(typed.replace(",", "."));
+      return Number.isFinite(value) ? value : null;
+    }
+    const time = parseQuantity(typed, "time");
+    return time && seconds(time);
+  };
+  const keep = () => {
+    if (!of || !now || now.mean === null) return;
+    // Later changes are fine as long as they stay within chance, or 5%.
+    const room = Math.max(now.halfWidth ?? 0, Math.abs(now.mean) * 0.05);
+    const end = (value: number) => read(of, show(of)(value)) ?? value;
+    const least = Math.max(0, now.mean - room);
+    const min = end(now.mean < 0 ? now.mean - room : least);
+    keepAsTest(chosen, of, { min, max: end(now.mean + room) });
+  };
+  const field = (test: ModelTest, key: "min" | "max", label: string) => {
+    const value = test[key];
+    return (
+      <DraftInput
+        label={label}
+        value={value == null ? "" : write(test.measure, value)}
+        setWrong={setWrong}
+        change={(typed) => {
+          const next = typed.trim() ? read(test.measure, typed.trim()) : null;
+          if (typed.trim() && next === null) {
+            return e.wrong[kindOf(test.measure)];
+          }
+          changeTests((all) => {
+            const found = all.find(({ id }) => id === test.id);
+            if (!found) return;
+            if (next === null) delete found[key];
+            else found[key] = next;
+          }, `${test.id}.${key}`);
+          return null;
+        }}
+      />
+    );
+  };
+  return (
+    <section className="tests" aria-label={e.title}>
+      <h3>{e.title}</h3>
+      <p className="mute">{e.about}</p>
+      {tests.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{e.result}</th>
+              <th scope="col">{x.scenario}</th>
+              <th scope="col">{e.expected}</th>
+              <th scope="col">{x.from}</th>
+              <th scope="col">{x.to}</th>
+              <th scope="col">{e.now}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {tests.map((test) => {
+              const result = results?.tests?.find(({ id }) => id === test.id);
+              const passes = result?.passes ?? null;
+              const name = title(test.measure);
+              return (
+                <tr key={test.id}>
+                  <td
+                    className={passes === false ? "error" : "mute"}
+                    data-passes={passes}
+                  >
+                    {passes === null
+                      ? x.notRun
+                      : passes
+                        ? `✓ ${e.passes}`
+                        : `✕ ${e.fails}`}
+                  </td>
+                  <td>{nameOf(test.scenario) ?? e.gone}</td>
+                  <td>{name}</td>
+                  <td>{field(test, "min", e.from(name))}</td>
+                  <td>{field(test, "max", e.to(name))}</td>
+                  <td className="number">
+                    {result?.mean == null
+                      ? "–"
+                      : show(test.measure)(result.mean)}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="button"
+                      aria-label={e.remove(name)}
+                      title={e.remove(name)}
+                      onClick={() =>
+                        changeTests((all) => {
+                          const at = all.findIndex(({ id }) => id === test.id);
+                          all.splice(at, 1);
+                        })
+                      }
+                    >
+                      ×
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {wrong && <p className="error">{wrong}</p>}
+      {of && now && now.mean !== null && (
+        <button type="button" className="button soft" onClick={keep}>
+          {e.keep(nameOf(it.scenarios[chosen - 1]?.id) ?? "", title(of))}
+        </button>
+      )}
+    </section>
+  );
+}
+
 /* The side */
 
 function AsItIs(props: {
@@ -770,9 +918,7 @@ function ScenarioDetails(props: {
           type="button"
           className="button soft"
           onClick={() => {
-            change((e) => {
-              e.scenarios.splice(number - 1, 1);
-            });
+            removeScenario(number);
             choose(number - 1);
           }}
         >

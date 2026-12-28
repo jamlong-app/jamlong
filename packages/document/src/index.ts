@@ -1,7 +1,9 @@
 // Reads a model: settings with their defaults, places on the floor, and
 // quantities as text. For the studio, the lessons and the website.
+export * from "./csv";
 export * from "./document";
 export * from "./experiments";
 export * from "./logic";
 export * from "./quantity";
 export * from "./subsystems";
+export * from "./tests";

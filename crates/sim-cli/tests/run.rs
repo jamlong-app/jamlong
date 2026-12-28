@@ -44,10 +44,6 @@ fn prints_a_table_with_intervals() {
 
 #[test]
 fn compares_the_scenarios_of_an_experiment() {
-    const COMPARED: &str = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/steady-machine/model.json"
-    );
     let table = |runs| {
         let output = jamlong(&["experiment", COMPARED, "--replications", runs]);
         assert!(output.status.success(), "{}", text(&output.stderr));
@@ -61,6 +57,33 @@ fn compares_the_scenarios_of_an_experiment() {
     let many = table("200");
     assert!(many.contains(", clear"), "{many}");
 }
+
+/// Every example with tests must pass them. This is how models are kept right.
+#[test]
+fn examples_pass_their_own_tests() {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples");
+    let mut count = 0;
+    for example in std::fs::read_dir(folder).unwrap() {
+        let path = example.unwrap().path();
+        if !path.join("tests.json").exists() {
+            continue;
+        }
+        let output = jamlong(&["test", path.join("model.json").to_str().unwrap()]);
+        let all = text(&output.stdout) + &text(&output.stderr);
+        assert!(output.status.success(), "{}\n{all}", path.display());
+        count += 1;
+    }
+    assert!(count > 0);
+    // The same tests fail when there is only one run.
+    let output = jamlong(&["test", COMPARED, "--replications", "1"]);
+    assert!(!output.status.success());
+    assert!(text(&output.stderr).contains("FAIL"));
+}
+
+const COMPARED: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../examples/steady-machine/model.json"
+);
 
 #[test]
 fn explains_what_is_wrong() {

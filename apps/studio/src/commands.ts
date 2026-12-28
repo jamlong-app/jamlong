@@ -970,6 +970,7 @@ export function openAsEdit(doc: Doc) {
     delete draft.model.subsystems;
     delete draft.layout.subsystems;
     delete draft.experiments;
+    delete draft.tests;
     Object.assign(draft, doc);
   });
   const { selected } = get();
@@ -977,7 +978,7 @@ export function openAsEdit(doc: Doc) {
 }
 
 export function openDoc(doc: Doc) {
-  const root = toDoc(doc.model, doc.layout, doc.experiments);
+  const root = toDoc(doc.model, doc.layout, doc.experiments, doc.tests);
   set({
     opened: get().opened + 1,
     ...{

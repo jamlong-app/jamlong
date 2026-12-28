@@ -12,6 +12,8 @@ use sim_core::program::Program;
 use sim_core::time::SimTime;
 use sim_schema::diagnostics::{Diagnostic, Severity};
 use sim_schema::experiments::ExperimentsDocument;
+use sim_schema::tests::TestsDocument;
+pub use sim_schema::tests::{Measure, What};
 use sim_schema::units::Dimension;
 use sim_stats::{Observations, confidence_interval, quantile, runs_needed, warm_up};
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,57 +24,12 @@ const CONFIDENCE: f64 = 0.95;
 /// Of the mean, on each side: how narrow an interval should be.
 const PRECISION: f64 = 0.05;
 
-/// What a number is about.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum What {
-    /// Seconds from creation to the Sink.
-    TimeInSystem,
-    Left,
-    Lost,
-    MostWaiting,
-    /// Share of the time of all workers.
-    Utilisation,
-    /// Of a type: seconds from creation to the Sink.
-    TypeTime,
-    TypeLeft,
-    /// Of a block, in seconds.
-    WaitingTime,
-    AverageWaiting,
-    BlockUtilisation,
-    GaveUp,
-    /// Seconds that a Stop timer measured.
-    Timed,
-    PoolUtilisation,
-    /// Share of the time that a Downtime took.
-    Down,
-    /// What logic counted under a name.
-    Count,
-    /// The average of what logic recorded under a name.
-    Recorded,
-}
-
-impl What {
-    /// If a run has no number for it, nothing happened.
-    fn counts(self) -> bool {
-        matches!(
-            self,
-            Self::Left | Self::Lost | Self::TypeLeft | Self::GaveUp | Self::Count
-        )
-    }
-}
-
-/// One number that every run has.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Measure {
-    pub what: What,
-    /// The block, pool or type.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub element: Option<String>,
-    /// That logic gave it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
+/// If a run has no number for it, nothing happened.
+fn counts(what: What) -> bool {
+    matches!(
+        what,
+        What::Left | What::Lost | What::TypeLeft | What::GaveUp | What::Count
+    )
 }
 
 /// What one run gave.
@@ -263,6 +220,49 @@ pub struct Evaluation {
     pub seed: u32,
     pub scenarios: Vec<ScenarioResults>,
     pub measures: Vec<MeasureResults>,
+    /// In the order of `tests.json`, see [`check_tests`].
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tests: Vec<TestResult>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TestResult {
+    pub id: String,
+    /// The average over all runs. Absent if there is no such number.
+    pub mean: Option<f64>,
+    /// Absent until all runs are done.
+    pub passes: Option<bool>,
+}
+
+/// Compares the averages with what people expect.
+#[must_use]
+pub fn check_tests(
+    tests: &TestsDocument,
+    experiments: &ExperimentsDocument,
+    results: &Evaluation,
+) -> Vec<TestResult> {
+    let check = |test: &sim_schema::tests::ModelTest| {
+        let scenario = match &test.scenario {
+            None => Some(0),
+            Some(id) => (experiments.scenarios.iter())
+                .position(|it| it.id == *id)
+                .map(|at| at + 1),
+        };
+        let of = (results.measures.iter()).find(|it| it.measure == test.measure);
+        let mean = scenario.and_then(|at| of?.scenarios.get(at)?.kpi.mean);
+        let runs = scenario.and_then(|at| Some(results.scenarios.get(at)?.runs));
+        let is_done = runs.is_none_or(|runs| runs >= experiments.replications as usize);
+        let is_inside = mean.is_some_and(|mean| {
+            test.min.is_none_or(|min| mean >= min) && test.max.is_none_or(|max| mean <= max)
+        });
+        TestResult {
+            id: test.id.clone(),
+            mean,
+            passes: is_done.then_some(is_inside),
+        }
+    };
+    tests.tests.iter().map(check).collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -341,7 +341,7 @@ pub fn evaluate(
         let columns: Vec<Vec<Option<f64>>> = (values.iter())
             .map(|runs| {
                 let value = |run: &BTreeMap<Measure, f64>| {
-                    let nothing = measure.what.counts().then_some(0.0);
+                    let nothing = counts(measure.what).then_some(0.0);
                     run.get(measure).copied().or(nothing)
                 };
                 runs.iter().map(|run| value(run.as_ref()?)).collect()
@@ -369,6 +369,7 @@ pub fn evaluate(
     Evaluation {
         seed: experiments.seed,
         measures: results.collect(),
+        tests: vec![],
         scenarios: (std::iter::once(String::new()).chain(names))
             .zip(outcomes)
             .map(|(name, runs)| {

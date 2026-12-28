@@ -6,6 +6,7 @@ pub mod layout;
 pub mod load;
 pub mod model;
 pub mod spec;
+pub mod tests;
 pub mod units;
 
 use schemars::{JsonSchema, Schema, schema_for};
@@ -19,6 +20,7 @@ struct Documents {
     model: model::ModelDocument,
     layout: layout::LayoutDocument,
     experiments: experiments::ExperimentsDocument,
+    tests: tests::TestsDocument,
     diagnostics: Vec<diagnostics::Diagnostic>,
     block_specs: Vec<spec::BlockSpec>,
 }

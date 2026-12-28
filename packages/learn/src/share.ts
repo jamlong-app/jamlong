@@ -3,6 +3,7 @@ import type {
   ExperimentsDocument,
   LayoutDocument,
   ModelDocument,
+  TestsDocument,
 } from "@jamlong/schema-types";
 
 const KEY = "open=";
@@ -10,12 +11,13 @@ interface Shared {
   model: ModelDocument;
   layout: LayoutDocument;
   experiments?: ExperimentsDocument;
+  tests?: TestsDocument;
 }
 
 /** It goes after the #, which browsers never send to a server. */
-export function toHash({ model, layout, experiments }: Shared): string {
+export function toHash({ model, layout, experiments, tests }: Shared): string {
   const bytes = new TextEncoder().encode(
-    JSON.stringify({ model, layout, experiments }),
+    JSON.stringify({ model, layout, experiments, tests }),
   );
   const text = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
   const safe = btoa(text).replaceAll("+", "-").replaceAll("/", "_");
@@ -29,10 +31,10 @@ export function fromHash(hash: string): Shared | null {
   try {
     const text = atob(safe.replaceAll("-", "+").replaceAll("_", "/"));
     const bytes = Uint8Array.from(text, (letter) => letter.charCodeAt(0));
-    const { model, layout, experiments } = JSON.parse(
+    const { model, layout, experiments, tests } = JSON.parse(
       new TextDecoder().decode(bytes),
     );
-    return model && layout ? { model, layout, experiments } : null;
+    return model && layout ? { model, layout, experiments, tests } : null;
   } catch {
     return null;
   }

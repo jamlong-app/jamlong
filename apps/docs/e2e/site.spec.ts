@@ -32,6 +32,21 @@ test("a model on the page runs, changes and opens in the studio", async ({
   await expect(page.getByLabel("Workers", { exact: true })).toHaveValue("2");
 });
 
+test("the studio gets the scenarios and tests of an example", async ({
+  page,
+}) => {
+  await page.goto("/guides/keep-a-model-right/");
+  await model(page).getByRole("link", { name: "Open in the studio" }).click();
+  await expect(page).toHaveURL("/studio/");
+  await expect(page.locator(".plate").first()).toBeVisible();
+  await page.keyboard.press("e");
+  const sheet = page.getByRole("dialog", { name: "Experiment" });
+  await expect(sheet).toContainText("One more in support");
+  await expect(sheet.getByRole("region", { name: "Tests" })).toContainText(
+    "Expert",
+  );
+});
+
 test("a model can be watched and paused, in 3D and in the dark", async ({
   page,
 }) => {

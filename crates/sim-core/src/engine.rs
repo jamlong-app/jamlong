@@ -26,7 +26,7 @@ use hours::{Hours, Job, Outage, Paused};
 use logic::Logic;
 pub use logic::{Tally, check_script};
 use watch::Watch;
-pub use watch::{Line as LogLine, Seen, What, Where};
+pub use watch::{About, Hit, Line as LogLine, Seen, Stop, What, Where};
 
 const ARRIVAL: u32 = 0;
 const WORK_ENDS: u32 = 1;
@@ -612,8 +612,68 @@ impl Simulation {
     /// Runs every event before `time`, and leaves the clock there.
     pub fn run_until(&mut self, time: SimTime) -> Result<(), RunError> {
         let end = time.min(self.program.length);
-        while self.step_before(end)? {}
+        while self.step_before(end)? {
+            if self.is_stopped() {
+                break;
+            }
+        }
         Ok(())
+    }
+
+    /// Where a watched run stops by itself. Replaces those from before.
+    pub fn stop_at(&mut self, stops: Vec<Stop>) {
+        if let Some(watch) = &mut self.watch {
+            watch.stop_at(stops);
+        }
+    }
+
+    /// Whether it stopped, and nobody asked why yet.
+    #[must_use]
+    pub fn is_stopped(&self) -> bool {
+        self.watch.as_ref().is_some_and(|watch| watch.is_stopped())
+    }
+
+    /// Why it stopped. After this it can go on.
+    pub fn take_hit(&mut self) -> Option<Hit> {
+        self.watch.as_mut()?.take_hit()
+    }
+
+    /// The number of the entity in a slot, or 0 once it has left. Only the last
+    /// 24 bits of its generation count, as hosts keep no more.
+    #[must_use]
+    pub fn number_of(&self, slot: u32, generation: u32) -> u64 {
+        let found = self.entities.slots.get(slot as usize);
+        let is_it = |it: &&Entity| (it.generation ^ generation) & 0xff_ffff == 0;
+        let is_here = !self.entities.free.contains(&slot);
+        found
+            .filter(is_it)
+            .filter(|_| is_here)
+            .map_or(0, |it| it.number)
+    }
+
+    /// An entity by its number, as long as it is in the model.
+    #[must_use]
+    pub fn about(&self, number: u64) -> Option<About> {
+        let (slot, entity) = (0u32..)
+            .zip(&self.entities.slots)
+            .find(|(slot, it)| it.number == number && !self.entities.free.contains(slot))?;
+        let mut seen = None;
+        self.seen(usize::MAX, |it| {
+            if it.slot == slot {
+                seen = Some(it);
+            }
+        });
+        let count = self.entities.attributes;
+        let first = slot as usize * count;
+        Some(About {
+            number,
+            load: entity.load,
+            created: entity.created,
+            rush: entity.rush,
+            of: Some(entity.of).filter(|&of| of != NO_TYPE),
+            attributes: self.entities.values[first..first + count].to_vec(),
+            seen,
+        })
     }
 
     fn step_before(&mut self, end: SimTime) -> Result<bool, RunError> {

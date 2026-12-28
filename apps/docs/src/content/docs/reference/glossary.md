@@ -45,7 +45,11 @@ description: The words of the studio and of simulation.
 
 **Seed.** The number that decides which random numbers a run gets. The same seed gives the same day.
 
+**Stop.** A place where a run pauses by itself, to look at what happens there. Programmers say *breakpoint*.
+
 **Subsystem.** A part of a model that is one block on the floor and has a floor of its own. All copies share the inside.
+
+**Test.** A result that you expect of a model, as a range. It shows after a change whether the model still does what it should.
 
 **Type.** A kind of order, with its own colour and attributes. In simulation books, *entity type*.
 

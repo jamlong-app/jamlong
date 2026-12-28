@@ -1,12 +1,13 @@
-// Projects as files (.jamlong is a zip with model.json, layout.json
-// and experiments.json) and in
-// the browser, so closing the tab never loses work.
+// Projects as files (.jamlong is a zip with model.json, layout.json,
+// experiments.json and tests.json) and in the browser, so closing the tab never
+// loses work.
 
 import {
   changeableOf,
   type Doc,
   emptyDoc,
   experimentsOf,
+  parseCsv,
   toDoc,
   toFloorData,
   viewOf,
@@ -18,7 +19,7 @@ import { text } from "./strings";
 
 const KEY = "jamlong.autosave";
 const MAX_BYTES = 32 * 1024 * 1024;
-const NAMES = ["model.json", "layout.json", "experiments.json"];
+const NAMES = ["model.json", "layout.json", "experiments.json", "tests.json"];
 
 const pretty = (value: unknown) =>
   `${JSON.stringify(sorted(value), null, 2)}\n`;
@@ -31,11 +32,12 @@ function sorted(value: unknown): unknown {
   return Object.fromEntries(entries.map(([key, v]) => [key, sorted(v)]));
 }
 
-export const pack = ({ model, layout, experiments }: Doc) =>
+export const pack = ({ model, layout, experiments, tests }: Doc) =>
   zipSync({
     "model.json": strToU8(pretty(model)),
     "layout.json": strToU8(pretty(layout)),
     ...(experiments && { "experiments.json": strToU8(pretty(experiments)) }),
+    ...(tests && { "tests.json": strToU8(pretty(tests)) }),
   });
 
 /** Throws a message for the user when the file is not a model. */
@@ -62,6 +64,7 @@ export function unpack(bytes: Uint8Array): Doc {
     read("model.json"),
     read("layout.json"),
     read("experiments.json"),
+    read("tests.json"),
   );
 }
 
@@ -73,13 +76,17 @@ function check(
   model: Doc["model"] | undefined,
   layout?: Doc["layout"],
   experiments?: Doc["experiments"],
+  tests?: Doc["tests"],
 ): Doc {
   if (typeof model?.name !== "string") throw new Error(text.files.notAModel);
   if (model.schemaVersion !== emptyDoc().model.schemaVersion) {
     throw new Error(text.files.otherVersion);
   }
   try {
-    const doc = toDoc(model, layout, experiments);
+    const doc = toDoc(model, layout, experiments, tests);
+    if (!(doc.tests?.tests ?? []).every(({ measure }) => measure?.what)) {
+      throw new Error(text.files.notAModel);
+    }
     const ids = Object.keys(model.subsystems ?? {});
     const floors = [doc, ...ids.map((of) => viewOf(doc, [{ copy: "", of }]))];
     const drawn = floors.map((it) => toFloorData(it, null, false, null));
@@ -116,36 +123,60 @@ function check(
   throw new Error(text.files.notAModel);
 }
 
-export function download() {
-  const { root: doc } = get();
-  const blob = new Blob([pack(doc)], { type: "application/zip" });
+const TYPES = {
+  jamlong: "application/zip",
+  csv: "text/csv;charset=utf-8",
+  html: "text/html;charset=utf-8",
+};
+
+/** Hands a new file to the person, under a name that every system accepts. */
+export function saveAs(
+  name: string,
+  ending: keyof typeof TYPES,
+  parts: BlobPart[],
+) {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `${doc.model.name.replace(/[^\p{L}\p{N} _-]/gu, "") || "model"}.jamlong`;
+  link.href = URL.createObjectURL(new Blob(parts, { type: TYPES[ending] }));
+  link.download = `${name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "model"}.${ending}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export async function pickFile(): Promise<Doc | null> {
+export function download() {
+  const { root: doc } = get();
+  saveAs(doc.model.name, "jamlong", [pack(doc)]);
+}
+
+/** Asks for a file. Null if the person changes their mind. */
+async function pick(accept: string): Promise<File | null> {
   const input = document.createElement("input");
   input.type = "file";
-  input.accept = ".jamlong,.zip";
+  input.accept = accept;
   const file = await new Promise<File | undefined>((resolve) => {
     input.onchange = () => resolve(input.files?.[0]);
     input.oncancel = () => resolve(undefined);
     input.click();
   });
-  if (!file) return null;
-  if (file.size > MAX_BYTES) throw new Error(text.files.tooLarge);
-  return unpack(new Uint8Array(await file.arrayBuffer()));
+  if (file && file.size > MAX_BYTES) throw new Error(text.files.tooLarge);
+  return file ?? null;
+}
+
+export async function pickTable(): Promise<string[][] | null> {
+  const file = await pick(".csv,.txt,.tsv");
+  return file && parseCsv(await file.text());
+}
+
+export async function pickFile(): Promise<Doc | null> {
+  const file = await pick(".jamlong,.zip");
+  return file && unpack(new Uint8Array(await file.arrayBuffer()));
 }
 
 export function loadAutosave(): Doc | null {
   try {
-    const { model, layout, experiments } = JSON.parse(
+    const { model, layout, experiments, tests } = JSON.parse(
       localStorage.getItem(KEY) ?? "",
     );
-    return check(model, layout, experiments);
+    return check(model, layout, experiments, tests);
   } catch {
     return null;
   }

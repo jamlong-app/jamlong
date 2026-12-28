@@ -7,7 +7,7 @@ import {
   WebGPURenderer,
 } from "three/webgpu";
 import { Batch } from "./batch";
-import { angles, toFloor, type View } from "./camera";
+import { angles, toFloor, toScreen, type View } from "./camera";
 import type { Floor, FloorBlock } from "./floor";
 import { along, distance, lengthOf, standardWidth } from "./geometry";
 import { grid } from "./spots";
@@ -18,7 +18,7 @@ import {
   strokeWidth,
   tileOf,
 } from "./symbols";
-import { type Motion, Traffic } from "./traffic";
+import { type Motion, type Mover, Traffic } from "./traffic";
 
 const palettes = {
   light: {
@@ -100,6 +100,23 @@ export class FloorScene {
   move(motion: Motion | null) {
     this.#traffic.setMotion(motion);
     if (this.#floor) this.#draw();
+  }
+
+  /** Marks one entity. */
+  follow(mover: Mover | null) {
+    this.#traffic.follow(mover);
+    if (this.#floor) this.#draw();
+  }
+
+  /** The entity at a place on the screen. */
+  entityAt(at: Point): Mover | null {
+    const view = this.#view;
+    if (!view) return null;
+    // Small ones are still easy to hit.
+    const reach = Math.max(7, 0.5 * view.zoom);
+    return this.#traffic.find(
+      (x, y, z) => distance(toScreen(view, { x, y }, z + 0.3), at) / reach,
+    );
   }
 
   #draw() {

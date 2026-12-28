@@ -1,5 +1,5 @@
 // Spreads the runs of an experiment over all cores but one.
-import type { Diagnostic } from "@jamlong/schema-types";
+import type { Diagnostic, Measure } from "@jamlong/schema-types";
 import { canRunEngine, oldBrowserMessage } from "./browser-support";
 
 /** One run of one scenario. Number 0 is the model as it is. */
@@ -118,6 +118,16 @@ export interface Evaluation {
   seed: number;
   scenarios: ScenarioResults[];
   measures: MeasureResults[];
+  /** In the order of `tests.json`. Absent without any. */
+  tests?: TestResult[];
+}
+
+export interface TestResult {
+  id: string;
+  /** Null if there is no such number. */
+  mean: number | null;
+  /** Null until all runs are done. */
+  passes: boolean | null;
 }
 
 export interface ScenarioResults {
@@ -129,32 +139,6 @@ export interface ScenarioResults {
   inside: number[];
   /** A share of the run that is better left out. Null if it does not settle. */
   warmUp: number | null;
-}
-
-export type What =
-  | "timeInSystem"
-  | "left"
-  | "lost"
-  | "mostWaiting"
-  | "utilisation"
-  | "typeTime"
-  | "typeLeft"
-  | "waitingTime"
-  | "averageWaiting"
-  | "blockUtilisation"
-  | "gaveUp"
-  | "timed"
-  | "poolUtilisation"
-  | "down"
-  | "count"
-  | "recorded";
-
-export interface Measure {
-  what: What;
-  /** The block, pool or type. */
-  element?: string;
-  /** That logic gave it. */
-  name?: string;
 }
 
 export interface MeasureResults extends Measure {

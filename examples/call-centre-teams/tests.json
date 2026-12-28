@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "tests": [
+    {
+      "id": "t1",
+      "measure": {
+        "what": "gaveUp",
+        "element": "support/answer"
+      },
+      "min": 25,
+      "max": 42
+    },
+    {
+      "id": "t2",
+      "scenario": "s1",
+      "measure": {
+        "what": "gaveUp",
+        "element": "support/answer"
+      },
+      "min": 15,
+      "max": 28
+    },
+    {
+      "id": "t3",
+      "measure": {
+        "what": "waitingTime",
+        "element": "expert"
+      },
+      "min": 600,
+      "max": 2000
+    },
+    {
+      "id": "t4",
+      "measure": {
+        "what": "blockUtilisation",
+        "element": "support/answer"
+      },
+      "min": 0.55,
+      "max": 0.72
+    }
+  ]
+}

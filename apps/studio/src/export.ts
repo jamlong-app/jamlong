@@ -1,0 +1,176 @@
+// Tables for a spreadsheet. Times are in seconds and shares from 0 to 1, so
+// that people can go on calculating with them.
+
+import {
+  type Cell,
+  type Doc,
+  experimentsOf,
+  periodOf,
+  titleOf,
+  toCsv,
+} from "@jamlong/document";
+import {
+  describe,
+  type Evaluation,
+  type Kpi,
+  type LogQuery,
+  type Results,
+} from "@jamlong/engine-host";
+import { wordsOf } from "./experiment";
+import { saveAs } from "./files";
+import { nameOf } from "./scope";
+import { engine, get } from "./store";
+import { text } from "./strings";
+
+const c = text.csv;
+type Unit = keyof typeof c.units;
+
+const save = (name: string, rows: Cell[][]) =>
+  // The mark at the start tells Excel that this is UTF-8.
+  saveAs(`${get().root.model.name} ${name}`, "csv", [`\uFEFF${toCsv(rows)}`]);
+
+/** Every total of a run: about what, which one, and in which unit. */
+export function totalsOf(doc: Doc, it: Results): [string, string, Kpi, Unit][] {
+  const all: [string, string, Kpi | null | undefined, Unit][] = [
+    ["", c.created, it.created, "count"],
+    ["", c.left, it.left, "count"],
+    ["", c.used, it.used, "count"],
+    ["", c.lost, it.lost, "count"],
+    ["", c.timeInSystem, it.timeInSystem, "time"],
+    ["", c.mostWaiting, it.mostWaiting, "count"],
+    ["", c.utilisation, it.utilisation, "share"],
+  ];
+  for (const b of it.blocks) {
+    const name = titleOf(doc, b.id);
+    all.push(
+      [name, c.entered, b.entered, "count"],
+      [name, c.averageWaiting, b.averageWaiting, "count"],
+      [name, c.waitingTime, b.waitingTime, "time"],
+      [name, c.utilisation, b.utilisation, "share"],
+      [name, c.lost, b.gaveUp, "count"],
+      [name, c.timed, b.timed, "time"],
+    );
+  }
+  for (const o of it.outages ?? []) {
+    const name = titleOf(doc, o.id);
+    all.push([name, c.outages, o.count, "count"]);
+    all.push([name, c.down, o.down, "share"]);
+  }
+  const { kindOf } = wordsOf(doc);
+  for (const t of it.tallies ?? []) {
+    const name = titleOf(doc, t.block);
+    all.push([name, `${t.name}, ${c.howOften}`, t.count, "count"]);
+    const kind = kindOf({ what: "recorded", element: t.block, name: t.name });
+    const unit = kind === "time" ? "time" : "count";
+    all.push([name, `${t.name}, ${c.average}`, t.value, unit]);
+  }
+  for (const t of it.types ?? []) {
+    const name = titleOf(doc, t.id);
+    all.push([name, c.created, t.created, "count"]);
+    all.push([name, c.left, t.left, "count"]);
+    all.push([name, c.timeInSystem, t.timeInSystem, "time"]);
+  }
+  return all.flatMap(([of, what, kpi, unit]) =>
+    kpi && kpi.mean !== null ? [[of, what, kpi, unit]] : [],
+  );
+}
+
+export const saveResults = (doc: Doc, results: Results) =>
+  save(c.files.results, [
+    [c.object, c.result, c.value, c.unit],
+    ...totalsOf(doc, results).map(([of, what, kpi, unit]) => [
+      ...[of || c.model, what, kpi.mean, c.units[unit]],
+    ]),
+  ]);
+
+export function saveRuns(
+  nameOfScenario: (doc: Doc) => string,
+  runs = get().runs,
+) {
+  const r = text.runs;
+  save(c.files.runs, [
+    [
+      ...[r.started, r.id, r.scenarioColumn, r.changed, r.finished],
+      ...[`${r.time} (${c.units.time})`, r.status],
+    ],
+    ...runs.map(({ at, id, doc, changes, results, stopped }) => [
+      ...[new Date(at).toISOString(), id, nameOfScenario(doc)],
+      changes === null ? r.first : changes.join(". ") || r.nothing,
+      ...[results.left.mean, results.timeInSystem.mean],
+      stopped === undefined
+        ? text.status.finished
+        : r.stoppedAt(clock(doc, stopped)),
+    ]),
+  ]);
+}
+
+const pad = (n: number) => `${n}`.padStart(2, "0");
+/** Hours go on after midnight, so that rows sort by time. */
+const clock = (doc: Doc, time: number) => {
+  const all = periodOf(doc.model.run).start + time;
+  const whole = Math.floor(all);
+  return `${pad(Math.floor(whole / 3600))}:${pad(Math.floor(whole / 60) % 60)}:${pad(whole % 60)}`;
+};
+
+const MOST_LINES = 200_000;
+
+/** The lines that the output shows, and all others like them. */
+export async function saveOutput(query: LogQuery) {
+  const { root } = get();
+  const lines = await engine.log({ ...query, most: MOST_LINES });
+  save(c.files.output, [
+    [c.clock, c.seconds, c.object, c.number, c.event, c.says],
+    ...lines
+      .reverse()
+      .map((line) => [
+        ...[clock(root, line.time), line.time, nameOf(line.element)],
+        ...[line.number || null, line.kind, describe(line)],
+      ]),
+  ]);
+}
+
+/** Averages of each scenario, with what is sure about them. */
+export function saveExperiment(root: Doc, results: Evaluation) {
+  const { title, kindOf } = wordsOf(root);
+  const names = scenarioNames(root);
+  save(c.files.experiment, [
+    [
+      ...[text.experiment.scenario, c.result, c.unit, c.average],
+      ...[c.halfWidth, c.low, c.high, c.difference, c.differenceHalf],
+      c.isClear,
+    ],
+    ...results.measures.flatMap((of) =>
+      of.scenarios.map((s, i) => [
+        ...[names[i], title(of), c.units[unitOf(kindOf(of))], s.mean],
+        ...[s.halfWidth, s.low, s.high, s.difference?.mean],
+        s.difference?.halfWidth,
+        s.difference && (s.difference.isClear ? c.yes : c.no),
+      ]),
+    ),
+  ]);
+}
+
+/** Every number of every run, for people with their own statistics. */
+export function saveExperimentRuns(root: Doc, results: Evaluation) {
+  const { title } = wordsOf(root);
+  const names = scenarioNames(root);
+  const { replications } = experimentsOf(root);
+  const runs = Array.from({ length: replications }, (_, run) => run);
+  save(c.files.experimentRuns, [
+    [text.experiment.scenario, c.run, ...results.measures.map(title)],
+    ...names.flatMap((name, i) =>
+      runs.map((run) => [
+        ...[name, run + 1],
+        ...results.measures.map((of) => of.scenarios[i]?.values[run]),
+      ]),
+    ),
+  ]);
+}
+
+const unitOf = (kind: "share" | "time" | "plain"): Unit =>
+  kind === "plain" ? "count" : kind;
+
+export const scenarioNames = (root: Doc) => [
+  text.experiment.asItIs,
+  ...experimentsOf(root).scenarios.map(({ name }) => name),
+];

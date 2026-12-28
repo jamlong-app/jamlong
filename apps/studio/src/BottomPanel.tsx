@@ -13,11 +13,13 @@ import {
   describe,
   type LogKind,
   type LogLine,
+  type LogQuery,
   logKinds,
 } from "@jamlong/engine-host";
 import type { Diagnostic } from "@jamlong/schema-types";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { openProperty } from "./commands";
+import { saveOutput, saveResults, saveRuns } from "./export";
 import { recordsTime } from "./logic";
 import { Arrow, arrows } from "./ObjectsPanel";
 import {
@@ -71,6 +73,7 @@ export function BottomPanel() {
           </button>
         ))}
         <div className="tools">
+          {open && tab === "results" && <ResultsTools />}
           {open && tab === "output" && <OutputTools />}
           {open && tab === "runs" && <RunTools />}
         </div>
@@ -93,18 +96,55 @@ export function BottomPanel() {
 
 /* Results */
 
-function ResultsTab() {
-  const state = useStudio();
-  const { frame, runs, current, selected } = state;
-  const r = text.results;
+/** The run whose totals are on show, if any. */
+export function shownRun() {
+  const { frame, runs, current, ended } = get();
   // While a run goes on there are no totals yet. After an edit, the last run
   // that ended stays on show.
   const isGoing = frame.status === "running" || frame.status === "paused";
+  if (isGoing) return undefined;
+  return (
+    runs.find((it) => it.id === current?.id) ??
+    runs.find((it) => it.id === ended?.run)
+  );
+}
+
+function CsvButton(props: { save: () => void; disabled: boolean }) {
+  return (
+    <button
+      type="button"
+      className="button"
+      title={text.csv.saveTip}
+      disabled={props.disabled}
+      onClick={props.save}
+    >
+      {text.csv.save}
+    </button>
+  );
+}
+
+function ResultsTools() {
+  // It depends on all of the state that `shownRun` reads.
+  useStudio();
+  const run = shownRun();
+  return (
+    <>
+      <span className="grow" />
+      <CsvButton
+        disabled={!run}
+        save={() => run && saveResults(run.doc, run.results)}
+      />
+    </>
+  );
+}
+
+function ResultsTab() {
+  const state = useStudio();
+  const { frame, selected } = state;
+  const r = text.results;
+  const isGoing = frame.status === "running" || frame.status === "paused";
   const last = state.ended;
-  const run = isGoing
-    ? undefined
-    : (runs.find((it) => it.id === current?.id) ??
-      runs.find((it) => it.id === last?.run));
+  const run = shownRun();
   const history = isGoing || run === undefined ? state.history : last;
   const doc = run?.doc ?? state.root;
   const results = run?.results;
@@ -360,8 +400,19 @@ const onlyOf = () => {
     : null;
 };
 
+const shows = (kind: LineKind) => !get().output.hidden.includes(kind);
+/** The lines that the filters let through. */
+const queryOf = (): LogQuery => {
+  const { output } = get();
+  return {
+    kinds: logKinds.filter((kind) => shows(kindOf(kind))),
+    ...{ element: onlyOf(), find: output.find, most: MOST_LINES },
+    number: output.number ?? undefined,
+  };
+};
+
 function OutputTools() {
-  const { output, selected, doc } = useStudio();
+  const { output, selected, doc, frame } = useStudio();
   const o = text.output;
   const change = (next: Partial<typeof output>) =>
     set({ output: { ...output, ...next } });
@@ -392,6 +443,17 @@ function OutputTools() {
           );
         })}
       </div>
+      {output.number !== null && (
+        <button
+          type="button"
+          className="button chip"
+          aria-pressed={true}
+          title={o.allOrders}
+          onClick={() => change({ number: null })}
+        >
+          {o.onlyOrder(output.number)}
+        </button>
+      )}
       <button
         type="button"
         className="button cut"
@@ -410,9 +472,19 @@ function OutputTools() {
         value={output.find}
         onChange={(event) => change({ find: event.target.value })}
       />
+      <CsvButton
+        disabled={frame.status === "ready"}
+        save={() => saveOutput(queryOf())}
+      />
     </>
   );
 }
+
+/** The run as it was just after a line, so the line itself has happened. */
+export const goToLine = ({ time }: LogLine) => {
+  engine.send({ do: "pause" });
+  engine.send({ do: "jump", time: time + 1e-6 });
+};
 
 /** What the engine did up to now, the newest at the bottom. */
 function OutputTab() {
@@ -420,11 +492,7 @@ function OutputTab() {
   const [lines, setLines] = useState<LogLine[]>([]);
   const o = text.output;
   const only = onlyOf();
-  const shows = (kind: LineKind) => !output.hidden.includes(kind);
-  const query = {
-    kinds: logKinds.filter((kind) => shows(kindOf(kind))),
-    ...{ element: only, find: output.find, most: MOST_LINES },
-  };
+  const query = queryOf();
   // One question at a time, and always the latest one.
   const asked = useRef({ query, busy: false, again: false });
   useEffect(() => {
@@ -445,6 +513,7 @@ function OutputTab() {
   const word = output.find.trim().toLowerCase();
   const found = [...problems, ...frame.problems].filter(
     (p) =>
+      output.number === null &&
       shows(p.severity) &&
       (!only || p.element === only || p.element?.startsWith(`${only}/`)) &&
       p.message.toLowerCase().includes(word),
@@ -490,10 +559,9 @@ function OutputTab() {
           nameOf(line.element),
           describe(line),
           () => {
-            set({ selected: goTo(line.element) });
-            engine.send({ do: "pause" });
-            // Just after it, so the line itself has happened.
-            engine.send({ do: "jump", time: line.time + 1e-6 });
+            const id = goTo(line.element);
+            if (output.number === null) set({ selected: id });
+            goToLine(line);
           },
         ),
       )}
@@ -548,6 +616,10 @@ function RunTools() {
       >
         {r.replay}
       </button>
+      <CsvButton
+        disabled={runs.length === 0}
+        save={() => saveRuns((doc) => scenarioOf(get(), doc))}
+      />
     </>
   );
 }

@@ -1,8 +1,9 @@
 //! One run that the studio watches and controls.
 
+use serde::Deserialize;
 use serde_json::json;
 use sim_compiler::{compile_text, logic};
-use sim_core::engine::{RunError, RunKey};
+use sim_core::engine::{RunError, RunKey, Stop, Where};
 use sim_core::program::Kind;
 use sim_core::time::SimTime;
 use sim_experiments::{Watched, prepare, summarise, to_json};
@@ -170,15 +171,99 @@ impl StudioRun {
         all
     }
 
+    /// Where runs stop by themselves: a JSON list of `StopAt`. Elements that are
+    /// gone are left out.
+    #[wasm_bindgen(js_name = stopAt)]
+    pub fn stop_at(&mut self, stops: &str) -> Result<(), String> {
+        let stops: Vec<StopAt> = serde_json::from_str(stops).map_err(|e| e.to_string())?;
+        let program = self.run.simulation().program();
+        let blocks = program.blocks.iter().map(|b| &b.id);
+        let ids: Vec<&String> = blocks.chain(program.links.iter().map(|l| &l.id)).collect();
+        let stops = (stops.into_iter())
+            .map(|it| {
+                let at = |id: String| ids.iter().position(|other| **other == id);
+                Stop {
+                    // Nothing has this number, so it never stops there.
+                    element: (it.element).map(|id| at(id).map_or(u32::MAX, |i| i as u32)),
+                    kinds: it.kinds,
+                    number: it.number,
+                    step: it.step,
+                }
+            })
+            .collect();
+        self.run.stop_at(stops);
+        Ok(())
+    }
+
+    /// Why it stopped by itself, if it did: the position of the stop, the time,
+    /// the element, the number of the entity, and 1 for a load. Then it can go on.
+    #[wasm_bindgen(js_name = takeHit)]
+    pub fn take_hit(&mut self) -> Option<Vec<f64>> {
+        self.run.take_hit().map(|hit| {
+            vec![
+                hit.stop as f64,
+                hit.time.as_seconds(),
+                f64::from(hit.element),
+                hit.number as f64,
+                f64::from(u8::from(hit.load)),
+            ]
+        })
+    }
+
+    /// One entity as JSON, or null once it has left.
+    #[must_use]
+    pub fn about(&self, number: f64) -> String {
+        let run = self.run.simulation();
+        let program = run.program();
+        let found = run.about(number as u64).map(|it| {
+            let ids = |element: u32| {
+                let element = element as usize;
+                let link = || &program.links[element - program.blocks.len()].id;
+                (program.blocks.get(element)).map_or_else(link, |b| &b.id)
+            };
+            let seen = it.seen.map(|seen| {
+                let place = match seen.place {
+                    Where::Waiting => "waiting",
+                    Where::Working => "working",
+                    Where::Finished => "finished",
+                    Where::Travelling => "travelling",
+                };
+                json!({
+                    "element": ids(seen.element), "place": place, "index": seen.index,
+                    "slot": seen.slot, "generation": seen.generation & 0xff_ffff,
+                })
+            });
+            let attributes = program.attributes.iter().zip(&it.attributes);
+            json!({
+                "number": it.number,
+                "load": it.load,
+                "created": it.created.as_seconds(),
+                "rush": it.rush,
+                "type": it.of.map(|of| &program.types[of as usize].id),
+                "attributes": attributes.map(|(id, v)| (id.clone(), json!(v)))
+                    .collect::<serde_json::Map<_, _>>(),
+                "seen": seen,
+            })
+        });
+        json!(found).to_string()
+    }
+
+    /// The number of the entity in a slot, or 0.
+    #[must_use]
+    pub fn number(&self, slot: u32, generation: u32) -> f64 {
+        self.run.simulation().number_of(slot, generation) as f64
+    }
+
     /// The newest lines before line `before`, 7 numbers each: line, time,
     /// element, what, number of the entity, seconds, and 1 for a load. `kinds` has a bit for each
-    /// `What`. A negative element means all.
+    /// `What`. A negative element means all, and so does number 0.
     #[must_use]
-    pub fn log(&self, before: f64, kinds: u32, element: i32, most: usize) -> Vec<f64> {
+    pub fn log(&self, before: f64, kinds: u32, element: i32, number: f64, most: usize) -> Vec<f64> {
         let wanted = u32::try_from(element).ok();
         (self.run.simulation().log(before as usize))
             .filter(|(_, l)| kinds >> (l.what as u8) & 1 == 1)
             .filter(|(_, l)| wanted.is_none_or(|e| e == l.element))
+            .filter(|(_, l)| number == 0.0 || l.number as f64 == number)
             .take(most)
             .flat_map(|(line, l)| {
                 let what = f64::from(l.what as u8);
@@ -218,6 +303,15 @@ impl StudioRun {
     pub fn report(&self) -> String {
         to_json(&summarise(self.seed, &[self.run.simulation().report()]))
     }
+}
+
+/// As in `sim_core::engine::Stop`, with the ID of the element.
+#[derive(Deserialize)]
+struct StopAt {
+    element: Option<String>,
+    kinds: u32,
+    number: Option<u64>,
+    step: Option<u32>,
 }
 
 fn problem(error: &RunError) -> String {

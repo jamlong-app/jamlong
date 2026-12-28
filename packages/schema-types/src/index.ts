@@ -867,6 +867,50 @@ export type Distance =
       length: Quantity;
       mode: "typed";
     };
+/**
+ * What a number is about.
+ */
+export type What =
+  | "left"
+  | "lost"
+  | "mostWaiting"
+  | "typeLeft"
+  | "averageWaiting"
+  | "blockUtilisation"
+  | "gaveUp"
+  | "poolUtilisation"
+  /**
+   * Seconds from creation to the Sink.
+   */
+  | "timeInSystem"
+  /**
+   * Share of the time of all workers.
+   */
+  | "utilisation"
+  /**
+   * Of a type: seconds from creation to the Sink.
+   */
+  | "typeTime"
+  /**
+   * Of a block, in seconds.
+   */
+  | "waitingTime"
+  /**
+   * Seconds that a Stop timer measured.
+   */
+  | "timed"
+  /**
+   * Share of the time that a Downtime took.
+   */
+  | "down"
+  /**
+   * What logic counted under a name.
+   */
+  | "count"
+  /**
+   * The average of what logic recorded under a name.
+   */
+  | "recorded";
 
 /**
  * Everything that the studio exchanges with the engine, in one schema, so
@@ -878,6 +922,7 @@ export interface Documents {
   experiments: ExperimentsDocument;
   layout: LayoutDocument;
   model: ModelDocument;
+  tests: TestsDocument;
 }
 export interface BlockSpec {
   /**
@@ -1318,4 +1363,44 @@ export interface ShownSetting {
    */
   key: string;
   name: string;
+}
+/**
+ * The contents of `tests.json`.
+ */
+export interface TestsDocument {
+  /**
+   * Same number as in `model.json`.
+   */
+  schemaVersion: number;
+  tests?: ModelTest[];
+}
+/**
+ * An average over all runs of the experiment that must lie in a range.
+ */
+export interface ModelTest {
+  id: string;
+  max?: number | null;
+  measure: Measure;
+  /**
+   * Times are in seconds, and shares are from 0 to 1.
+   */
+  min?: number | null;
+  /**
+   * Of the experiment. Without one, the model as it is.
+   */
+  scenario?: string | null;
+}
+/**
+ * One number that every run has.
+ */
+export interface Measure {
+  /**
+   * The block, pool or type. Inside a subsystem: `copy/block`.
+   */
+  element?: string | null;
+  /**
+   * That logic gave it.
+   */
+  name?: string | null;
+  what: What;
 }

@@ -1,5 +1,7 @@
 // Every word on screen that does not come from a `BlockSpec` or the engine.
 // Another language is another object of the same type.
+import type { LogKind } from "@jamlong/engine-host";
+
 const english = {
   app: "Jamlong",
   menus: {
@@ -10,11 +12,17 @@ const english = {
     run: "Run",
     help: "Help",
   },
+  templates: {
+    "call-centre-teams": "Call centre",
+    "production-line": "Production line",
+  },
   commands: {
     newModel: "New",
     starter: "Open the starter model",
+    template: (name: string) => `Open the template: ${name}`,
     open: "Open…",
     save: "Save a copy",
+    report: "Save a report",
     undo: "Undo",
     redo: "Redo",
     cut: "Cut",
@@ -173,6 +181,11 @@ const english = {
     dismiss: "Close",
   },
   details: {
+    importTimes: "From a CSV file",
+    importTip:
+      "A table with a time of day in the first column and a number in the second",
+    wrongTable:
+      "This file has no rows with a time of day, such as 08:00, and a number.",
     nothing: "Select an object or a link on the floor.",
     types: "Types of orders",
     noTypes:
@@ -358,7 +371,56 @@ const english = {
     down: "Stopped",
     up: "Not stopped",
   },
+  follow: {
+    order: (n: number) => `Order ${n}`,
+    load: (n: number) => `Load ${n}`,
+    following: "Followed",
+    unfollow: "Stop following",
+    type: "Type",
+    rush: "Rush",
+    yes: "Yes",
+    created: "Created at",
+    age: "In the model for",
+    where: "Now",
+    inLoad: "Inside a load",
+    places: {
+      waiting: (name: string) => `Waiting at ${name}`,
+      working: (name: string) => `In work at ${name}`,
+      finished: (name: string) => `Finished at ${name}, waits to go on`,
+      travelling: (name: string) => `On its way: ${name}`,
+    },
+    left: "It is not in the model any more. This is what happened to it.",
+    notThere: "It is not there yet at this moment of the run.",
+    stopNext: "Stop the run at its next event",
+    output: "Show in the output",
+    journey: "What happened to it",
+    stopWhen: "Stop the run when",
+    stops: "The run stops at",
+    removeStop: (say: string) => `Do not stop at: ${say}`,
+    stopHere: "Stop the run at this step",
+    nextOf: (n: number) => `Each event of order ${n}`,
+    atStep: (name: string, step: number) => `${name}: step ${step}`,
+    step: (n: number) => `step ${n}`,
+    kinds: {
+      arrives: "an order arrives",
+      leaves: "an order leaves",
+      enters: "an order comes in",
+      starts: "work starts",
+      done: "work is done",
+      blocked: "an order cannot go on",
+      givesUp: "an order gives up",
+      opens: "it opens",
+      closes: "it closes",
+      changes: "the number changes",
+      breaks: "it stops",
+      repaired: "it goes on",
+    } as Partial<Record<LogKind, string>>,
+    stopped: (time: string, at: string, who: string, what: string) =>
+      `The run stopped at ${time}. ${[at, who, what].filter(Boolean).join(", ")}.`,
+  },
   output: {
+    allOrders: "Show all orders again",
+    onlyOrder: (n: number) => `Only number ${n} ×`,
     kinds: {
       event: "Events",
       calculation: "Calculations",
@@ -476,6 +538,29 @@ const english = {
     neverSettles:
       "It does not settle in the first half of the run. For results of the long run, choose a later stop time.",
     leaveOut: (time: string) => `Leave out the first ${time}`,
+    csv: "Save as CSV",
+    csvRuns: "Save every run as CSV",
+    tests: {
+      title: "Tests",
+      about:
+        "What you expect of the averages. After each experiment you see whether the model still does that.",
+      result: "Result",
+      expected: "What",
+      now: "Average now",
+      passes: "As expected",
+      fails: "Not as expected",
+      gone: "Deleted scenario",
+      from: (name: string) => `${name}, from`,
+      to: (name: string) => `${name}, to`,
+      remove: (name: string) => `Delete the test of ${name}`,
+      keep: (scenario: string, name: string) =>
+        `Keep as a test: ${scenario}, ${name.toLowerCase()}`,
+      wrong: {
+        share: "A percentage such as 80%, or nothing",
+        time: "A time such as 12 min, or nothing",
+        plain: "A number, or nothing",
+      },
+    },
     intro:
       "A scenario is the model with some settings changed. Every scenario gets the same orders at the same times, so what differs is your change.",
     add: "Add a scenario",
@@ -701,6 +786,73 @@ const english = {
     engine: (hash: string) => `Engine self-check: ${hash}`,
     close: "Close",
   },
+  csv: {
+    save: "CSV",
+    saveTip: "Saves this as a table for a spreadsheet",
+    object: "Object",
+    model: "Whole model",
+    result: "Result",
+    value: "Value",
+    unit: "Unit",
+    units: { time: "seconds", share: "share", count: "" },
+    average: "average",
+    howOften: "how often",
+    created: "Created",
+    left: "Finished",
+    used: "Became a part",
+    lost: "Gave up",
+    timeInSystem: "Average time to finish",
+    mostWaiting: "Longest line",
+    utilisation: "Workers busy",
+    entered: "Came in",
+    averageWaiting: "Waiting, on average",
+    waitingTime: "Wait, on average",
+    timed: "Time measured, on average",
+    outages: "Stops",
+    down: "Stopped",
+    clock: "Time",
+    seconds: "Seconds",
+    number: "Order",
+    event: "Event",
+    says: "What happened",
+    run: "Run",
+    halfWidth: "95% interval, plus or minus",
+    low: "Four of five runs, from",
+    high: "Four of five runs, to",
+    difference: "Difference from as it is",
+    differenceHalf: "Difference, plus or minus",
+    isClear: "Not by chance",
+    yes: "yes",
+    no: "no",
+    files: {
+      results: "results",
+      runs: "runs",
+      output: "output",
+      experiment: "experiment",
+      experimentRuns: "experiment runs",
+    },
+  },
+  report: {
+    made: (date: string) => `Made with Jamlong on ${date}`,
+    period: (start: string, stop: string) =>
+      `Each run goes from ${start} to ${stop}.`,
+    floor: "The model",
+    results: "One run",
+    one: "One simulated run shows what can happen. It is not a forecast.",
+    stopped: (time: string) => `It was stopped at ${time}.`,
+    experiment: "Comparison",
+    how: (runs: number, seed: number) =>
+      `${runs} independent runs of each scenario, seed ${seed}. An average is given with its 95% interval: the true average lies in it, 95% sure.`,
+    warmUp: (time: string) => `The first ${time} of each run are left out.`,
+    partly: "Some runs are missing, so these results are not final.",
+    changes: "What each scenario changes",
+    tests: "Tests",
+    settings: "Settings",
+    links: "Links",
+    lengthOf: "Length",
+    notRun: "The model has not been run yet.",
+    file: "report",
+  },
   files: {
     notAModel: "This file is not a Jamlong model.",
     otherVersion: "This model was made with another version of Jamlong.",
@@ -710,6 +862,6 @@ const english = {
   },
 };
 
-import type { What } from "@jamlong/engine-host";
+import type { What } from "@jamlong/schema-types";
 
 export const text = english;

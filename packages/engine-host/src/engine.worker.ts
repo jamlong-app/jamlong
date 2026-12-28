@@ -13,6 +13,7 @@ import {
   type Command,
   type Frame,
   type FromWorker,
+  type Hit,
   type LogLine,
   type LogQuery,
   logKinds,
@@ -52,6 +53,10 @@ let took: number | undefined;
 let last = 0;
 let sent = 0;
 let moved = 0;
+/** As `StudioRun.stopAt` reads them, and those that the run has now. */
+let stops = "[]";
+let applied = "[]";
+let hit: Hit | undefined;
 let samples = 0;
 let runs = 0;
 let timer = 0;
@@ -94,14 +99,31 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
       : JSON.parse(checkExperiment(model, layout, experiments));
     reply({ type: "answer", id, answer });
   } else if (data.type === "evaluate") {
-    const { id, experiments, outcomes } = data;
+    const { id, experiments, tests, outcomes } = data;
     let answer = null;
     try {
-      answer = JSON.parse(evaluateExperiment(experiments, outcomes));
+      answer = JSON.parse(evaluateExperiment(experiments, tests, outcomes));
     } catch {
       // Without an engine there are no outcomes either.
     }
     reply({ type: "answer", id, answer });
+  } else if (data.type === "stops") {
+    stops = JSON.stringify(
+      data.stops.map(({ kinds, element, number, step }) => ({
+        ...{ element: element ?? null, number: number ?? null },
+        ...{ step: step ?? null },
+        kinds: kinds.reduce(
+          (bits, it) => bits | (1 << logKinds.indexOf(it)),
+          0,
+        ),
+      })),
+    );
+  } else if (data.type === "about") {
+    const answer = run ? JSON.parse(run.about(data.number)) : null;
+    reply({ type: "answer", id: data.id, answer });
+  } else if (data.type === "number") {
+    const answer = run?.number(data.slot, data.generation) ?? 0;
+    reply({ type: "answer", id: data.id, answer });
   } else if (why === null) {
     if (data.type === "load") load(data);
     else command(data.command);
@@ -186,7 +208,7 @@ function start() {
   run = null;
   run = new StudioRun(source.model, source.layout, SEED);
   ids = JSON.parse(run.ids());
-  [samples, piece] = [0, 60];
+  [samples, piece, applied, hit] = [0, 60, "[]", undefined];
   runs++;
 }
 
@@ -197,6 +219,7 @@ function clear() {
   problems = [];
   goal = null;
   took = undefined;
+  hit = undefined;
 }
 
 function resume() {
@@ -215,6 +238,7 @@ function command(command: Command) {
   if (command.do === "clear") clear();
   const now = run;
   if (!now || status === "failed") return;
+  if (command.do !== "speed") hit = undefined;
   switch (command.do) {
     case "run":
       if (goal) goal.after = "running";
@@ -240,6 +264,7 @@ function command(command: Command) {
       goal = null;
       attempt(() => {
         status = now.step() ? "paused" : "finished";
+        now.takeHit();
       });
       break;
     case "jump": {
@@ -260,11 +285,26 @@ function tick() {
   const paced = now.now() + ((began - last) / 1000) * speed;
   const target = Math.min(now.length(), goal?.time ?? paced);
   attempt(() => {
+    // To catch up with a time is not to run.
+    const wanted = goal && goal.began === undefined ? "[]" : stops;
+    if (wanted !== applied) now.stopAt(wanted);
+    applied = wanted;
     let time = now.now();
     while (time < target && performance.now() - began < SLICE_MS) {
       const start = performance.now();
       time = Math.min(target, time + piece);
       now.runUntil(time);
+      const found = now.takeHit();
+      if (found) {
+        const [stop = 0, at = 0, element = 0, number = 0, load] = found;
+        const elements = [...ids.blocks, ...ids.links];
+        hit = {
+          ...{ stop, time: at, number, load: load === 1 },
+          element: elements[element] ?? "",
+        };
+        [status, goal] = ["paused", null];
+        return;
+      }
       const ms = performance.now() - start;
       if (ms < 4) piece *= 2;
       else if (ms > 12) piece = Math.max(1e-3, piece / 2);
@@ -302,6 +342,7 @@ function send() {
     time: run?.now() ?? 0,
     ...{ blocks: {}, links: {}, pools: {} },
     ...(goal && { goal: goal.time }),
+    ...(hit && { hit }),
   };
   if (run) {
     frame.run = source.run;
@@ -373,7 +414,13 @@ function sendMotion() {
   reply({ type: "motion", motion }, [values.buffer]);
 }
 
-function search({ kinds, element, find, most }: LogQuery): LogLine[] {
+function search({
+  kinds,
+  element,
+  find,
+  most,
+  number = 0,
+}: LogQuery): LogLine[] {
   const elements = [...ids.blocks, ...ids.links];
   const only = element === null ? -1 : elements.indexOf(element);
   // A subsystem is not in the run itself, but what is inside it is.
@@ -385,7 +432,13 @@ function search({ kinds, element, find, most }: LogQuery): LogLine[] {
   const found: LogLine[] = [];
   let before = Number.MAX_SAFE_INTEGER;
   while (found.length < most) {
-    const part = run.log(before, bits, only, word || inside ? 2000 : most);
+    const part = run.log(
+      before,
+      bits,
+      only,
+      number,
+      word || inside ? 2000 : most,
+    );
     if (part.length === 0) break;
     const { next, more } = reader(part);
     while (more() && found.length < most) {

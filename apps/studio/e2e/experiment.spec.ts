@@ -126,3 +126,25 @@ test("a range, a warm-up, cancel and go on", async ({ page }) => {
   await button(page, "Run experiment").click();
   await expect(sheet(page)).toContainText("as long as the whole run");
 });
+
+test("what came out is kept as a test, and a change breaks it", async ({
+  page,
+}) => {
+  await open(page, "single-server");
+  await expect(page.locator(".plate").first()).toBeVisible();
+  await page.keyboard.press("e");
+  await button(page, "Run experiment").click();
+  await expect(status(page)).toHaveText("All 10 runs are done");
+  const tests = sheet(page).getByRole("region", { name: "Tests" });
+  await button(page, /^Keep as a test: As it is/).click();
+  await expect(tests).toContainText("✓ As expected");
+  await shot(page, "tests");
+  await tests.getByLabel("Average time to finish, to").fill("2 min");
+  await expect(tests).toContainText("✕ Not as expected");
+  await tests.getByLabel("Average time to finish, to").fill("soon");
+  await expect(tests).toContainText("A time such as 12 min, or nothing");
+  await tests.getByLabel("Average time to finish, to").fill("");
+  await expect(tests).toContainText("✓ As expected");
+  await tests.getByRole("button", { name: /^Delete the test/ }).click();
+  await expect(tests).not.toContainText("As expected");
+});

@@ -7,6 +7,7 @@ import { ExperimentWindow } from "./ExperimentWindow";
 import { watchExperiment } from "./experiment";
 import { FloorView } from "./FloorView";
 import { loadAutosave, startAutosave } from "./files";
+import { watchFollowed } from "./follow";
 import { LessonPanel } from "./LessonPanel";
 import { LogicEditor } from "./LogicEditor";
 import { Logo } from "./Logo";
@@ -81,7 +82,12 @@ export function App() {
   useEffect(() => {
     const saved = loadAutosave();
     if (saved) openDoc(saved);
-    const stops = [connect(), startAutosave(), watchExperiment()];
+    const stops = [
+      connect(),
+      startAutosave(),
+      watchExperiment(),
+      watchFollowed(),
+    ];
     openAddress();
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("paste", onPaste);

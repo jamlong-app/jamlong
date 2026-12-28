@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "tests": [
+    {
+      "id": "t1",
+      "measure": {
+        "what": "timeInSystem"
+      },
+      "min": 840.0,
+      "max": 1080.0
+    },
+    {
+      "id": "t2",
+      "scenario": "s1",
+      "measure": {
+        "what": "timeInSystem"
+      },
+      "min": 720.0,
+      "max": 840.0
+    },
+    {
+      "id": "t3",
+      "measure": {
+        "what": "blockUtilisation",
+        "element": "packing"
+      },
+      "min": 0.7,
+      "max": 0.8
+    }
+  ]
+}

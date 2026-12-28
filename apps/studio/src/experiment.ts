@@ -8,18 +8,26 @@ import {
   type Doc,
   type Experiments,
   experimentsOf,
+  findIn,
+  namesOf,
   numberOf,
+  round,
+  showDuration,
   showQuantity,
   stepsBetween,
+  titleOf,
+  viewOf,
   withNumber,
 } from "@jamlong/document";
-import {
-  type Evaluation,
-  type MeasureResults,
-  runJob,
-  type Task,
-} from "@jamlong/engine-host";
-import type { Diagnostic, Quantity } from "@jamlong/schema-types";
+import { type Evaluation, runJob, type Task } from "@jamlong/engine-host";
+import type {
+  Diagnostic,
+  Measure,
+  ModelTest,
+  Quantity,
+  What,
+} from "@jamlong/schema-types";
+import { recordsTime } from "./logic";
 import { showValue } from "./runs";
 import { editAll, engine, get, set, useStudio } from "./store";
 import { text } from "./strings";
@@ -107,7 +115,7 @@ async function evaluate() {
       const all = Array.from({ length: it.replications }, (_, i) => list[i]);
       return `[${all.map((outcome) => outcome ?? "null").join()}]`;
     });
-    const results = await engine.evaluate(it, `[${lists.join()}]`);
+    const results = await engine.evaluate(it, root.tests, `[${lists.join()}]`);
     set((s) => ({ experiment: { ...s.experiment, results } }));
   }
   isEvaluating = false;
@@ -212,6 +220,10 @@ export const openExperiment = () => {
 
 /* Changes */
 
+/** A setting that no scenario changes any more is not worth a column. */
+const usedFactors = ({ factors, scenarios }: Experiments) =>
+  factors.filter(({ id }) => scenarios.some(({ values }) => id in values));
+
 export function change(
   edit: (it: Experiments) => void,
   /** Changes with the same name in a row are one step to undo. */
@@ -220,10 +232,7 @@ export function change(
   editAll((root) => {
     const it = structuredClone(experimentsOf(get().root));
     edit(it);
-    // A setting that no scenario changes any more is not worth a column.
-    it.factors = it.factors.filter(({ id }) =>
-      it.scenarios.some(({ values }) => id in values),
-    );
+    it.factors = usedFactors(it);
     root.experiments = it;
   }, step && `experiment.${step}`);
 }
@@ -312,6 +321,19 @@ export function addRange(
   });
 }
 
+/** Deletes a scenario, and what people expected of it. */
+export function removeScenario(number: number) {
+  editAll((root) => {
+    const it = structuredClone(experimentsOf(get().root));
+    const [gone] = it.scenarios.splice(number - 1, 1);
+    it.factors = usedFactors(it);
+    root.experiments = it;
+    if (!root.tests) return;
+    const tests = root.tests.tests ?? [];
+    root.tests.tests = tests.filter(({ scenario }) => scenario !== gone?.id);
+  });
+}
+
 /** The value of a setting in a scenario, as text. */
 export const sayValue = (of: Changeable, value: unknown, root: Doc) =>
   showValue(value, of.spec, root);
@@ -319,5 +341,63 @@ export const sayValue = (of: Changeable, value: unknown, root: Doc) =>
 /* Results */
 
 /** To name a measure in a list. */
-export const measureKey = ({ what, element = "", name = "" }: MeasureResults) =>
-  [what, element, name].join("|");
+export const measureKey = ({ what, element, name }: Measure) =>
+  [what, element ?? "", name ?? ""].join("|");
+
+/** How to write a number of a measure, and what it is called. */
+export function wordsOf(root: Doc) {
+  const names = namesOf(root);
+  const percent = (value: number) => `${round(Math.round(value * 1000) / 10)}%`;
+  const plain = (value: number) => `${round(Number(value.toPrecision(3)))}`;
+  const shares: What[] = [
+    ...(["utilisation", "blockUtilisation"] as const),
+    ...(["poolUtilisation", "down"] as const),
+  ];
+  const times: What[] = ["timeInSystem", "typeTime", "waitingTime", "timed"];
+  const kindOf = ({ what, element, name }: Measure) => {
+    if (shares.includes(what)) return "share";
+    const { path, id } = findIn(root, element ?? "");
+    const floor = viewOf(root, path);
+    const isTime =
+      times.includes(what) ||
+      (what === "recorded" && recordsTime(floor, id, name ?? ""));
+    return isTime ? "time" : "plain";
+  };
+  const show = (of: Measure) =>
+    ({ share: percent, time: showDuration, plain })[kindOf(of)];
+  const title = ({ what, element, name }: Measure) =>
+    x.measures[what](
+      element ? (names[element] ?? titleOf(root, element)) : "",
+      name ?? "",
+    );
+  return { show, title, kindOf };
+}
+
+/* Tests */
+
+export function changeTests(edit: (tests: ModelTest[]) => void, step?: string) {
+  editAll((root) => {
+    const { schemaVersion, tests } = get().root.tests ?? { schemaVersion: 1 };
+    const next = structuredClone(tests ?? []);
+    edit(next);
+    if (next.length > 0) root.tests = { schemaVersion, tests: next };
+    else delete root.tests;
+  }, step && `tests.${step}`);
+}
+
+/** Expects of a scenario about what it gives now. Number 0 is as it is. */
+export function keepAsTest(
+  number: number,
+  { what, element, name }: Measure,
+  { min, max }: { min: number; max: number },
+) {
+  const scenario = experimentsOf(get().root).scenarios[number - 1]?.id;
+  changeTests((tests) => {
+    tests.push({
+      id: newId("t", tests),
+      ...(scenario && { scenario }),
+      measure: { what, ...(element && { element }), ...(name && { name }) },
+      ...{ min, max },
+    });
+  });
+}

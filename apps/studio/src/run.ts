@@ -58,6 +58,9 @@ export function connect(): () => void {
   engine.checkExperiment = ({ model, layout }, experiments) =>
     host.checkExperiment(model, layout, experiments);
   engine.evaluate = (...of) => host.evaluate(...of);
+  engine.stopAt = (stops) => host.stopAt(stops);
+  engine.about = (number) => host.about(number);
+  engine.numberOf = (...of) => host.numberOf(...of);
   engine.onMotion = (listener) => host.onMotion(listener);
   engine.send = async (command) => {
     // A command after an edit is about the edited model.

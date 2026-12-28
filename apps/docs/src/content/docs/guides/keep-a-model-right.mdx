@@ -1,0 +1,33 @@
+---
+title: Keep a model right
+description: Say what you expect of a model, and see after each change whether it still holds.
+---
+import Live from "../../../components/Live.astro";
+
+You counted 90 orders a day in the real hall, and your model gives 91. Tomorrow you change a setting, and the day after a colleague changes another. A **test** tells you when the model no longer does what it should.
+
+## Keep a result as a test
+
+1. Press **E**, and run the experiment.
+2. Choose a scenario, and choose above the table what to look at.
+3. Press **Keep as a test**. The range is the average of now with its interval, and at least 5% to each side.
+4. Better still, type what you know from the real world into **From** and **To**. One of them may stay empty.
+
+After each experiment you see whether every average lies in its range. A test needs all runs, so it says "Not run yet" until they are done.
+
+:::tip
+Test a few numbers that matter and that you can explain. A test that only repeats today's result finds changes, but it does not say whether the model was right before.
+:::
+
+## Without a screen
+
+Tests are saved with the model. The `jamlong test` command runs them, and fails if a result is not as expected, so a build server can check a model after every change. See [Command line](../../reference/command-line/).
+
+## Try it
+
+Both templates come with tests. In the call centre, one more person in support means that fewer callers hang up. But more calls now reach the only expert, and the line moves there.
+
+<Live
+  example="call-centre-teams"
+  description="A sales team and a support team answer calls. Calls that support cannot solve go to an expert."
+/>

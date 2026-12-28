@@ -125,6 +125,12 @@ Not asked for by name. They came with the design and were in the versions the ow
 | [x] | A range of numbers becomes one scenario for each step | `RangeForm` | 2.5 |
 | [x] | How the runs came out, and orders over time with a suggested warm-up | `ScenarioPictures` | 2.5 |
 | [x] | An experiment can be cancelled and goes on later with the missing runs only | `ExperimentControls` | 2.5 |
+| [x] | What came out of an experiment can be kept as a test, with a range to change | `ExperimentTests` | 2.6 |
+| [x] | Click an order on the floor to follow it: what it is, where it is, and what happened to it | `OrderPanel` | 2.6 |
+| [x] | The run stops at an event of an object, at the next event of one order, or at a step of logic | `StopSection`, `OrderPanel`, `StepDetails` | 2.6 |
+| [x] | Tables as CSV from Results, Output, Runs and Experiment, and the times of a Schedule from CSV | `CsvButton`, `TimesField` | 2.6 |
+| [x] | A report as one page with the floor, results, comparison, tests and settings | File menu | 2.6 |
+| [x] | Templates for a call centre and a production line | `EmptyFloor`, `MenuBar` | 2.6 |
 | [x] | One problem at a time above the floor, with a button that fixes it | `MessageBar` | 1.4 |
 | [x] | Search in the object library, also by everyday words | `ObjectsPanel` | 1.4 |
 | [x] | Undo and redo | `MenuBar` | 1.4 |

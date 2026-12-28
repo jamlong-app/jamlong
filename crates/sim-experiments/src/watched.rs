@@ -1,6 +1,6 @@
 //! One run that people watch: it also keeps how full everything was over time.
 
-use sim_core::engine::{RunError, RunKey, Simulation};
+use sim_core::engine::{Hit, RunError, RunKey, Simulation, Stop};
 use sim_core::program::Program;
 use sim_core::time::SimTime;
 
@@ -32,10 +32,22 @@ impl Watched {
         &self.simulation
     }
 
-    /// Runs every event before `time`, and leaves the clock there.
+    pub fn stop_at(&mut self, stops: Vec<Stop>) {
+        self.simulation.stop_at(stops);
+    }
+
+    pub fn take_hit(&mut self) -> Option<Hit> {
+        self.simulation.take_hit()
+    }
+
+    /// Runs every event before `time`, and leaves the clock there. Ends early at
+    /// a stop.
     pub fn run_until(&mut self, time: SimTime) -> Result<(), RunError> {
         while let Some(next) = self.next_sample().filter(|&next| next <= time) {
             self.simulation.run_until(next)?;
+            if self.simulation.is_stopped() {
+                return Ok(());
+            }
             self.history.extend(row_of(&self.simulation));
         }
         self.simulation.run_until(time)
@@ -111,5 +123,28 @@ mod tests {
             pieces.history(SAMPLES),
             &whole.history[SAMPLES * whole.row.len()..]
         );
+    }
+
+    #[test]
+    fn stops_do_not_change_the_samples() {
+        let mut whole = packing();
+        let length = whole.simulation.program().length;
+        whole.run_until(length).unwrap();
+        let mut stopping = packing();
+        stopping.stop_at(vec![Stop {
+            element: Some(1),
+            kinds: u32::MAX,
+            ..Stop::default()
+        }]);
+        let mut hits = 0;
+        loop {
+            stopping.run_until(length).unwrap();
+            if stopping.take_hit().is_none() {
+                break;
+            }
+            hits += 1;
+        }
+        assert!(hits > 50, "{hits}");
+        assert_eq!(stopping.history, whole.history);
     }
 }

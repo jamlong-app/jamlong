@@ -188,6 +188,15 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 - Open: objectives and optimisation (later phase), and random values for a setting in each run. Monte Carlo is many runs with other random numbers, shown as a histogram.
 
 **2.6** Entity inspector, breakpoints, trace viewer, model tests, CSV, HTML report.
+
+- Tasks:
+  - [x] Follow one order: what it is, where it is, everything that happened to it, and back to any of these moments
+  - [x] Stops at events of an object, at the next event of one order, and at a step of a diagram; none of them changes the run
+  - [x] `tests.json`: ranges for averages of the experiment, checked in Rust for the studio and `jamlong test`
+  - [x] CSV out of every table, CSV into a Schedule, and a report as one HTML file
+  - [x] The call-centre and production-line templates, offered in the studio, with tests that run in `cargo test`
+  - [x] Guides for finding out why, for tests, and for tables and reports
+- Open: tables inside the model and their lookup in logic. The first template that needs one brings it. Stops at a line of a script.
 - Phase done when: the call-centre and production-line templates each use subsystems, shifts, failures and a two-scenario comparison, all built without a script, and their model tests pass in CI.
 
 ## Phase 3: Layout, 3D and material flow

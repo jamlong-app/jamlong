@@ -26,7 +26,7 @@ interface EngineHost {
   command(cmd: "run" | "pause" | "stop" | "fastForward" | "step" | "clear" | Speed | Jump): void;
   onFrame(cb: (frame: Frame) => void): Unsubscribe;
 }
-// Joined by motion buffers in 1.5, checkExperiment and evaluate in 2.5, and inspect in 2.6.
+// Joined by motion buffers in 1.5, checkExperiment and evaluate in 2.5, and stopAt, about and numberOf in 2.6.
 // The runs of an experiment have workers of their own: runJob(job) in the same package.
 ```
 
@@ -61,7 +61,7 @@ my-model/
   model.json         schemaVersion, units, entity types, blocks, connections, parameters
   layout.json        positions, paths, areas, camera bookmarks
   experiments.json   replications, seed, warm-up, factors, scenarios (objectives later)
-  tests.json         expected results with tolerances
+  tests.json         expected averages of the experiment, each as a range
   scripts/*.luau
   data/*.csv
   assets/*.glb
@@ -250,13 +250,17 @@ If scripts still miss the budget, compile the arithmetic subset to native instru
 
 **Output log.** For an interactive run the engine can record what happened: time, element ID, kind (event, calculation, logic, written, warning, error) and values. The records are data, and the host turns them into text, so the engine formats nothing. Recording is off for experiments, has a size limit, and never changes the trace hash.
 
+**Stops and following an entity** use the same records. A stop names an element, kinds of events, an entity or a step of a diagram; the engine ends `run_until` right after the first event that fits, so a run goes on exactly as it would have. Catching up with a time (a jump, a replay after an edit) ignores stops. Stops belong to the session, not to the model.
+
+**Model tests** compare averages over the runs of the experiment with a range (`tests.json`). They have no runs of their own: `check_tests` reads the evaluation, so the studio and `jamlong test` agree. A test of something that is gone fails.
+
 DuckDB-WASM arrives in Phase 5 and loads only when the SQL explorer opens. Checked facts that drive this:
 
 - Its engine file is 36 MB, about 8 MB compressed. Bundling it breaks the original "~10 MB desktop app" target.
 - It fetches extensions such as Parquet and JSON from `extensions.duckdb.org` when first used (https://duckdb.org/docs/api/wasm/extensions). Self-host them and test with the network off.
 - npm's `latest` tag points to a development build. Pin an exact version.
 
-Reports are self-contained HTML with a print stylesheet; users print to PDF.
+Reports are self-contained HTML with a print stylesheet and no scripts; users print to PDF. Tables leave as CSV with seconds and shares. Text that a spreadsheet would run as a formula gets an apostrophe.
 
 ## 10. Budgets
 

@@ -21,6 +21,7 @@ import type {
   ExperimentsDocument,
   LayoutDocument,
   ModelDocument,
+  TestsDocument,
 } from "@jamlong/schema-types";
 import {
   addLink,
@@ -33,6 +34,7 @@ import {
   linkProblem,
   openAsEdit,
   openCopy,
+  openDoc,
   toggleShown,
   zoomToFit,
 } from "./commands";
@@ -62,21 +64,29 @@ export const lessonOf = (progress: Progress | null): Lesson | undefined =>
   lessons.find(({ id }) => id === progress?.id);
 
 const files = import.meta.glob<{ default: unknown }>(
-  "../../../examples/*/{model,layout,experiments}.json",
+  "../../../examples/*/{model,layout,experiments,tests}.json",
 );
-async function loadExample(name: string): Promise<Doc> {
+/** Examples to start a model of one's own from. */
+export const templates = ["call-centre-teams", "production-line"] as const;
+
+export const openTemplate = async (name: (typeof templates)[number]) =>
+  openDoc(await loadExample(name));
+
+export async function loadExample(name: string): Promise<Doc> {
   const read = async (file: string) => {
     const load = files[`../../../examples/${name}/${file}.json`];
     if (!load) throw new Error(`There is no example ${name}`);
     return structuredClone((await load()).default);
   };
   const [model, layout] = await Promise.all([read("model"), read("layout")]);
-  const more = `../../../examples/${name}/experiments.json` in files;
-  const experiments = more ? await read("experiments") : undefined;
+  const more = async (file: string) =>
+    `../../../examples/${name}/${file}.json` in files ? read(file) : undefined;
+  const [experiments, tests] = [await more("experiments"), await more("tests")];
   return toDoc(
     model as ModelDocument,
     layout as LayoutDocument,
     experiments as ExperimentsDocument | undefined,
+    tests as TestsDocument | undefined,
   );
 }
 
@@ -308,7 +318,12 @@ export function openAddress() {
     startLesson(lesson);
   } else if (shared) {
     const isEmpty = Object.keys(get().root.model.blocks).length === 0;
-    replaceModel(toDoc(shared.model, shared.layout, shared.experiments));
+    replaceModel(
+      toDoc(
+        ...([shared.model, shared.layout] as const),
+        ...([shared.experiments, shared.tests] as const),
+      ),
+    );
     if (!isEmpty) set({ notice: text.lesson.replaced });
   }
 }

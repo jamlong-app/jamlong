@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "salesCalls": {
+      "x": 0,
+      "y": 0
+    },
+    "supportCalls": {
+      "x": 0,
+      "y": 10
+    },
+    "sales": {
+      "x": 18,
+      "y": 0
+    },
+    "support": {
+      "x": 18,
+      "y": 10
+    },
+    "solved": {
+      "x": 34,
+      "y": 10
+    },
+    "expert": {
+      "x": 44,
+      "y": 17
+    },
+    "done": {
+      "x": 62,
+      "y": 5
+    },
+    "salesDemand": {
+      "x": 1,
+      "y": -8
+    },
+    "salesShift": {
+      "x": 19,
+      "y": -8
+    },
+    "supportDemand": {
+      "x": 1,
+      "y": 18
+    },
+    "supportShift": {
+      "x": 19,
+      "y": 18
+    }
+  },
+  "connections": {},
+  "subsystems": {
+    "team": {
+      "blocks": {
+        "in": {
+          "x": 0,
+          "y": 0
+        },
+        "answer": {
+          "x": 8,
+          "y": 0
+        },
+        "phones": {
+          "x": 11,
+          "y": 7
+        },
+        "out": {
+          "x": 24,
+          "y": 0
+        }
+      },
+      "connections": {}
+    }
+  }
+}

@@ -17,9 +17,11 @@ import type { EngineHost, Frame } from "@jamlong/engine-host";
 import { extent, fit, toScreen, type View } from "@jamlong/renderer";
 import type { FloorScene } from "@jamlong/renderer/scene";
 import type {
+  ExperimentsDocument,
   LayoutDocument,
   ModelDocument,
   Quantity,
+  TestsDocument,
   Unit,
   ValueSource,
 } from "@jamlong/schema-types";
@@ -44,6 +46,9 @@ export interface Control {
 interface Props {
   model: ModelDocument;
   layout: LayoutDocument;
+  /** Only for the studio, which gets them with the model. */
+  experiments?: ExperimentsDocument | undefined;
+  tests?: TestsDocument | undefined;
   /** What the model shows, for people who do not see it. */
   description: string;
   controls?: Control[];
@@ -82,11 +87,16 @@ const speeds: [number, string][] = [
 export function LiveModel({
   model,
   layout,
+  experiments,
+  tests,
   description,
   controls = [],
   studio,
 }: Props) {
-  const first = useMemo(() => toDoc(model, layout), [model, layout]);
+  const first = useMemo(
+    () => toDoc(model, layout, experiments, tests),
+    [model, layout, experiments, tests],
+  );
   const [doc, setDoc] = useState<Doc>(first);
   const [frame, setFrame] = useState<Frame | null>(null);
   const [plan, setPlan] = useState(true);

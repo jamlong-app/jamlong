@@ -21,6 +21,7 @@ import type {
   ScheduleTime,
   SettingSpec,
   Settings,
+  TestsDocument,
 } from "@jamlong/schema-types";
 import blockSpecs from "@jamlong/schema-types/block-specs.json" with {
   type: "json",
@@ -45,6 +46,8 @@ export interface Doc {
   };
   /** Absent if nothing was ever compared. */
   experiments?: ExperimentsDocument;
+  /** Absent if nothing is expected of the model. */
+  tests?: TestsDocument;
 }
 
 const VERSION = 1;
@@ -53,9 +56,11 @@ export function toDoc(
   model: ModelDocument,
   layout?: LayoutDocument,
   experiments?: ExperimentsDocument | null,
+  tests?: TestsDocument | null,
 ): Doc {
   return {
     ...(experiments && { experiments }),
+    ...(tests && { tests }),
     model: {
       ...model,
       blocks: model.blocks ?? {},
