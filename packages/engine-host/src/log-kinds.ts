@@ -28,5 +28,9 @@ export const logKinds = [
   "writes",
   "yes",
   "no",
+  "calls",
+  "collected",
+  "delivered",
+  "charges",
 ] as const;
 export type LogKind = (typeof logKinds)[number];

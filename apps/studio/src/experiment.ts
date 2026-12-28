@@ -359,7 +359,10 @@ export function wordsOf(root: Doc) {
     ...(["utilisation", "blockUtilisation"] as const),
     ...(["poolUtilisation", "down"] as const),
   ];
-  const times: What[] = ["timeInSystem", "typeTime", "waitingTime", "timed"];
+  const times: What[] = [
+    ...(["timeInSystem", "typeTime", "waitingTime"] as const),
+    ...(["timed", "vehicleWait"] as const),
+  ];
   const kindOf = ({ what, element, name }: Measure) => {
     if (shares.includes(what)) return "share";
     const { path, id } = findIn(root, element ?? "");

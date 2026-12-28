@@ -153,6 +153,7 @@ impl<'a> Compiler<'a> {
             | Settings::Service(_)
             | Settings::Delay(_)
             | Settings::ResourcePool(_)
+            | Settings::Fleet(_)
             | Settings::Schedule(_)
             | Settings::Downtime(_)
             | Settings::Sink(_)
@@ -248,6 +249,7 @@ impl<'a> Compiler<'a> {
                 travel: SimTime(0),
                 max_moving: None,
                 entrance: 0,
+                ride: None,
             });
         }
     }

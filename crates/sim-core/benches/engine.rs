@@ -126,6 +126,7 @@ fn block_engine(c: &mut Criterion) {
                     travel: SimTime(0),
                     max_moving: None,
                     entrance: 0,
+                    ride: None,
                 });
             }
         }

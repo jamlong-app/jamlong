@@ -106,6 +106,7 @@ Smallest supported window: 1280 x 720. Tablets get running and results only; pho
 - **Turning points.** Dragging a selected link bends it there. A link can have any number of turning points; each can be dragged, typed in Details, or removed with a double-click.
 - Between its nodes and turning points a link runs **straight** by default. The user can choose **right angles**, **curved** or **along the paths** for each link. Nodes, turning points and line type all change the length, so they also change travel time.
 - **Drawing on the floor.** Path, Area and Measure are tools below the object library, like Link. A path grows with each click; clicking on another path makes a crossing. A message says what to do next, Escape ends the tool, and Enter uses it in the middle of the view. Areas are selected by their edge or name, so the floor inside can still be dragged.
+- **Vehicles.** A link says under Moved by who carries its orders. A Fleet is a tile with room to park beside it; its vehicles leave from there, and drive over the paths.
 - **Heatmap.** A switch beside 3D and Plan colours the floor by waiting, busy or trips, with a legend that says what the darkest colour stands for. One hue, from light to dark, so it also works without seeing colours.
 - **Plan picture.** A picture of the building lies below everything. The user drags along something whose length they know, types that length, and the picture has its scale.
 - Dragging a corner of a selected object resizes it. The size covers the waiting areas too. People and orders keep their real size, so a bigger object holds more of them on show. Size does not change capacity.
@@ -146,7 +147,7 @@ Every new object starts with a default model, so a model is readable before anyo
 | Flow | Rectangle | Source, Sink, Queue, Service, Delay |
 | Routing | Diamond | Select, Hold, Gate, Exit, Enter |
 | Grouping | Hexagon | Batch, Unbatch, Split, Combine, Match, Assemble, Pick up, Drop off |
-| Resources | Circle | Resource pool, Seize, Release, Send, Attach, Detach, Prepare, Wrap up, Downtime |
+| Resources | Circle | Resource pool, Fleet, Seize, Release, Send, Attach, Detach, Prepare, Wrap up, Downtime |
 | Timing and limits | Tag | Schedule, Start timer, Stop timer, Zone start, Zone end |
 | Storage | House | Storage, Store, Retrieve |
 

@@ -223,6 +223,17 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 - Textures become colours at the corners of triangles. Models for types of orders and for workers are not done; they can come with the vehicles of 3.3.
 
 **3.3** Transport kernel: free movement, networks, fleets, dispatch rules, charging.
+
+- Tasks:
+  - [x] Fleet, an object whose vehicles carry the orders of the links that name it
+  - [x] The way without a load, over the paths or straight, with the same route as the links
+  - [x] Rules: whom to fetch next, which vehicle to send, and where to wait without work
+  - [x] Batteries, chargers, and charging at the Fleet
+  - [x] Vehicles on the floor with their loads, in 2D and 3D, with models of a forklift, a robot and a person with a cart
+  - [x] Results of each Fleet, measures for experiments and tests, and lines in the output
+  - [x] Checks against hand-worked trips and a closed-form answer, two examples and a guide
+- Vehicles have one speed and pass through each other until 3.6. A Fleet has no Schedule and no Downtime yet, and works on one floor.
+- The Fleet's form and the vehicles were built before a design in Claude Design.
 **3.4** Conveyor kernel.
 **3.5** Storage kernel, with the Storage, Store and Retrieve objects.
 **3.6** Traffic reservation, deadlock detection and display.

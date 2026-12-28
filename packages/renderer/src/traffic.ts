@@ -1,19 +1,8 @@
 // Everything that moves: entities, workers and lights. The engine sends where
 // everybody is now and then; this works out where they are at each frame.
 import type { Point } from "@jamlong/schema-types";
-import {
-  type BufferGeometry,
-  Color,
-  DoubleSide,
-  DynamicDrawUsage,
-  Group,
-  InstancedBufferAttribute,
-  InstancedMesh,
-  MeshBasicMaterial,
-} from "three/webgpu";
-import { Batch } from "./batch";
+import { Group } from "three/webgpu";
 import type { Floor, FloorBlock } from "./floor";
-import { pairs } from "./geometry";
 import {
   isStaffed,
   PARCEL_HEIGHT,
@@ -22,6 +11,8 @@ import {
   type Spots,
   spotsOf,
 } from "./spots";
+import { box, Path, Swarm } from "./swarm";
+import { VEHICLE_FIELDS, Vehicles } from "./vehicles";
 
 /** Where every entity is, as the engine sends it. */
 export interface Motion {
@@ -45,6 +36,13 @@ export interface Motion {
    * seconds from now.
    */
   values: Float32Array;
+  /**
+   * 11 numbers for each vehicle: index of its Fleet in the elements, its number
+   * there, phase (0 for idle, then empty, handling, loaded and charging), index
+   * of the link and slot of the entity on it (-1 for none), from where and to
+   * where on the floor, start and end of what it does in seconds from now.
+   */
+  vehicles: Float64Array;
 }
 /** One entity in a `Motion`. */
 export interface Mover {
@@ -69,132 +67,6 @@ const TRAY = "#4a4e46";
 const RED = "#d23a2b";
 const GREEN = "#3fae5c";
 const UNLIT = "#7d837a";
-
-/** One shape, drawn many times in a single call. */
-class Swarm {
-  readonly group = new Group();
-  #mesh: InstancedMesh;
-  #count = 0;
-  readonly #geometry: BufferGeometry;
-  readonly #material = new MeshBasicMaterial({
-    vertexColors: true,
-    side: DoubleSide,
-  });
-  readonly #known = new Map<string, Color>();
-
-  constructor(build: (batch: Batch) => void) {
-    const batch = new Batch(0);
-    build(batch);
-    this.#geometry = batch.build();
-    batch.dispose();
-    this.#mesh = this.#make(256);
-  }
-
-  #make(capacity: number) {
-    const mesh = new InstancedMesh(this.#geometry, this.#material, capacity);
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    const colors = new Float32Array(capacity * 3);
-    mesh.instanceColor = new InstancedBufferAttribute(colors, 3);
-    mesh.instanceColor.setUsage(DynamicDrawUsage);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 1;
-    this.group.add(mesh);
-    return mesh;
-  }
-
-  /** `dx` and `dy` are the direction in which it points on the floor. */
-  add(x: number, y: number, z: number, color: string, dx = 1, dy = 0) {
-    if (this.#count === this.#mesh.instanceMatrix.count) this.#grow();
-    const i = this.#count++;
-    const m = this.#mesh.instanceMatrix.array;
-    const at = i * 16;
-    // On the floor y points to the front; in the scene it points away.
-    m[at] = dx;
-    m[at + 1] = -dy;
-    m[at + 4] = dy;
-    m[at + 5] = dx;
-    m[at + 10] = 1;
-    m[at + 12] = x;
-    m[at + 13] = -y;
-    m[at + 14] = z;
-    m[at + 15] = 1;
-    let known = this.#known.get(color);
-    if (!known) {
-      known = new Color(color);
-      this.#known.set(color, known);
-    }
-    this.#mesh.instanceColor?.setXYZ(i, known.r, known.g, known.b);
-  }
-
-  #grow() {
-    const old = this.#mesh;
-    this.#mesh = this.#make(old.instanceMatrix.count * 4);
-    this.#mesh.instanceMatrix.array.set(old.instanceMatrix.array);
-    this.#mesh.instanceColor?.array.set(old.instanceColor?.array ?? []);
-    this.group.remove(old);
-    old.dispose();
-  }
-
-  /** Shows what was added since the last call. */
-  finish() {
-    const mesh = this.#mesh;
-    mesh.count = this.#count;
-    mesh.visible = this.#count > 0;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    this.#count = 0;
-  }
-
-  dispose() {
-    this.#mesh.dispose();
-    this.#geometry.dispose();
-    this.#material.dispose();
-  }
-}
-
-const box = (x: number, y: number, width: number, length: number): Point[] => [
-  { x: x - width / 2, y: y - length / 2 },
-  { x: x + width / 2, y: y - length / 2 },
-  { x: x + width / 2, y: y + length / 2 },
-  { x: x - width / 2, y: y + length / 2 },
-];
-
-/** A line that is quick to look up. */
-class Path {
-  readonly #points: Point[];
-  readonly #ends: number[] = [];
-  readonly #total: number;
-  // The last place that was asked for.
-  x = 0;
-  y = 0;
-  dx = 1;
-  dy = 0;
-
-  constructor(points: Point[]) {
-    this.#points = points;
-    let sum = 0;
-    for (const [a, b] of pairs(points)) {
-      sum += Math.hypot(b.x - a.x, b.y - a.y);
-      this.#ends.push(sum);
-    }
-    this.#total = sum;
-  }
-
-  find(share: number) {
-    const at = Math.max(0, Math.min(1, share)) * this.#total;
-    let i = 0;
-    while (i < this.#ends.length - 1 && (this.#ends[i] ?? 0) < at) i++;
-    const [a, b] = [this.#points[i], this.#points[i + 1]];
-    if (!a || !b) return;
-    const start = i > 0 ? (this.#ends[i - 1] ?? 0) : 0;
-    const long = (this.#ends[i] ?? 0) - start || 1;
-    this.dx = (b.x - a.x) / long;
-    this.dy = (b.y - a.y) / long;
-    this.x = a.x + this.dx * (at - start);
-    this.y = a.y + this.dy * (at - start);
-    if (this.dx === 0 && this.dy === 0) this.dx = 1;
-  }
-}
 
 /**
  * Whether an entity is in the part of all that is 1 / 2 ** `halvings`. It stays
@@ -264,6 +136,7 @@ export class Traffic {
     ...[this.#halo, this.#people],
     ...[this.#rings, this.#posts, this.#lights],
   ];
+  readonly #vehicles = new Vehicles();
   /** How many entities may glide. */
   gliding = Number.POSITIVE_INFINITY;
   /** When the slow ones were drawn last, and how they were chosen. */
@@ -288,6 +161,7 @@ export class Traffic {
     for (const swarm of [...this.#others, ...crowds]) {
       this.group.add(swarm.group);
     }
+    this.group.add(this.#vehicles.group);
   }
 
   setFloor(floor: Floor) {
@@ -301,11 +175,15 @@ export class Traffic {
       ...this.#stations.map((s) => [s.block.id, s] as const),
       ...floor.links.map((l) => [l.id, new Path(l.points)] as const),
     ]);
+    this.#vehicles.setFloor(floor);
     this.#findPlaces();
   }
 
   setMotion(motion: Motion | null) {
-    if (motion?.run !== this.#motion?.run) this.#last.fill(-1);
+    if (motion?.run !== this.#motion?.run) {
+      this.#last.fill(-1);
+      this.#vehicles.forget();
+    }
     this.#motion = motion;
     this.#arrived = performance.now();
     this.#findPlaces();
@@ -345,6 +223,11 @@ export class Traffic {
     return (this.#motion?.values.length ?? 0) / FIELDS;
   }
 
+  /** The same with vehicles. */
+  get all() {
+    return this.count + (this.#motion?.vehicles.length ?? 0) / VEHICLE_FIELDS;
+  }
+
   /** Whether another frame would look different. */
   get isMoving() {
     const { rate = 0 } = this.#motion ?? {};
@@ -363,6 +246,8 @@ export class Traffic {
     } = this.#motion ?? {};
     const colors = types.map((id) => this.#colors[id]);
     const ahead = (Math.min(AHEAD, now - this.#arrived) / 1000) * rate;
+    this.#vehicles.draw(this.#motion, ahead, glide);
+    const { loads } = this.#vehicles;
     const busy = new Map<Station, "working" | "blocked">();
     this.#atWork.clear();
     let halvings = 0;
@@ -387,7 +272,12 @@ export class Traffic {
       const index = values[i + 4] as number;
       const start = values[i + 5] as number;
       const end = values[i + 6] as number;
-      const isQuick = slot === this.#followed?.slot || isIn(slot, halvings);
+      const load = loads.get(slot);
+      // Nobody lags behind the vehicle that carries them.
+      const isQuick =
+        load !== undefined ||
+        slot === this.#followed?.slot ||
+        isIn(slot, halvings);
       const crowd = isQuick ? this.#quick : this.#slow;
       const isSlow = crowd === this.#slow;
       // With a worker there are few, and what they do has to show.
@@ -400,6 +290,13 @@ export class Traffic {
       const share = end > start ? (ahead - start) / (end - start) : 1;
       if (place instanceof Path) {
         if (where !== TRAVELLING || isResting) continue;
+        if (load) {
+          const { x, y, z, dx, dy } = load;
+          crowd.parcels.add(x, y, z, color, dx, dy);
+          if (isMarked) crowd.labels.add(x, y, z, RUSH, dx, dy);
+          this.#keep(crowd, slot, generation, x, y, z);
+          continue;
+        }
         place.find(share);
         const { x, y, dx, dy } = place;
         crowd.trays.add(x, y, 0.08, TRAY, dx, dy);
@@ -539,6 +436,7 @@ export class Traffic {
   dispose() {
     const crowds = [...this.#quick.all, ...this.#slow.all];
     for (const swarm of [...this.#others, ...crowds]) swarm.dispose();
+    this.#vehicles.dispose();
   }
 }
 

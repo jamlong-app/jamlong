@@ -421,6 +421,45 @@ export type Settings =
        */
       size?: number;
     }
+  /**
+   * Vehicles, or people, that carry entities over the links that they serve. Each
+   * carries one entity, which can be a load.
+   */
+  | {
+      /**
+       * From empty to full. Less if something is left.
+       */
+      charge?: Quantity;
+      /**
+       * A vehicle with less than this percentage left charges after its work.
+       */
+      chargeBelow?: number;
+      /**
+       * How many can charge at once. Absent means all.
+       */
+      chargers?: number | null;
+      drives?: Drives;
+      energy?: Energy;
+      kind: "fleet";
+      /**
+       * How long a vehicle can drive with a full battery.
+       */
+      lasts?: Quantity;
+      load?: ValueSource;
+      /**
+       * Instead of the speed of the link.
+       */
+      loadedSpeed?: Quantity;
+      next?: NextCall;
+      sends?: Sends;
+      /**
+       * How many vehicles there are.
+       */
+      size?: number;
+      speed?: Quantity;
+      unload?: ValueSource;
+      whenFree?: WhenFree;
+    }
   | {
       kind: "sink";
     }
@@ -851,6 +890,59 @@ export type SetupWhen =
    */
   | "typeChanges";
 /**
+ * How a vehicle drives without a load. With one, it follows the link.
+ */
+export type Drives =
+  | "straight"
+  /**
+   * Over the paths of the floor. Straight if it has none.
+   */
+  | "paths";
+export type Energy =
+  | "battery"
+  /**
+   * It never runs out.
+   */
+  | "endless";
+/**
+ * The call that a vehicle takes when it is free.
+ */
+export type NextCall =
+  /**
+   * Whoever called first.
+   */
+  | "oldest"
+  /**
+   * The one with the shortest way to it.
+   */
+  | "nearest"
+  /**
+   * Rush orders before others.
+   */
+  | "rushFirst";
+/**
+ * The vehicle that goes, if several are free.
+ */
+export type Sends =
+  | "nearest"
+  /**
+   * The one that has been free for the longest time.
+   */
+  | "longestIdle"
+  /**
+   * The one that has driven least.
+   */
+  | "leastUsed";
+export type WhenFree =
+  /**
+   * A vehicle without work waits where it is.
+   */
+  | "stay"
+  /**
+   * It drives back to its Fleet.
+   */
+  | "goBack";
+/**
  * How a Select picks an exit.
  */
 export type SelectRule =
@@ -926,6 +1018,18 @@ export type What =
    * Seconds that a Stop timer measured.
    */
   | "timed"
+  /**
+   * Of a Fleet: seconds that an entity waited for its vehicle.
+   */
+  | "vehicleWait"
+  /**
+   * Entities that its vehicles delivered.
+   */
+  | "delivered"
+  /**
+   * Metres that its vehicles drove without a load.
+   */
+  | "drivenEmpty"
   /**
    * Share of the time that a Downtime took.
    */
@@ -1406,9 +1510,15 @@ export interface Connection {
    */
   fromWay?: string | null;
   /**
-   * How many can be on their way at once. Absent means no limit.
+   * How many can be on their way at once. Absent means no limit. With a Fleet,
+   * its vehicles are the limit.
    */
   maxMoving?: number | null;
+  /**
+   * The Fleet that carries them, with its own speed. Absent means that they
+   * move by themselves.
+   */
+  movedBy?: string | null;
   name?: string;
   notes?: string;
   speed?: Quantity;

@@ -264,6 +264,9 @@ fn say_measure(measure: &Measure) -> (String, f64) {
         What::GaveUp => ("Gave up at", 1.0),
         What::Timed => ("Measured (s) at", 1.0),
         What::PoolUtilisation => ("Busy (%) in", 100.0),
+        What::VehicleWait => ("Waiting for a vehicle (s) of", 1.0),
+        What::Delivered => ("Delivered by", 1.0),
+        What::DrivenEmpty => ("Driven empty (m) by", 1.0),
         What::Down => ("Down (%) by", 100.0),
         What::Count => ("Counted at", 1.0),
         What::Recorded => ("Average at", 1.0),
@@ -383,6 +386,26 @@ fn table(summary: &Summary) -> String {
         let _ = writeln!(
             text,
             "{before}Downtime {id}: {count} times, {down} % of the time"
+        );
+    }
+    for fleet in &summary.fleets {
+        let _ = writeln!(
+            text,
+            "\nFleet {}: {} trips, {} s until a vehicle comes, {} m without a load and {} m with one",
+            fleet.id,
+            value(fleet.trips),
+            value(fleet.waiting_time),
+            value(fleet.empty_distance),
+            value(fleet.loaded_distance)
+        );
+        let _ = writeln!(
+            text,
+            "  free {} %, empty {} %, loading and unloading {} %, with a load {} %, charging {} %",
+            percent(fleet.idle),
+            percent(fleet.empty),
+            percent(fleet.handling),
+            percent(fleet.loaded),
+            percent(fleet.charging)
         );
     }
     let _ = write!(

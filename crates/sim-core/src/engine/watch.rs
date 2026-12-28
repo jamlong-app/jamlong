@@ -62,6 +62,13 @@ pub enum What {
     /// A decision in its logic: the number of the step.
     Yes,
     No,
+    /// A Fleet: an entity waits for a vehicle.
+    Calls,
+    /// A vehicle has come for it, after these seconds.
+    Collected,
+    Delivered,
+    /// A vehicle goes on charging for these seconds. No entity belongs to it.
+    Charges,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

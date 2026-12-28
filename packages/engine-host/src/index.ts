@@ -234,6 +234,7 @@ export interface Motion {
   staff: Record<string, number>;
   down: string[];
   values: Float32Array;
+  vehicles: Float64Array;
 }
 
 export interface LogQuery {
@@ -321,6 +322,8 @@ export interface Results {
   blocks: BlockResults[];
   /** Each Downtime. Absent without any. */
   outages?: OutageResults[];
+  /** Each Fleet. Absent without any. */
+  fleets?: FleetResults[];
   /** Absent without any. */
   types?: TypeResults[];
   /** What logic counted and recorded. Absent without any. */
@@ -340,6 +343,22 @@ export interface OutageResults {
   count: Kpi;
   /** Share of the time, from 0 to 1. */
   down: Kpi;
+}
+
+export interface FleetResults {
+  id: string;
+  trips: Kpi;
+  /** Seconds. */
+  waitingTime: Kpi;
+  /** Metres of all vehicles together, without and with a load. */
+  emptyDistance: Kpi;
+  loadedDistance: Kpi;
+  /** Shares of the time of all vehicles, from 0 to 1. Together they are 1. */
+  idle: Kpi;
+  empty: Kpi;
+  handling: Kpi;
+  loaded: Kpi;
+  charging: Kpi;
 }
 
 export interface TypeResults {

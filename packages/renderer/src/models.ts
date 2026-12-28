@@ -14,6 +14,11 @@ export interface StarterModel {
   length: number;
   /** Stands side by side as often as it fits, such as racks. */
   repeats?: boolean;
+  /**
+   * For vehicles, which drive to the right here: how far to the right of its
+   * middle a load lies, and how high.
+   */
+  carries?: [number, number];
   parts: Part[];
 }
 
@@ -133,6 +138,7 @@ export const starterModels: Record<string, StarterModel> = {
   },
   forklift: {
     ...{ name: "Forklift", width: 3.4, length: 1.2 },
+    carries: [1.12, 0.15],
     parts: [
       ...[0.25, 1.5].flatMap((x) =>
         [0.02, 0.96].map((y): Part => [x, y, 0, 0.55, 0.22, 0.5, RUBBER]),
@@ -148,6 +154,33 @@ export const starterModels: Record<string, StarterModel> = {
       ...[0.2, 0.9].map((y): Part => [2.12, y, 0.05, 0.12, 0.1, 2.2, STEEL]),
       [2.24, 0.15, 0.1, 0.05, 0.9, 0.4, DARK],
       ...[0.3, 0.78].map((y): Part => [2.29, y, 0.08, 1.1, 0.12, 0.05, DARK]),
+    ],
+  },
+  robot: {
+    ...{ name: "Transport robot", width: 1.2, length: 0.8 },
+    carries: [0, 0.38],
+    parts: [
+      ...[0.1, 0.85].flatMap((x) =>
+        [0.02, 0.68].map((y): Part => [x, y, 0, 0.25, 0.1, 0.2, RUBBER]),
+      ),
+      [0, 0.06, 0.06, 1.2, 0.68, 0.24, OWN],
+      [0.15, 0, 0.3, 0.9, 0.8, 0.08, STEEL],
+      [1.1, 0.16, 0.3, 0.08, 0.48, 0.05, GLASS],
+    ],
+  },
+  cart: {
+    ...{ name: "Person with a cart", width: 2.1, length: 0.7 },
+    carries: [0.42, 0.31],
+    parts: [
+      [0.1, 0.2, 0, 0.24, 0.3, 0.75, "#3b4a5c"],
+      [0.06, 0.07, 0.75, 0.32, 0.56, 0.65, OWN],
+      [0.08, 0.21, 1.42, 0.28, 0.28, 0.3, "#e3b98f"],
+      ...[0.95, 1.8].flatMap((x) =>
+        [0.02, 0.56].map((y): Part => [x, y, 0, 0.16, 0.12, 0.16, RUBBER]),
+      ),
+      [0.84, 0, 0.16, 1.26, 0.7, 0.14, STEEL],
+      ...[0.06, 0.58].map((y): Part => [0.78, y, 0.16, 0.06, 0.06, 0.9, DARK]),
+      [0.72, 0.06, 1.02, 0.08, 0.58, 0.06, DARK],
     ],
   },
   truck: {

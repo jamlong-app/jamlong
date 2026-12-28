@@ -12,7 +12,9 @@ pub use sim_schema::tests::TestsDocument;
 
 use serde::Serialize;
 use sim_compiler::compile_text;
-use sim_core::engine::{BlockReport, PoolReport, Report, RunKey, Simulation, TypeReport};
+use sim_core::engine::{
+    BlockReport, FleetReport, Phase, PoolReport, Report, RunKey, Simulation, TypeReport,
+};
 use sim_core::program::Program;
 use sim_schema::diagnostics::{Diagnostic, Severity};
 use sim_stats::{Observations, confidence_interval};
@@ -44,6 +46,9 @@ pub struct Summary {
     /// Each Downtime. Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub outages: Vec<OutageSummary>,
+    /// Each Fleet. Absent without any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fleets: Vec<FleetSummary>,
     /// Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub types: Vec<TypeSummary>,
@@ -73,6 +78,28 @@ pub struct OutageSummary {
     pub count: Kpi,
     /// Its share of the time, from 0 to 1.
     pub down: Kpi,
+}
+
+/// Results of the vehicles of one Fleet.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FleetSummary {
+    pub id: String,
+    /// Entities that were delivered.
+    pub trips: Kpi,
+    /// Seconds from when an entity was ready until its vehicle came.
+    pub waiting_time: Kpi,
+    /// Metres that all vehicles drove together, without and with a load.
+    pub empty_distance: Kpi,
+    pub loaded_distance: Kpi,
+    /// Shares of the time of all vehicles, from 0 to 1. Together they are 1.
+    pub idle: Kpi,
+    pub empty: Kpi,
+    /// They load or unload.
+    pub handling: Kpi,
+    pub loaded: Kpi,
+    /// Also while they wait for a charger.
+    pub charging: Kpi,
 }
 
 /// Results of the entities of one type.
@@ -196,8 +223,8 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
         lost: (reports.iter().any(|r| r.lost > 0)).then(|| all(&|r| Some(r.lost as f64))),
         time_in_system: all(&|r| r.time_in_system.mean()),
         most_waiting: all(&|r| {
-            r.blocks
-                .iter()
+            // Those who wait for a vehicle still stand in the line of a block.
+            (r.blocks.iter().filter(|b| !b.is_aside))
                 .map(|b| f64::from(b.waiting.1))
                 .reduce(f64::max)
         }),
@@ -245,6 +272,27 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                 id: block.id.clone(),
                 count: all(&|r| r.blocks[i].outage.map(|o| o.0 as f64)),
                 down: all(&|r| r.blocks[i].outage.map(|o| o.1)),
+            })
+            .collect(),
+        fleets: (blocks.iter().enumerate())
+            .filter(|(_, block)| block.fleet.is_some())
+            .map(|(i, block)| {
+                let of = |value: &dyn Fn(&FleetReport) -> Option<f64>| {
+                    all(&|r| r.blocks[i].fleet.as_ref().and_then(value))
+                };
+                let share = |phase: Phase| of(&|f| Some(f.shares[phase as usize]));
+                FleetSummary {
+                    id: block.id.clone(),
+                    trips: of(&|f| Some(f.trips as f64)),
+                    waiting_time: of(&|f| f.waited.mean()),
+                    empty_distance: of(&|f| Some(f.metres.0)),
+                    loaded_distance: of(&|f| Some(f.metres.1)),
+                    idle: share(Phase::Idle),
+                    empty: share(Phase::Empty),
+                    handling: share(Phase::Handling),
+                    loaded: share(Phase::Loaded),
+                    charging: share(Phase::Charging),
+                }
             })
             .collect(),
         types: (types.iter().enumerate())

@@ -2,7 +2,7 @@
 //! of block (`docs/ARCHITECTURE.md` section 3). Adding a block needs no React.
 
 use crate::model::{
-    Delay, Downtime, Hook, Queue, ResourcePool, Schedule, Service, Settings, Sink, Source,
+    Delay, Downtime, Fleet, Hook, Queue, ResourcePool, Schedule, Service, Settings, Sink, Source,
     SubsystemCopy, Way,
 };
 use crate::units::Dimension;
@@ -219,6 +219,25 @@ const ORDERS: &[ChoiceOption] = &[
     option("highestFirst", "Highest value"),
     option("lowestFirst", "Lowest value"),
 ];
+const NEXT_CALLS: &[ChoiceOption] = &[
+    option("oldest", "Who called first"),
+    option("nearest", "The nearest"),
+    option("rushFirst", "Rush first"),
+];
+const SENDS: &[ChoiceOption] = &[
+    option("nearest", "The nearest"),
+    option("longestIdle", "Longest free"),
+    option("leastUsed", "Drove least"),
+];
+const WHEN_FREE: &[ChoiceOption] = &[option("stay", "Wait there"), option("goBack", "Drive back")];
+const DRIVES: &[ChoiceOption] = &[
+    option("paths", "Over the paths"),
+    option("straight", "Straight"),
+];
+const ENERGY: &[ChoiceOption] = &[
+    option("endless", "No limit"),
+    option("battery", "A battery"),
+];
 const SCHEDULE: SettingKind = SettingKind::Reference {
     kinds: &["schedule"],
     empty: Some("Always the same"),
@@ -364,6 +383,7 @@ pub fn block_specs() -> Vec<BlockSpec> {
         pick_up(),
         drop_off(),
         pool(),
+        fleet(),
         seize(),
         release(),
         downtime(),
@@ -459,6 +479,7 @@ fn plain_spec_of(settings: &Settings) -> BlockSpec {
         Settings::Delay(_) => delay(),
         Settings::Service(_) => service(),
         Settings::ResourcePool(_) => pool(),
+        Settings::Fleet(_) => fleet(),
         Settings::Sink(_) => sink(),
         Settings::Select(_) => select(),
         Settings::Hold(_) => hold(),
@@ -854,6 +875,134 @@ fn pool() -> BlockSpec {
     }
 }
 
+fn fleet() -> BlockSpec {
+    const VEHICLES: &str = "Vehicles";
+    const WORK: &str = "Work";
+    const ENERGIES: &str = "Energy";
+    let charging = |key, label, kind, help| {
+        when_one_of(
+            setting(ENERGIES, key, label, kind, help),
+            "energy",
+            &["battery"],
+        )
+    };
+    let speed = SettingKind::Quantity {
+        dimension: Dimension::Speed,
+    };
+    BlockSpec {
+        kind: "fleet",
+        name: "Fleet",
+        description: "Vehicles or people that carry orders over links.",
+        search: &[
+            "vehicle",
+            "forklift",
+            "truck",
+            "transport",
+            "agv",
+            "robot",
+            "carry",
+            "driver",
+            "charge",
+        ],
+        group: Group::Resources,
+        symbol: "fleet",
+        // A small tile, and room to park beside it.
+        footprint: footprint(0.0, 6.0, 0.0),
+        has_in: false,
+        has_out: false,
+        settings: vec![
+            setting(
+                VEHICLES,
+                "size",
+                "How many",
+                SettingKind::Count { min: 1 },
+                "Each carries one order, or one load. Choose this Fleet at a link, under Moved by.",
+            ),
+            setting(VEHICLES, "speed", "Speed", speed, "Without a load."),
+            setting(
+                VEHICLES,
+                "loadedSpeed",
+                "With a load",
+                speed,
+                "Its speed with a load. The speed of the link does not count then.",
+            ),
+            setting(
+                VEHICLES,
+                "drives",
+                "Drives",
+                SettingKind::Choice { options: DRIVES },
+                "The way without a load. If the floor has no paths, it is straight. With a load, vehicles follow the link.",
+            ),
+            // With a section of its own, it is clear which time varies how.
+            setting("Loading", "load", "Loading", TIME, TIMES),
+            setting("Unloading", "unload", "Unloading", TIME, TIMES),
+            setting(
+                WORK,
+                "next",
+                "Goes next to",
+                SettingKind::Choice {
+                    options: NEXT_CALLS,
+                },
+                "Whom a free vehicle fetches, if several orders wait for one.",
+            ),
+            setting(
+                WORK,
+                "sends",
+                "Sends",
+                SettingKind::Choice { options: SENDS },
+                "Which vehicle goes, if several are free.",
+            ),
+            setting(
+                WORK,
+                "whenFree",
+                "Without work",
+                SettingKind::Choice { options: WHEN_FREE },
+                "Vehicles that drive back take a new order once they are there.",
+            ),
+            setting(
+                ENERGIES,
+                "energy",
+                "Runs on",
+                SettingKind::Choice { options: ENERGY },
+                "Vehicles with a battery charge at their Fleet.",
+            ),
+            charging(
+                "lasts",
+                "Drives for",
+                PLAIN_TIME,
+                "How long a vehicle can drive with a full battery. Standing still uses nothing.",
+            ),
+            charging(
+                "charge",
+                "Charging takes",
+                PLAIN_TIME,
+                "From empty to full. Less if something is left.",
+            ),
+            charging(
+                "chargeBelow",
+                "Charge below",
+                SettingKind::Percent,
+                "A vehicle with less than this left charges as soon as it has unloaded.",
+            ),
+            charging(
+                "chargers",
+                "Chargers",
+                SettingKind::Limit {
+                    min: 1,
+                    empty: "One for each",
+                },
+                "How many can charge at once.",
+            ),
+        ],
+        defaults: defaults(&Settings::Fleet(Fleet::default())),
+        live: &[LiveValue::InUse, LiveValue::Waiting],
+        second_in: None,
+        numbered_out: false,
+        hooks: &[],
+        flow: Vec::new(),
+    }
+}
+
 fn schedule() -> BlockSpec {
     BlockSpec {
         kind: "schedule",
@@ -1092,6 +1241,17 @@ mod tests {
         }
         fields.remove("kind");
         fields
+    }
+
+    #[test]
+    fn every_kind_is_in_the_list() {
+        let schema = crate::documents_schema().to_value();
+        let kinds = schema.pointer("/$defs/Settings/oneOf").unwrap();
+        let kinds: BTreeSet<_> = (kinds.as_array().unwrap().iter())
+            .filter_map(|it| it.pointer("/properties/kind/const")?.as_str())
+            .collect();
+        let listed: BTreeSet<_> = block_specs().iter().map(|spec| spec.kind).collect();
+        assert_eq!(kinds, listed);
     }
 
     #[test]

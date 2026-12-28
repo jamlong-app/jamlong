@@ -61,7 +61,11 @@ export async function pickOwnLook(id: string) {
   try {
     const found = await pickLook();
     if (!found) return;
-    if ("url" in found) return put(id, nameOf(found.ending), found.url);
+    if ("url" in found) {
+      const isFleet = get().doc.model.blocks[id]?.settings.kind === "fleet";
+      if (isFleet) return set({ notice: text.look.needsModel });
+      return put(id, nameOf(found.ending), found.url);
+    }
     await bringIn(id, found.model, USUAL);
   } catch (error) {
     set({ notice: (error as Error).message });

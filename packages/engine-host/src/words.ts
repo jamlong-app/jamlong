@@ -34,6 +34,10 @@ const lines: Record<
   writes: (it) => it,
   yes: (it, _, n) => `${it}: yes at step ${n}`,
   no: (it, _, n) => `${it}: no at step ${n}`,
+  calls: (it) => `${it} needs a vehicle`,
+  collected: (it, time) => `A vehicle comes for ${it} after ${time}`,
+  delivered: (it) => `A vehicle has delivered ${it}`,
+  charges: (_, time) => `A vehicle charges for ${time}`,
 };
 
 export function describe(line: LogLine): string {

@@ -56,6 +56,23 @@ export function totalsOf(doc: Doc, it: Results): [string, string, Kpi, Unit][] {
     all.push([name, c.outages, o.count, "count"]);
     all.push([name, c.down, o.down, "share"]);
   }
+  for (const f of it.fleets ?? []) {
+    const name = titleOf(doc, f.id);
+    all.push(
+      [name, c.trips, f.trips, "count"],
+      [name, c.vehicleWait, f.waitingTime, "time"],
+      [name, c.emptyDistance, f.emptyDistance, "metres"],
+      [name, c.loadedDistance, f.loadedDistance, "metres"],
+      ...(["idle", "empty", "handling", "loaded", "charging"] as const).map(
+        (key): [string, string, Kpi, Unit] => [
+          name,
+          c.fleet[key],
+          f[key],
+          "share",
+        ],
+      ),
+    );
+  }
   const { kindOf } = wordsOf(doc);
   for (const t of it.tallies ?? []) {
     const name = titleOf(doc, t.block);

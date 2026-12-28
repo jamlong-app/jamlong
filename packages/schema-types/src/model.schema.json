@@ -455,13 +455,20 @@
           ]
         },
         "maxMoving": {
-          "description": "How many can be on their way at once. Absent means no limit.",
+          "description": "How many can be on their way at once. Absent means no limit. With a Fleet,\nits vehicles are the limit.",
           "type": [
             "integer",
             "null"
           ],
           "format": "uint32",
           "minimum": 0
+        },
+        "movedBy": {
+          "description": "The Fleet that carries them, with its own speed. Absent means that they\nmove by themselves.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "name": {
           "type": "string"
@@ -631,6 +638,37 @@
             "mode",
             "length"
           ]
+        }
+      ]
+    },
+    "Drives": {
+      "description": "How a vehicle drives without a load. With one, it follows the link.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "straight"
+          ]
+        },
+        {
+          "description": "Over the paths of the floor. Straight if it has none.",
+          "type": "string",
+          "const": "paths"
+        }
+      ]
+    },
+    "Energy": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "battery"
+          ]
+        },
+        {
+          "description": "It never runs out.",
+          "type": "string",
+          "const": "endless"
         }
       ]
     },
@@ -1462,6 +1500,26 @@
         "measure"
       ]
     },
+    "NextCall": {
+      "description": "The call that a vehicle takes when it is free.",
+      "oneOf": [
+        {
+          "description": "Whoever called first.",
+          "type": "string",
+          "const": "oldest"
+        },
+        {
+          "description": "The one with the shortest way to it.",
+          "type": "string",
+          "const": "nearest"
+        },
+        {
+          "description": "Rush orders before others.",
+          "type": "string",
+          "const": "rushFirst"
+        }
+      ]
+    },
     "Parameter": {
       "description": "A named value that several settings can use.",
       "type": "object",
@@ -1687,6 +1745,27 @@
           "description": "Those with at least `atLeast` of `attribute` take exit 1, all others\nexit 2.",
           "type": "string",
           "const": "attribute"
+        }
+      ]
+    },
+    "Sends": {
+      "description": "The vehicle that goes, if several are free.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "nearest"
+          ]
+        },
+        {
+          "description": "The one that has been free for the longest time.",
+          "type": "string",
+          "const": "longestIdle"
+        },
+        {
+          "description": "The one that has driven least.",
+          "type": "string",
+          "const": "leastUsed"
         }
       ]
     },
@@ -2306,6 +2385,113 @@
               "format": "uint32",
               "default": 2,
               "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Vehicles, or people, that carry entities over the links that they serve. Each\ncarries one entity, which can be a load.",
+          "type": "object",
+          "properties": {
+            "charge": {
+              "description": "From empty to full. Less if something is left.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "h",
+                "value": 2
+              }
+            },
+            "chargeBelow": {
+              "description": "A vehicle with less than this percentage left charges after its work.",
+              "type": "number",
+              "format": "double",
+              "default": 20
+            },
+            "chargers": {
+              "description": "How many can charge at once. Absent means all.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "drives": {
+              "$ref": "#/$defs/Drives",
+              "default": "paths"
+            },
+            "energy": {
+              "$ref": "#/$defs/Energy",
+              "default": "endless"
+            },
+            "kind": {
+              "type": "string",
+              "const": "fleet"
+            },
+            "lasts": {
+              "description": "How long a vehicle can drive with a full battery.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "h",
+                "value": 6
+              }
+            },
+            "load": {
+              "$ref": "#/$defs/ValueSource",
+              "default": {
+                "from": "constant",
+                "value": {
+                  "unit": "s",
+                  "value": 20
+                }
+              }
+            },
+            "loadedSpeed": {
+              "description": "Instead of the speed of the link.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "m/s",
+                "value": 1.5
+              }
+            },
+            "next": {
+              "$ref": "#/$defs/NextCall",
+              "default": "oldest"
+            },
+            "sends": {
+              "$ref": "#/$defs/Sends",
+              "default": "nearest"
+            },
+            "size": {
+              "description": "How many vehicles there are.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 2,
+              "minimum": 0
+            },
+            "speed": {
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "m/s",
+                "value": 2
+              }
+            },
+            "unload": {
+              "$ref": "#/$defs/ValueSource",
+              "default": {
+                "from": "constant",
+                "value": {
+                  "unit": "s",
+                  "value": 20
+                }
+              }
+            },
+            "whenFree": {
+              "$ref": "#/$defs/WhenFree",
+              "default": "stay"
             }
           },
           "additionalProperties": false,
@@ -3403,6 +3589,21 @@
           "const": "timed"
         },
         {
+          "description": "Of a Fleet: seconds that an entity waited for its vehicle.",
+          "type": "string",
+          "const": "vehicleWait"
+        },
+        {
+          "description": "Entities that its vehicles delivered.",
+          "type": "string",
+          "const": "delivered"
+        },
+        {
+          "description": "Metres that its vehicles drove without a load.",
+          "type": "string",
+          "const": "drivenEmpty"
+        },
+        {
           "description": "Share of the time that a Downtime took.",
           "type": "string",
           "const": "down"
@@ -3416,6 +3617,20 @@
           "description": "The average of what logic recorded under a name.",
           "type": "string",
           "const": "recorded"
+        }
+      ]
+    },
+    "WhenFree": {
+      "oneOf": [
+        {
+          "description": "A vehicle without work waits where it is.",
+          "type": "string",
+          "const": "stay"
+        },
+        {
+          "description": "It drives back to its Fleet.",
+          "type": "string",
+          "const": "goBack"
         }
       ]
     }

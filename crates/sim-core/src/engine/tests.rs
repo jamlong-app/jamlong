@@ -1,11 +1,12 @@
 use super::*;
 use crate::program::{
-    self, AtStop, Binary, Downtime, EntityType, Field, Flow, Link, Op, Patience, Pool, Sampler,
-    Source, Stops, Waiting,
+    self, AtStop, Battery, Binary, Downtime, EntityType, Field, Fleet, Flow, Link, NextCall, Op,
+    Patience, Pool, Ride, Sampler, Sends, Source, Stops, Waiting,
 };
 use proptest::prelude::*;
 use sim_stats::{Interval, confidence_interval};
 
+mod fleet;
 mod hours;
 
 const KEY: RunKey = RunKey {
@@ -84,6 +85,7 @@ fn program(seconds: f64, kinds: Vec<Kind>, links: &[(u32, u32, f64)]) -> Program
                 travel: duration(travel),
                 max_moving: None,
                 entrance: u32::from(links[..i].iter().any(|l| l.1 == to)),
+                ride: None,
             })
             .collect(),
         pools: vec![],
@@ -1246,9 +1248,10 @@ fn any_program() -> impl Strategy<Value = Program> {
         routes,
         prop::collection::vec(any_downtime(), 0..3),
         (prop::collection::vec(0..4_u32, 1..8), any::<[bool; 4]>()),
+        prop::collection::vec(any_fleet(), 0..3),
     )
         .prop_map(
-            |(sources, middle, extra, routes, stops, (levels, follow))| {
+            |(sources, middle, extra, routes, stops, (levels, follow), fleets)| {
                 let first = sources.len();
                 let mut kinds: Vec<Kind> = sources
                     .into_iter()
@@ -1397,18 +1400,98 @@ fn any_program() -> impl Strategy<Value = Program> {
                         logic: None,
                     });
                 }
+                for (size, fleet, links) in fleets {
+                    add_fleet(&mut program, size, fleet, &links);
+                }
                 program
             },
         )
+}
+
+/// A fleet, how many vehicles it has, and the links that it serves.
+fn any_fleet() -> impl Strategy<Value = (u32, Fleet, Vec<prop::sample::Index>)> {
+    let battery = prop::option::of((1..60_u32, 0..60_u32, 0..=4_u32, limits()));
+    let times = prop::collection::vec(any_sampler(), 2);
+    let rules = (0..3_usize, 0..3_usize, any::<bool>());
+    let links = prop::collection::vec(any::<prop::sample::Index>(), 1..4);
+    (1..4_u32, times, rules, battery, links).prop_map(
+        |(size, times, (next, sends, goes_home), battery, links)| {
+            let fleet = Fleet {
+                pool: 0,
+                speed: 1.5,
+                load: times[0],
+                unload: times[1],
+                next: [NextCall::Oldest, NextCall::Nearest, NextCall::RushFirst][next],
+                sends: [Sends::Nearest, Sends::LongestIdle, Sends::LeastUsed][sends],
+                goes_home,
+                battery: battery.map(|(lasts, charge, below, chargers)| Battery {
+                    lasts: duration(lasts.into()),
+                    charge: charge.into(),
+                    below: f64::from(below) / 4.0,
+                    chargers,
+                }),
+                stops: vec![],
+                distances: vec![],
+            };
+            (size, fleet, links)
+        },
+    )
+}
+
+/// Links from a Source count too, but not those that take no time and go back.
+fn add_fleet(program: &mut Program, size: u32, mut fleet: Fleet, links: &[prop::sample::Index]) {
+    let at = program.blocks.len() as u32;
+    fleet.pool = program.pools.len() as u32;
+    for link in links {
+        let link = link.index(program.links.len());
+        let stop = 1 + 2 * link as u32;
+        let link = &mut program.links[link];
+        if link.ride.is_none() {
+            link.max_moving = None;
+            link.ride = Some(Ride {
+                fleet: at,
+                pick_up: stop,
+                put_down: stop + 1,
+            });
+        }
+    }
+    // Every seventh metre is a stop, in no order.
+    let places = 0..=2 * program.links.len();
+    fleet.stops = places.map(|i| ((i * 5 % 7) as f64, 0.0)).collect();
+    let stops = &fleet.stops;
+    let far = (stops.iter()).flat_map(|a| stops.iter().map(move |b| (a.0 - b.0).abs()));
+    fleet.distances = far.collect();
+    program.pools.push(Pool {
+        id: format!("b{at}"),
+        size,
+        workers: false,
+        schedule: None,
+    });
+    program.blocks.push(Block {
+        id: format!("b{at}"),
+        kind: Kind::Fleet(fleet),
+        exits: vec![],
+        route: Route::default(),
+        logic: None,
+    });
 }
 
 fn limits() -> impl Strategy<Value = Option<u32>> {
     prop::option::of(1..3_u32)
 }
 
+fn fleet_pool(s: &Simulation, block: usize) -> usize {
+    let Kind::Fleet(fleet) = &s.program.blocks[block].kind else {
+        panic!("only a Fleet has vehicles")
+    };
+    fleet.pool as usize
+}
+
 /// What must hold after every event, whatever the model.
 fn check(s: &Simulation) -> Result<(), TestCaseError> {
     let in_blocks: usize = (s.blocks.iter())
+        // Whoever calls a vehicle still waits in its own block.
+        .filter(|b| b.role != Role::Aside)
         .map(|b| {
             let waiting = b.all_waiting();
             (waiting + b.working) as usize + b.held.len() + b.finished.len()
@@ -1482,16 +1565,15 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
         if matches!(state.role, Role::Store | Role::Step(_)) {
             prop_assert!(state.limit.is_none_or(|most| state.expected() <= most));
         }
+        if let Some(fleet) = &state.fleet {
+            prop_assert_eq!(s.pools[fleet_pool(s, i)].used.value(), fleet.check());
+        }
         // Nobody waits for a block that would accept it: no lost wake-up.
-        let stuck = match state.role {
-            Role::Store => state.waiting.len() > 0,
-            _ => !state.finished.is_empty() || !state.held.is_empty(),
-        };
-        if stuck {
+        prop_assert!(state.called <= state.finished.len() + state.held.len());
+        if let Some(next) = s.next_to_go(i as u32) {
             let block = &s.program.blocks[i];
             let mut exits = block.exits.iter();
-            let next = state.finished.front().or(state.held.front());
-            let wanted = next.map_or(ANY_EXIT, |&e| s.entities.slots[e as u32 as usize].exit);
+            let wanted = s.entities.slots[next as u32 as usize].exit;
             let open = if wanted != ANY_EXIT {
                 let last = block.exits.len() - 1;
                 s.is_open(block.exits[last.min(wanted as usize)])
@@ -1503,7 +1585,17 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
             prop_assert!(!open, "block {} could send", i);
         }
     }
+    let calls: usize = (s.blocks.iter()).map(|b| b.called + b.leaving.len()).sum();
+    let fleets = s.blocks.iter().filter_map(|b| b.fleet.as_ref());
+    prop_assert_eq!(calls, fleets.map(|fleet| fleet.not_loaded()).sum::<usize>());
     for (pool, state) in s.pools.iter().enumerate() {
+        if s.blocks
+            .iter()
+            .enumerate()
+            .any(|(i, b)| b.fleet.is_some() && fleet_pool(s, i) == pool)
+        {
+            continue;
+        }
         prop_assert_eq!(state.used.value(), taken[pool]);
         prop_assert!(state.used.value() <= state.places);
         // The first in line really does not fit.

@@ -18,10 +18,13 @@ use sim_stats::{Level, Observations};
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt;
 
+mod fleet;
 mod hours;
 mod logic;
 mod steps;
 mod watch;
+use fleet::{Call, FleetState};
+pub use fleet::{FleetReport, Phase, SeenVehicle};
 use hours::{Hours, Job, Outage, Paused};
 use logic::Logic;
 pub use logic::{Tally, check_script};
@@ -41,6 +44,8 @@ const BREAKS: u32 = 7;
 const REPAIRED: u32 = 8;
 /// An entity has waited in its timed steps.
 const GOES_ON: u32 = 9;
+/// Of a Fleet. The entity of this event is the number of the vehicle.
+const VEHICLE: u32 = 10;
 
 /// The type of an entity that has none.
 const NO_TYPE: u32 = u32::MAX;
@@ -398,6 +403,11 @@ struct State {
     logic: Option<Box<Logic>>,
     /// Still in the timed steps of its logic, before the line.
     in_steps: u32,
+    /// Entities of a Store that have called a vehicle. In other blocks, these are
+    /// the first ones in `finished` and then in `held`, as many as `called`.
+    leaving: VecDeque<Handle>,
+    called: usize,
+    fleet: Option<Box<FleetState>>,
     /// Of a Gate.
     open: bool,
     /// How many a Hold still lets go.
@@ -508,6 +518,7 @@ pub struct BlockReport {
     pub workers: Option<f64>,
     /// Share of the time of its own workers. Absent without a fixed number.
     pub utilisation: Option<f64>,
+    pub fleet: Option<FleetReport>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -813,18 +824,11 @@ impl Simulation {
             STEP => self.take_schedule_step(event.element, event.entity as usize),
             BREAKS => self.break_down(event.element),
             REPAIRED => self.repaired(event.element),
+            VEHICLE => self.vehicle_ready(event.element, event.entity as u32),
             GATE_OPENS | GATE_CLOSES => self.turn_gate(event.element, event.kind == GATE_OPENS),
             _ => {
                 let link = event.element - self.blocks.len() as u32;
-                let now = self.now().0;
-                let state = &mut self.links[link as usize];
-                state.moving.set(now, state.moving.value() - 1);
-                let &Link { to, entrance, .. } = &self.program.links[link as usize];
-                self.blocks[to as usize].on_the_way -= 1;
-                if let Some(watch) = &mut self.watch {
-                    watch.end(event.element, event.entity);
-                }
-                self.enter(to, event.entity, entrance);
+                self.arrive_over(link, event.entity);
                 // One place on the link is free again, for whoever asked first.
                 let waiting = self.links[link as usize].refused.pop_front();
                 self.todo.extend(waiting);
@@ -871,6 +875,9 @@ impl Simulation {
             state.outage.count = 0;
             state.outage.down.restart(now);
             state.hours.level.iter_mut().for_each(|l| l.restart(now));
+            if let Some(fleet) = &mut state.fleet {
+                fleet.restart_statistics(now);
+            }
         }
         for link in &mut self.links {
             link.moving.restart(now);
@@ -905,17 +912,21 @@ impl Simulation {
             let share = |level: &Level| {
                 own_workers(block).and_then(|count| state.hours.share(level, count, now))
             };
+            // A Fleet says it of its vehicles: trips, and the wait for one.
+            let fleet = state.fleet.as_ref();
             LiveBlock {
                 waiting: state.all_waiting(),
                 capacity: state.hours.now,
                 working: state.working,
                 blocked: state.held.len() as u32,
                 finished: state.finished.len() as u32,
-                passed: state.left,
+                passed: fleet.map_or(state.left, |it| it.trips()),
                 gave_up: state.gave_up,
                 busy_share: share(&state.stats.working),
                 blocked_share: share(&state.stats.held),
-                waiting_time: state.stats.waiting_time.mean(),
+                waiting_time: fleet
+                    .map_or(&state.stats.waiting_time, |it| it.waited())
+                    .mean(),
                 average_waiting: state.stats.waiting.average(now),
                 timed: state.stats.timed.mean(),
                 level: state.level,
@@ -946,6 +957,7 @@ impl Simulation {
             let paused = state.paused.iter().map(|it| it.entity);
             let in_steps = state.logic.iter().flat_map(|logic| logic.in_steps());
             let waiting = paused
+                .chain(state.leaving.iter().copied())
                 .chain(state.waiting.iter())
                 .chain(state.second.iter())
                 .chain(in_steps);
@@ -1048,6 +1060,7 @@ impl Simulation {
                         workers: own.map(|count| state.hours.there(count, now)),
                         utilisation: own
                             .and_then(|count| state.hours.share(&stats.working, count, now)),
+                        fleet: state.fleet.as_ref().map(|fleet| fleet.report(now)),
                     }
                 })
                 .collect(),
@@ -1117,7 +1130,10 @@ impl Simulation {
     fn fullest(&self, ever: bool) -> u32 {
         let blocks = self.blocks.iter().map(|state| {
             let lines = state.waiting.len() + state.second.len();
-            let others = state.held.len() + state.finished.len() + state.in_steps as usize;
+            let others = state.leaving.len()
+                + state.held.len()
+                + state.finished.len()
+                + state.in_steps as usize;
             match ever {
                 true => state.entered,
                 false => u64::from(lines + state.working) + others as u64,
@@ -1543,71 +1559,128 @@ impl Simulation {
         }
     }
 
-    /// Hands one entity to a link. False if there is none or all refuse it.
-    fn send_one(&mut self, block: u32) -> bool {
+    /// The next entity that wants to go and has not called a vehicle.
+    fn next_to_go(&self, block: u32) -> Option<Handle> {
         let state = &self.blocks[block as usize];
-        let entity = match state.role {
+        match state.role {
             Role::Store => state.waiting.first(),
             Role::Sink => None,
-            Role::Step(_) => state.finished.front().copied(),
+            Role::Step(_) => state.finished.get(state.called).copied(),
             // Without space in OUT, entities leave straight from their worker.
-            _ => state.finished.front().or(state.held.front()).copied(),
-        };
-        let Some(entity) = entity else {
+            _ => (state.finished.get(state.called))
+                .or_else(|| state.held.get(state.called - state.finished.len()))
+                .copied(),
+        }
+    }
+
+    /// Hands one entity to a link, or calls a vehicle for it. False if there is
+    /// none or all refuse it.
+    fn send_one(&mut self, block: u32) -> bool {
+        let Some(entity) = self.next_to_go(block) else {
             return false;
         };
         let Some(link) = self.choose_exit(block, entity) else {
             return false;
         };
-        let now = self.clock.now();
-        let state = &mut self.blocks[block as usize];
-        state.left += 1;
-        match state.role {
-            Role::Store => {
-                state.waiting.take_first();
-                let waited = seconds_between(self.entities.get(entity).since, now);
-                state.stats.waiting_time.add(waited);
-            }
-            role => {
-                if state.finished.pop_front().is_none() {
-                    state.held.pop_front();
-                    if let Some(watch) = &mut self.watch {
-                        watch.end(block, entity);
-                    }
-                    self.put_tool_back(block, entity);
-                    if let Role::Work {
-                        pool: Some((pool, each)),
-                        ..
-                    } = role
-                    {
-                        self.give_back(pool, each);
-                    }
-                }
-            }
-        }
-        self.entities.get(entity).exit = ANY_EXIT;
         let &Link {
             to,
             travel,
             entrance,
+            ride,
             ..
         } = &self.program.links[link as usize];
-        self.links[link as usize].trips += 1;
+        if let Some(ride) = ride {
+            // Its place there is kept from now on, and it does not give up.
+            self.blocks[to as usize].on_the_way += 1;
+            self.entities.get(entity).gives_up = SimTime(u64::MAX);
+            let state = &mut self.blocks[block as usize];
+            if state.role == Role::Store {
+                state.waiting.take_first();
+                state.leaving.push_back(entity);
+            } else {
+                state.called += 1;
+            }
+            let call = Call {
+                block,
+                link,
+                entity,
+                since: self.clock.now(),
+            };
+            self.call_vehicle(ride.fleet, call);
+            return true;
+        }
+        self.take_out(block, entity);
         if travel == SimTime(0) {
+            self.links[link as usize].trips += 1;
             self.enter(to, entity, entrance);
         } else {
-            self.entities.get(entity).since = now;
             self.blocks[to as usize].on_the_way += 1;
-            let state = &mut self.links[link as usize];
-            state.moving.set(now.0, state.moving.value() + 1);
-            let element = self.blocks.len() as u32 + link;
-            self.schedule(element, TRAVEL_ENDS, entity, travel);
-            if let Some(watch) = &mut self.watch {
-                let end = SimTime(now.0.saturating_add(travel.0));
-                watch.begin(element, entity, now, end);
-            }
+            self.set_out(link, entity);
+            self.schedule(self.blocks.len() as u32 + link, TRAVEL_ENDS, entity, travel);
         }
         true
+    }
+
+    /// An entity leaves its block, for a link.
+    fn take_out(&mut self, block: u32, entity: Handle) {
+        let now = self.clock.now();
+        let state = &mut self.blocks[block as usize];
+        state.left += 1;
+        if state.role == Role::Store {
+            // With a vehicle, or else it is the next one.
+            if !take_from(&mut state.leaving, entity) {
+                state.waiting.take_first();
+            }
+            let waited = seconds_between(self.entities.get(entity).since, now);
+            state.stats.waiting_time.add(waited);
+        } else if !take_from(&mut state.finished, entity) {
+            take_from(&mut state.held, entity);
+            if let Some(watch) = &mut self.watch {
+                watch.end(block, entity);
+            }
+            let role = state.role;
+            self.put_tool_back(block, entity);
+            if let Role::Work {
+                pool: Some((pool, each)),
+                ..
+            } = role
+            {
+                self.give_back(pool, each);
+            }
+        }
+        self.entities.get(entity).exit = ANY_EXIT;
+    }
+
+    /// An entity begins to move over a link.
+    fn set_out(&mut self, link: u32, entity: Handle) {
+        let now = self.clock.now();
+        self.entities.get(entity).since = now;
+        let state = &mut self.links[link as usize];
+        state.trips += 1;
+        state.moving.set(now.0, state.moving.value() + 1);
+        let element = self.blocks.len() as u32 + link;
+        if let Some(watch) = &mut self.watch {
+            let travel = self.program.links[link as usize].travel;
+            watch.begin(
+                element,
+                entity,
+                now,
+                SimTime(now.0.saturating_add(travel.0)),
+            );
+        }
+    }
+
+    /// It has come to the end of a link.
+    fn arrive_over(&mut self, link: u32, entity: Handle) {
+        let now = self.clock.now().0;
+        let state = &mut self.links[link as usize];
+        state.moving.set(now, state.moving.value() - 1);
+        let &Link { to, entrance, .. } = &self.program.links[link as usize];
+        self.blocks[to as usize].on_the_way -= 1;
+        if let Some(watch) = &mut self.watch {
+            watch.end(self.blocks.len() as u32 + link, entity);
+        }
+        self.enter(to, entity, entrance);
     }
 
     /// The link that the next entity takes. When it has to wait, the block is
@@ -1814,7 +1887,7 @@ impl State {
             Kind::Step { step, .. } => Role::Step(*step),
             Kind::Sink => Role::Sink,
             Kind::PassThrough => Role::PassThrough,
-            Kind::Schedule(_) | Kind::Downtime(_) => Role::Aside,
+            Kind::Schedule(_) | Kind::Downtime(_) | Kind::Fleet(_) => Role::Aside,
         };
         let can_stop = hours::can_stop(index, block, downtimes);
         let is_downtime = matches!(block.kind, Kind::Downtime(_));
@@ -1852,6 +1925,9 @@ impl State {
             next_exit: 0,
             logic: None,
             in_steps: 0,
+            leaving: VecDeque::new(),
+            called: 0,
+            fleet: FleetState::new(block, program, key).map(Box::new),
             open: true,
             releasing: 0,
             choice: chooses.then(|| stream("choice")).flatten(),
@@ -1876,7 +1952,7 @@ impl State {
 
     /// Entities that wait here, now or once they arrive.
     fn expected(&self) -> u32 {
-        self.waiting.len() + self.on_the_way + self.in_steps
+        self.waiting.len() + self.leaving.len() as u32 + self.on_the_way + self.in_steps
     }
 
     /// A worker with a finished entity that cannot leave is not free.
@@ -1894,7 +1970,9 @@ impl State {
     }
 
     fn all_waiting(&self) -> u32 {
-        self.waiting.len() + self.second.len() + self.paused.len() as u32 + self.in_steps
+        let calls = self.fleet.as_ref().map_or(0, |fleet| fleet.calls());
+        let others = self.leaving.len() + self.paused.len();
+        self.waiting.len() + self.second.len() + others as u32 + self.in_steps + calls
     }
 }
 
@@ -1934,6 +2012,16 @@ pub fn grouped(number: u64) -> String {
 fn duration(seconds: f64) -> SimTime {
     // The compiler allows no negative or endless times.
     SimTime::from_seconds(seconds).unwrap_or(SimTime(u64::MAX))
+}
+
+/// Takes an entity out of a line, usually the first one. False if it is not there.
+fn take_from(line: &mut VecDeque<Handle>, entity: Handle) -> bool {
+    if line.front() == Some(&entity) {
+        line.pop_front();
+        return true;
+    }
+    let at = line.iter().position(|&it| it == entity);
+    at.and_then(|at| line.remove(at)).is_some()
 }
 
 fn seconds_between(from: SimTime, to: SimTime) -> f64 {

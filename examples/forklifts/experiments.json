@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "replications": 50,
+  "seed": 42,
+  "factors": [
+    {
+      "id": "f1",
+      "block": "forklifts",
+      "key": "size"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "s1",
+      "name": "One forklift",
+      "values": {
+        "f1": 1
+      }
+    },
+    {
+      "id": "s2",
+      "name": "Three forklifts",
+      "values": {
+        "f1": 3
+      }
+    }
+  ]
+}

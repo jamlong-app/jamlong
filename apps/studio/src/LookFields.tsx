@@ -16,7 +16,10 @@ import { text } from "./strings";
 
 const l = text.look;
 
-/** What an object looks like: its tile, a supplied model, or a file. */
+/**
+ * What an object looks like: its tile, a supplied model, or a file. For a Fleet,
+ * it is about its vehicles.
+ */
 export function LookFields({ id }: { id: string }) {
   const { doc } = useStudio();
   const look = doc.layout.blocks[id]?.look ?? null;
@@ -26,19 +29,30 @@ export function LookFields({ id }: { id: string }) {
   const file = look?.from === "file" ? look.file : null;
   const before = file ? originalOf(file) : undefined;
   const most = before ?? now ?? 0;
+  const isFleet = doc.model.blocks[id]?.settings.kind === "fleet";
+  // Not everything drives.
+  const models = Object.entries(starterModels).filter(
+    ([, it]) => !isFleet || it.carries,
+  );
   const options: [string, string][] = [
-    ["", l.standard],
-    ...Object.entries(starterModels).map(
-      ([key, { name }]): [string, string] => [key, name],
-    ),
+    ...(isFleet ? [] : [["", l.standard] as [string, string]]),
+    ...models.map(([key, { name }]): [string, string] => [key, name]),
     ...(file ? [["file", l.own] as [string, string]] : []),
   ];
   return (
     <>
       <ChoiceField
-        label={l.label}
-        help={l.tip}
-        value={look?.from === "supplied" ? look.name : file ? "file" : ""}
+        label={isFleet ? l.vehicles : l.label}
+        help={isFleet ? l.vehiclesTip : l.tip}
+        value={
+          look?.from === "supplied"
+            ? look.name
+            : file
+              ? "file"
+              : isFleet
+                ? "forklift"
+                : ""
+        }
         options={options}
         change={(name) => {
           if (name === "file") return;

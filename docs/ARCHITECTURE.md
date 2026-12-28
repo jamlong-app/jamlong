@@ -164,6 +164,8 @@ Two channels:
 
 A segment is sent only when motion changes. The renderer evaluates it at display time, which gives exact cornering and smooth slow motion.
 
+**Fleets.** A link names the Fleet that carries its orders. The compiler gives each Fleet a table of the ways between its stops, measured over the paths, so the engine only looks up lengths. An order that is ready takes its place at the far end, then calls. One rule picks the order, another the vehicle, both in a fixed order with ties broken by who called or stood there first. A vehicle has one event at a time: arrive, loaded, delivered, unloaded, or charged. The renderer gets 11 numbers for each vehicle with each frame, and finds the way itself, with the route that the links use.
+
 Transport kernels, in order of difficulty:
 
 1. Free movement and shortest path (A*, with cached routes per network version).
