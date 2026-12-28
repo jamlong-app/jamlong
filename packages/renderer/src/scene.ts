@@ -7,6 +7,7 @@ import {
   WebGPURenderer,
 } from "three/webgpu";
 import { Batch } from "./batch";
+import { BELT_TOP, drawBelt } from "./belt";
 import { angles, toFloor, toScreen, type View } from "./camera";
 import { cornersOf, type Floor, type FloorBlock } from "./floor";
 import { along, distance, lengthOf, standardWidth } from "./geometry";
@@ -232,6 +233,9 @@ export class FloorScene {
     for (const block of floor.blocks) {
       this.#drawBlock(block, floor.dark, failed.has(block.id));
     }
+    for (const link of floor.links) {
+      if (link.room !== null) drawBelt(this.#blocks, link);
+    }
     this.#blocks.finish();
   }
 
@@ -374,6 +378,13 @@ export class FloorScene {
       const selected = link.id === floor.selected;
       const color = link.color ?? colors.ink;
       const lane = link.laneWidth ?? 0;
+      if (link.room !== null) {
+        if (selected) {
+          this.#ground.ribbon(link.points, lane + 8 * pixel, 0.006, YELLOW);
+        }
+        this.#arrows(link.points, pixel, "#ffffff", BELT_TOP);
+        continue;
+      }
       if (lane > 0) {
         this.#ground.ribbon(link.points, lane, 0.002, color);
         this.#ground.ribbon(
@@ -449,7 +460,7 @@ export class FloorScene {
     }
   }
 
-  #arrows(points: Point[], pixel: number, color: string) {
+  #arrows(points: Point[], pixel: number, color: string, z = 0.01) {
     const total = lengthOf(points);
     const head = (share: number) => {
       const p = along(points, share);
@@ -461,7 +472,7 @@ export class FloorScene {
           { x: base.x - p.dy * wide, y: base.y + p.dx * wide },
           { x: base.x + p.dy * wide, y: base.y - p.dx * wide },
         ],
-        0.01,
+        z,
         color,
       );
     };

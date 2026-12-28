@@ -1,11 +1,12 @@
 use super::*;
 use crate::program::{
-    self, AtStop, Battery, Binary, Downtime, EntityType, Field, Fleet, Flow, Link, NextCall, Op,
-    Patience, Pool, Ride, Sampler, Sends, Source, Stops, Waiting,
+    self, AtStop, Battery, Belt, Binary, Downtime, EntityType, Field, Fleet, Flow, Link, NextCall,
+    Op, Patience, Pool, Ride, Sampler, Sends, Source, Stops, Waiting,
 };
 use proptest::prelude::*;
 use sim_stats::{Interval, confidence_interval};
 
+mod belt;
 mod fleet;
 mod hours;
 
@@ -86,6 +87,7 @@ fn program(seconds: f64, kinds: Vec<Kind>, links: &[(u32, u32, f64)]) -> Program
                 max_moving: None,
                 entrance: u32::from(links[..i].iter().any(|l| l.1 == to)),
                 ride: None,
+                belt: None,
             })
             .collect(),
         pools: vec![],
@@ -1249,9 +1251,10 @@ fn any_program() -> impl Strategy<Value = Program> {
         prop::collection::vec(any_downtime(), 0..3),
         (prop::collection::vec(0..4_u32, 1..8), any::<[bool; 4]>()),
         prop::collection::vec(any_fleet(), 0..3),
+        prop::collection::vec(prop::option::of((1..5_u32, 1..5_u32, any::<bool>())), 14),
     )
         .prop_map(
-            |(sources, middle, extra, routes, stops, (levels, follow), fleets)| {
+            |(sources, middle, extra, routes, stops, (levels, follow), fleets, belts)| {
                 let first = sources.len();
                 let mut kinds: Vec<Kind> = sources
                     .into_iter()
@@ -1402,6 +1405,19 @@ fn any_program() -> impl Strategy<Value = Program> {
                 }
                 for (size, fleet, links) in fleets {
                     add_fleet(&mut program, size, fleet, &links);
+                }
+                for (link, belt) in program.links.iter_mut().zip(belts) {
+                    if let Some((pitch, more, closes_up)) = belt
+                        && link.ride.is_none()
+                    {
+                        let pitch = duration(f64::from(pitch) / 2.0);
+                        link.travel.0 += pitch.0 * u64::from(more - 1);
+                        link.belt = Some(Belt {
+                            pitch,
+                            places: (link.travel.0 / pitch.0) as u32 + 1,
+                            closes_up,
+                        });
+                    }
                 }
                 program
             },
@@ -1573,18 +1589,44 @@ fn check(s: &Simulation) -> Result<(), TestCaseError> {
         if let Some(next) = s.next_to_go(i as u32) {
             let block = &s.program.blocks[i];
             let mut exits = block.exits.iter();
+            let is_open = |link| s.is_open(link) && !s.is_about_to_open(link);
             let wanted = s.entities.slots[next as u32 as usize].exit;
             let open = if wanted != ANY_EXIT {
                 let last = block.exits.len() - 1;
-                s.is_open(block.exits[last.min(wanted as usize)])
+                is_open(block.exits[last.min(wanted as usize)])
             } else if block.route == Route::TakeTurns {
-                exits.nth(state.next_exit).is_some_and(|&l| s.is_open(l))
+                exits.nth(state.next_exit).is_some_and(|&l| is_open(l))
             } else {
-                exits.any(|&l| s.is_open(l))
+                exits.any(|&l| is_open(l))
             };
             prop_assert!(!open, "block {} could send", i);
         }
     }
+    for (i, link) in (0..).zip(&s.links) {
+        let Some(belt) = s.program.links[i as usize].belt else {
+            continue;
+        };
+        prop_assert!(link.moving.value() <= belt.places);
+        prop_assert!(
+            !(s.waits_at_end(i) && s.takes_from_belt(i)),
+            "link {i} could hand one over"
+        );
+        // Everybody has all of their room.
+        let travel = s.program.links[i as usize].travel;
+        let mut last = None;
+        s.riders(i, |_, _, start, end, most| {
+            let share = (s.now().0 - start.0) as f64 / (end.0 - start.0).max(1) as f64;
+            let at = share.min(most) * travel.0 as f64;
+            let room = last.replace(at).map(|ahead: f64| ahead - at);
+            assert!(
+                room.is_none_or(|room| room > belt.pitch.0 as f64 - 1.0),
+                "{room:?}"
+            );
+        });
+    }
+    let on_belts: u32 = s.blocks.iter().map(|b| b.on_belts).sum();
+    let riding = s.links.iter().filter(|l| l.belt.is_some());
+    prop_assert_eq!(on_belts, riding.map(|l| l.moving.value()).sum::<u32>());
     let calls: usize = (s.blocks.iter()).map(|b| b.called + b.leaving.len()).sum();
     let fleets = s.blocks.iter().filter_map(|b| b.fleet.as_ref());
     prop_assert_eq!(calls, fleets.map(|fleet| fleet.not_loaded()).sum::<usize>());

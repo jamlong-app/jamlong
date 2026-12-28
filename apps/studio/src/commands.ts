@@ -2,6 +2,7 @@
 
 import {
   allFloors,
+  BELT_SPEED,
   contains,
   copyLinked,
   type Doc,
@@ -13,6 +14,8 @@ import {
   nodeOf,
   placeOf,
   references,
+  STANDARD_ROOM,
+  STANDARD_SPEED,
   shownOf,
   specOf,
   standardUnits,
@@ -559,9 +562,27 @@ export const moveBy = (link: string, fleet: string | null, step?: string) =>
   edit(({ model }) => {
     const it = model.connections[link];
     if (!it) return;
+    leaveBelt(it);
     if (fleet) it.movedBy = fleet;
     else delete it.movedBy;
   }, step);
+
+/** Makes a link a conveyor, which is slower than people walk. */
+export const moveOnBelt = (link: string) =>
+  edit(({ model }) => {
+    const it = model.connections[link];
+    if (!it || it.belt) return;
+    delete it.movedBy;
+    it.belt = { room: STANDARD_ROOM, whenBlocked: "closeUp" };
+    it.speed ??= BELT_SPEED;
+  });
+
+function leaveBelt(it: Connection) {
+  if (!it.belt) return;
+  delete it.belt;
+  const { value, unit } = it.speed ?? STANDARD_SPEED;
+  if (value === BELT_SPEED.value && unit === BELT_SPEED.unit) delete it.speed;
+}
 
 /** Adds a Fleet beside a link, which it serves. */
 export function addFleetFor(link: string) {

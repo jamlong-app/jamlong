@@ -234,7 +234,20 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
   - [x] Checks against hand-worked trips and a closed-form answer, two examples and a guide
 - Vehicles have one speed and pass through each other until 3.6. A Fleet has no Schedule and no Downtime yet, and works on one floor.
 - The Fleet's form and the vehicles were built before a design in Claude Design.
+
 **3.4** Conveyor kernel.
+
+- Tasks:
+  - [x] A link can be a conveyor, with room for each order and a speed
+  - [x] Orders keep their order and close up, or the whole conveyor stops, as two kinds of real ones do
+  - [x] Orders wait on it until the next object has a use for them, also through the doors of a subsystem
+  - [x] Merges, diverts and stations from the objects that exist already
+  - [x] Conveyors on the floor with their orders, in 2D and 3D
+  - [x] Results of each conveyor, measures for experiments and tests, and lines in the output
+  - [x] Checks against hand-worked traces and a simulation in small steps, an example and a guide
+- All orders on a conveyor need the same room. It has no Downtime and no acceleration, and nothing can join it halfway.
+- The form of a conveyor and its drawing were built before a design in Claude Design.
+
 **3.5** Storage kernel, with the Storage, Store and Retrieve objects.
 **3.6** Traffic reservation, deadlock detection and display.
 **3.7** Warehousing and manufacturing packs, made only from kernels and blocks.

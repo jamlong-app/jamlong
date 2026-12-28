@@ -3,6 +3,7 @@ import {
   linksAt,
   numbersOf,
   placeOf,
+  placesOn,
   starterDoc,
 } from "@jamlong/document";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -19,6 +20,8 @@ import {
   goOut,
   groupChosen,
   linkProblem,
+  moveBy,
+  moveOnBelt,
   newId,
   openCopy,
   openDoc,
@@ -368,4 +371,33 @@ test("a new object comes last, whatever its random ID is", () => {
     expect(newId()).toMatch(/^[a-f][0-9a-f]{9}$/);
   }
   random.mockRestore();
+});
+
+test("a link becomes a conveyor with its own speed, and goes back", () => {
+  openDoc(starterDoc());
+  const [id = ""] = Object.keys(get().doc.model.connections);
+  const link = () => get().doc.model.connections[id];
+  const before = link();
+  expect(placesOn(get().doc, id)).toBeNull();
+  moveOnBelt(id);
+  expect(link()?.speed).toEqual({ value: 0.5, unit: "m/s" });
+  edit(({ model }) => {
+    const it = model.connections[id];
+    const length = { value: 4.9, unit: "m" as const };
+    if (it) it.distance = { mode: "typed", length };
+    if (it?.belt) it.belt.room = { value: 70, unit: "cm" };
+  });
+  // As the compiler counts, see its test about rounding.
+  expect(placesOn(get().doc, id)).toBe(7);
+  moveBy(id, null);
+  expect(link()).toEqual({ ...before, distance: link()?.distance });
+
+  // Somebody chose this speed.
+  const speed = { value: 2, unit: "m/s" as const };
+  edit(({ model }) => {
+    Object.assign(model.connections[id] ?? {}, { speed });
+  });
+  moveOnBelt(id);
+  moveBy(id, null);
+  expect(link()?.speed).toEqual(speed);
 });

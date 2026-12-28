@@ -13,7 +13,7 @@ pub use sim_schema::tests::TestsDocument;
 use serde::Serialize;
 use sim_compiler::compile_text;
 use sim_core::engine::{
-    BlockReport, FleetReport, Phase, PoolReport, Report, RunKey, Simulation, TypeReport,
+    BeltReport, BlockReport, FleetReport, Phase, PoolReport, Report, RunKey, Simulation, TypeReport,
 };
 use sim_core::program::Program;
 use sim_schema::diagnostics::{Diagnostic, Severity};
@@ -49,6 +49,9 @@ pub struct Summary {
     /// Each Fleet. Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub fleets: Vec<FleetSummary>,
+    /// Each conveyor. Absent without any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub belts: Vec<BeltSummary>,
     /// Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub types: Vec<TypeSummary>,
@@ -100,6 +103,20 @@ pub struct FleetSummary {
     pub loaded: Kpi,
     /// Also while they wait for a charger.
     pub charging: Kpi,
+}
+
+/// Results of one conveyor.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BeltSummary {
+    /// Of the link.
+    pub id: String,
+    pub trips: Kpi,
+    /// How many were on it, on average and at most.
+    pub average: Kpi,
+    pub most: Kpi,
+    /// Share of the time that the first one had to wait at the end, from 0 to 1.
+    pub blocked: Kpi,
 }
 
 /// Results of the entities of one type.
@@ -292,6 +309,18 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                     handling: share(Phase::Handling),
                     loaded: share(Phase::Loaded),
                     charging: share(Phase::Charging),
+                }
+            })
+            .collect(),
+        belts: (reports[0].belts.iter().enumerate())
+            .map(|(i, belt)| {
+                let of = |value: &dyn Fn(&BeltReport) -> f64| all(&|r| Some(value(&r.belts[i])));
+                BeltSummary {
+                    id: belt.id.clone(),
+                    trips: of(&|b| b.trips as f64),
+                    average: of(&|b| b.riding.0),
+                    most: of(&|b| b.riding.1.into()),
+                    blocked: of(&|b| b.blocked),
                 }
             })
             .collect(),

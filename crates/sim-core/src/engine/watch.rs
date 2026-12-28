@@ -111,6 +111,8 @@ pub struct Seen {
     /// Of the work or the trip.
     pub start: SimTime,
     pub end: SimTime,
+    /// The share of the trip where it has to stand, on a conveyor. Otherwise 1.
+    pub most: f64,
 }
 
 /// Where a watched run stops, right after the event. All that is given must fit.

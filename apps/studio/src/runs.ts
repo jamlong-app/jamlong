@@ -269,7 +269,7 @@ function changesOn(was: Doc, is: Doc): string[] {
       ];
       if (!same(order(old), order(link))) list.push(c.order(title));
       const travel = (it: typeof link) => [
-        ...[it.distance, it.speed, it.maxMoving, it.movedBy],
+        ...[it.distance, it.speed, it.maxMoving, it.movedBy, it.belt],
       ];
       if (!same(line(was), line(is))) list.push(c.line(title));
       if (!same(travel(old), travel(link))) list.push(c.travel(title));

@@ -175,6 +175,18 @@ The same floor. The forklifts drive for two hours, and share one charger.
   description="The same forklifts with batteries, and one charger for both."
 />
 
+## Sorting line with conveyors
+
+Parcels are scanned and sorted by size, on conveyors all the way. When the packer for large parcels falls behind, everybody waits. Its experiment adds a second one.
+
+<Live
+  example="conveyors"
+  description="Three conveyors merge at a scanner. Two Selects divert small and medium parcels to their packing stations, and large ones go to the end."
+  controls={[
+    { block: "packLarge", setting: "workers", label: "Packers for large", min: 1, max: 3 },
+  ]}
+/>
+
 ## Three machines in a row
 
 The longest line is at the first machine, but the second one is the reason. Lesson 8 begins with this one.

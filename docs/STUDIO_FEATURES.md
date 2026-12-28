@@ -36,6 +36,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | A picture of the building below the model, put to scale with one known length | `PlanSection` | 3.1 |
 | [x] | Vehicles or people of a Fleet carry the orders of a link, and are seen driving, loading and charging | `Vehicles`, `DetailsPanel` | 3.3 |
 | [x] | A link can get a new Fleet from its own form, in one step | `DetailsPanel` | 3.3 |
+| [x] | A link can be a conveyor, with room for each order, and shows how many are on it and how many fit | `Conveyor`, `DetailsPanel`, `LinkTag` | 3.4 |
 | [x] | Heatmaps of waiting, busy and trips, with a legend | `HeatPanel` | 3.2 |
 
 ## Object library

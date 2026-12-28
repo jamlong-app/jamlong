@@ -30,7 +30,7 @@ import blockSpecs from "@jamlong/schema-types/block-specs.json" with {
   type: "json",
 };
 import { drawnOn, floorNameOf } from "./floor";
-import { parseClock } from "./quantity";
+import { metres, parseClock } from "./quantity";
 import { findIn, viewOf } from "./subsystems";
 
 export const specs = blockSpecs as unknown as BlockSpec[];
@@ -215,6 +215,25 @@ export const DEFAULT_HEIGHT = 0.42;
 /** As in the schema. */
 export const STANDARD_SPEED: Quantity = { value: 1.2, unit: "m/s" };
 
+/** What the studio gives a new conveyor. */
+export const BELT_SPEED: Quantity = { value: 0.5, unit: "m/s" };
+/** As in the schema. */
+export const STANDARD_ROOM: Quantity = { value: 0.6, unit: "m" };
+/** How wide a conveyor is drawn, in metres. */
+export const BELT_WIDTH = 0.8;
+
+/** Metres that each order takes up on a conveyor, or null for other links. */
+export const roomOn = (link: Connection | undefined) =>
+  link?.belt ? metres(link.belt.room ?? STANDARD_ROOM) : null;
+
+/** How many orders have room on a conveyor. The compiler counts in this way. */
+export function placesOn(doc: Doc, id: string): number | null {
+  const room = roomOn(doc.model.connections[id]);
+  if (room === null || room <= 0) return null;
+  const length = metres(linkLength(doc, id));
+  return Math.max(1, Math.floor((length / room) * (1 + 1e-9)));
+}
+
 export function toFloorData(
   doc: Doc,
   selected: string | null,
@@ -255,13 +274,19 @@ export function toFloorData(
   const links = Object.keys(doc.model.connections).flatMap((id) => {
     const points = lineOf(doc, id);
     const layout = doc.layout.connections[id];
+    const link = doc.model.connections[id];
+    const room = roomOn(link);
+    // A typed distance is longer or shorter than the line on the screen.
+    const length = metres(linkLength(doc, id));
+    const drawn = points && length > 0 ? lengthOf(points) / length : 1;
     return points
       ? {
           ...{ id, points },
           turns: (layout?.line !== "paths" && layout?.turns) || [],
           color: layout?.color ?? null,
-          laneWidth: layout?.laneWidth ?? null,
-          movedBy: doc.model.connections[id]?.movedBy ?? null,
+          laneWidth: layout?.laneWidth ?? (room === null ? null : BELT_WIDTH),
+          movedBy: link?.movedBy ?? null,
+          room: room === null ? null : room * drawn,
         }
       : [];
   });

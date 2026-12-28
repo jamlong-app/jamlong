@@ -84,6 +84,8 @@ export interface FloorLink {
   laneWidth: number | null;
   /** The Fleet whose vehicles drive on it. */
   movedBy: string | null;
+  /** On a conveyor, what each order takes up along the line as it is drawn. */
+  room: number | null;
 }
 
 const LINK_REACH_PIXELS = 7;

@@ -45,7 +45,7 @@ pub struct ModelTest {
 #[serde(rename_all = "camelCase")]
 pub struct Measure {
     pub what: What,
-    /// The block, pool or type. Inside a subsystem: `copy/block`.
+    /// The block, pool, type or conveyor. Inside a subsystem: `copy/block`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub element: Option<String>,
     /// That logic gave it.
@@ -83,6 +83,10 @@ pub enum What {
     Delivered,
     /// Metres that its vehicles drove without a load.
     DrivenEmpty,
+    /// Of a conveyor: how many were on it, on average.
+    OnBelt,
+    /// Share of the time that the first one had to wait at its end.
+    BeltBlocked,
     /// Share of the time that a Downtime took.
     Down,
     /// What logic counted under a name.

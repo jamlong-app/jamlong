@@ -1,6 +1,8 @@
 import {
   allFloors,
   allSteps,
+  BELT_SPEED,
+  BELT_WIDTH,
   contains,
   DEFAULT_HEIGHT,
   type Doc,
@@ -18,7 +20,9 @@ import {
   parsePercent,
   parseQuantity,
   placeOf,
+  placesOn,
   round,
+  STANDARD_ROOM,
   STANDARD_SPEED,
   settingOf,
   showClock,
@@ -46,6 +50,7 @@ import type {
   SettingSpec,
   Settings,
   ValueSource,
+  WhenBlocked,
 } from "@jamlong/schema-types";
 import { type ReactNode, useId, useState } from "react";
 import {
@@ -61,6 +66,7 @@ import {
   fleetsOf,
   fromAttribute,
   moveBy,
+  moveOnBelt,
   oneOf,
   remove,
   removeFromAll,
@@ -1700,6 +1706,7 @@ function WayField(props: { link: string; end: "from" | "to"; doc: Doc }) {
 }
 
 const NEW_FLEET = "new";
+const BELT = "belt";
 
 function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
   const link = doc.model.connections[id];
@@ -1712,6 +1719,13 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
   const fleets = fleetsOf(doc);
   const fleet = fleets.find(([key]) => key === link.movedBy);
   const isCarried = fleet !== undefined && !fleet[1].off;
+  const { belt } = link;
+  const usual = belt ? BELT_SPEED : STANDARD_SPEED;
+  const move = (to: string) => {
+    if (to === NEW_FLEET) addFleetFor(id);
+    else if (to === BELT) moveOnBelt(id);
+    else moveBy(id, to || null);
+  };
   const lay = (key: string, change: Parameters<typeof changeLinkLayout>[1]) =>
     changeLinkLayout(id, change, `${id}.${key}`);
   const change = (key: string, recipe: (it: Connection) => void) =>
@@ -1832,16 +1846,44 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
           label={t.movedBy}
           field="movedBy"
           help={text.tips.movedBy}
-          value={fleet?.[0] ?? ""}
+          value={belt ? BELT : (fleet?.[0] ?? "")}
           options={[
             ["", t.itself],
+            [BELT, t.belt],
             ...fleets.map(([key, it]): [string, string] => [key, it.name]),
             [NEW_FLEET, t.newFleet],
           ]}
-          change={(to) =>
-            to === NEW_FLEET ? addFleetFor(id) : moveBy(id, to || null)
-          }
+          change={move}
         />
+        {belt && (
+          <>
+            <p className="mute">{t.beltPlaces(placesOn(doc, id) ?? 1)}</p>
+            <QuantityField
+              label={t.room}
+              field="room"
+              help={text.tips.room}
+              dimension="length"
+              value={belt.room ?? STANDARD_ROOM}
+              change={(room) =>
+                change("room", (it) => {
+                  if (it.belt) it.belt.room = room;
+                })
+              }
+            />
+            <ChoiceField
+              label={t.whenBlocked}
+              field="whenBlocked"
+              help={text.tips.whenBlocked}
+              value={belt.whenBlocked ?? "closeUp"}
+              options={Object.entries(t.blockedWays)}
+              change={(way) =>
+                change("whenBlocked", (it) => {
+                  if (it.belt) it.belt.whenBlocked = way as WhenBlocked;
+                })
+              }
+            />
+          </>
+        )}
         {fleet && (
           <button
             type="button"
@@ -1886,9 +1928,8 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
               dimension="speed"
               value={link.speed ?? STANDARD_SPEED}
               standard={
-                link.speed &&
-                showQuantity(link.speed) !== showQuantity(STANDARD_SPEED)
-                  ? showQuantity(STANDARD_SPEED)
+                link.speed && showQuantity(link.speed) !== showQuantity(usual)
+                  ? showQuantity(usual)
                   : undefined
               }
               change={(speed) =>
@@ -1897,22 +1938,24 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
                 })
               }
             />
-            <TextField
-              label={t.maxMoving}
-              field="maxMoving"
-              help={text.tips.maxMoving}
-              blank={t.noLimit}
-              value={link.maxMoving == null ? "" : `${link.maxMoving}`}
-              standard={link.maxMoving == null ? undefined : t.noLimit}
-              change={(value) => {
-                const next = value.trim() ? parseCount(value, 1) : null;
-                if (value.trim() && next === null) return t.wrongCount(1);
-                change("maxMoving", (it) => {
-                  it.maxMoving = next;
-                });
-                return null;
-              }}
-            />
+            {!belt && (
+              <TextField
+                label={t.maxMoving}
+                field="maxMoving"
+                help={text.tips.maxMoving}
+                blank={t.noLimit}
+                value={link.maxMoving == null ? "" : `${link.maxMoving}`}
+                standard={link.maxMoving == null ? undefined : t.noLimit}
+                change={(value) => {
+                  const next = value.trim() ? parseCount(value, 1) : null;
+                  if (value.trim() && next === null) return t.wrongCount(1);
+                  change("maxMoving", (it) => {
+                    it.maxMoving = next;
+                  });
+                  return null;
+                }}
+              />
+            )}
           </>
         )}
       </Section>
@@ -1929,9 +1972,9 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
         />
         <MetresField
           label={t.laneWidth}
-          help={text.tips.laneWidth}
+          help={belt ? text.tips.beltWidth : text.tips.laneWidth}
           value={layout.laneWidth}
-          standard={0}
+          standard={belt ? BELT_WIDTH : 0}
           least={0}
           change={(value) =>
             lay("laneWidth", (it) => {

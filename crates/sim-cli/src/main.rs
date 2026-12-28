@@ -267,6 +267,8 @@ fn say_measure(measure: &Measure) -> (String, f64) {
         What::VehicleWait => ("Waiting for a vehicle (s) of", 1.0),
         What::Delivered => ("Delivered by", 1.0),
         What::DrivenEmpty => ("Driven empty (m) by", 1.0),
+        What::OnBelt => ("Orders on the conveyor", 1.0),
+        What::BeltBlocked => ("First one waits (%) on the conveyor", 100.0),
         What::Down => ("Down (%) by", 100.0),
         What::Count => ("Counted at", 1.0),
         What::Recorded => ("Average at", 1.0),
@@ -406,6 +408,18 @@ fn table(summary: &Summary) -> String {
             percent(fleet.handling),
             percent(fleet.loaded),
             percent(fleet.charging)
+        );
+    }
+    for (i, belt) in summary.belts.iter().enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let _ = writeln!(
+            text,
+            "{before}Conveyor {}: {} got on, {} on it on average, {} at most, the first one waits {} % of the time",
+            belt.id,
+            value(belt.trips),
+            value(belt.average),
+            value(belt.most),
+            percent(belt.blocked)
         );
     }
     let _ = write!(

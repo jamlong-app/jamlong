@@ -14,7 +14,7 @@ const lines: Record<
   workTime: (it, time, _, order) =>
     order > 0 ? `${it} takes ${time}` : `The repair takes ${time}`,
   done: (it) => `${it} is done`,
-  blocked: (it) => `${it} is done, but cannot leave yet`,
+  blocked: (it) => `${it} cannot go on yet`,
   leaves: (it, time) => `${it} leaves the model after ${time}`,
   copied: (it) => `${it} is made as a copy`,
   packed: (it, _, n) => `${it} is packed with ${n} orders`,

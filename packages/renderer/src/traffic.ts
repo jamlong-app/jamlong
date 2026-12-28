@@ -2,6 +2,7 @@
 // everybody is now and then; this works out where they are at each frame.
 import type { Point } from "@jamlong/schema-types";
 import { Group } from "three/webgpu";
+import { BELT_TOP } from "./belt";
 import type { Floor, FloorBlock } from "./floor";
 import {
   isStaffed,
@@ -60,6 +61,7 @@ const SLOW = 100;
 const GLIDE = 55;
 const RING_PARTS = 12;
 
+const PARCEL_SIZE = 0.66;
 const YELLOW = "#f2b90f";
 const PARCEL = "#b98a52";
 const RUSH = "#8a4a9c";
@@ -78,7 +80,7 @@ const isIn = (slot: number, halvings: number) =>
 /** What is drawn for entities. */
 class Crowd {
   readonly parcels = new Swarm((batch) =>
-    batch.prism(box(0, 0, 0.66, 0.66), 0, 0.58, "#ffffff"),
+    batch.prism(box(0, 0, PARCEL_SIZE, PARCEL_SIZE), 0, 0.58, "#ffffff"),
   );
   /** On top of a rush order that has the colour of its type. */
   readonly labels = new Swarm((batch) =>
@@ -173,7 +175,7 @@ export class Traffic {
     }));
     this.#byId = new Map<string, Station | Path>([
       ...this.#stations.map((s) => [s.block.id, s] as const),
-      ...floor.links.map((l) => [l.id, new Path(l.points)] as const),
+      ...floor.links.map((l) => [l.id, new Path(l.points, l.room)] as const),
     ]);
     this.#vehicles.setFloor(floor);
     this.#findPlaces();
@@ -295,6 +297,18 @@ export class Traffic {
           crowd.parcels.add(x, y, z, color, dx, dy);
           if (isMarked) crowd.labels.add(x, y, z, RUSH, dx, dy);
           this.#keep(crowd, slot, generation, x, y, z);
+          continue;
+        }
+        if (place.room !== null) {
+          // On a conveyor `index` is the share where it has to stand. It lies
+          // behind its front, so the middle is never at an end.
+          place.find(Math.min(index, share), place.room / 2);
+          const { x, y } = place;
+          const size = Math.min(1, (0.92 * place.room) / PARCEL_SIZE);
+          const [dx, dy] = [place.dx * size, place.dy * size];
+          crowd.parcels.add(x, y, BELT_TOP, color, dx, dy);
+          if (isMarked) crowd.labels.add(x, y, BELT_TOP, RUSH, dx, dy);
+          this.#keep(crowd, slot, generation, x, y, BELT_TOP);
           continue;
         }
         place.find(share);

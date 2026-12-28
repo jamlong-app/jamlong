@@ -32,4 +32,4 @@ The **Output** tab lists everything that happened, to the millisecond.
 
 During a quick run the lines wait until it pauses or ends. Then all of them are there, page by page.
 
-A line such as *Order 7 is done, but cannot leave yet* means that the worker is blocked: there is no space after them. Look at the next object, not at this one.
+A line such as *Order 7 cannot go on yet* means that there is no space after it, so a worker or a [conveyor](../conveyors/) is blocked. Look at the next object, not at this one.

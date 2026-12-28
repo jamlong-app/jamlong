@@ -51,6 +51,10 @@ export function parseQuantity(
     : null;
 }
 
+/** A length in metres. */
+export const metres = ({ value, unit }: Quantity) =>
+  value * ({ cm: 0.01, km: 1000, ft: 0.3048 }[unit as string] ?? 1);
+
 export const showQuantity = (q: Quantity) =>
   `${round(q.value)} ${q.unit}`.trim();
 

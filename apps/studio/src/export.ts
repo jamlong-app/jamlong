@@ -73,6 +73,15 @@ export function totalsOf(doc: Doc, it: Results): [string, string, Kpi, Unit][] {
       ),
     );
   }
+  for (const b of it.belts ?? []) {
+    const name = titleOf(doc, b.id);
+    all.push(
+      [name, c.gotOn, b.trips, "count"],
+      [name, c.onBelt, b.average, "count"],
+      [name, c.mostOnBelt, b.most, "count"],
+      [name, c.beltBlocked, b.blocked, "share"],
+    );
+  }
   const { kindOf } = wordsOf(doc);
   for (const t of it.tallies ?? []) {
     const name = titleOf(doc, t.block);

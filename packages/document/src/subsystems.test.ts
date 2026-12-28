@@ -112,6 +112,33 @@ test("a Fleet goes in with its links, and comes out with them", () => {
   expect(carried).toEqual([["Packing", "Trucks"]]);
 });
 
+test("a conveyor at the border stays one, and only one part of it", () => {
+  const doc = model();
+  const belt = { room: { value: 1, unit: "m" as const } };
+  const speed = { value: 0.4, unit: "m/s" as const };
+  Object.assign(doc.model.connections.l1 ?? {}, { belt, speed });
+  const { doc: grouped, copy } = group(doc, ["packing"], "Table", newId);
+  const belts = (it: Doc) =>
+    Object.values(it.model.connections).filter((link) => link.belt);
+  expect(belts(grouped)).toHaveLength(1);
+  const of = copyOf(grouped, copy).of ?? "";
+  const inside = viewOf(grouped, [{ copy, of }]);
+  expect(belts(inside)).toHaveLength(0);
+  const back = belts(ungroup(grouped, copy, newId)?.doc ?? doc);
+  expect(back).toMatchObject([{ from: "orders", belt, speed }]);
+
+  // The part inside can be the conveyor as well.
+  const inner = Object.values(
+    grouped.model.subsystems?.[of]?.connections ?? {},
+  ).find((link) => link.to === "packing");
+  const outer = belts(grouped)[0];
+  Object.assign(inner ?? {}, { belt, speed });
+  delete outer?.belt;
+  delete outer?.speed;
+  const next = belts(ungroup(grouped, copy, newId)?.doc ?? doc);
+  expect(next).toMatchObject([{ from: "orders", belt, speed }]);
+});
+
 test("an open subsystem is a floor, and its changes go back", () => {
   const { doc, copy } = group(model(), ["packing"], "Table", newId);
   const of = copyOf(doc, copy).of ?? "";

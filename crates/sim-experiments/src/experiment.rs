@@ -251,6 +251,10 @@ fn values(report: &Report) -> Vec<(Measure, f64)> {
             add(What::Recorded, id, name, tally.values.mean());
         }
     }
+    for belt in &report.belts {
+        add(What::OnBelt, Some(&belt.id), None, Some(belt.riding.0));
+        add(What::BeltBlocked, Some(&belt.id), None, Some(belt.blocked));
+    }
     for pool in &report.pools {
         let share = Some(pool.utilisation);
         add(What::PoolUtilisation, Some(&pool.id), None, share);
