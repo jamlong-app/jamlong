@@ -28,6 +28,12 @@ This page holds the rules needed to use the files. The full guideline also cover
 
 The shapes are our own drawing and use no font, so no font licence applies to them.
 
+## Who may use them
+
+The logo is not under the licence of the code. You may show it unmodified to refer to Jamlong. The [logo licence](LICENSE) and the [trademark policy](../../../TRADEMARK.md) say what else is allowed.
+
+The logo files carry no ™ sign. Put the sign in the text instead, once, at the first or most visible mention of Jamlong™.
+
 ## Sources
 
 | Folder | Holds |

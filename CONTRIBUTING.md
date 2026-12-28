@@ -8,4 +8,4 @@ Ideas, questions and bug reports are welcome: [open an issue](https://github.com
 - **What is being built now:** [docs/ROADMAP.md](docs/ROADMAP.md).
 - **Working rules:** [CLAUDE.md](CLAUDE.md), for people as well as for Claude.
 - **Dependencies:** MIT, Apache-2.0, BSD, ISC, Zlib or Unicode licences only.
-- **Licence:** [which part is under which licence, and why](docs/adr/0006-licence.md).
+- **Licence:** [which part is under which licence, and why](docs/adr/0006-licence.md). The name and logo have their own [policy](TRADEMARK.md).

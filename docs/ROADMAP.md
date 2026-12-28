@@ -348,7 +348,7 @@ Community packs, Python bindings, reinforcement-learning environment, databases 
 | Decision | Needed by | Default if undecided |
 | :-- | :-- | :-- |
 | Trademark search for "Jamlong" | 0.1 alpha release | Keep the name; web, npm and crates.io searches on 27 Dec 2026 found no software using it |
-| Lawyer's review of the licence choice and of `CLA.md` (ADR 0006) | First outside contribution or paid service | No outside code is merged |
+| Lawyer's review of the licence choice, `CLA.md`, `TRADEMARK.md` and the logo licence (ADR 0006) | First outside contribution or paid service | No outside code is merged |
 | MPL-2.0 packages inside Tauri, not on the allowed list (`CLAUDE.md`, invariant 10) | 5.1 | Accept them for the desktop app; MPL covers changes to its own files only |
 | UI languages beyond English | 0.5 beta | English only, strings ready for translation |
 | Changing a setting during a run, and dragging the timeline back: replay the day from the start with the same seed, or apply changes from this moment | 1.5 | Replay, as in the prototype. A replay that takes long shows that it is catching up, and can be interrupted |

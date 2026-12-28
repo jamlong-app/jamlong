@@ -1,0 +1,43 @@
+Jamlong logo licence
+
+Copyright (c) 2026 Supawish Kanokpongsakorn. All rights reserved, except as
+stated below.
+
+1. What this covers
+
+"The logo" is the Jamlong drawn name, the J mark and the app icon, still or
+moving, in any colour and any file format. This licence covers the logo
+wherever it appears in this repository, and in programs and websites built from
+it. That includes the logo files in this folder, their copies under apps/, and
+the outlines of the logo inside source code.
+
+It does not cover the rest of this repository, such as the scripts that write
+the logo files. Those stay under the licence that applies to them. See the
+section "Licence" of the README.md at the top of the repository.
+
+2. What you may do
+
+You may copy, show and distribute the logo, unmodified, free of charge, to:
+
+a. refer to Jamlong;
+b. pass on unmodified copies of Jamlong, or host them;
+c. use, build, study and change Jamlong privately or inside your organisation;
+d. keep a public copy of this repository to prepare a contribution to it.
+
+Changing only the size or the file format is not a modification.
+
+3. What you may not do
+
+You may not change the logo, or use it for anything else, without written
+permission from the copyright holder. A changed version of Jamlong that you
+give to others, or let the public use over a network, needs its own logo.
+
+4. Trademarks
+
+This licence gives no trademark rights. The use of the name and the logo as
+trademarks is described in TRADEMARK.md at the top of the repository.
+
+5. No warranty
+
+The logo is provided "as is", without warranty of any kind. The copyright holder
+is not liable for any claim or damage that arises from its use.
