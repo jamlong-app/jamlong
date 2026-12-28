@@ -34,6 +34,8 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | Paths can be drawn on the floor, one way or both ways, and a link can take the shortest way over them | `FloorTools`, `DrawnDetails` | 3.1 |
 | [x] | Areas with a name, and measurements | `FloorTools`, `DrawnLabels`, `DrawnGrips` | 3.1 |
 | [x] | A picture of the building below the model, put to scale with one known length | `PlanSection` | 3.1 |
+| [x] | Vehicles or people of a Fleet carry the orders of a link, and are seen driving, loading and charging | `Vehicles`, `DetailsPanel` | 3.3 |
+| [x] | A link can get a new Fleet from its own form, in one step | `DetailsPanel` | 3.3 |
 | [x] | Heatmaps of waiting, busy and trips, with a legend | `HeatPanel` | 3.2 |
 
 ## Object library

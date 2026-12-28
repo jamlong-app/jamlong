@@ -1,0 +1,59 @@
+---
+title: Plan forklifts and robots
+description: Let vehicles carry orders, find out how many you need, and let them charge.
+---
+import Live from "../../../components/Live.astro";
+
+A link takes orders along by itself. If somebody has to come and carry them, the wait for that somebody is part of the story.
+
+## Let vehicles carry
+
+1. Select the link, and choose **A new Fleet…** under **Moved by**.
+2. Say **How many** vehicles there are, how fast they are, and how long **Loading** and **Unloading** take.
+3. Select the other links that the same vehicles serve, and choose the Fleet there too.
+
+Put the Fleet where the vehicles park. If the floor has [paths](../draw-your-building/), they drive over those.
+
+<Live
+  example="forklifts"
+  description="Forklifts carry pallets from the dock to the racks, and later from the racks to shipping."
+  controls={[
+    { block: "forklifts", setting: "size", label: "Forklifts", min: 1, max: 5 },
+  ]}
+/>
+
+## Find out how many you need
+
+Results says for each Fleet how long orders waited for a vehicle, and how the vehicles spent their time: with a load, on the way to one, and free.
+
+A Fleet that is busy nearly all the time makes orders wait long. One that is mostly free costs money. To compare, make an [experiment](../compare-two-ideas/) with **How many** as the setting, and look at **Wait for a vehicle**.
+
+The example has such an experiment. One forklift is too few there, and a third one hardly helps.
+
+## Send the right one
+
+- **Goes next to** says whom a free vehicle fetches: who called first, the nearest, or rush orders first.
+- **Sends** says which vehicle goes, if several are free: the nearest, the one that is free longest, or the one that drove least.
+- **Without work**, vehicles stay where they are or drive back. Going back helps if most trips begin near the Fleet.
+
+Always fetching the nearest means fewer empty trips. But an order far away can wait very long.
+
+## Let them charge
+
+Set **Runs on** to a battery. A vehicle with less than **Charge below** drives to the Fleet as soon as it has unloaded, and charges until it is full. With fewer **Chargers** than vehicles, some wait for one. A green light on a vehicle means that it charges, a grey one that it waits.
+
+<Live
+  example="forklifts-battery"
+  description="The same forklifts with batteries, and one charger for both."
+  controls={[
+    { block: "forklifts", setting: "chargeBelow", label: "Charge below (%)", min: 10, max: 90, step: 10 },
+  ]}
+/>
+
+## Choose what they look like
+
+Select the Fleet, and choose a forklift, a transport robot, a person with a cart, or your own `.glb` model under **Vehicles look like**.
+
+## What is not in it
+
+Vehicles do not speed up or slow down, and they drive through each other. Where many meet in a narrow aisle, the real floor is slower than the model.

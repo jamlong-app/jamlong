@@ -50,6 +50,7 @@ import type {
 import { type ReactNode, useId, useState } from "react";
 import {
   addAttribute,
+  addFleetFor,
   addTurn,
   addType,
   changeCopy,
@@ -57,7 +58,9 @@ import {
   changeLinkLayout,
   changeMeasure,
   duplicate,
+  fleetsOf,
   fromAttribute,
+  moveBy,
   oneOf,
   remove,
   removeFromAll,
@@ -194,6 +197,9 @@ function LiveFacts({ id }: { id: string }) {
   } else if (live) {
     const kind = doc.model.blocks[id]?.settings.kind;
     const { busyShare, blockedShare, waitingTime, timed } = live;
+    if (pool && kind === "fleet") {
+      list.push([f.inUse, `${pool.used}/${pool.size}`]);
+    }
     if (pool) list.push([f.average, percent(pool.share)]);
     if (timed !== null) list.push([f.timed, showDuration(timed)]);
     if (busyShare !== null) list.push([f.busy, percent(busyShare)]);
@@ -203,7 +209,10 @@ function LiveFacts({ id }: { id: string }) {
       list.push([f.now, live.level ? f.down : f.up]);
     else if (kind === "source") list.push([f.created, `${live.passed}`]);
     else if (kind === "sink") list.push([f.finished, `${live.passed}`]);
-    else {
+    else if (kind === "fleet") {
+      list.push([f.wait, showDuration(waitingTime)]);
+      list.push([f.delivered, `${live.passed}`]);
+    } else {
       if (kind !== "subsystem") {
         list.push([f.waitIn, showDuration(waitingTime)]);
       }
@@ -1690,6 +1699,8 @@ function WayField(props: { link: string; end: "from" | "to"; doc: Doc }) {
   );
 }
 
+const NEW_FLEET = "new";
+
 function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
   const link = doc.model.connections[id];
   if (!link) return null;
@@ -1698,6 +1709,9 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
   const turns = (!isPath && layout.turns) || [];
   const typed = link.distance?.mode === "typed";
   const numbers = numbersOf(doc, id);
+  const fleets = fleetsOf(doc);
+  const fleet = fleets.find(([key]) => key === link.movedBy);
+  const isCarried = fleet !== undefined && !fleet[1].off;
   const lay = (key: string, change: Parameters<typeof changeLinkLayout>[1]) =>
     changeLinkLayout(id, change, `${id}.${key}`);
   const change = (key: string, recipe: (it: Connection) => void) =>
@@ -1815,6 +1829,29 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
       </Section>
       <Section name={t.travel} color="var(--work)">
         <ChoiceField
+          label={t.movedBy}
+          field="movedBy"
+          help={text.tips.movedBy}
+          value={fleet?.[0] ?? ""}
+          options={[
+            ["", t.itself],
+            ...fleets.map(([key, it]): [string, string] => [key, it.name]),
+            [NEW_FLEET, t.newFleet],
+          ]}
+          change={(to) =>
+            to === NEW_FLEET ? addFleetFor(id) : moveBy(id, to || null)
+          }
+        />
+        {fleet && (
+          <button
+            type="button"
+            className="button soft"
+            onClick={() => set({ selected: fleet[0] })}
+          >
+            {t.openFleet(fleet[1].name)}
+          </button>
+        )}
+        <ChoiceField
           label={t.distanceFrom}
           field="distance"
           help={text.tips.measure}
@@ -1838,40 +1875,46 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
             }
           />
         )}
-        <QuantityField
-          label={t.speed}
-          field="speed"
-          help={text.tips.speed}
-          dimension="speed"
-          value={link.speed ?? STANDARD_SPEED}
-          standard={
-            link.speed &&
-            showQuantity(link.speed) !== showQuantity(STANDARD_SPEED)
-              ? showQuantity(STANDARD_SPEED)
-              : undefined
-          }
-          change={(speed) =>
-            change("speed", (it) => {
-              it.speed = speed;
-            })
-          }
-        />
-        <TextField
-          label={t.maxMoving}
-          field="maxMoving"
-          help={text.tips.maxMoving}
-          blank={t.noLimit}
-          value={link.maxMoving == null ? "" : `${link.maxMoving}`}
-          standard={link.maxMoving == null ? undefined : t.noLimit}
-          change={(value) => {
-            const next = value.trim() ? parseCount(value, 1) : null;
-            if (value.trim() && next === null) return t.wrongCount(1);
-            change("maxMoving", (it) => {
-              it.maxMoving = next;
-            });
-            return null;
-          }}
-        />
+        {isCarried ? (
+          <p className="mute">{t.fleetSpeed(fleet[1].name)}</p>
+        ) : (
+          <>
+            <QuantityField
+              label={t.speed}
+              field="speed"
+              help={text.tips.speed}
+              dimension="speed"
+              value={link.speed ?? STANDARD_SPEED}
+              standard={
+                link.speed &&
+                showQuantity(link.speed) !== showQuantity(STANDARD_SPEED)
+                  ? showQuantity(STANDARD_SPEED)
+                  : undefined
+              }
+              change={(speed) =>
+                change("speed", (it) => {
+                  it.speed = speed;
+                })
+              }
+            />
+            <TextField
+              label={t.maxMoving}
+              field="maxMoving"
+              help={text.tips.maxMoving}
+              blank={t.noLimit}
+              value={link.maxMoving == null ? "" : `${link.maxMoving}`}
+              standard={link.maxMoving == null ? undefined : t.noLimit}
+              change={(value) => {
+                const next = value.trim() ? parseCount(value, 1) : null;
+                if (value.trim() && next === null) return t.wrongCount(1);
+                change("maxMoving", (it) => {
+                  it.maxMoving = next;
+                });
+                return null;
+              }}
+            />
+          </>
+        )}
       </Section>
       <Section name={t.visual}>
         <ColorField

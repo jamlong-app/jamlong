@@ -171,6 +171,10 @@ function ResultsTab() {
           titleOf(run?.doc ?? doc, it.id),
           r.outage(number(it.count.mean), number((it.down.mean ?? 0) * 100)),
         ]),
+        ...(results.fleets ?? []).map((it): [string, string] => [
+          titleOf(run?.doc ?? doc, it.id),
+          r.fleet(number(it.trips.mean), showDuration(it.waitingTime.mean)),
+        ]),
         ...(results.tallies ?? []).map((it): [string, string] => {
           const { name, block, count, value } = it;
           // The same name in two objects needs both.
@@ -275,7 +279,7 @@ function Chart(props: {
     link >= 0
       ? r.chartLink(name)
       : pool >= 0
-        ? (block >= 0 ? r.chartZone : r.chartPool)(name)
+        ? (settings?.kind === "zoneStart" ? r.chartZone : r.chartPool)(name)
         : block >= 0 || inside
           ? r.chartOf(name)
           : r.chart;

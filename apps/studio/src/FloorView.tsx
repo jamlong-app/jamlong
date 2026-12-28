@@ -654,7 +654,9 @@ function NamePlate(props: {
       if (value === "finished")
         counts.push(["--out", t.out, of(live.finished, "maxFinished")]);
       if (value === "inside")
-        counts.push(["--ink", t.stays, of(frame.pools[id]?.used ?? 0, "most")]);
+        counts.push(["--ink", t.stays, of(pool?.used ?? 0, "most")]);
+      if (value === "inUse")
+        counts.push(["--ink", t.used, of(pool?.used ?? 0, "size")]);
       if (value === "level") counts.push(["--ink", t.now, `${live.level}`]);
       if (value === "timed")
         counts.push(["--ink", t.timed, showDuration(live.timed)]);
@@ -744,7 +746,7 @@ function LinkTag(props: {
   const { exit, entrance } = numbersOf(doc, link.id);
   const moving = frame.links[link.id];
   const busy =
-    data.maxMoving != null && moving !== undefined
+    data.maxMoving != null && !data.movedBy && moving !== undefined
       ? `, ${moving}/${data.maxMoving}`
       : "";
   return (

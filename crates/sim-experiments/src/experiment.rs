@@ -28,7 +28,7 @@ const PRECISION: f64 = 0.05;
 fn counts(what: What) -> bool {
     matches!(
         what,
-        What::Left | What::Lost | What::TypeLeft | What::GaveUp | What::Count
+        What::Left | What::Lost | What::TypeLeft | What::GaveUp | What::Delivered | What::Count
     )
 }
 
@@ -228,6 +228,11 @@ fn values(report: &Report) -> Vec<(Measure, f64)> {
         let id = Some(&block.id);
         if let Some((_, share)) = block.outage {
             add(What::Down, id, None, Some(share));
+        }
+        if let Some(fleet) = &block.fleet {
+            add(What::VehicleWait, id, None, fleet.waited.mean());
+            add(What::Delivered, id, None, Some(fleet.trips as f64));
+            add(What::DrivenEmpty, id, None, Some(fleet.metres.0));
         }
         if block.is_aside {
             continue;

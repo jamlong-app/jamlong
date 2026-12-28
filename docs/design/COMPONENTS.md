@@ -169,6 +169,15 @@ Shows an object, and how full and how busy it is. Code: `packages/renderer`.
 - **Behaviour:** Drag to move. Orders wait on the left, are worked on in the middle and leave on the right. Beyond the display limit, a number shows the rest.
 - **Data:** BlockSpec zones, size, colour, model, display limits, live counts.
 
+### Vehicles
+
+The vehicles or people of a Fleet. Code: `packages/renderer`. Built in 3.3 without a design first; it still needs one.
+
+- **On screen:** One model for each vehicle, with its load, a green light while it charges, and a grey one while it waits for a charger.
+- **States:** Parked beside its Fleet, on the way, loading, carrying, unloading, waiting where it is, charging.
+- **Behaviour:** Drives over the paths, and turns into its way. Vehicles at the same place stand side by side. Vehicles that do not fit beside the Fleet are not drawn.
+- **Data:** Motion straight from the engine, never through React; the look of the Fleet.
+
 ### Link
 
 The path orders travel from one object to the next. Its length sets the travel time. Code: `packages/renderer`.

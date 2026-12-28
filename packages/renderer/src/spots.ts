@@ -108,3 +108,19 @@ export function poolSpots({ place: p, spec }: FloorBlock): Point[] {
     y: p.y + 0.7 + Math.floor(i / 2) * 0.8,
   }));
 }
+
+/** Vehicles of this size park beside the tile of their Fleet, if they fit. */
+export function parkingSpots(
+  { place: p, spec }: FloorBlock,
+  width: number,
+  length: number,
+): Point[] {
+  const { x, width: tile } = tileOf(spec.kind);
+  const left = (x + tile) * (p.width / standardWidth(spec.footprint));
+  const columns = Math.floor((p.width - left) / (width + 0.1));
+  const rows = Math.floor(p.length / (length + 0.2));
+  return Array.from({ length: columns * rows }, (_, i) => ({
+    x: p.x + left + ((i % columns) + 0.5) * ((p.width - left) / columns),
+    y: p.y + (Math.floor(i / columns) + 0.5) * (p.length / rows),
+  }));
+}

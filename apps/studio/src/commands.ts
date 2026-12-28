@@ -7,6 +7,7 @@ import {
   type Doc,
   floorItem,
   group,
+  lineOf,
   linkLength,
   linksAt,
   nodeOf,
@@ -24,6 +25,7 @@ import {
   withPools,
 } from "@jamlong/document";
 import {
+  along,
   distance,
   extent,
   fit,
@@ -265,6 +267,7 @@ export function addObject(
     way?: string | undefined;
     into?: string | undefined;
   } = {},
+  step?: string,
 ) {
   // A subsystem of this model is "subsystem:" with its ID.
   const [kind = "", known] = wanted.split(":");
@@ -321,7 +324,7 @@ export function addObject(
       const own = layout.connections[into as string];
       if (own) own.turns = [];
     }
-  });
+  }, step);
   if (kind !== "subsystem") {
     const recent = [kind, ...preferences.recent.filter((k) => k !== kind)];
     prefer({ recent: recent.slice(0, 3) });
@@ -545,6 +548,33 @@ export function addLink(from: string, to: string, ways: Ways = {}) {
   set({ selected: id, linking: null, notice: "" });
 }
 
+/** The Fleets of the open floor, which can carry orders over its links. */
+export const fleetsOf = ({ model }: Doc) =>
+  Object.entries(model.blocks).filter(
+    ([, { settings }]) => settings.kind === "fleet",
+  );
+
+/** Orders on a link move with the vehicles of a Fleet, or by themselves. */
+export const moveBy = (link: string, fleet: string | null, step?: string) =>
+  edit(({ model }) => {
+    const it = model.connections[link];
+    if (!it) return;
+    if (fleet) it.movedBy = fleet;
+    else delete it.movedBy;
+  }, step);
+
+/** Adds a Fleet beside a link, which it serves. */
+export function addFleetFor(link: string) {
+  const line = lineOf(get().doc, link) ?? [];
+  const { x, y } = along(line, 0.5);
+  const step = `fleet.${newId()}`;
+  addObject("fleet", { x, y: y + 6 }, {}, step);
+  const fleet = get().selected;
+  if (fleet) moveBy(link, fleet, step);
+  endStep();
+  set({ selected: link });
+}
+
 export function remove(id = get().selected) {
   if (!id || removeDrawn(id)) return;
   const ids = id === get().selected ? [id, ...get().also] : [id];
@@ -565,6 +595,9 @@ export function remove(id = get().selected) {
     }
     for (const { settings } of Object.values(model.blocks)) {
       forget(doc as Doc, settings, (it) => ids.includes(it));
+    }
+    for (const link of Object.values(model.connections)) {
+      if (link.movedBy && ids.includes(link.movedBy)) delete link.movedBy;
     }
   }, step);
   // Copies may name what was inside.

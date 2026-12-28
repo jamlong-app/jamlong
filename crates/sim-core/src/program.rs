@@ -79,6 +79,7 @@ pub enum Kind {
     /// entities arrive in an hour, or whether a gate is open.
     Schedule(Vec<(SimTime, f64)>),
     Downtime(Downtime),
+    Fleet(Fleet),
     /// A block that is turned off. Entities pass straight through.
     PassThrough,
 }
@@ -150,6 +151,76 @@ pub struct Downtime {
     pub at_stop: AtStop,
     /// Pool and number of workers that the repair needs.
     pub crew: Option<(u32, u32)>,
+}
+
+/// Vehicles that carry entities over links, one each. No entity enters it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fleet {
+    /// The pool that counts its vehicles.
+    pub pool: u32,
+    /// Of an empty vehicle, in metres per second. With a load, the time is that
+    /// of the link.
+    pub speed: f64,
+    pub load: Sampler,
+    pub unload: Sampler,
+    pub next: NextCall,
+    pub sends: Sends,
+    /// Whether vehicles without work drive back to the first stop.
+    pub goes_home: bool,
+    pub battery: Option<Battery>,
+    /// Where the vehicles stop, in metres on the floor. All begin at the first.
+    /// Only for the screen: the engine uses the distances.
+    pub stops: Vec<(f64, f64)>,
+    /// Metres from each stop to each, one row after the other.
+    pub distances: Vec<f64>,
+}
+
+impl Fleet {
+    #[must_use]
+    pub fn distance(&self, from: u32, to: u32) -> f64 {
+        self.distances[from as usize * self.stops.len() + to as usize]
+    }
+}
+
+/// The call that a vehicle takes when it is free. The oldest, if it is the same.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NextCall {
+    #[default]
+    Oldest,
+    Nearest,
+    RushFirst,
+}
+
+/// The vehicle that goes, if several are free. The first, if it is the same.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Sends {
+    #[default]
+    Nearest,
+    LongestIdle,
+    /// The one that drove least.
+    LeastUsed,
+}
+
+/// Only driving uses it. It is always filled up.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Battery {
+    /// Driving time when it is full.
+    pub lasts: SimTime,
+    /// Seconds to charge it from empty to full.
+    pub charge: f64,
+    /// A vehicle with less than this share goes to charge after its work.
+    pub below: f64,
+    /// How many can charge at once.
+    pub chargers: Option<u32>,
+}
+
+/// How a fleet serves a link: at which of its stops it picks up and puts down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ride {
+    /// The block of the fleet.
+    pub fleet: u32,
+    pub pick_up: u32,
+    pub put_down: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -500,6 +571,8 @@ pub struct Link {
     pub max_moving: Option<u32>,
     /// Where it ends, for a block with two entrances: 0 for the first.
     pub entrance: u32,
+    /// Entities wait for a vehicle, and do not move by themselves.
+    pub ride: Option<Ride>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

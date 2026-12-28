@@ -1,4 +1,4 @@
-import type { BlockSpec, Point } from "@jamlong/schema-types";
+import type { BlockSpec, FloorPlan, Point } from "@jamlong/schema-types";
 import {
   distance,
   distanceToLine,
@@ -66,6 +66,8 @@ export interface FloorBlock {
   workers: number | null;
   /** The object that a Downtime stops. */
   stops: string | null;
+  /** Of a Fleet: what they look like, and the paths they follow, if any. */
+  vehicles: { look: FloorLook | null; plan: FloorPlan | null } | null;
 }
 
 /** `turn` is in degrees clockwise, in steps of 90. */
@@ -80,6 +82,8 @@ export interface FloorLink {
   turns: Point[];
   color: string | null;
   laneWidth: number | null;
+  /** The Fleet whose vehicles drive on it. */
+  movedBy: string | null;
 }
 
 const LINK_REACH_PIXELS = 7;

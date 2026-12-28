@@ -127,6 +127,72 @@ impl Network {
         Some(line)
     }
 
+    /// How far it is from each of these places to each, one row after the other,
+    /// along [`Self::route`]. None if no path leads there.
+    #[must_use]
+    pub fn distances(&self, places: &[Point]) -> Vec<Option<f64>> {
+        let access: Vec<_> = places.iter().map(|&p| self.access(p)).collect();
+        let mut all = Vec::with_capacity(places.len() * places.len());
+        for (i, start) in access.iter().enumerate() {
+            let far = start.map(|start| self.spread(start));
+            for (j, goal) in access.iter().enumerate() {
+                let between = || {
+                    let (start, goal) = ((*start)?, (*goal)?);
+                    let far = far.as_ref()?;
+                    let way = self.ways[start.way];
+                    let on_paths =
+                        if start.way != goal.way || (way.one_way && goal.share < start.share) {
+                            self.ends_of(goal)
+                                .map(|end| far[end] + distance(self.points[end], goal.at))
+                                .fold(f64::INFINITY, f64::min)
+                        } else {
+                            distance(start.at, goal.at)
+                        };
+                    let beside = distance(places[i], start.at) + distance(goal.at, places[j]);
+                    on_paths.is_finite().then_some(on_paths + beside)
+                };
+                all.push(if i == j { Some(0.0) } else { between() });
+            }
+        }
+        all
+    }
+
+    /// The points from which a goal can be reached along its own path.
+    fn ends_of(&self, goal: Access) -> impl Iterator<Item = usize> {
+        let last = self.ways[goal.way];
+        let is_open = !last.one_way || goal.share == 1.0;
+        [Some(last.from), is_open.then_some(last.to)]
+            .into_iter()
+            .flatten()
+    }
+
+    /// How far it is to every point (Dijkstra).
+    fn spread(&self, start: Access) -> Vec<f64> {
+        let mut far = vec![f64::INFINITY; self.points.len()];
+        let mut open = BinaryHeap::new();
+        let first = self.ways[start.way];
+        let is_open = !first.one_way || start.share == 0.0;
+        for point in [Some(first.to), is_open.then_some(first.from)]
+            .into_iter()
+            .flatten()
+        {
+            far[point] = distance(start.at, self.points[point]);
+            open.push(Reverse((Far(far[point]), point)));
+        }
+        while let Some(Reverse((Far(now), point))) = open.pop() {
+            if now > far[point] {
+                continue;
+            }
+            for &(next, step) in &self.next[point] {
+                if now + step < far[next] {
+                    far[next] = now + step;
+                    open.push(Reverse((Far(far[next]), next)));
+                }
+            }
+        }
+        far
+    }
+
     /// The points on the way (Dijkstra).
     fn search(&self, start: Access, goal: Access) -> Option<Vec<usize>> {
         let mut far = vec![f64::INFINITY; self.points.len()];
@@ -218,6 +284,45 @@ mod tests {
     }
 
     proptest! {
+        /// Vehicles drive as far as the line that is drawn for them.
+        #[test]
+        fn distances_are_those_of_the_routes(
+            points in prop::collection::vec((0u8..20, 0u8..20), 2..8),
+            ways in prop::collection::vec((0usize..8, 0usize..8, any::<bool>()), 1..14),
+            places in prop::collection::vec((0u8..40, 0u8..40), 1..6),
+        ) {
+            let mut plan = FloorPlan::default();
+            for (i, &(x, y)) in points.iter().enumerate() {
+                let point = PathPoint { x: x.into(), y: y.into(), name: String::new() };
+                plan.points.insert(format!("{i}"), point);
+            }
+            for (i, &(from, to, one_way)) in ways.iter().enumerate() {
+                let (from, to) = (from.to_string(), to.to_string());
+                let path = Path { from, to, name: String::new(), one_way, width: None };
+                plan.paths.insert(format!("{i:02}"), path);
+            }
+            let network = Network::new(&plan);
+            let half = |v: u8| f64::from(v) / 2.0;
+            let places: Vec<_> = (places.iter())
+                .map(|&(x, y)| Point { x: half(x), y: half(y) })
+                .collect();
+            let all = network.distances(&places);
+            for (i, &from) in places.iter().enumerate() {
+                for (j, &to) in places.iter().enumerate() {
+                    let far = all[i * places.len() + j];
+                    if i == j {
+                        prop_assert_eq!(far, Some(0.0));
+                        continue;
+                    }
+                    let route = network.route(from, to).map(|line| length(&line));
+                    prop_assert_eq!(far.is_some(), route.is_some());
+                    if let (Some(far), Some(route)) = (far, route) {
+                        prop_assert!((far - route).abs() < 1e-9, "{} and {}", far, route);
+                    }
+                }
+            }
+        }
+
         /// The same as trying every way (Floyd and Warshall), between points.
         #[test]
         fn no_way_is_shorter(

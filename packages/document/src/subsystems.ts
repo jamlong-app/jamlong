@@ -12,7 +12,14 @@ import type {
   Subsystem,
   SubsystemLayout,
 } from "@jamlong/schema-types";
-import { type Doc, linkLength, placeOf, settingOf, specOf } from "./document";
+import {
+  type Doc,
+  linkLength,
+  placeOf,
+  settingOf,
+  specOf,
+  titleOf,
+} from "./document";
 import { logicPools, withPools } from "./logic";
 
 /** One copy that was opened, and what it is a copy of. */
@@ -213,6 +220,16 @@ export function whyNotGroup(doc: Doc, ids: string[]): [string, string] | null {
     const block = blocks[id];
     const other = block && logicPools(block).find((it) => !inside.has(it));
     if (other && blocks[other]) return [block.name, blocks[other].name];
+  }
+  // Vehicles stay on their own floor.
+  for (const [id, { from, to, movedBy }] of Object.entries(
+    doc.model.connections,
+  )) {
+    if (!movedBy || !blocks[movedBy]) continue;
+    const goesIn = inside.has(from) && inside.has(to);
+    if (goesIn !== inside.has(movedBy)) {
+      return [titleOf(doc, id), blocks[movedBy].name];
+    }
   }
   return null;
 }
@@ -499,7 +516,12 @@ export function ungroup(
     const [from, to] = [names.get(link.from), names.get(link.to)];
     if (!from || !to) continue;
     const now = newId();
-    model.connections[now] = { ...structuredClone(link), from, to };
+    const { movedBy, ...rest } = structuredClone(link);
+    const fleet = names.get(movedBy ?? "");
+    model.connections[now] = {
+      ...{ ...rest, from, to },
+      ...(fleet && { movedBy: fleet }),
+    };
     const line = view.layout.connections[id];
     if (line) {
       layout.connections[now] = {
@@ -526,10 +548,12 @@ export function ungroup(
         metres(linkLength(doc, outer)) + metres(linkLength(view, key));
       const { fromWay, toWay, exitOrder, entranceOrder, ...rest } = link;
       const [first, last] = enters ? [link, it] : [it, link];
+      const fleet = link.movedBy ?? names.get(it.movedBy ?? "");
       model.connections[newId()] = {
         ...structuredClone(rest),
         ...(enters ? { to: end } : { from: end }),
         distance: typed(round3(total)),
+        ...(fleet && { movedBy: fleet }),
         ...(first.exitOrder && { exitOrder: first.exitOrder }),
         ...(first.fromWay && { fromWay: first.fromWay }),
         ...(last.entranceOrder && { entranceOrder: last.entranceOrder }),

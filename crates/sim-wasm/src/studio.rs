@@ -283,6 +283,39 @@ impl StudioRun {
         all
     }
 
+    /// Vehicles to draw, 11 numbers each: the block of the Fleet, index, phase
+    /// (as `sim_core::engine::Phase`), link, slot of the entity on it (-1 for
+    /// none), from where and to where on the floor in metres, and the start and
+    /// end of what it does in seconds from now. Exact, so that the renderer
+    /// finds the same way over the paths.
+    #[must_use]
+    pub fn vehicles(&self, most: usize) -> Vec<f64> {
+        let run = self.run.simulation();
+        let now = run.now().as_seconds();
+        let or_none = |number: Option<u32>| number.map_or(-1.0, f64::from);
+        let all = run.vehicles().take(most).flat_map(|it| {
+            let stop = |stop: u32| match &run.program().blocks[it.fleet as usize].kind {
+                Kind::Fleet(fleet) => fleet.stops[stop as usize],
+                _ => (0.0, 0.0),
+            };
+            let [from, to] = [stop(it.from), stop(it.to)];
+            [
+                it.fleet.into(),
+                it.index.into(),
+                f64::from(it.phase as u8),
+                or_none(it.link),
+                or_none(it.load),
+                from.0,
+                from.1,
+                to.0,
+                to.1,
+                it.start.as_seconds() - now,
+                it.end.as_seconds() - now,
+            ]
+        });
+        all.collect()
+    }
+
     /// How many entities on links were in the last [`Self::motion`].
     #[must_use]
     pub fn drawn(&self) -> u32 {

@@ -2458,6 +2458,323 @@
     "flow": []
   },
   {
+    "kind": "fleet",
+    "name": "Fleet",
+    "description": "Vehicles or people that carry orders over links.",
+    "search": [
+      "vehicle",
+      "forklift",
+      "truck",
+      "transport",
+      "agv",
+      "robot",
+      "carry",
+      "driver",
+      "charge"
+    ],
+    "group": "resources",
+    "symbol": "fleet",
+    "footprint": {
+      "incoming": 0,
+      "model": 6,
+      "outgoing": 0,
+      "length": 3
+    },
+    "hasIn": false,
+    "hasOut": false,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "size",
+        "section": "Vehicles",
+        "label": "How many",
+        "help": "Each carries one order, or one load. Choose this Fleet at a link, under Moved by.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": []
+      },
+      {
+        "key": "speed",
+        "section": "Vehicles",
+        "label": "Speed",
+        "help": "Without a load.",
+        "type": {
+          "type": "quantity",
+          "dimension": "speed"
+        },
+        "when": []
+      },
+      {
+        "key": "loadedSpeed",
+        "section": "Vehicles",
+        "label": "With a load",
+        "help": "Its speed with a load. The speed of the link does not count then.",
+        "type": {
+          "type": "quantity",
+          "dimension": "speed"
+        },
+        "when": []
+      },
+      {
+        "key": "drives",
+        "section": "Vehicles",
+        "label": "Drives",
+        "help": "The way without a load. If the floor has no paths, it is straight. With a load, vehicles follow the link.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "paths",
+              "label": "Over the paths"
+            },
+            {
+              "value": "straight",
+              "label": "Straight"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "load",
+        "section": "Loading",
+        "label": "Loading",
+        "help": "Use any unit: 90 s, 1.5 min or 1 h.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": null
+        },
+        "when": []
+      },
+      {
+        "key": "unload",
+        "section": "Unloading",
+        "label": "Unloading",
+        "help": "Use any unit: 90 s, 1.5 min or 1 h.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": null
+        },
+        "when": []
+      },
+      {
+        "key": "next",
+        "section": "Work",
+        "label": "Goes next to",
+        "help": "Whom a free vehicle fetches, if several orders wait for one.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "oldest",
+              "label": "Who called first"
+            },
+            {
+              "value": "nearest",
+              "label": "The nearest"
+            },
+            {
+              "value": "rushFirst",
+              "label": "Rush first"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "sends",
+        "section": "Work",
+        "label": "Sends",
+        "help": "Which vehicle goes, if several are free.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "nearest",
+              "label": "The nearest"
+            },
+            {
+              "value": "longestIdle",
+              "label": "Longest free"
+            },
+            {
+              "value": "leastUsed",
+              "label": "Drove least"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "whenFree",
+        "section": "Work",
+        "label": "Without work",
+        "help": "Vehicles that drive back take a new order once they are there.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "stay",
+              "label": "Wait there"
+            },
+            {
+              "value": "goBack",
+              "label": "Drive back"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "energy",
+        "section": "Energy",
+        "label": "Runs on",
+        "help": "Vehicles with a battery charge at their Fleet.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "endless",
+              "label": "No limit"
+            },
+            {
+              "value": "battery",
+              "label": "A battery"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "lasts",
+        "section": "Energy",
+        "label": "Drives for",
+        "help": "How long a vehicle can drive with a full battery. Standing still uses nothing.",
+        "type": {
+          "type": "quantity",
+          "dimension": "time"
+        },
+        "when": [
+          {
+            "key": "energy",
+            "filled": true,
+            "values": [
+              "battery"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "charge",
+        "section": "Energy",
+        "label": "Charging takes",
+        "help": "From empty to full. Less if something is left.",
+        "type": {
+          "type": "quantity",
+          "dimension": "time"
+        },
+        "when": [
+          {
+            "key": "energy",
+            "filled": true,
+            "values": [
+              "battery"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "chargeBelow",
+        "section": "Energy",
+        "label": "Charge below",
+        "help": "A vehicle with less than this left charges as soon as it has unloaded.",
+        "type": {
+          "type": "percent"
+        },
+        "when": [
+          {
+            "key": "energy",
+            "filled": true,
+            "values": [
+              "battery"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "chargers",
+        "section": "Energy",
+        "label": "Chargers",
+        "help": "How many can charge at once.",
+        "type": {
+          "type": "limit",
+          "min": 1,
+          "empty": "One for each"
+        },
+        "when": [
+          {
+            "key": "energy",
+            "filled": true,
+            "values": [
+              "battery"
+            ]
+          }
+        ]
+      }
+    ],
+    "defaults": {
+      "charge": {
+        "unit": "h",
+        "value": 2
+      },
+      "chargeBelow": 20,
+      "drives": "paths",
+      "energy": "endless",
+      "kind": "fleet",
+      "lasts": {
+        "unit": "h",
+        "value": 6
+      },
+      "load": {
+        "from": "constant",
+        "value": {
+          "unit": "s",
+          "value": 20
+        }
+      },
+      "loadedSpeed": {
+        "unit": "m/s",
+        "value": 1.5
+      },
+      "next": "oldest",
+      "sends": "nearest",
+      "size": 2,
+      "speed": {
+        "unit": "m/s",
+        "value": 2
+      },
+      "unload": {
+        "from": "constant",
+        "value": {
+          "unit": "s",
+          "value": 20
+        }
+      },
+      "whenFree": "stay"
+    },
+    "live": [
+      "inUse",
+      "waiting"
+    ],
+    "hooks": [],
+    "flow": []
+  },
+  {
     "kind": "seize",
     "name": "Seize",
     "description": "An order takes workers from a pool and keeps them.",

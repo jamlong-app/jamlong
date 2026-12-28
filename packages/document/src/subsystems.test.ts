@@ -88,6 +88,30 @@ test("an object cannot go in without the one that uses it", () => {
   expect(whyNotGroup(model(), ["crew", "packing"])).toBeNull();
 });
 
+test("a Fleet goes in with its links, and comes out with them", () => {
+  const doc = model();
+  doc.model.blocks.trucks = {
+    name: "Trucks",
+    settings: { kind: "fleet" } as Settings,
+  };
+  doc.layout.blocks.trucks = { x: 12, y: 30 };
+  Object.assign(doc.model.connections.l2 ?? {}, { movedBy: "trucks" });
+  const both = ["packing", "shipped", "crew", "trucks"];
+  // A link that goes in needs its Fleet inside, and one that does not, outside.
+  const needs = ["Packing → Shipped", "Trucks"];
+  expect(whyNotGroup(doc, both.slice(0, 3))).toEqual(needs);
+  expect(whyNotGroup(doc, ["packing", "crew", "trucks"])).toEqual(needs);
+  expect(whyNotGroup(doc, ["packing", "crew"])).toBeNull();
+  expect(whyNotGroup(doc, both)).toBeNull();
+  const { doc: grouped, copy } = group(doc, both, "Hall", newId);
+  const next = ungroup(grouped, copy, newId);
+  const { blocks = {}, connections = {} } = next?.doc.model ?? {};
+  const carried = Object.values(connections).flatMap((it) =>
+    it.movedBy ? [[it.from, it.movedBy].map((id) => blocks[id]?.name)] : [],
+  );
+  expect(carried).toEqual([["Packing", "Trucks"]]);
+});
+
 test("an open subsystem is a floor, and its changes go back", () => {
   const { doc, copy } = group(model(), ["packing"], "Table", newId);
   const of = copyOf(doc, copy).of ?? "";

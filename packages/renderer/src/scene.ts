@@ -176,8 +176,8 @@ export class FloorScene {
       this.#renderer.render(this.#scene, this.#camera);
       if (this.#before !== null) {
         const work = performance.now() - start;
-        const { count } = this.#traffic;
-        if (this.#pace.add(start - this.#before, work, count)) {
+        const { all } = this.#traffic;
+        if (this.#pace.add(start - this.#before, work, all)) {
           this.#onPace(this.#pace.most);
         }
       }

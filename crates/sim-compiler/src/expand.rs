@@ -4,12 +4,13 @@
 //! The block `packing` in the copy `table1` becomes `table1/packing`. Each copy
 //! has its own random numbers, because those belong to the ID.
 
+use crate::fleet::{self, Plan};
 use crate::geometry::{self, Place};
 use crate::route::Network;
 use serde_json::Value;
 use sim_core::engine::grouped;
 use sim_schema::diagnostics::Diagnostic;
-use sim_schema::layout::{BlockLayout, ConnectionLayout, FloorPlan, LayoutDocument, Line};
+use sim_schema::layout::{BlockLayout, ConnectionLayout, FloorPlan, LayoutDocument, Line, Point};
 use sim_schema::model::{
     Block, Connection, Distance, Id, Logic, LogicStep, ModelDocument, Settings, Subsystem,
     SubsystemCopy, Way,
@@ -31,6 +32,8 @@ pub struct Expanded {
     pub model: ModelDocument,
     pub layout: LayoutDocument,
     pub diagnostics: Vec<Diagnostic>,
+    /// For each Fleet, where its vehicles stop.
+    pub fleets: BTreeMap<Id, Plan>,
     /// Then the rest of the objects is missing.
     pub is_too_large: bool,
 }
@@ -54,6 +57,7 @@ pub fn expand(model: &ModelDocument, layout: &LayoutDocument, most: usize) -> Ex
                 ..layout.clone()
             },
             diagnostics: Vec::new(),
+            fleets: BTreeMap::new(),
             is_too_large: false,
         },
         inside: Vec::new(),
@@ -155,8 +159,28 @@ impl<'a> Expander<'a> {
             }
             self.out.model.blocks.insert(full, block);
         }
+        // Links that a Fleet serves, and where they begin and end.
+        let mut rides: BTreeMap<&str, Vec<fleet::Trip>> = BTreeMap::new();
         for (id, connection) in floor.connections {
-            self.connection(floor, id, connection, prefix);
+            let ends = self.connection(floor, id, connection, prefix);
+            if let (Some(fleet), Some((from, to))) = (&connection.moved_by, ends) {
+                let link = format!("{prefix}{id}");
+                let trip = fleet::Trip { link, from, to };
+                rides.entry(fleet).or_default().push(trip);
+            }
+        }
+        for (id, block) in floor.blocks {
+            if let (Settings::Fleet(fleet), Some(place)) = (&block.settings, floor.places.get(id)) {
+                let home = Place::middle(place, spec_of(&block.settings).footprint);
+                let trips = rides.remove(id.as_str()).unwrap_or_default();
+                let full = format!("{prefix}{id}");
+                match Plan::new(fleet, &floor.network, home, &trips) {
+                    Ok(plan) => {
+                        self.out.fleets.insert(full, plan);
+                    }
+                    Err((setting, problem)) => self.error(&full, Some(setting), problem),
+                }
+            }
         }
     }
 
@@ -248,7 +272,14 @@ impl<'a> Expander<'a> {
             .map_err(|e| format!("A value from outside does not fit: {e}"))
     }
 
-    fn connection(&mut self, floor: &Floor, id: &str, link: &Connection, prefix: &str) {
+    /// Gives the places on the floor where it begins and ends, if it has any.
+    fn connection(
+        &mut self,
+        floor: &Floor,
+        id: &str,
+        link: &Connection,
+        prefix: &str,
+    ) -> Option<(Point, Point)> {
         let full = format!("{prefix}{id}");
         let from = self.end(
             floor,
@@ -266,14 +297,14 @@ impl<'a> Expander<'a> {
             false,
             prefix,
         );
-        let (Some((from, out_at)), Some((to, in_at))) = (from, to) else {
-            return;
-        };
+        let ((from, out_at), (to, in_at)) = (from?, to?);
+        let ends = Self::places(floor, link, (in_at, out_at));
         let mut link = Connection {
             from,
             to,
             from_way: None,
             to_way: None,
+            moved_by: link.moved_by.as_ref().map(|it| format!("{prefix}{it}")),
             ..link.clone()
         };
         let line = floor.lines.get(id).cloned().unwrap_or_default();
@@ -282,7 +313,7 @@ impl<'a> Expander<'a> {
         if link.distance == Distance::Drawn
             && (out_at.is_some() || in_at.is_some() || line.line == Line::Paths)
         {
-            match self.measure(floor, id, &line, (in_at, out_at)) {
+            match ends.map_or(Ok(None), |ends| Self::measure(floor, &line, ends)) {
                 Ok(Some(length)) => {
                     link.distance = Distance::Typed {
                         length: Quantity::new(length, Unit::Metre),
@@ -295,25 +326,29 @@ impl<'a> Expander<'a> {
         }
         self.out.layout.connections.insert(full.clone(), line);
         self.out.model.connections.insert(full, link);
+        ends.map(|(from, to)| (from.out_node, to.in_node))
     }
 
-    fn measure(
-        &self,
+    /// Where the objects at both ends of a link stand, if they have a place.
+    fn places(
         floor: &Floor,
-        id: &str,
-        line: &ConnectionLayout,
+        link: &Connection,
         (in_at, out_at): (Option<f64>, Option<f64>),
-    ) -> Result<Option<f64>, &'static str> {
-        let link = &floor.connections[id];
+    ) -> Option<(Place, Place)> {
         let place = |block: &str, share: Option<f64>| {
             let layout = floor.places.get(block)?;
             let footprint = spec_of(&floor.blocks.get(block)?.settings).footprint;
             let place = Place::new(layout, footprint);
             Some(share.map_or(place, |at| place.with_nodes(layout, footprint, (at, at))))
         };
-        let (Some(from), Some(to)) = (place(&link.from, out_at), place(&link.to, in_at)) else {
-            return Ok(None);
-        };
+        Some((place(&link.from, out_at)?, place(&link.to, in_at)?))
+    }
+
+    fn measure(
+        floor: &Floor,
+        line: &ConnectionLayout,
+        (from, to): (Place, Place),
+    ) -> Result<Option<f64>, &'static str> {
         let points = if line.line != Line::Paths {
             geometry::line(from, to, line)
         } else if floor.network.is_empty() {
@@ -433,13 +468,16 @@ fn inside(logic: &Logic, prefix: &str) -> Logic {
 
 /// Whether there is anything to put in place.
 pub fn is_plain(model: &ModelDocument, layout: &LayoutDocument) -> bool {
-    // The paths of a floor are known here only.
+    // The paths of a floor are known here only. Vehicles need them too.
     let uses_paths = (layout.connections.values()).any(|it| it.line == Line::Paths);
     !uses_paths && {
         let is_part = |b: &Block| {
             matches!(
                 b.settings,
-                Settings::Subsystem(_) | Settings::WayIn(_) | Settings::WayOut(_)
+                Settings::Subsystem(_)
+                    | Settings::WayIn(_)
+                    | Settings::WayOut(_)
+                    | Settings::Fleet(_)
             )
         };
         !model.blocks.values().any(is_part)

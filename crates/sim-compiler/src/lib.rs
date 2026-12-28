@@ -3,6 +3,7 @@
 mod clock_time;
 mod entities;
 mod expand;
+mod fleet;
 pub mod geometry;
 mod hours;
 pub mod logic;
@@ -11,6 +12,7 @@ mod steps;
 
 use clock_time::parse_clock_time;
 use expand::MOST_BLOCKS;
+use fleet::Plan;
 use geometry::Place;
 use sim_core::engine::grouped;
 use sim_core::program::{self, Kind, Program, Sampler, Waiting, Workers};
@@ -74,14 +76,14 @@ fn compile_up_to(model: &ModelDocument, layout: &LayoutDocument, most: usize) ->
         return too_large();
     }
     if expand::is_plain(model, layout) {
-        return compile_plain(model, layout);
+        return compile_plain(model, layout, &BTreeMap::new());
     }
     let expanded = expand::expand(model, layout, most);
     if expanded.is_too_large {
         // Parts are missing, so other problems would mislead.
         return too_large();
     }
-    let mut compiled = compile_plain(&expanded.model, &expanded.layout);
+    let mut compiled = compile_plain(&expanded.model, &expanded.layout, &expanded.fleets);
     // What is wrong with a copy comes first: other problems often follow from it.
     let mut diagnostics = expanded.diagnostics;
     if !diagnostics.is_empty() {
@@ -95,11 +97,16 @@ fn compile_up_to(model: &ModelDocument, layout: &LayoutDocument, most: usize) ->
     }
 }
 
-/// A model without subsystems.
-fn compile_plain(model: &ModelDocument, layout: &LayoutDocument) -> Compiled {
+/// A model without subsystems, and where the vehicles of each Fleet stop.
+fn compile_plain(
+    model: &ModelDocument,
+    layout: &LayoutDocument,
+    fleets: &BTreeMap<String, Plan>,
+) -> Compiled {
     let mut compiler = Compiler {
         model,
         layout,
+        fleets,
         specs: model
             .blocks
             .iter()
@@ -123,6 +130,7 @@ fn compile_plain(model: &ModelDocument, layout: &LayoutDocument) -> Compiled {
 struct Compiler<'a> {
     model: &'a ModelDocument,
     layout: &'a LayoutDocument,
+    fleets: &'a BTreeMap<String, Plan>,
     specs: BTreeMap<&'a str, BlockSpec>,
     diagnostics: Vec<Diagnostic>,
     /// Whether a block asks for an attribute of an entity.
@@ -176,19 +184,22 @@ impl<'a> Compiler<'a> {
                 }
             })
             .collect();
-        // An area with room for 3 is a pool of 3 places.
+        // An area with room for 3 is a pool of 3 places, and so are 3 vehicles.
         let mut pool_at = pool_at;
         for (id, block) in &blocks {
-            if let Settings::ZoneStart(zone) = &block.settings {
-                self.at_least_one(id, "most", zone.most);
-                pool_at.insert(id.as_str(), pools.len() as u32);
-                pools.push(program::Pool {
-                    id: (*id).clone(),
-                    size: zone.most,
-                    workers: false,
-                    schedule: None,
-                });
-            }
+            let (setting, size) = match &block.settings {
+                Settings::ZoneStart(zone) => ("most", zone.most),
+                Settings::Fleet(fleet) => ("size", fleet.size),
+                _ => continue,
+            };
+            self.at_least_one(id, setting, size);
+            pool_at.insert(id.as_str(), pools.len() as u32);
+            pools.push(program::Pool {
+                id: (*id).clone(),
+                size,
+                workers: false,
+                schedule: None,
+            });
         }
         let mut compiled: Vec<_> = blocks
             .iter()
@@ -226,6 +237,7 @@ impl<'a> Compiler<'a> {
         };
         self.check_flow(&program);
         self.check_schedules(&program);
+        self.check_fleets(&program);
         self.check_types();
         program
     }
@@ -347,6 +359,7 @@ impl<'a> Compiler<'a> {
             Settings::Sink(_) => (Kind::Sink, Route::default()),
             Settings::Schedule(s) => (Kind::Schedule(self.times(id, s)), Route::default()),
             Settings::Downtime(d) => (self.downtime(id, d, pools, blocks), Route::default()),
+            Settings::Fleet(f) => (self.fleet(id, f, pools[id]), Route::default()),
             Settings::WayIn(s) | Settings::WayOut(s) => (Kind::PassThrough, s.route),
             Settings::Subsystem(_) => unreachable!("they are expanded before"),
             Settings::ResourcePool(_) => unreachable!("pools are compiled on their own"),
@@ -454,7 +467,9 @@ impl<'a> Compiler<'a> {
             Distance::Typed { length } => self.quantity(id, "distance", length, Dimension::Length),
             Distance::Drawn => self.measure(id, connection),
         };
-        let speed = self.quantity(id, "speed", connection.speed, Dimension::Speed);
+        let (ride, loaded) = self.ride(id, connection, blocks).unzip();
+        let own = self.quantity(id, "speed", connection.speed, Dimension::Speed);
+        let speed = loaded.unwrap_or(own);
         if speed <= 0.0 {
             let at = At {
                 element: id,
@@ -480,8 +495,10 @@ impl<'a> Compiler<'a> {
             to: to?,
             length,
             travel,
-            max_moving: connection.max_moving,
+            // Vehicles are the limit, if there are any.
+            max_moving: connection.max_moving.filter(|_| ride.is_none()),
             entrance: 0,
+            ride,
         })
     }
 

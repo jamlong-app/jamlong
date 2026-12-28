@@ -22,7 +22,7 @@ import { OWN, starterModels } from "./models";
 import { groupColors } from "./symbols";
 
 /** A shape around the origin that stands on the floor. */
-interface Model {
+export interface Model {
   geometry: BufferGeometry;
   width: number;
   length: number;
@@ -30,6 +30,8 @@ interface Model {
   repeats: boolean;
   /** Its size is right, so it never gets larger than it is. */
   isReal: boolean;
+  /** Where a load lies on it: how far to the front of its middle, and up. */
+  carries: [number, number];
 }
 
 /** Turned off. */
@@ -200,10 +202,10 @@ function placesOf(block: FloorBlock, turn: number, model: Model): Matrix4[] {
   });
 }
 
-function supplied(name: string, own: string): Model | null {
+export function supplied(name: string, own: string): Model | null {
   const model = Object.hasOwn(starterModels, name) && starterModels[name];
   if (!model) return null;
-  const { width, length, repeats = false, parts } = model;
+  const { width, length, repeats = false, parts, carries } = model;
   const batch = new Batch(0);
   let height = 0;
   for (const [x, y, z, w, l, h, color] of parts) {
@@ -219,10 +221,13 @@ function supplied(name: string, own: string): Model | null {
   }
   const geometry = batch.build();
   batch.dispose();
-  return { geometry, width, length, height, repeats, isReal: true };
+  return {
+    ...{ geometry, width, length, height, repeats, isReal: true },
+    carries: carries ?? [0, height],
+  };
 }
 
-function imported(url: string): Model | null {
+export function imported(url: string): Model | null {
   const text = atob(url.split(",")[1] ?? "");
   const shape = readGlb(Uint8Array.from(text, (it) => it.charCodeAt(0)));
   return shape && lit(shape);
@@ -271,5 +276,6 @@ function lit({ positions, colors, indices }: Shape): Model {
   return {
     ...{ geometry, repeats: false, isReal: false },
     ...{ width: size(0), length: size(2), height: size(1) },
+    carries: [0, size(1)],
   };
 }

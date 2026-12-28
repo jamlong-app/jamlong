@@ -114,6 +114,21 @@ fn same_as_script(steps: &Value) -> String {
 
 const NO_NUMBER: &str = "gives no number";
 
+/// Found by `any_diagram_and_its_script_give_the_same_run`: a script lost the sign.
+#[test]
+fn zero_keeps_its_sign() {
+    same_as_script(&json!({
+        "on_arrive": [{"do": "set", "what": "order.lines", "to": "0"}],
+        "on_start": [{"do": "set", "what": "order.lines", "to": "- order.lines"}],
+        "on_finish": [{
+            "do": "if",
+            "test": "1 // order.lines < 0",
+            "yes": [{"do": "count", "name": "Below"}],
+            "no": [{"do": "count", "name": "Above"}],
+        }],
+    }));
+}
+
 /// A diagram names the step that divides by 0. A script may put something else
 /// in its place before the hook ends, because only then its order is read.
 #[test]

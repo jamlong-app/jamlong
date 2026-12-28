@@ -602,7 +602,12 @@ impl Simulation {
         };
         result.map_err(problem)?;
         for (at, (value, before)) in values.iter().zip(&before).enumerate() {
-            if value == before {
+            // 0 and -0 are equal, but 1 // 0 and 1 // -0 are not.
+            let is_same = match (value, before) {
+                (Value::Number(a), Value::Number(b)) => a.to_bits() == b.to_bits(),
+                _ => value == before,
+            };
+            if is_same {
                 continue;
             }
             let field = match at {

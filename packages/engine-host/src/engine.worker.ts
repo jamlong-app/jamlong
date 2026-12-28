@@ -488,6 +488,7 @@ function sendMotion() {
   moved = performance.now();
   if (!run) return reply({ type: "motion", motion: null });
   const values = run.motion(limits.shown) as Float32Array<ArrayBuffer>;
+  const vehicles = run.vehicles(limits.shown) as Float64Array<ArrayBuffer>;
   drawn = run.drawn();
   const { next, share } = reader(run.staff());
   const staff: Record<string, number> = {};
@@ -508,7 +509,7 @@ function sendMotion() {
     types: ids.types,
     run: runs,
     ...{ inUse, staff, down },
-    values,
+    ...{ values, vehicles },
   };
-  reply({ type: "motion", motion }, [values.buffer]);
+  reply({ type: "motion", motion }, [values.buffer, vehicles.buffer]);
 }

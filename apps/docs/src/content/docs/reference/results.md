@@ -14,6 +14,7 @@ All numbers are about one run, from its start time to its stop time or the momen
 | **Became a part** | How many went into another order at a Combine or an Assemble. Only shown if there are any |
 | **Gave up** | How many left the model because they waited too long. Only shown if there are any. Those that went on at an Enter are not in it |
 | The name of a **Downtime** | How often it stopped its object, and for which share of the time |
+| The name of a **Fleet** | How many trips it made, how long orders waited until a vehicle came, and how the vehicles spent their time |
 | A name of your own | What the logic of an object counted, and the average if it recorded a value. See [Logic](../logic/) |
 
 If orders have types, each type has a line of its own: how many finished, and their average time.
@@ -34,4 +35,5 @@ While a run goes on, Details shows the selected object up to this moment.
 | **Passed** | How many orders have left it |
 | **Gave up** | How many stopped waiting here |
 | **Average time** | Only at a Stop timer: the average time since the Start timer |
+| **Wait** | Only at a Fleet: the average time from the call until a vehicle came |
 | **Average** | Only at a Resource pool or a Zone start: how full it was, on average |

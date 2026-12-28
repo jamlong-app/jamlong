@@ -1,6 +1,7 @@
 // The document that is open, and what the studio works out from it.
 import {
   type Floor,
+  type FloorBlock,
   type FloorLook,
   isStaffed,
   lengthOf,
@@ -235,7 +236,8 @@ export function toFloorData(
       color: layout?.color ?? null,
       height: layout?.height ?? DEFAULT_HEIGHT,
       tall: layout?.height ?? null,
-      look: lookOf(doc, id),
+      // The vehicles of a Fleet have its look, and it keeps its tile.
+      look: settings.kind === "fleet" ? null : lookOf(doc, id),
       limits: {
         incoming: count("maxWaiting"),
         outgoing: count("maxFinished"),
@@ -246,6 +248,7 @@ export function toFloorData(
       },
       workers: staff ?? count(isStaffed(settings.kind) ? "workers" : "size"),
       stops: (settings.kind === "downtime" && settings.stops) || null,
+      vehicles: vehiclesOf(doc, id),
       ...(settings.kind === "service" && settings.pool && { workers: null }),
     };
   });
@@ -258,6 +261,7 @@ export function toFloorData(
           turns: (layout?.line !== "paths" && layout?.turns) || [],
           color: layout?.color ?? null,
           laneWidth: layout?.laneWidth ?? null,
+          movedBy: doc.model.connections[id]?.movedBy ?? null,
         }
       : [];
   });
@@ -265,6 +269,17 @@ export function toFloorData(
   const colors = Object.fromEntries(types.map(([id, it]) => [id, it.color]));
   const drawn = drawnOn(doc);
   return { blocks, links, colors, selected, also, pulling, dark, ...drawn };
+}
+
+/** How to draw the vehicles of a Fleet. */
+function vehiclesOf(doc: Doc, id: string): FloorBlock["vehicles"] {
+  const block = doc.model.blocks[id];
+  if (block?.settings.kind !== "fleet" || block.off) return null;
+  const { floor } = doc.layout;
+  const isStraight =
+    settingOf(block.settings, "drives") === "straight" ||
+    Object.keys(floor?.paths ?? {}).length === 0;
+  return { look: lookOf(doc, id), plan: isStraight ? null : (floor ?? null) };
 }
 
 /** What an object looks like. Null for its standard tile, or if a file is gone. */

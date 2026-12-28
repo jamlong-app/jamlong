@@ -77,6 +77,12 @@ pub enum What {
     /// Seconds that a Stop timer measured.
     Timed,
     PoolUtilisation,
+    /// Of a Fleet: seconds that an entity waited for its vehicle.
+    VehicleWait,
+    /// Entities that its vehicles delivered.
+    Delivered,
+    /// Metres that its vehicles drove without a load.
+    DrivenEmpty,
     /// Share of the time that a Downtime took.
     Down,
     /// What logic counted under a name.

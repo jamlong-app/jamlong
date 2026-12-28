@@ -108,6 +108,13 @@ const symbols: Record<string, Symbol> = {
     person(pen, 0.55, -0.1, 0.8);
     person(pen, 0, 0.3, 0.9);
   },
+  fleet: (pen) => {
+    // A forklift from the side.
+    pen.fill(box(-0.9, -0.05, 1.05, 0.55));
+    path(pen, [-0.7, -0.05], [-0.6, -0.75], [0, -0.75], [0.1, -0.05]);
+    path(pen, [0.4, -0.85], [0.4, 0.68], [0.95, 0.68]);
+    for (const x of [-0.6, -0.1]) pen.fill(arc(x, 0.6, 0.23));
+  },
   select: (pen) => {
     path(pen, [-0.95, 0], [-0.3, 0]);
     pointer(pen, -0.3, 0, 0.75, -0.65);
@@ -309,6 +316,7 @@ const tiles: Record<string, Tile> = {
     shift: -0.85,
   },
   resourcePool: { ...standard, x: 1.08 },
+  fleet: { x: 0.08, y: 0.4, width: 2.2, length: 2.2, symbol: 0.7, shift: 0 },
   subsystem: { ...standard, width: 5.84 },
   ...{ select: diamond, hold: diamond, gate: diamond },
   ...{ exit: diamond, enter: diamond },

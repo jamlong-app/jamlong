@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "blocks": {
+    "trucks": {
+      "x": -14,
+      "y": 3
+    },
+    "dock": {
+      "x": 0,
+      "y": 3
+    },
+    "racks": {
+      "x": 22,
+      "y": 13.5,
+      "width": 16,
+      "length": 7,
+      "inNode": {
+        "x": 8,
+        "y": 0
+      },
+      "outNode": {
+        "x": 8,
+        "y": 7
+      },
+      "look": {
+        "from": "supplied",
+        "name": "rack"
+      }
+    },
+    "shipping": {
+      "x": 0,
+      "y": 26,
+      "inNode": {
+        "x": 5,
+        "y": 1.5
+      }
+    },
+    "forklifts": {
+      "x": 11,
+      "y": 12.5
+    }
+  },
+  "connections": {
+    "l2": {
+      "line": "paths"
+    },
+    "l3": {
+      "line": "paths"
+    }
+  },
+  "floor": {
+    "points": {
+      "a": {
+        "x": 9,
+        "y": 1
+      },
+      "b": {
+        "x": 9,
+        "y": 10
+      },
+      "c": {
+        "x": 9,
+        "y": 24
+      },
+      "d": {
+        "x": 9,
+        "y": 30
+      },
+      "e": {
+        "x": 48,
+        "y": 10
+      },
+      "f": {
+        "x": 48,
+        "y": 24
+      }
+    },
+    "paths": {
+      "left1": {
+        "from": "a",
+        "to": "b"
+      },
+      "left2": {
+        "from": "b",
+        "to": "c"
+      },
+      "left3": {
+        "from": "c",
+        "to": "d"
+      },
+      "back": {
+        "from": "b",
+        "to": "e",
+        "name": "Back aisle"
+      },
+      "right": {
+        "from": "e",
+        "to": "f"
+      },
+      "front": {
+        "from": "f",
+        "to": "c",
+        "name": "Front aisle"
+      }
+    },
+    "areas": {
+      "in": {
+        "name": "Goods in",
+        "x": -2,
+        "y": 1,
+        "width": 9,
+        "length": 8,
+        "color": "#2b6cab"
+      },
+      "out": {
+        "name": "Goods out",
+        "x": -2,
+        "y": 23,
+        "width": 9,
+        "length": 8,
+        "color": "#38804a"
+      }
+    }
+  }
+}

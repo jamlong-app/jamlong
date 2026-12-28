@@ -42,6 +42,15 @@ impl Place {
 
 /// The nodes of a subsystem stand below each other, one for each way in or out.
 impl Place {
+    /// The middle of the block.
+    #[must_use]
+    pub fn middle(layout: &BlockLayout, standard: Footprint) -> Point {
+        Point {
+            x: layout.x + layout.width.unwrap_or(standard.width()) / 2.0,
+            y: layout.y + layout.length.unwrap_or(standard.length) / 2.0,
+        }
+    }
+
     /// `share` is how far to the front, from 0 to 1.
     #[must_use]
     pub fn with_nodes(self, layout: &BlockLayout, standard: Footprint, share: (f64, f64)) -> Self {

@@ -270,6 +270,7 @@ pub enum Settings {
     Delay(Delay),
     Service(Service),
     ResourcePool(ResourcePool),
+    Fleet(Fleet),
     Sink(Sink),
     Select(Select),
     Hold(Hold),
@@ -628,6 +629,109 @@ impl Default for ResourcePool {
     }
 }
 
+/// The call that a vehicle takes when it is free.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum NextCall {
+    /// Whoever called first.
+    #[default]
+    Oldest,
+    /// The one with the shortest way to it.
+    Nearest,
+    /// Rush orders before others.
+    RushFirst,
+}
+
+/// The vehicle that goes, if several are free.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Sends {
+    #[default]
+    Nearest,
+    /// The one that has been free for the longest time.
+    LongestIdle,
+    /// The one that has driven least.
+    LeastUsed,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum WhenFree {
+    /// A vehicle without work waits where it is.
+    #[default]
+    Stay,
+    /// It drives back to its Fleet.
+    GoBack,
+}
+
+/// How a vehicle drives without a load. With one, it follows the link.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Drives {
+    /// Over the paths of the floor. Straight if it has none.
+    #[default]
+    Paths,
+    Straight,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Energy {
+    /// It never runs out.
+    #[default]
+    Endless,
+    Battery,
+}
+
+/// Vehicles, or people, that carry entities over the links that they serve. Each
+/// carries one entity, which can be a load.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Fleet {
+    /// How many vehicles there are.
+    pub size: u32,
+    pub speed: Quantity,
+    /// Instead of the speed of the link.
+    pub loaded_speed: Quantity,
+    pub load: ValueSource,
+    pub unload: ValueSource,
+    pub next: NextCall,
+    pub sends: Sends,
+    pub when_free: WhenFree,
+    pub drives: Drives,
+    pub energy: Energy,
+    /// How long a vehicle can drive with a full battery.
+    pub lasts: Quantity,
+    /// From empty to full. Less if something is left.
+    pub charge: Quantity,
+    /// A vehicle with less than this percentage left charges after its work.
+    pub charge_below: f64,
+    /// How many can charge at once. Absent means all.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chargers: Option<u32>,
+}
+
+impl Default for Fleet {
+    fn default() -> Self {
+        Self {
+            size: 2,
+            speed: Quantity::new(2.0, Unit::MetrePerSecond),
+            loaded_speed: Quantity::new(1.5, Unit::MetrePerSecond),
+            load: ValueSource::constant(20.0, Unit::Second),
+            unload: ValueSource::constant(20.0, Unit::Second),
+            next: NextCall::default(),
+            sends: Sends::default(),
+            when_free: WhenFree::default(),
+            drives: Drives::default(),
+            energy: Energy::default(),
+            lasts: Quantity::new(6.0, Unit::Hour),
+            charge: Quantity::new(2.0, Unit::Hour),
+            charge_below: 20.0,
+            chargers: None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Sink {}
@@ -978,7 +1082,12 @@ pub struct Connection {
     pub distance: Distance,
     #[serde(default = "walking")]
     pub speed: Quantity,
-    /// How many can be on their way at once. Absent means no limit.
+    /// The Fleet that carries them, with its own speed. Absent means that they
+    /// move by themselves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved_by: Option<Id>,
+    /// How many can be on their way at once. Absent means no limit. With a Fleet,
+    /// its vehicles are the limit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_moving: Option<u32>,
     /// The exits of an object are numbered from the lowest, and by ID where it
