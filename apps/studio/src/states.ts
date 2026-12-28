@@ -6,9 +6,9 @@ import {
   findState,
   inside,
   moveInto,
+  parseQuantity,
+  partsOf,
   type States,
-  showQuantity,
-  titleOf,
   withoutState,
 } from "@jamlong/document";
 import type {
@@ -133,10 +133,8 @@ const newArrow = (to: string): Arrow => ({
 
 export const startWhen = (kind: WhenKind): When => {
   switch (kind) {
-    case "after": {
-      const value = { value: 10, unit: "min" as const };
-      return { kind, time: { from: "constant", value } };
-    }
+    case "after":
+      return { kind, time: "10 min" };
     case "chance":
       return { kind, hourly: "1" };
     case "message":
@@ -324,7 +322,7 @@ export function sayArrow({ when, test }: Arrow, doc: Doc): string {
   const only = condition && s.onlyIf(condition);
   switch (when.kind) {
     case "after":
-      return s.after(sayTime(when.time, doc)) + only;
+      return s.after(sayTime(when.time)) + only;
     case "chance":
       return s.hourly(fromFormula(when.hourly)) + only;
     case "message":
@@ -342,25 +340,21 @@ export const valuesFor = (doc: Doc, isLasting: boolean) =>
       !isLasting || !["order.age", "time_of_day()"].includes(formula),
   );
 
-type Time = Extract<When, { kind: "after" }>["time"];
-function sayTime(time: Time, doc: Doc): string {
-  switch (time.from) {
-    case "constant":
-      return showQuantity(time.value);
-    case "exponential":
-      return s.about1(showQuantity(time.mean));
-    case "uniform":
-    case "triangular":
-      return s.between(
-        // One unit is enough for both.
-        time.min.unit === time.max.unit
-          ? `${time.min.value}`
-          : showQuantity(time.min),
-        showQuantity(time.max),
-      );
-    default:
-      return titleOf(doc, time.id) || "?";
+function sayTime(time: string): string {
+  const found = partsOf(time);
+  const { kind, args } = found ?? { kind: "constant", args: [time] };
+  const [first = "", second = "", third = ""] = args;
+  if (kind === "constant") return first;
+  if (kind === "uniform" || kind === "triangular") {
+    const to = kind === "uniform" ? second : third;
+    const [low, high] = [first, to].map((it) => parseQuantity(it, "time"));
+    // One unit is enough for both.
+    return s.between(
+      low && low.unit === high?.unit ? `${low.value}` : first,
+      to,
+    );
   }
+  return ["values", "whole"].includes(kind) ? time : s.about1(first);
 }
 
 /** The logic of a state that a setting names, such as `arrows.0.steps`. */

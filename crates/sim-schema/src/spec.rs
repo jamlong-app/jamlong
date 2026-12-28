@@ -106,9 +106,11 @@ pub struct Condition {
 #[derive(Clone, Copy, Debug, Serialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum SettingKind {
-    /// A `ValueSource`.
+    /// A `Varying`.
     Value {
         dimension: Dimension,
+        /// Whether only whole numbers make sense.
+        whole: bool,
         /// What it means when it is empty. Absent if it has to be filled in.
         empty: Option<&'static str>,
     },
@@ -191,6 +193,7 @@ const INCOMING: &str = "Incoming";
 const OUTGOING: &str = "Outgoing";
 const TIME: SettingKind = SettingKind::Value {
     dimension: Dimension::Time,
+    whole: false,
     empty: None,
 };
 const PLAIN_TIME: SettingKind = SettingKind::Quantity {
@@ -336,6 +339,7 @@ fn patience() -> SettingSpec {
         "Give up after",
         SettingKind::Value {
             dimension: Dimension::Time,
+            whole: false,
             empty: Some("Never"),
         },
         "Orders that have waited this long stop waiting.",
@@ -561,7 +565,7 @@ fn source() -> BlockSpec {
                 setting(
                     "Arrivals",
                     "every",
-                    "One every",
+                    "Interarrival time",
                     TIME,
                     "Time between arrivals. Use any unit: 90 s, 1.5 min or 1 h.",
                 ),
@@ -572,7 +576,11 @@ fn source() -> BlockSpec {
                 "Arrivals",
                 "atATime",
                 "At a time",
-                SettingKind::Count { min: 1 },
+                SettingKind::Value {
+                    dimension: Dimension::Number,
+                    whole: true,
+                    empty: None,
+                },
                 "Orders in each arrival.",
             ),
             setting(

@@ -4,6 +4,7 @@ use super::functions::Known;
 use super::words::{self, Expr, What, is_name, quote};
 use super::{Context, reference, short_list};
 use sim_core::engine::is_taken;
+use sim_core::formula::check;
 use sim_core::program::{Binary, Field, Flow, Function, Hook, Op, Print};
 use sim_schema::model::{self, LogicStep};
 use std::collections::BTreeMap;
@@ -560,6 +561,7 @@ impl<'a> Lower<'a> {
     fn expr(&mut self, value: &Expr) -> Result<Type, Fault> {
         match &value.what {
             What::Number(number) => self.emit(Op::Number(*number)),
+            What::Quantity(_) => unreachable!("formulas of logic have no units"),
             What::YesNo(yes) => {
                 self.emit(Op::Number(f64::from(u8::from(*yes))));
                 return Ok(Type::YesNo);
@@ -799,14 +801,7 @@ impl<'a> Lower<'a> {
         if is_exit && self.context.in_state {
             return fault("A state has no exits. Ask for them in an object");
         }
-        let changes_by_itself = matches!(
-            function,
-            Function::Random
-                | Function::Exponential
-                | Function::Uniform
-                | Function::Triangular
-                | Function::TimeOfDay
-        );
+        let changes_by_itself = function.is_random() || function == Function::TimeOfDay;
         if self.lasting && changes_by_itself {
             return fault(format!(
                 "{name} changes, but nothing looks at it again before a value of the order \
@@ -825,6 +820,16 @@ impl<'a> Lower<'a> {
         }
         for value in values {
             self.typed(value, Type::Number)?;
+        }
+        // The engine would only find this out during a run.
+        let numbers: Option<Vec<f64>> = (values.iter())
+            .map(|it| match it.what {
+                What::Number(number) => Some(number),
+                _ => None,
+            })
+            .collect();
+        if let Some(numbers) = numbers {
+            check(function, &numbers).map_err(|message| (message, false))?;
         }
         if is_exit {
             self.is_exit(&values[0])?;

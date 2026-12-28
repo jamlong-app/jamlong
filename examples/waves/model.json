@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Picking in waves",
   "run": {
     "start": "08:00",
@@ -10,13 +10,7 @@
       "name": "Orders arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 3,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(3 min)"
       }
     },
     "wave": {
@@ -30,13 +24,7 @@
       "name": "Picking",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 5,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(5 min)",
         "workers": 3,
         "maxFinished": null
       }

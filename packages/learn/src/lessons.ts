@@ -1,20 +1,9 @@
-import type {
-  Logic,
-  LogicStep,
-  Quantity,
-  ValueSource,
-} from "@jamlong/schema-types";
+import type { Logic, LogicStep, Quantity } from "@jamlong/schema-types";
 import type { Lesson } from "./lesson";
 
-const minutes = (value: number): Quantity => ({ value, unit: "min" });
-const varies = (mean: number): ValueSource => ({
-  from: "exponential",
-  mean: minutes(mean),
-});
-const steady = (value: number): ValueSource => ({
-  from: "constant",
-  value: minutes(value),
-});
+const _minutes = (value: number): Quantity => ({ value, unit: "min" });
+const varies = (mean: number) => `exponential(${mean} min)`;
+const steady = (value: number) => `${value} min`;
 
 const ifRush = (step: LogicStep): LogicStep[] => [
   { do: "if", test: "order.rush", yes: [step], no: [] },
@@ -213,7 +202,7 @@ export const lessons: Lesson[] = [
       {
         title: "Try it",
         say: [
-          "Select Orders arrive, and set One every to 4.2 min. Then press Fast-forward.",
+          "Select Orders arrive, and set Average to 4.2 min. Then press Fast-forward.",
         ],
         point: "every",
         checks: [
@@ -226,7 +215,7 @@ export const lessons: Lesson[] = [
           },
           { check: "finished" },
         ],
-        hint: "Click Orders arrive on the floor. One every is in its Details on the right. Type 4.2 min.",
+        hint: "Click Orders arrive on the floor. Average is in its Details on the right, below Interarrival time. Type 4.2 min, and the function above it follows.",
         solve: [
           { do: "set", kind: "source", key: "every", value: varies(4.2) },
           { do: "fastForward" },
@@ -259,7 +248,7 @@ export const lessons: Lesson[] = [
           },
           { check: "finished" },
         ],
-        hint: "Variation is just below One every, and below Time each. Change both objects.",
+        hint: "Variation is just below Interarrival time, and below Time each. Change both objects.",
         solve: [
           { do: "set", kind: "source", key: "every", value: steady(4.2) },
           { do: "set", kind: "service", key: "time", value: steady(4) },
@@ -292,7 +281,7 @@ export const lessons: Lesson[] = [
           { check: "setting", kind: "service", key: "workers", min: 2 },
           { check: "finished" },
         ],
-        hint: "Often short is in the Variation list of both objects. Workers is in the Details of Packing.",
+        hint: "Press Variation in both objects, and choose Often short. Workers is in the Details of Packing.",
         solve: [
           { do: "set", kind: "source", key: "every", value: varies(4.2) },
           { do: "set", kind: "service", key: "time", value: varies(4) },
@@ -646,7 +635,7 @@ export const lessons: Lesson[] = [
         title: "An idea",
         say: [
           "A machine could pack every order in exactly 4.2 minutes. That is slower on average, but always the same. Would orders get out sooner?",
-          "Open the Run menu and choose Experiment. Press Add a scenario. Under Change a setting, choose Packing and then Time each. Let it be always the same, 4.2 min.",
+          "Open the Run menu and choose Experiment. Press Add a scenario. Under Change a setting, choose Packing and then Time each. Type 4.2 min, so that it is always the same.",
           "Set Runs of each to 1, and press Run experiment. The model on the floor stays as it is.",
         ],
         point: "run-experiment",
@@ -657,12 +646,12 @@ export const lessons: Lesson[] = [
           },
           { check: "compared", min: 1, max: 1 },
         ],
-        hint: "Time each has two parts: how it varies, and the time. Runs of each is at the bottom.",
+        hint: "Time each holds exponential(4 min). Type 4.2 min in its place. Runs of each is at the bottom.",
         solve: [
           {
             ...{ do: "scenario", name: "Steady machine" },
             ...{ kind: "service", key: "time" },
-            value: { from: "constant", value: { value: 4.2, unit: "min" } },
+            value: "4.2 min",
           },
           { do: "experiment", runs: 1 },
         ],

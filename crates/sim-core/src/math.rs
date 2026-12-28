@@ -17,6 +17,7 @@ unary! {
     asin => asin, acos => acos, atan => atan,
     sinh => sinh, cosh => cosh, tanh => tanh,
     asinh => asinh, acosh => acosh, atanh => atanh,
+    gamma => tgamma, ln_gamma => lgamma,
 }
 
 #[must_use]
@@ -54,5 +55,8 @@ mod tests {
         close(pow(2.0, 10.0), 1024.0);
         close(hypot(3.0, 4.0), 5.0);
         close(cbrt(27.0), 3.0);
+        close(gamma(5.0), 24.0);
+        close(gamma(0.5), PI.sqrt());
+        close(ln_gamma(5.0), ln(24.0));
     }
 }

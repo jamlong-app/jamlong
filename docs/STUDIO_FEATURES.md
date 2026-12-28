@@ -47,7 +47,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 
 | Done | Feature | Part | Milestone |
 | :-: | :-- | :-- | :-: |
-| [ ] | The library holds the full list of process objects | `ObjectsPanel` | 1.4, 2.1, 3.5 |
+| [ ] | The library holds the full list of process objects | `ObjectsPanel` | 1.4, 2.1, 3.5, 3.9 |
 | [x] | Three objects in a row, with small icons | `ObjectTile` | 1.4 |
 | [x] | Groups collapse and expand, one by one or all at once | `ObjectGroup` | 1.4 |
 
@@ -123,6 +123,22 @@ Every feature the project owner has asked for in the studio, from the design ses
 | [x] | An earlier run can be selected and replayed with the same model and settings | `RunsTab` | 1.5 |
 | [x] | Status bar, left: the open model, and the scenario name and ID being run | `StatusBar` | 1.5 |
 | [x] | Status bar, right: ready, or the number of errors and warnings | `StatusBar` | 1.4 |
+
+## Real input data
+
+Agreed on 28 December 2026, after a comparison with AnyLogic and Simio. The first three rows are agreed and built. The others are not designed yet, so their parts have no names.
+
+| Done | Feature | Part | Milestone |
+| :-: | :-- | :-- | :-: |
+| [x] | A time or number can be a function or a formula, typed in its own field, with a picture of its values in a tooltip right below. "One every" of a Source is now called "Interarrival time" | `FunctionField` | 3.8 |
+| [x] | More kinds of random values, each with a picture and an everyday name. Choosing one writes the function | `VariationField`, `VariationPicker` | 3.8 |
+| [x] | The user's own list of values, typed or from CSV | `OwnValues` | 3.8 |
+| [ ] | Values that vary as measured in a table of the model, which many objects can share | `VariationPicker` (grey until then) | 5.3 |
+| [ ] | Runs over several days, with the day in the clock and the timeline | to design | 3.8 |
+| [ ] | Working hours for a week, and exceptions for single days | to design | 3.8 |
+| [ ] | Tables inside the model, filled by hand or from CSV | to design | 3.8 |
+| [ ] | Orders that arrive from a table | to design | 3.8 |
+| [ ] | Costs in the settings of objects, in the results and in experiments | to design | 3.8 |
 
 ## Brand
 

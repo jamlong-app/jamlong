@@ -6,11 +6,12 @@ import type {
   Quantity,
   SettingSpec,
   Settings,
-  ValueSource,
 } from "@jamlong/schema-types";
 import { type Doc, settingOf, specOf } from "./document";
 import { round } from "./quantity";
 import { shownOf, viewOf } from "./subsystems";
+import { VERSION } from "./upgrade";
+import { mainOf, withMain } from "./varying";
 
 export type Experiments = Required<
   Omit<ExperimentsDocument, "warmUp" | "scenarios">
@@ -27,7 +28,7 @@ export type Experiments = Required<
 export function experimentsOf({ experiments: it }: Doc): Experiments {
   return {
     ...{ replications: 10, seed: 42, factors: [] },
-    ...{ schemaVersion: 1, ...it },
+    ...{ schemaVersion: VERSION, ...it },
     scenarios: (it?.scenarios ?? []).map((scenario) => ({
       ...scenario,
       values: scenario.values ?? {},
@@ -147,33 +148,18 @@ export function numberOf(
   value: unknown,
 ): { value: number; unit: string } | null {
   if (typeof value === "number") return { value, unit: "" };
+  if (typeof value === "string") return mainOf(value);
   if (value === null || typeof value !== "object") return null;
-  if ("unit" in value) return value as Quantity;
-  const source = value as ValueSource;
-  if (source.from === "constant") return source.value;
-  if (source.from === "exponential") return source.mean;
-  if (source.from === "triangular") return source.mode;
-  return null;
+  return "unit" in value ? (value as Quantity) : null;
 }
 
 /** The same kind of value with another number. The spread grows along. */
 export function withNumber(old: unknown, value: number): unknown {
   const now = numberOf(old);
   if (!now || typeof old === "number") return value;
-  const source = old as ValueSource;
-  if (!("from" in source)) return { ...(old as Quantity), value };
-  if (source.from === "constant")
-    return { ...source, value: { ...source.value, value } };
-  if (source.from === "exponential")
-    return { ...source, mean: { ...source.mean, value } };
-  if (source.from !== "triangular" || now.value === 0) return old;
-  const by = value / now.value;
-  const times = (it: Quantity) => ({ ...it, value: round(it.value * by) });
-  return {
-    ...source,
-    ...{ min: times(source.min), max: times(source.max) },
-    mode: { ...source.mode, value },
-  };
+  if (typeof old === "string")
+    return withMain(old, { ...now, value } as Quantity);
+  return { ...(old as Quantity), value };
 }
 
 /** Even steps from one number to another, both included. */

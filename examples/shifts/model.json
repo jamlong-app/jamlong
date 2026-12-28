@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Packing in shifts",
   "run": {
     "start": "08:00",
@@ -10,14 +10,8 @@
       "name": "Orders arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 4.2,
-            "unit": "min"
-          }
-        },
-        "atATime": 1,
+        "every": "exponential(4.2 min)",
+        "atATime": "1",
         "startAfter": {
           "unit": "min",
           "value": 0
@@ -31,13 +25,7 @@
       "settings": {
         "kind": "service",
         "order": "firstCome",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(4 min)",
         "setup": {
           "value": 0,
           "unit": "min"

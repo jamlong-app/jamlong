@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 use serde_json::json;
-use sim_compiler::{compile_text_up_to, logic};
+use sim_compiler::{compile_text_up_to, logic, value};
 use sim_core::engine::{Limits, RunError, RunKey, Stop, Where, grouped};
 use sim_core::program::Kind;
 use sim_core::time::SimTime;
@@ -80,6 +80,29 @@ pub fn describe_part(model: &str, state: &str, setting: &str, logic: &str) -> St
             ..part.next()?
         };
         Some(logic::describe_part(&model, &part))
+    };
+    json!(found()).to_string()
+}
+
+/// A `sim_compiler::value::Description` as JSON, or null if the model cannot be
+/// read. It needs only the attributes and parameters. `dimension` is as in a
+/// file, and `whole` is for a number of entities.
+#[wasm_bindgen(js_name = describeValue)]
+#[must_use]
+pub fn describe_value(
+    model: &str,
+    text: &str,
+    dimension: &str,
+    whole: bool,
+    asks_order: bool,
+) -> String {
+    let found = || {
+        let wanted = value::Wanted {
+            dimension: serde_json::from_value(dimension.into()).ok()?,
+            asks_order,
+        };
+        let model = load_model(model).ok()?;
+        Some(value::describe(&model, text, wanted, whole))
     };
     json!(found()).to_string()
 }

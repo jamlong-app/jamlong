@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Forklifts between dock and racks",
   "run": {
     "start": "08:00",
@@ -10,13 +10,7 @@
       "name": "Trucks bring pallets",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 3,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(3 min)"
       }
     },
     "dock": {
@@ -29,21 +23,7 @@
       "name": "In the racks",
       "settings": {
         "kind": "delay",
-        "time": {
-          "from": "triangular",
-          "min": {
-            "value": 20,
-            "unit": "min"
-          },
-          "mode": {
-            "value": 45,
-            "unit": "min"
-          },
-          "max": {
-            "value": 120,
-            "unit": "min"
-          }
-        }
+        "time": "triangular(20 min, 45 min, 120 min)"
       }
     },
     "shipping": {
@@ -65,36 +45,8 @@
           "value": 1.5,
           "unit": "m/s"
         },
-        "load": {
-          "from": "triangular",
-          "min": {
-            "value": 15,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 20,
-            "unit": "s"
-          },
-          "max": {
-            "value": 40,
-            "unit": "s"
-          }
-        },
-        "unload": {
-          "from": "triangular",
-          "min": {
-            "value": 15,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 25,
-            "unit": "s"
-          },
-          "max": {
-            "value": 45,
-            "unit": "s"
-          }
-        }
+        "load": "triangular(15 s, 20 s, 40 s)",
+        "unload": "triangular(15 s, 25 s, 45 s)"
       }
     }
   },

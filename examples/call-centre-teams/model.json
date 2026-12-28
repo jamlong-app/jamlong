@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Call centre with two teams",
   "run": {
     "start": "08:00",
@@ -32,21 +32,9 @@
           "name": "Answer",
           "settings": {
             "kind": "service",
-            "time": {
-              "from": "exponential",
-              "mean": {
-                "value": 5,
-                "unit": "min"
-              }
-            },
+            "time": "exponential(5 min)",
             "workers": 1,
-            "patience": {
-              "from": "exponential",
-              "mean": {
-                "value": 8,
-                "unit": "min"
-              }
-            },
+            "patience": "exponential(8 min)",
             "maxFinished": null
           }
         },
@@ -55,30 +43,10 @@
           "settings": {
             "kind": "downtime",
             "stops": "answer",
-            "every": {
-              "from": "exponential",
-              "mean": {
-                "value": 5,
-                "unit": "h"
-              }
-            },
+            "every": "exponential(5 h)",
             "counts": "always",
             "work": "goOn",
-            "lasts": {
-              "from": "triangular",
-              "min": {
-                "value": 3,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 6,
-                "unit": "min"
-              },
-              "max": {
-                "value": 15,
-                "unit": "min"
-              }
-            }
+            "lasts": "triangular(3 min, 6 min, 15 min)"
           }
         },
         "out": {
@@ -121,13 +89,7 @@
         "kind": "subsystem",
         "of": "team",
         "values": {
-          "time": {
-            "from": "exponential",
-            "mean": {
-              "value": 4,
-              "unit": "min"
-            }
-          },
+          "time": "exponential(4 min)",
           "shift": "salesShift"
         }
       }
@@ -138,13 +100,7 @@
         "kind": "subsystem",
         "of": "team",
         "values": {
-          "time": {
-            "from": "exponential",
-            "mean": {
-              "value": 6,
-              "unit": "min"
-            }
-          },
+          "time": "exponential(6 min)",
           "shift": "supportShift"
         }
       }
@@ -161,21 +117,7 @@
       "name": "Expert",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "triangular",
-          "min": {
-            "value": 5,
-            "unit": "min"
-          },
-          "mode": {
-            "value": 10,
-            "unit": "min"
-          },
-          "max": {
-            "value": 25,
-            "unit": "min"
-          }
-        },
+        "time": "triangular(5 min, 10 min, 25 min)",
         "workers": 1,
         "maxFinished": null
       }

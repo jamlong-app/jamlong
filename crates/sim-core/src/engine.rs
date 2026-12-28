@@ -9,7 +9,7 @@
 
 use crate::clock::{Clock, Event};
 use crate::program::{
-    Block, Choice, Hook, Kind, Link, Order, Program, Route, Rules, Sampler, Step, Workers,
+    Block, Choice, Hook, Kind, Link, MOST_AT_ONCE, Order, Program, Route, Rules, Step, Workers,
 };
 use crate::random::{Stream, StreamKey};
 use crate::time::SimTime;
@@ -36,6 +36,7 @@ pub use fleet::{FleetReport, Phase, SeenVehicle};
 use hours::{Hours, Job, Outage, Paused};
 use logic::Logic;
 pub use logic::{LogicTime, Tally, check_function, check_script, is_taken};
+pub(crate) use logic::{binary, evaluate, finite};
 pub use storage::StorageReport;
 use storage::{Asking, LOOKS, MACHINE, StorageState};
 use watch::Watch;
@@ -220,14 +221,10 @@ impl Entities {
         self.values[handle as u32 as usize * self.attributes + attribute as usize]
     }
 
-    /// What does not depend on chance, given the entity.
-    fn resolve(&self, sampler: Sampler, handle: Handle) -> Sampler {
-        match sampler {
-            Sampler::Attribute { attribute, times } => {
-                Sampler::Constant(self.value(handle, attribute) * times)
-            }
-            other => other,
-        }
+    /// All that is known about it.
+    fn all(&self, handle: Handle) -> &[f64] {
+        let first = handle as u32 as usize * self.attributes;
+        &self.values[first..first + self.attributes]
     }
 
     fn extra(&mut self, handle: Handle) -> &mut Extra {
@@ -451,6 +448,9 @@ struct State {
     releasing: u32,
     choice: Option<Stream>,
     arrivals: Option<Stream>,
+    sizes: Option<Stream>,
+    /// Of a Source: how many the next arrival brings.
+    coming: u32,
     rush: Option<Stream>,
     work: Option<Stream>,
     patience: Option<Stream>,
@@ -1282,6 +1282,14 @@ impl Simulation {
         self.clock.schedule(delay, 0, event);
     }
 
+    /// A value that was drawn, or the end of the run because of what is wrong.
+    fn or_fail(&mut self, site: u32, drawn: Result<f64, String>) -> f64 {
+        drawn.unwrap_or_else(|message| {
+            self.fail(site, None, message);
+            0.0
+        })
+    }
+
     /// `after` is extra time, in seconds, before the drawn time starts.
     fn schedule_arrival(&mut self, block: u32, after: f64) {
         let Kind::Source(source) = &self.program.blocks[block as usize].kind else {
@@ -1292,13 +1300,25 @@ impl Simulation {
             return;
         }
         let stream = state.arrivals.as_mut().expect("a Source has a stream");
-        let drawn = stream.draw(source.every);
-        let (at_a_time, schedule) = (source.at_a_time, source.schedule);
+        let drawn = self.program.draw(source.every, stream, &[]);
+        let stream = state.sizes.as_mut().expect("a Source has a stream");
+        let size = self.program.draw(source.at_a_time, stream, &[]);
+        let schedule = source.schedule;
+        let (drawn, size) = (self.or_fail(block, drawn), self.or_fail(block, size));
+        let size = size.round();
+        if size > f64::from(MOST_AT_ONCE) {
+            let most = grouped(MOST_AT_ONCE.into());
+            let message = format!("More than {most} orders would arrive at once");
+            self.fail(block, None, message);
+            return;
+        }
+        self.blocks[block as usize].coming = size as u32;
         let seconds = match schedule {
             None => after + drawn,
             Some(schedule) => {
-                let Some(seconds) = self.time_for(schedule, drawn * f64::from(at_a_time), after)
-                else {
+                // After a large arrival, or before it, it takes longer until so
+                // many have come as the schedule says.
+                let Some(seconds) = self.time_for(schedule, drawn * size, after) else {
                     return;
                 };
                 seconds
@@ -1317,8 +1337,8 @@ impl Simulation {
             unreachable!("only a Source has arrivals")
         };
         let now = self.clock.now();
-        let (at_a_time, stop_after) = (source.at_a_time, source.stop_after);
-        for _ in 0..at_a_time {
+        let stop_after = source.stop_after;
+        for _ in 0..self.blocks[block as usize].coming {
             let Kind::Source(source) = &self.program.blocks[block as usize].kind else {
                 unreachable!("checked above")
             };
@@ -1329,16 +1349,12 @@ impl Simulation {
             let stream = state.rush.as_mut().expect("a Source has a stream");
             let rush = stream.uniform() < source.rush_share;
             let entity = self.entities.add(now, rush);
+            let mut wrong = None;
             if let Some(of) = source.of {
                 self.entities.get(entity).of = of;
                 self.types[of as usize].created += 1;
-                let samplers = &self.program.types[of as usize].values;
-                let streams = state.values.iter_mut().zip(samplers);
-                for (value, (stream, sampler)) in
-                    self.entities.values(entity).iter_mut().zip(streams)
-                {
-                    *value = stream.draw(*sampler);
-                }
+                let all = self.entities.values(entity);
+                wrong = (self.program.draw_values(of, &mut state.values, all)).err();
             }
             if let Some(watch) = &mut self.watch {
                 watch.created(now, block, entity, What::Arrives, 0.0);
@@ -1346,6 +1362,9 @@ impl Simulation {
             state.created += 1;
             state.entered += 1;
             self.created += 1;
+            if let Some(message) = wrong {
+                self.fail(block, None, message);
+            }
             self.run_logic(block, Hook::Create, entity, 0.0);
             self.begin_chart(entity);
             self.blocks[block as usize].finished.push_back(entity);
@@ -1405,8 +1424,8 @@ impl Simulation {
         };
         let patience = self.program.blocks[block as usize].kind.waiting().patience;
         let time = patience.expect("it has a stream for it").time;
-        let seconds = stream.draw(self.entities.resolve(time, entity));
-        let delay = duration(seconds);
+        let drawn = (self.program).draw(time, stream, self.entities.all(entity));
+        let delay = duration(self.or_fail(block, drawn));
         let at = SimTime(self.clock.now().0.saturating_add(delay.0));
         self.entities.get(entity).gives_up = at;
         self.schedule(block, GIVES_UP, entity, delay);
@@ -1659,14 +1678,13 @@ impl Simulation {
             .work
             .as_mut()
             .expect("a block that works has a stream");
-        let (setup, work) = match &self.program.blocks[block as usize].kind {
-            Kind::Delay { time, .. } => (0.0, stream.draw(self.entities.resolve(*time, entity))),
-            Kind::Service { time, setup, .. } => {
-                let setup = if needs_setup { *setup } else { 0.0 };
-                (setup, stream.draw(self.entities.resolve(*time, entity)))
-            }
+        let (setup, time) = match &self.program.blocks[block as usize].kind {
+            Kind::Delay { time, .. } => (0.0, *time),
+            Kind::Service { time, setup, .. } => (if needs_setup { *setup } else { 0.0 }, *time),
             _ => unreachable!("only these work"),
         };
+        let work = (self.program).draw(time, stream, self.entities.all(entity));
+        let work = self.or_fail(block, work);
         let work = self.run_logic(block, Hook::Start, entity, work);
         let seconds = setup + work.expect("no time passes before work starts");
         self.note_job(block, entity, duration(seconds), duration(seconds));
@@ -2088,6 +2106,8 @@ impl State {
             } else {
                 is_source.then(|| stream("arrivals")).flatten()
             },
+            sizes: is_source.then(|| stream("size")).flatten(),
+            coming: 0,
             rush: is_source.then(|| stream("rush")).flatten(),
             work: (works || is_downtime).then(|| stream("work")).flatten(),
             patience: waiting.patience.and_then(|_| stream("patience")),

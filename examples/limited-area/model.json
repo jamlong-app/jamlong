@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "A packing area with a limit",
   "run": {
     "start": "08:00",
@@ -10,13 +10,7 @@
       "name": "Orders arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 5,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(5 min)"
       }
     },
     "inside": {
@@ -30,13 +24,7 @@
       "name": "Picking",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(4 min)",
         "workers": 1,
         "maxFinished": null
       }
@@ -45,13 +33,7 @@
       "name": "Packing",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(4 min)",
         "workers": 1,
         "maxFinished": null
       }

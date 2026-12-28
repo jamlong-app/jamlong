@@ -70,9 +70,9 @@ test("a name that two types have says which one it is", () => {
 
 test("a model that is opened keeps the places of its states", () => {
   const states = { cold: { x: 10, y: 20 } };
-  const { layout } = toDoc(model, { schemaVersion: 1, states });
+  const { layout } = toDoc(model, { schemaVersion: 2, states });
   expect(layout).toEqual({
-    schemaVersion: 1,
+    schemaVersion: 2,
     blocks: {},
     connections: {},
     states,

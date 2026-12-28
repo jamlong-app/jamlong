@@ -5,11 +5,12 @@
 import {
   changeableOf,
   type Doc,
-  emptyDoc,
   experimentsOf,
   parseCsv,
   toDoc,
   toFloorData,
+  upgrade,
+  VERSION,
   viewOf,
 } from "@jamlong/document";
 import type { Floor } from "@jamlong/renderer";
@@ -118,14 +119,20 @@ const isAsset = (name: string) =>
  * its problems show like those of any model.
  */
 function check(
-  model: Doc["model"] | undefined,
-  layout?: Doc["layout"],
-  experiments?: Doc["experiments"],
-  tests?: Doc["tests"],
+  found: Doc["model"] | undefined,
+  itsLayout?: Doc["layout"],
+  itsExperiments?: Doc["experiments"],
+  itsTests?: Doc["tests"],
   assets?: Doc["assets"],
 ): Doc {
-  if (typeof model?.name !== "string") throw new Error(text.files.notAModel);
-  if (model.schemaVersion !== emptyDoc().model.schemaVersion) {
+  if (typeof found?.name !== "string") throw new Error(text.files.notAModel);
+  const all = {
+    ...{ model: found, layout: itsLayout },
+    ...{ experiments: itsExperiments, tests: itsTests },
+  };
+  // Files of an older version open as they are now.
+  const { model, layout, experiments, tests } = upgrade(all) as typeof all;
+  if (model.schemaVersion !== VERSION) {
     throw new Error(text.files.otherVersion);
   }
   try {

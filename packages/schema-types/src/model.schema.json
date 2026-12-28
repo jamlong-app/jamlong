@@ -764,7 +764,7 @@
           "description": "By the ID of the attribute. One that is not here is 0.",
           "type": "object",
           "additionalProperties": {
-            "$ref": "#/$defs/ValueSource"
+            "type": "string"
           }
         }
       },
@@ -2048,7 +2048,7 @@
     "SettingKind": {
       "oneOf": [
         {
-          "description": "A `ValueSource`.",
+          "description": "A `Varying`.",
           "type": "object",
           "properties": {
             "dimension": {
@@ -2064,11 +2064,16 @@
             "type": {
               "type": "string",
               "const": "value"
+            },
+            "whole": {
+              "description": "Whether only whole numbers make sense.",
+              "type": "boolean"
             }
           },
           "required": [
             "type",
-            "dimension"
+            "dimension",
+            "whole"
           ]
         },
         {
@@ -2334,11 +2339,9 @@
           "type": "object",
           "properties": {
             "atATime": {
-              "description": "Entities in each arrival.",
-              "type": "integer",
-              "format": "uint32",
-              "default": 1,
-              "minimum": 0
+              "description": "Entities in each arrival, rounded to a whole number.",
+              "type": "string",
+              "default": "1"
             },
             "entityType": {
               "description": "The type of the entities. Absent means none.",
@@ -2349,14 +2352,8 @@
             },
             "every": {
               "description": "Time between arrivals.",
-              "$ref": "#/$defs/ValueSource",
-              "default": {
-                "from": "exponential",
-                "mean": {
-                  "unit": "min",
-                  "value": 5
-                }
-              }
+              "type": "string",
+              "default": "exponential(5 min)"
             },
             "kind": {
               "type": "string",
@@ -2438,13 +2435,9 @@
             },
             "patience": {
               "description": "Entities that have waited this long give up. Absent means never.",
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/ValueSource"
-                },
-                {
-                  "type": "null"
-                }
+              "type": [
+                "string",
+                "null"
               ]
             },
             "route": {
@@ -2502,13 +2495,9 @@
             },
             "patience": {
               "description": "Entities that have waited this long give up. Absent means never.",
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/ValueSource"
-                },
-                {
-                  "type": "null"
-                }
+              "type": [
+                "string",
+                "null"
               ]
             },
             "route": {
@@ -2517,14 +2506,8 @@
             },
             "time": {
               "description": "How long each entity stays.",
-              "$ref": "#/$defs/ValueSource",
-              "default": {
-                "from": "constant",
-                "value": {
-                  "unit": "min",
-                  "value": 10
-                }
-              }
+              "type": "string",
+              "default": "10 min"
             }
           },
           "additionalProperties": false,
@@ -2585,13 +2568,9 @@
             },
             "patience": {
               "description": "Entities that have waited this long give up. Absent means never.",
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/ValueSource"
-                },
-                {
-                  "type": "null"
-                }
+              "type": [
+                "string",
+                "null"
               ]
             },
             "perOrder": {
@@ -2632,14 +2611,8 @@
             },
             "time": {
               "description": "Time to work on one entity.",
-              "$ref": "#/$defs/ValueSource",
-              "default": {
-                "from": "exponential",
-                "mean": {
-                  "unit": "min",
-                  "value": 4
-                }
-              }
+              "type": "string",
+              "default": "exponential(4 min)"
             },
             "workers": {
               "description": "Its own workers, each for one entity at a time. Not used with a pool.",
@@ -2729,14 +2702,8 @@
               }
             },
             "load": {
-              "$ref": "#/$defs/ValueSource",
-              "default": {
-                "from": "constant",
-                "value": {
-                  "unit": "s",
-                  "value": 20
-                }
-              }
+              "type": "string",
+              "default": "20 s"
             },
             "loadedSpeed": {
               "description": "Instead of the speed of the link.",
@@ -2781,14 +2748,8 @@
               }
             },
             "unload": {
-              "$ref": "#/$defs/ValueSource",
-              "default": {
-                "from": "constant",
-                "value": {
-                  "unit": "s",
-                  "value": 20
-                }
-              }
+              "type": "string",
+              "default": "20 s"
             },
             "whenFree": {
               "$ref": "#/$defs/WhenFree",
@@ -3128,14 +3089,8 @@
             },
             "time": {
               "description": "Time to build one.",
-              "$ref": "#/$defs/ValueSource",
-              "default": {
-                "from": "exponential",
-                "mean": {
-                  "unit": "min",
-                  "value": 4
-                }
-              }
+              "type": "string",
+              "default": "exponential(4 min)"
             },
             "workers": {
               "description": "Each worker builds one at a time.",
@@ -3235,13 +3190,9 @@
             },
             "patience": {
               "description": "Entities that have waited this long give up. Absent means never.",
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/ValueSource"
-                },
-                {
-                  "type": "null"
-                }
+              "type": [
+                "string",
+                "null"
               ]
             },
             "perOrder": {
@@ -3408,14 +3359,8 @@
             },
             "handling": {
               "description": "To pick up an entity, and again to put it down.",
-              "$ref": "#/$defs/ValueSource",
-              "default": {
-                "from": "constant",
-                "value": {
-                  "unit": "s",
-                  "value": 10
-                }
-              }
+              "type": "string",
+              "default": "10 s"
             },
             "kind": {
               "type": "string",
@@ -3548,13 +3493,9 @@
             },
             "patience": {
               "description": "Entities that have waited this long give up. Absent means never.",
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/ValueSource"
-                },
-                {
-                  "type": "null"
-                }
+              "type": [
+                "string",
+                "null"
               ]
             },
             "storage": {
@@ -3628,13 +3569,9 @@
             },
             "patience": {
               "description": "Entities that have waited this long give up. Absent means never.",
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/ValueSource"
-                },
-                {
-                  "type": "null"
-                }
+              "type": [
+                "string",
+                "null"
               ]
             },
             "route": {
@@ -3714,28 +3651,16 @@
             },
             "every": {
               "description": "From the end of one stop to the start of the next.",
-              "$ref": "#/$defs/ValueSource",
-              "default": {
-                "from": "exponential",
-                "mean": {
-                  "unit": "h",
-                  "value": 4
-                }
-              }
+              "type": "string",
+              "default": "exponential(4 h)"
             },
             "kind": {
               "type": "string",
               "const": "downtime"
             },
             "lasts": {
-              "$ref": "#/$defs/ValueSource",
-              "default": {
-                "from": "exponential",
-                "mean": {
-                  "unit": "min",
-                  "value": 15
-                }
-              }
+              "type": "string",
+              "default": "exponential(15 min)"
             },
             "pool": {
               "description": "Take workers from this pool for the repair. Absent means that it needs\nnobody.",
@@ -4134,141 +4059,6 @@
         ""
       ]
     },
-    "ValueSource": {
-      "description": "Where a setting gets its value.",
-      "oneOf": [
-        {
-          "description": "Always the same.",
-          "type": "object",
-          "properties": {
-            "from": {
-              "type": "string",
-              "const": "constant"
-            },
-            "value": {
-              "$ref": "#/$defs/Quantity"
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "from",
-            "value"
-          ]
-        },
-        {
-          "description": "Often short, with a few long ones. Random arrivals follow it.",
-          "type": "object",
-          "properties": {
-            "from": {
-              "type": "string",
-              "const": "exponential"
-            },
-            "mean": {
-              "$ref": "#/$defs/Quantity"
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "from",
-            "mean"
-          ]
-        },
-        {
-          "description": "Every value between the two is equally likely.",
-          "type": "object",
-          "properties": {
-            "from": {
-              "type": "string",
-              "const": "uniform"
-            },
-            "max": {
-              "$ref": "#/$defs/Quantity"
-            },
-            "min": {
-              "$ref": "#/$defs/Quantity"
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "from",
-            "min",
-            "max"
-          ]
-        },
-        {
-          "description": "Between the two, and mostly near `mode`.",
-          "type": "object",
-          "properties": {
-            "from": {
-              "type": "string",
-              "const": "triangular"
-            },
-            "max": {
-              "$ref": "#/$defs/Quantity"
-            },
-            "min": {
-              "$ref": "#/$defs/Quantity"
-            },
-            "mode": {
-              "$ref": "#/$defs/Quantity"
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "from",
-            "min",
-            "mode",
-            "max"
-          ]
-        },
-        {
-          "description": "The value of a model parameter.",
-          "type": "object",
-          "properties": {
-            "from": {
-              "type": "string",
-              "const": "parameter"
-            },
-            "id": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "from",
-            "id"
-          ]
-        },
-        {
-          "description": "What the entity has. A number is multiplied by the value of `each`.",
-          "type": "object",
-          "properties": {
-            "each": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/Quantity"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "from": {
-              "type": "string",
-              "const": "attribute"
-            },
-            "id": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "from",
-            "id"
-          ]
-        }
-      ]
-    },
     "Wants": {
       "description": "What a Retrieve takes out.",
       "oneOf": [
@@ -4421,7 +4211,7 @@
               "const": "after"
             },
             "time": {
-              "$ref": "#/$defs/ValueSource"
+              "type": "string"
             }
           },
           "additionalProperties": false,

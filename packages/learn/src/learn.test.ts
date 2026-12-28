@@ -374,13 +374,7 @@ test("lesson 8 passes through the examples that its numbers come from", () => {
 
 test("reads settings as one number", () => {
   expect(numberOf({ value: 4.2, unit: "min" })).toBeCloseTo(252);
-  expect(
-    numberOf({
-      from: "uniform",
-      min: { value: 1, unit: "min" },
-      max: { value: 3, unit: "min" },
-    }),
-  ).toBe(120);
+  expect(numberOf("uniform(1 min, 3 min)")).toBe(120);
   expect(numberOf(null)).toBeNull();
 });
 
@@ -392,6 +386,25 @@ test("a model survives the trip through a link", () => {
     expect(hash).toMatch(/^#open=[\w-]+$/);
     expect(fromHash(hash)).toEqual(JSON.parse(JSON.stringify(doc)));
   }
+  const old = {
+    ...{ schemaVersion: 1, name: "Old" },
+    blocks: {
+      a: {
+        name: "Work",
+        settings: {
+          ...{ kind: "delay" },
+          time: { from: "exponential", mean: { value: 4, unit: "min" } },
+        },
+      },
+    },
+  };
+  const found = fromHash(
+    toHash({ model: old, layout: { schemaVersion: 1 } } as never),
+  );
+  expect(found?.model.schemaVersion).toBe(2);
+  expect(found?.model.blocks?.a?.settings).toMatchObject({
+    time: "exponential(4 min)",
+  });
   expect(fromHash("#open=%%%")).toBeNull();
   expect(fromHash("#open=e30")).toBeNull();
   expect(fromHash("")).toBeNull();

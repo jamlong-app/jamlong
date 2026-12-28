@@ -6,6 +6,7 @@ import init, {
   describeFunction,
   describeLogic,
   describePart,
+  describeValue,
   evaluateExperiment,
   StudioRun,
   selfCheckHash,
@@ -145,6 +146,11 @@ function answer(data: ToWorker, why: string | null) {
   } else if (data.type === "part") {
     const { id, model, state, setting, logic } = data;
     const say = () => JSON.parse(describePart(model, state, setting, logic));
+    reply({ type: "answer", id, answer: why ? null : say() });
+  } else if (data.type === "value") {
+    const { id, model, text, dimension, whole, asksOrder } = data;
+    const say = () =>
+      JSON.parse(describeValue(model, text, dimension, whole, asksOrder));
     reply({ type: "answer", id, answer: why ? null : say() });
   } else if (data.type === "time") {
     reply({ type: "answer", id: data.id, answer: timed(data, why) });

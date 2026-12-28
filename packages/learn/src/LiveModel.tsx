@@ -12,6 +12,7 @@ import {
   toDoc,
   toFloorData,
   viewOf,
+  withMain,
 } from "@jamlong/document";
 import type { EngineHost, Frame } from "@jamlong/engine-host";
 import {
@@ -29,7 +30,6 @@ import type {
   Quantity,
   TestsDocument,
   Unit,
-  ValueSource,
 } from "@jamlong/schema-types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { numberOf } from "./checks";
@@ -64,13 +64,9 @@ interface Props {
 
 /** Changes a setting, and keeps how it varies. */
 function changed(old: unknown, value: number, unit?: Unit): unknown {
-  if (unit === undefined) return value;
-  const next: Quantity = { value, unit };
-  const source = old as ValueSource | Quantity;
-  if (!source || !("from" in source)) return next;
-  return source.from === "exponential"
-    ? { ...source, mean: next }
-    : { from: "constant", value: next };
+  if (unit === undefined && typeof old !== "string") return value;
+  const next: Quantity = { value, unit: unit ?? "" };
+  return typeof old === "string" ? withMain(old, next) : next;
 }
 
 const perUnit: Partial<Record<Unit, number>> = { s: 1, min: 60, h: 3600 };

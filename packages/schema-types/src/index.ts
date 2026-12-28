@@ -32,7 +32,7 @@ export type LiveValue =
   | "down";
 export type SettingKind =
   /**
-   * A `ValueSource`.
+   * A `Varying`.
    */
   | {
       dimension: Dimension;
@@ -41,6 +41,10 @@ export type SettingKind =
        */
       empty?: string | null;
       type: "value";
+      /**
+       * Whether only whole numbers make sense.
+       */
+      whole: boolean;
     }
   /**
    * A plain `Quantity`.
@@ -299,9 +303,9 @@ export type LogicStep =
 export type Settings =
   | {
       /**
-       * Entities in each arrival.
+       * Entities in each arrival, rounded to a whole number.
        */
-      atATime?: number;
+      atATime?: string;
       /**
        * The type of the entities. Absent means none.
        */
@@ -309,7 +313,7 @@ export type Settings =
       /**
        * Time between arrivals.
        */
-      every?: ValueSource;
+      every?: string;
       kind: "source";
       route?: Route;
       /**
@@ -347,7 +351,7 @@ export type Settings =
       /**
        * Entities that have waited this long give up. Absent means never.
        */
-      patience?: ValueSource | null;
+      patience?: string | null;
       route?: Route;
     }
   | {
@@ -372,12 +376,12 @@ export type Settings =
       /**
        * Entities that have waited this long give up. Absent means never.
        */
-      patience?: ValueSource | null;
+      patience?: string | null;
       route?: Route;
       /**
        * How long each entity stays.
        */
-      time?: ValueSource;
+      time?: string;
     }
   | {
       /**
@@ -410,7 +414,7 @@ export type Settings =
       /**
        * Entities that have waited this long give up. Absent means never.
        */
-      patience?: ValueSource | null;
+      patience?: string | null;
       /**
        * Workers from the pool needed for each entity.
        */
@@ -432,7 +436,7 @@ export type Settings =
       /**
        * Time to work on one entity.
        */
-      time?: ValueSource;
+      time?: string;
       /**
        * Its own workers, each for one entity at a time. Not used with a pool.
        */
@@ -473,7 +477,7 @@ export type Settings =
        * How long a vehicle can drive with a full battery.
        */
       lasts?: Quantity;
-      load?: ValueSource;
+      load?: string;
       /**
        * Instead of the speed of the link.
        */
@@ -490,7 +494,7 @@ export type Settings =
        */
       size?: number;
       speed?: Quantity;
-      unload?: ValueSource;
+      unload?: string;
       whenFree?: WhenFree;
     }
   | {
@@ -630,7 +634,7 @@ export type Settings =
       /**
        * Time to build one.
        */
-      time?: ValueSource;
+      time?: string;
       /**
        * Each worker builds one at a time.
        */
@@ -678,7 +682,7 @@ export type Settings =
       /**
        * Entities that have waited this long give up. Absent means never.
        */
-      patience?: ValueSource | null;
+      patience?: string | null;
       /**
        * Workers for each entity.
        */
@@ -756,7 +760,7 @@ export type Settings =
       /**
        * To pick up an entity, and again to put it down.
        */
-      handling?: ValueSource;
+      handling?: string;
       kind: "storage";
       /**
        * From the floor of one place to that of the next above it.
@@ -819,7 +823,7 @@ export type Settings =
       /**
        * Entities that have waited this long give up. Absent means never.
        */
-      patience?: ValueSource | null;
+      patience?: string | null;
       /**
        * The Storage where they are put.
        */
@@ -855,7 +859,7 @@ export type Settings =
       /**
        * Entities that have waited this long give up. Absent means never.
        */
-      patience?: ValueSource | null;
+      patience?: string | null;
       route?: Route;
       /**
        * The Storage to take from.
@@ -887,9 +891,9 @@ export type Settings =
       /**
        * From the end of one stop to the start of the next.
        */
-      every?: ValueSource;
+      every?: string;
       kind: "downtime";
-      lasts?: ValueSource;
+      lasts?: string;
       /**
        * Take workers from this pool for the repair. Absent means that it needs
        * nobody.
@@ -937,56 +941,6 @@ export type Settings =
   | {
       kind: "wayOut";
       route?: Route;
-    };
-/**
- * Where a setting gets its value.
- */
-export type ValueSource =
-  /**
-   * Always the same.
-   */
-  | {
-      from: "constant";
-      value: Quantity;
-    }
-  /**
-   * Often short, with a few long ones. Random arrivals follow it.
-   */
-  | {
-      from: "exponential";
-      mean: Quantity;
-    }
-  /**
-   * Every value between the two is equally likely.
-   */
-  | {
-      from: "uniform";
-      max: Quantity;
-      min: Quantity;
-    }
-  /**
-   * Between the two, and mostly near `mode`.
-   */
-  | {
-      from: "triangular";
-      max: Quantity;
-      min: Quantity;
-      mode: Quantity;
-    }
-  /**
-   * The value of a model parameter.
-   */
-  | {
-      from: "parameter";
-      id: string;
-    }
-  /**
-   * What the entity has. A number is multiplied by the value of `each`.
-   */
-  | {
-      each?: Quantity | null;
-      from: "attribute";
-      id: string;
     };
 /**
  * Which link an entity takes when there are several.
@@ -1296,7 +1250,7 @@ export type When =
    */
   | {
       kind: "after";
-      time: ValueSource;
+      time: string;
     }
   /**
    * By chance, this many times an hour on average. The number is found again
@@ -1955,7 +1909,7 @@ export interface EntityType {
    * By the ID of the attribute. One that is not here is 0.
    */
   values?: {
-    [k: string]: ValueSource;
+    [k: string]: string;
   };
 }
 /**

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Workers who stay with an order",
   "run": {
     "start": "08:00",
@@ -10,13 +10,7 @@
       "name": "Orders arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 6,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(6 min)"
       }
     },
     "start": {
@@ -37,26 +31,14 @@
       "name": "Pick",
       "settings": {
         "kind": "delay",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 6,
-            "unit": "min"
-          }
-        }
+        "time": "exponential(6 min)"
       }
     },
     "packing": {
       "name": "Pack",
       "settings": {
         "kind": "delay",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        }
+        "time": "exponential(4 min)"
       }
     },
     "give": {

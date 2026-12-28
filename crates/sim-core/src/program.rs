@@ -22,6 +22,8 @@ pub struct Program {
     /// Where vehicles keep apart.
     pub roads: Roads,
     pub words: Words,
+    /// Values of settings that no single sampler gives.
+    pub formulas: Vec<Vec<Term>>,
 }
 
 /// What scripts know from the model.
@@ -639,7 +641,8 @@ pub enum Choice {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Source {
     pub every: Sampler,
-    pub at_a_time: u32,
+    /// Rounded to a whole number.
+    pub at_a_time: Sampler,
     /// From 0 to 1.
     pub rush_share: f64,
     pub start_after: f64,
@@ -839,6 +842,11 @@ pub enum Print {
     YesNo,
 }
 
+/// Entities that one arrival can bring.
+pub const MOST_AT_ONCE: u32 = 100_000;
+/// In a list of values with their shares.
+pub const MOST_VALUES: u32 = 1000;
+
 /// Functions that logic can use, with the names that scripts know.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Function {
@@ -846,6 +854,13 @@ pub enum Function {
     Exponential,
     Uniform,
     Triangular,
+    Normal,
+    Lognormal,
+    Gamma,
+    Erlang,
+    Weibull,
+    Poisson,
+    Values,
     Seconds,
     Minutes,
     Hours,
@@ -863,11 +878,18 @@ pub enum Function {
 
 impl Function {
     /// With the fewest and the most values that each takes.
-    pub const ALL: [(Self, &'static str, u32, u32); 17] = [
+    pub const ALL: [(Self, &'static str, u32, u32); 24] = [
         (Self::Random, "math.random", 0, 2),
         (Self::Exponential, "exponential", 1, 1),
         (Self::Uniform, "uniform", 2, 2),
         (Self::Triangular, "triangular", 3, 3),
+        (Self::Normal, "normal", 2, 2),
+        (Self::Lognormal, "lognormal", 2, 2),
+        (Self::Gamma, "gamma", 2, 2),
+        (Self::Erlang, "erlang", 2, 2),
+        (Self::Weibull, "weibull", 2, 2),
+        (Self::Poisson, "poisson", 1, 1),
+        (Self::Values, "values", 2, 2 * MOST_VALUES),
         (Self::Seconds, "seconds", 1, 1),
         (Self::Minutes, "minutes", 1, 1),
         (Self::Hours, "hours", 1, 1),
@@ -882,9 +904,41 @@ impl Function {
         (Self::Abs, "math.abs", 1, 1),
         (Self::Sqrt, "math.sqrt", 1, 1),
     ];
+
+    /// Whether it gives something else each time.
+    #[must_use]
+    pub const fn is_random(self) -> bool {
+        matches!(
+            self,
+            Self::Random
+                | Self::Exponential
+                | Self::Uniform
+                | Self::Triangular
+                | Self::Normal
+                | Self::Lognormal
+                | Self::Gamma
+                | Self::Erlang
+                | Self::Weibull
+                | Self::Poisson
+                | Self::Values
+        )
+    }
 }
 
-/// How to draw a number of seconds.
+/// One step of working out a value. Each takes what it needs from the end of a
+/// list of numbers, and puts its result there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Term {
+    Number(f64),
+    /// What the entity has.
+    Attribute(u32),
+    Negate,
+    Binary(Binary),
+    /// With this many values.
+    Call(Function, u32),
+}
+
+/// How to draw a number of seconds, or another value of a setting.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sampler {
     Constant(f64),
@@ -900,11 +954,17 @@ pub enum Sampler {
         mode: f64,
         max: f64,
     },
+    Normal {
+        mean: f64,
+        deviation: f64,
+    },
     /// The value that the entity has, this many times. Never random.
     Attribute {
         attribute: u32,
         times: f64,
     },
+    /// One of [`Program::formulas`].
+    Formula(u32),
 }
 
 #[derive(Clone, Debug, PartialEq)]

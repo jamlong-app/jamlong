@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Packing with rework",
   "run": {
     "start": "08:00",
@@ -10,26 +10,14 @@
       "name": "Orders arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 5,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(5 min)"
       }
     },
     "packing": {
       "name": "Packing",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 3,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(3 min)",
         "workers": 1
       }
     },

@@ -109,10 +109,7 @@ test("states without a place come where their arrows lead", () => {
       to: id,
       when: {
         kind: "after" as const,
-        time: {
-          from: "constant" as const,
-          value: { value: 1, unit: "min" as const },
-        },
+        time: "1 min",
       },
     },
   });
@@ -153,10 +150,9 @@ test("an arrow says when orders take it", () => {
     return arrow && sayArrow(arrow, get().root);
   };
   expect(say()).toBe("after 10 min");
-  const minutes = (value: number) => ({ value, unit: "min" as const });
   const times = [
-    [{ from: "exponential", mean: minutes(3) }, "after about 3 min"],
-    [{ from: "uniform", min: minutes(3), max: minutes(5) }, "after 3 to 5 min"],
+    ["exponential(3 min)", "after about 3 min"],
+    ["uniform(3 min, 5 min)", "after 3 to 5 min"],
   ] as const;
   for (const [time, wanted] of times) {
     changeArrow(of, a, 0, (it) => {

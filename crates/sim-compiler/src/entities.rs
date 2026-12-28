@@ -3,7 +3,7 @@
 use crate::{At, Compiler};
 use sim_core::program::{EntityType, Order, Patience, Sampler, Waiting};
 use sim_schema::diagnostics::Diagnostic;
-use sim_schema::model::{QueueOrder, Settings, ValueSource};
+use sim_schema::model::{QueueOrder, Settings, Varying};
 use sim_schema::units::Dimension;
 use std::collections::BTreeMap;
 
@@ -86,7 +86,7 @@ impl Compiler<'_> {
         id: &str,
         limit: Option<u32>,
         (order, by): (QueueOrder, Option<&str>),
-        (patience, to): (Option<&ValueSource>, Option<&str>),
+        (patience, to): (Option<&Varying>, Option<&str>),
         blocks: &BTreeMap<&str, u32>,
     ) -> Waiting {
         let at = At {

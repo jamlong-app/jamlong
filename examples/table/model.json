@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "One table",
   "run": {
     "start": "08:00",
@@ -10,26 +10,14 @@
       "name": "Orders arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 3,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(3 min)"
       }
     },
     "packing": {
       "name": "Packing",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(4 min)",
         "workers": 1,
         "maxFinished": 3
       }
@@ -38,13 +26,7 @@
       "name": "Weighing",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 1,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(1 min)",
         "workers": 1,
         "maxFinished": 3
       }

@@ -16,10 +16,7 @@ test("says what changed between two runs, by hand", () => {
     if (packing?.settings.kind !== "service") throw new Error("no service");
     packing.settings.workers = 2;
     packing.settings.maxFinished = null;
-    packing.settings.time = {
-      from: "constant",
-      value: { value: 3, unit: "min" },
-    };
+    packing.settings.time = "3 min";
     (layout.blocks.packing as { x: number }).x = 14;
     delete model.connections.l2;
     delete model.blocks.shipped;
@@ -27,7 +24,7 @@ test("says what changed between two runs, by hand", () => {
   expect(changes(was, is)).toEqual([
     "Stop time 16:00 → 18:00",
     "Moved Packing",
-    "Packing, time each 4 min (often short) → 3 min",
+    "Packing, time each exponential(4 min) → 3 min",
     "Packing, workers 1 → 2",
     "Packing, max waiting 3 → no limit",
     "Removed Shipped",

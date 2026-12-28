@@ -1,15 +1,18 @@
 import {
   allFloors,
   allSteps,
+  averageOf,
+  baseValue,
   changeableOf,
   type Doc,
   experimentsOf,
+  kindOf as kindOfValue,
   levelAt,
   settingOf,
   shownOf,
   stepsOf,
 } from "@jamlong/document";
-import type { Quantity, Unit, ValueSource } from "@jamlong/schema-types";
+import type { Quantity } from "@jamlong/schema-types";
 import type { Check, Step } from "./lesson";
 
 /** What a lesson can see of the studio. */
@@ -26,29 +29,12 @@ export interface Situation {
   answer: number | null;
 }
 
-const sizes: Record<Unit, number> = {
-  ...{ ms: 0.001, s: 1, min: 60, h: 3600, d: 86400 },
-  ...{ cm: 0.01, m: 1, km: 1000, ft: 0.3048 },
-  ...{ "m/s": 1, "km/h": 1 / 3.6, "": 1 },
-};
-const inBase = ({ value, unit }: Quantity) => value * sizes[unit];
-
 /** A setting as one number: its value, or the average of what varies. */
 export function numberOf(value: unknown): number | null {
   if (typeof value === "number") return value;
-  if (value === null || typeof value !== "object") return null;
-  if ("unit" in value) return inBase(value as Quantity);
-  const source = value as ValueSource;
-  switch (source.from) {
-    case "constant":
-      return inBase(source.value);
-    case "exponential":
-      return inBase(source.mean);
-    case "uniform":
-      return (inBase(source.min) + inBase(source.max)) / 2;
-    default:
-      return null;
-  }
+  const it = typeof value === "string" ? averageOf(value) : value;
+  if (it === null || typeof it !== "object" || !("unit" in it)) return null;
+  return baseValue(it as Quantity);
 }
 
 function holds(check: Check, situation: Situation): boolean {
@@ -88,7 +74,8 @@ function holds(check: Check, situation: Situation): boolean {
       return some(
         check.kind,
         check.key,
-        (value) => (value as ValueSource | null)?.from === check.from,
+        (value) =>
+          typeof value === "string" && kindOfValue(value) === check.from,
       );
     case "names":
       return some(
@@ -181,7 +168,8 @@ function holds(check: Check, situation: Situation): boolean {
           return (
             of?.kind === kind &&
             of.spec.key === key &&
-            (!from || (value as ValueSource | undefined)?.from === from) &&
+            (!from ||
+              (typeof value === "string" && kindOfValue(value) === from)) &&
             number !== null &&
             number >= min - 1e-6 &&
             number <= max + 1e-6

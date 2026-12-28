@@ -4,6 +4,7 @@ use crate::math;
 use crate::program::Sampler;
 use rand_chacha::ChaCha8Rng;
 use rand_core::{Rng, SeedableRng};
+use std::f64::consts::TAU;
 
 /// Which stream to use. Each block and purpose has its own, so changing one
 /// block leaves every other block's draws unchanged.
@@ -68,13 +69,104 @@ impl Stream {
         }
     }
 
+    /// Bell shape around `mean`, by the method of Box and Muller. It always takes
+    /// two random numbers, so the draws after it stay the same.
+    pub fn normal(&mut self, mean: f64, deviation: f64) -> f64 {
+        let far = (-2.0 * math::ln(1.0 - self.uniform())).sqrt();
+        mean + deviation * far * math::cos(TAU * self.uniform())
+    }
+
+    /// Its logarithm has a bell shape. `mean` and `deviation` are its own.
+    pub fn lognormal(&mut self, mean: f64, deviation: f64) -> f64 {
+        let square = math::ln_1p((deviation / mean) * (deviation / mean));
+        math::exp(self.normal(math::ln(mean) - square / 2.0, square.sqrt()))
+    }
+
+    /// By the method of Marsaglia and Tsang (2000).
+    pub fn gamma(&mut self, mean: f64, deviation: f64) -> f64 {
+        if deviation == 0.0 {
+            return mean;
+        }
+        let shape = (mean / deviation) * (mean / deviation);
+        // Below 1, from the shape that is one higher.
+        let raised = if shape < 1.0 { shape + 1.0 } else { shape };
+        let d = raised - 1.0 / 3.0;
+        let c = 1.0 / (9.0 * d).sqrt();
+        let found = loop {
+            let x = self.normal(0.0, 1.0);
+            let v = (1.0 + c * x) * (1.0 + c * x) * (1.0 + c * x);
+            // 1 - u is never 0, whose logarithm is infinite.
+            let u = 1.0 - self.uniform();
+            if v > 0.0 && math::ln(u) < 0.5 * x * x + d - d * v + d * math::ln(v) {
+                break d * v;
+            }
+        };
+        let found = if shape < 1.0 {
+            found * math::pow(1.0 - self.uniform(), 1.0 / shape)
+        } else {
+            found
+        };
+        found * deviation * (deviation / mean)
+    }
+
+    /// `steps` random times, one after the other.
+    pub fn erlang(&mut self, mean: f64, steps: u32) -> f64 {
+        let each = mean / f64::from(steps);
+        (0..steps).map(|_| self.exponential(each)).sum()
+    }
+
+    /// By inverting its distribution.
+    pub fn weibull(&mut self, mean: f64, shape: f64) -> f64 {
+        let scale = mean / math::gamma(1.0 + 1.0 / shape);
+        scale * math::pow(-math::ln(1.0 - self.uniform()), 1.0 / shape)
+    }
+
+    /// Whole numbers, by inverting their distribution one by one. `mean` must be
+    /// small enough that `exp(-mean)` is not 0.
+    pub fn poisson(&mut self, mean: f64) -> f64 {
+        let mut left = self.uniform();
+        let (mut count, mut share) = (0.0, math::exp(-mean));
+        // Far out, a share is too small to change what is left.
+        while left >= share && share > 0.0 {
+            left -= share;
+            count += 1.0;
+            share *= mean / count;
+        }
+        count
+    }
+
+    /// One of the values. Each of them has its share after it.
+    pub fn one_of(&mut self, pairs: &[f64]) -> f64 {
+        let pairs = pairs.as_chunks::<2>().0;
+        let all: f64 = pairs.iter().map(|[_, share]| share).sum();
+        let mut left = self.uniform() * all;
+        for [value, share] in pairs {
+            if left < *share {
+                return *value;
+            }
+            left -= share;
+        }
+        // Rounding can leave a little.
+        let last = pairs.iter().rfind(|[_, share]| *share > 0.0);
+        last.map_or(0.0, |it| it[0])
+    }
+
+    /// Never below 0. Where a bell shape would be, it is drawn again.
     pub fn draw(&mut self, sampler: Sampler) -> f64 {
         match sampler {
             Sampler::Constant(value) => value,
+            Sampler::Normal { mean, deviation } => loop {
+                let value = self.normal(mean, deviation);
+                if value >= 0.0 {
+                    return value;
+                }
+            },
             Sampler::Exponential { mean } => self.exponential(mean),
             Sampler::Uniform { min, max } => self.uniform_between(min, max),
             Sampler::Triangular { min, mode, max } => self.triangular(min, mode, max),
-            Sampler::Attribute { .. } => unreachable!("its entity knows the value"),
+            Sampler::Attribute { .. } | Sampler::Formula(_) => {
+                unreachable!("`Program::draw` knows more")
+            }
         }
     }
 }
@@ -176,6 +268,36 @@ mod tests {
                 4618246569101046692,
                 4610593537587599849,
                 4615052394303752493
+            ]
+        );
+    }
+
+    #[test]
+    fn other_samplers_match_golden_values() {
+        let mut stream = Stream::new(KEY);
+        let actual = [
+            stream.normal(5.0, 1.0).to_bits(),
+            stream.lognormal(5.0, 2.5).to_bits(),
+            stream.gamma(5.0, 2.5).to_bits(),
+            stream.gamma(5.0, 7.5).to_bits(),
+            stream.erlang(5.0, 3).to_bits(),
+            stream.weibull(5.0, 2.0).to_bits(),
+            stream.poisson(4.0).to_bits(),
+            stream.one_of(&[1.0, 30.0, 2.0, 50.0, 3.0, 20.0]).to_bits(),
+            stream.uniform().to_bits(),
+        ];
+        assert_eq!(
+            actual,
+            [
+                4617666926661076494,
+                4619785595574858848,
+                4617681126916859759,
+                4622349155347694082,
+                4619822967429797540,
+                4615541652274029559,
+                4619567317775286272,
+                4611686018427387904,
+                4604730455557993883
             ]
         );
     }

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Warehouse",
   "run": {
     "start": "06:00",
@@ -26,22 +26,8 @@
         "kind": "subsystem",
         "of": "warehousing-receivingDock",
         "values": {
-          "every": {
-            "from": "triangular",
-            "min": {
-              "value": 6,
-              "unit": "min"
-            },
-            "mode": {
-              "value": 10,
-              "unit": "min"
-            },
-            "max": {
-              "value": 14,
-              "unit": "min"
-            }
-          },
-          "pallets": 28,
+          "every": "triangular(6 min, 10 min, 14 min)",
+          "pallets": "28",
           "type": "goods",
           "doors": 8,
           "checkers": 5
@@ -59,13 +45,7 @@
       "name": "Orders for pallets",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 21,
-            "unit": "s"
-          }
-        },
+        "every": "exponential(21 s)",
         "entityType": "pallets"
       }
     },
@@ -118,21 +98,7 @@
           "value": 1,
           "unit": "m/s"
         },
-        "handling": {
-          "from": "triangular",
-          "min": {
-            "value": 6,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 8,
-            "unit": "s"
-          },
-          "max": {
-            "value": 12,
-            "unit": "s"
-          }
-        }
+        "handling": "triangular(6 s, 8 s, 12 s)"
       }
     },
     "store2": {
@@ -177,21 +143,7 @@
           "value": 1,
           "unit": "m/s"
         },
-        "handling": {
-          "from": "triangular",
-          "min": {
-            "value": 6,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 8,
-            "unit": "s"
-          },
-          "max": {
-            "value": 12,
-            "unit": "s"
-          }
-        }
+        "handling": "triangular(6 s, 8 s, 12 s)"
       }
     },
     "store3": {
@@ -236,21 +188,7 @@
           "value": 1,
           "unit": "m/s"
         },
-        "handling": {
-          "from": "triangular",
-          "min": {
-            "value": 6,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 8,
-            "unit": "s"
-          },
-          "max": {
-            "value": 12,
-            "unit": "s"
-          }
-        }
+        "handling": "triangular(6 s, 8 s, 12 s)"
       }
     },
     "store4": {
@@ -295,21 +233,7 @@
           "value": 1,
           "unit": "m/s"
         },
-        "handling": {
-          "from": "triangular",
-          "min": {
-            "value": 6,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 8,
-            "unit": "s"
-          },
-          "max": {
-            "value": 12,
-            "unit": "s"
-          }
-        }
+        "handling": "triangular(6 s, 8 s, 12 s)"
       }
     },
     "store5": {
@@ -354,21 +278,7 @@
           "value": 1,
           "unit": "m/s"
         },
-        "handling": {
-          "from": "triangular",
-          "min": {
-            "value": 6,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 8,
-            "unit": "s"
-          },
-          "max": {
-            "value": 12,
-            "unit": "s"
-          }
-        }
+        "handling": "triangular(6 s, 8 s, 12 s)"
       }
     },
     "store6": {
@@ -413,21 +323,7 @@
           "value": 1,
           "unit": "m/s"
         },
-        "handling": {
-          "from": "triangular",
-          "min": {
-            "value": 6,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 8,
-            "unit": "s"
-          },
-          "max": {
-            "value": 12,
-            "unit": "s"
-          }
-        }
+        "handling": "triangular(6 s, 8 s, 12 s)"
       }
     },
     "wrap": {
@@ -437,21 +333,7 @@
         "of": "warehousing-packing",
         "values": {
           "packers": 8,
-          "time": {
-            "from": "triangular",
-            "min": {
-              "value": 1,
-              "unit": "min"
-            },
-            "mode": {
-              "value": 1.5,
-              "unit": "min"
-            },
-            "max": {
-              "value": 3,
-              "unit": "min"
-            }
-          },
+          "time": "triangular(1 min, 1.5 min, 3 min)",
           "scales": 2
         }
       }
@@ -464,21 +346,7 @@
         "values": {
           "orders": 26,
           "doors": 6,
-          "time": {
-            "from": "triangular",
-            "min": {
-              "value": 20,
-              "unit": "min"
-            },
-            "mode": {
-              "value": 30,
-              "unit": "min"
-            },
-            "max": {
-              "value": 45,
-              "unit": "min"
-            }
-          }
+          "time": "triangular(20 min, 30 min, 45 min)"
         }
       }
     },
@@ -492,13 +360,7 @@
       "name": "Small orders",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 30,
-            "unit": "s"
-          }
-        },
+        "every": "exponential(30 s)",
         "entityType": "parcels"
       }
     },
@@ -548,36 +410,8 @@
           "value": 1.5,
           "unit": "m/s"
         },
-        "load": {
-          "from": "triangular",
-          "min": {
-            "value": 15,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 25,
-            "unit": "s"
-          },
-          "max": {
-            "value": 45,
-            "unit": "s"
-          }
-        },
-        "unload": {
-          "from": "triangular",
-          "min": {
-            "value": 15,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 25,
-            "unit": "s"
-          },
-          "max": {
-            "value": 45,
-            "unit": "s"
-          }
-        }
+        "load": "triangular(15 s, 25 s, 45 s)",
+        "unload": "triangular(15 s, 25 s, 45 s)"
       }
     }
   },
@@ -831,14 +665,8 @@
           "name": "Trucks",
           "settings": {
             "kind": "source",
-            "every": {
-              "from": "exponential",
-              "mean": {
-                "value": 40,
-                "unit": "min"
-              }
-            },
-            "atATime": 20
+            "every": "exponential(40 min)",
+            "atATime": "20"
           }
         },
         "unload": {
@@ -846,21 +674,7 @@
           "settings": {
             "kind": "service",
             "workers": 2,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 1,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 1.5,
-                "unit": "min"
-              },
-              "max": {
-                "value": 3,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(1 min, 1.5 min, 3 min)",
             "maxFinished": null
           }
         },
@@ -869,21 +683,7 @@
           "settings": {
             "kind": "service",
             "workers": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 0.5,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 1,
-                "unit": "min"
-              },
-              "max": {
-                "value": 2,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(0.5 min, 1 min, 2 min)",
             "maxFinished": null
           }
         },
@@ -979,21 +779,7 @@
           "settings": {
             "kind": "service",
             "workers": 3,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 8,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 12,
-                "unit": "min"
-              },
-              "max": {
-                "value": 20,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(8 min, 12 min, 20 min)",
             "maxFinished": null
           }
         },
@@ -1008,21 +794,7 @@
           "settings": {
             "kind": "service",
             "workers": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 10,
-                "unit": "s"
-              },
-              "mode": {
-                "value": 20,
-                "unit": "s"
-              },
-              "max": {
-                "value": 40,
-                "unit": "s"
-              }
-            },
+            "time": "triangular(10 s, 20 s, 40 s)",
             "maxFinished": null
           }
         },
@@ -1128,21 +900,7 @@
           "settings": {
             "kind": "service",
             "workers": 3,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 1,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 2,
-                "unit": "min"
-              },
-              "max": {
-                "value": 6,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(1 min, 2 min, 6 min)",
             "maxFinished": 3
           }
         },
@@ -1151,21 +909,7 @@
           "settings": {
             "kind": "service",
             "workers": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 15,
-                "unit": "s"
-              },
-              "mode": {
-                "value": 25,
-                "unit": "s"
-              },
-              "max": {
-                "value": 45,
-                "unit": "s"
-              }
-            },
+            "time": "triangular(15 s, 25 s, 45 s)",
             "maxFinished": null,
             "maxWaiting": 6
           }
@@ -1252,21 +996,7 @@
           "settings": {
             "kind": "service",
             "workers": 2,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 20,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 30,
-                "unit": "min"
-              },
-              "max": {
-                "value": 50,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(20 min, 30 min, 50 min)",
             "maxFinished": null
           }
         },

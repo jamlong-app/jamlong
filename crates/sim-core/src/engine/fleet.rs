@@ -628,14 +628,14 @@ impl Simulation {
         } else {
             settings.unload
         };
-        let time = self.entities.resolve(time, entity);
         let state = parts(&mut self.blocks, fleet);
         let stream = if loads {
             &mut state.load
         } else {
             &mut state.unload
         };
-        duration(stream.draw(time))
+        let drawn = (self.program).draw(time, stream, self.entities.all(entity));
+        duration(self.or_fail(fleet, drawn))
     }
 
     fn stand(&mut self, fleet: u32, vehicle: u32, doing: Doing, takes: SimTime) {

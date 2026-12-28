@@ -38,14 +38,26 @@ export const dimensionOf = (unit: Unit) =>
     Object.values(units[it]).includes(unit),
   ) as Dimension;
 
+/** How many seconds, metres or metres a second one of each unit is. */
+const sizes: Record<Unit, number> = {
+  ...{ ms: 0.001, s: 1, min: 60, h: 3600, d: 86400 },
+  ...{ cm: 0.01, m: 1, km: 1000, ft: 0.3048 },
+  ...{ "m/s": 1, "km/h": 1 / 3.6, "": 1 },
+};
+export const baseValue = ({ value, unit }: Quantity) => value * sizes[unit];
+
 const NUMBER = /^(\d+(?:[.,]\d+)?|[.,]\d+)\s*(.*)$/;
 
+/** Without a dimension, any unit is right. */
 export function parseQuantity(
   text: string,
-  dimension: Dimension,
+  dimension: Dimension | null,
 ): Quantity | null {
   const [, number = "", name = ""] = NUMBER.exec(text.trim()) ?? [];
-  const unit = units[dimension][name.trim().toLowerCase()];
+  const known = dimension
+    ? units[dimension]
+    : Object.assign({}, ...Object.values(units));
+  const unit = known[name.trim().toLowerCase()];
   return number && unit !== undefined
     ? { value: Number(number.replace(",", ".")), unit }
     : null;

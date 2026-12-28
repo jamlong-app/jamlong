@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 4.2.** Phases 1 to 3 and 4.1 are built. Release 0.5 beta waits. What is left needs other computers or other people: measurements on real machines (0.4, 0.5, 1.5, 3.7), three people who try lesson 1 (1.6), somebody new who compares fleets in the warehouse (3.7), and release 0.1 alpha. Update this line when a milestone closes.
+**Current milestone: 3.8.** Then 3.9, release 0.5 beta, and 4.3. Phases 1 to 3, 4.1 and 4.2 are built, except for 3.8 and 3.9, which were added on 28 December 2026. What else is left needs other computers or other people: measurements on real machines (0.4, 0.5, 1.5, 3.7), three people who try lesson 1 (1.6), somebody new who compares fleets in the warehouse (3.7), and release 0.1 alpha. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -142,7 +142,7 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 
 ## Phase 2: A trustworthy process simulator
 
-**2.1** Remaining objects of the default library (`UX.md`, "Default models"), entity types and attributes, queue policies, reneging. Objects that need another part of the engine come with it: Schedule and Downtime in 2.2, Send, Attach, Detach, Prepare and Wrap up in 3.3, Storage, Store and Retrieve in 3.5.
+**2.1** Remaining objects of the default library (`UX.md`, "Default models"), entity types and attributes, queue policies, reneging. Objects that need another part of the engine come with it: Schedule and Downtime in 2.2, Send, Attach, Detach, Prepare and Wrap up in 3.9 (they were planned for 3.3), Storage, Store and Retrieve in 3.5.
 
 - Tasks:
   - [x] 19 objects for routing, grouping, workers, timers and zones, each with a page and an example
@@ -196,7 +196,7 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
   - [x] CSV out of every table, CSV into a Schedule, and a report as one HTML file
   - [x] The call-centre and production-line templates, offered in the studio, with tests that run in `cargo test`
   - [x] Guides for finding out why, for tests, and for tables and reports
-- Open: tables inside the model and their lookup in logic. The first template that needs one brings it. Stops at a line of a script.
+- Open: tables inside the model and their lookup in logic, now in 3.8. Stops at a line of a script.
 - Phase done when: the call-centre and production-line templates each use subsystems, shifts, failures and a two-scenario comparison, all built without a script, and their model tests pass in CI.
 
 ## Phase 3: Layout, 3D and material flow
@@ -285,11 +285,32 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
   - [x] Names on the floor that do not cover each other, and stored orders that are drawn again only when they change
   - [x] Every part checked against results worked out by hand; lesson 7 with its examples, a guide, and a page for each pack made from the pack itself
 - Of the phase test below: the template has no scripts, gives the same results natively and in WASM, and runs at the full rate of a 180 Hz screen on a fast computer ([`LIMITS.md`](LIMITS.md)). **Not done:** a measurement on the reference laptop, and somebody new with a clock.
-- Robots and a bill of materials with several levels are not in the manufacturing pack.
+- Robots and a bill of materials with several levels are not in the manufacturing pack. They are in 5.5.
 - The groups of the packs, their wider tiles and the names that hide were built before a design in Claude Design.
 - Phase done when: the warehouse template (receiving, putaway, picking, packing, shipping, 30 vehicles, 10,000 stored loads plus moving entities) meets the frame-rate and determinism budgets, the whole template contains no scripts, and someone new to the tool changes the fleet size and compares results in under five minutes.
 
-**Release 0.5 beta.** Get feedback from at least five practising analysts before Phase 4.
+**3.8** Real input data: what an analyst needs to put their own numbers into a model. Found by comparing with AnyLogic and Simio, which both have most of it.
+
+- Tasks:
+  - [ ] Design in Claude Design, agreed before the UI is built. Agreed for distributions; the rest is open
+  - [x] Distributions: normal, lognormal, gamma, Erlang, Weibull, Poisson, and a list of the user's own values with how often each occurs. Times cannot be negative. A setting holds the function as text, or a formula with several, and the Details form reads and writes it
+  - [ ] Runs over several days: the start and stop of a run have a day, and the clock, timeline, results and output show it
+  - [ ] Schedules for a week, and exceptions for single days such as holidays. A Schedule in which every day is the same stays as simple as now
+  - [ ] Tables inside the model, filled by hand or from CSV, with lookup in settings, logic flows and scripts
+  - [ ] Arrivals from a table: each row is an order, with its time, type and attributes
+  - [ ] Costs: for each hour of a worker, machine or vehicle, for each order, and for each use, added up in the results and usable as a measure in experiments and tests
+  - [ ] A migration of the format, an example, a lesson or guide, and reference pages. Done for distributions: format version 2, the example `parcel-desk`, and the guide "Use your own times and numbers"
+- Done when: each sampler has a golden test and matches its moments and a goodness-of-fit test, a Service with gamma times matches the M/G/1 formula, a run of two weeks with a free day matches a hand-worked trace, costs match a hand-worked example, and an order list from CSV runs in an example without a script.
+- Excel files and fitting a distribution to data stay in 5.3.
+
+**3.9** Objects of the default library that are still missing: Send, Attach, Detach, Prepare and Wrap up.
+
+- Tasks:
+  - [ ] What each of them does with pool workers and with Fleets, written down in `ARCHITECTURE.md`, and their design agreed
+  - [ ] The five objects, each with a page and an example
+- Done when: each has a hand-worked or theoretical check, random models that mix them lose no entity, and the library holds every object in `UX.md`, "Default models".
+
+**Release 0.5 beta.** After 3.8 and 3.9. Get feedback from at least five practising analysts before Phase 4.
 
 ## Phase 4: Agents, continuous models, hybrids
 
@@ -328,10 +349,10 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 ## Phase 5: Version 1.0
 
 **5.1** Desktop: native file access, `TauriHost`, Rayon experiments, signing, updates.
-**5.2** Optimisation and calibration with noisy objectives: replication-aware search, constraints, multi-objective front, sensitivity and design of experiments.
-**5.3** Results explorer: DuckDB-WASM on demand with self-hosted extensions, Parquet, Excel, distribution fitting.
+**5.2** Optimisation and calibration with noisy objectives: replication-aware search, constraints, multi-objective front, sensitivity and design of experiments. Choosing the best of several scenarios with a stated certainty (ranking and selection), which adds runs only where they help.
+**5.3** Results explorer: DuckDB-WASM on demand with self-hosted extensions, Parquet, Excel, distribution fitting. A distribution taken from a table of the model, chosen under Variation. A Gantt view of what each worker, machine and order did over time.
 **5.4** Record, scrub runs too large to replay, video export, read-only player.
-**5.5** Supply-chain pack, map view, DXF underlay.
+**5.5** Supply-chain pack, materials counted as amounts, bill of materials with several levels, map view, DXF underlay. Lifts between storeys of a building, and robots for the manufacturing pack.
 **5.6** Documentation review with real users, example gallery, accessibility audit, format frozen at `schemaVersion` 1 with a compatibility promise.
 - Phase done when: every row in `FEATURES.md` marked 1 to 5 is demonstrated by an example, and all budgets pass.
 

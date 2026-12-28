@@ -8,7 +8,7 @@
       "key": "size"
     }
   ],
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "scenarios": [
     {
       "id": "s1",

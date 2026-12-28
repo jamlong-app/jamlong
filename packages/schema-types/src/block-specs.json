@@ -41,11 +41,12 @@
       {
         "key": "every",
         "section": "Arrivals",
-        "label": "One every",
+        "label": "Interarrival time",
         "help": "Time between arrivals. Use any unit: 90 s, 1.5 min or 1 h.",
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": [
@@ -62,8 +63,10 @@
         "label": "At a time",
         "help": "Orders in each arrival.",
         "type": {
-          "type": "count",
-          "min": 1
+          "type": "value",
+          "dimension": "number",
+          "whole": true,
+          "empty": null
         },
         "when": []
       },
@@ -137,14 +140,8 @@
       }
     ],
     "defaults": {
-      "atATime": 1,
-      "every": {
-        "from": "exponential",
-        "mean": {
-          "unit": "min",
-          "value": 5
-        }
-      },
+      "atATime": "1",
+      "every": "exponential(5 min)",
       "kind": "source",
       "route": "shortestQueue",
       "rushShare": 0,
@@ -320,6 +317,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": "Never"
         },
         "when": []
@@ -501,6 +499,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": "Never"
         },
         "when": []
@@ -567,6 +566,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -752,13 +752,7 @@
         "unit": "min",
         "value": 0
       },
-      "time": {
-        "from": "exponential",
-        "mean": {
-          "unit": "min",
-          "value": 4
-        }
-      },
+      "time": "exponential(4 min)",
       "workers": 1
     },
     "live": [
@@ -915,6 +909,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": "Never"
         },
         "when": []
@@ -947,6 +942,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -992,13 +988,7 @@
       "kind": "delay",
       "order": "firstCome",
       "route": "shortestQueue",
-      "time": {
-        "from": "constant",
-        "value": {
-          "unit": "min",
-          "value": 10
-        }
-      }
+      "time": "10 min"
     },
     "live": [
       "waiting",
@@ -2127,6 +2117,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -2184,13 +2175,7 @@
       "maxFinished": 3,
       "parts": 1,
       "route": "shortestQueue",
-      "time": {
-        "from": "exponential",
-        "mean": {
-          "unit": "min",
-          "value": 4
-        }
-      },
+      "time": "exponential(4 min)",
       "workers": 1
     },
     "live": [
@@ -2623,6 +2608,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -2635,6 +2621,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -2817,13 +2804,7 @@
         "unit": "h",
         "value": 6
       },
-      "load": {
-        "from": "constant",
-        "value": {
-          "unit": "s",
-          "value": 20
-        }
-      },
+      "load": "20 s",
       "loadedSpeed": {
         "unit": "m/s",
         "value": 1.5
@@ -2840,13 +2821,7 @@
         "unit": "m/s",
         "value": 2
       },
-      "unload": {
-        "from": "constant",
-        "value": {
-          "unit": "s",
-          "value": 20
-        }
-      },
+      "unload": "20 s",
       "whenFree": "stay"
     },
     "live": [
@@ -2950,6 +2925,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": "Never"
         },
         "when": []
@@ -3232,6 +3208,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -3288,6 +3265,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -3327,21 +3305,9 @@
     "defaults": {
       "counts": "always",
       "crew": 1,
-      "every": {
-        "from": "exponential",
-        "mean": {
-          "unit": "h",
-          "value": 4
-        }
-      },
+      "every": "exponential(4 h)",
       "kind": "downtime",
-      "lasts": {
-        "from": "exponential",
-        "mean": {
-          "unit": "min",
-          "value": 15
-        }
-      },
+      "lasts": "exponential(15 min)",
       "work": "goOn"
     },
     "live": [
@@ -4111,6 +4077,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": [
@@ -4126,13 +4093,7 @@
     ],
     "defaults": {
       "bays": 10,
-      "handling": {
-        "from": "constant",
-        "value": {
-          "unit": "s",
-          "value": 10
-        }
-      },
+      "handling": "10 s",
       "kind": "storage",
       "levelHeight": {
         "unit": "m",
@@ -4263,6 +4224,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": "Never"
         },
         "when": []
@@ -4457,6 +4419,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": "Never"
         },
         "when": [

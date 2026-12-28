@@ -17,6 +17,7 @@ import {
   showQuantity,
   stepsBetween,
   titleOf,
+  VERSION,
   viewOf,
   withNumber,
 } from "@jamlong/document";
@@ -319,7 +320,10 @@ export function addRange(
   of: Changeable,
   { from, to, steps }: { from: number; to: number; steps: number },
 ) {
-  const whole = ["count", "limit"].includes(of.spec.type.type);
+  const { type } = of.spec;
+  const whole =
+    ["count", "limit"].includes(type.type) ||
+    (type.type === "value" && type.whole);
   const { object, spec, now } = of;
   change((it) => {
     const factor = factorOf(it, of.factor);
@@ -397,7 +401,9 @@ export function wordsOf(root: Doc) {
 
 export function changeTests(edit: (tests: ModelTest[]) => void, step?: string) {
   editAll((root) => {
-    const { schemaVersion, tests } = get().root.tests ?? { schemaVersion: 1 };
+    const { schemaVersion, tests } = get().root.tests ?? {
+      schemaVersion: VERSION,
+    };
     const next = structuredClone(tests ?? []);
     edit(next);
     if (next.length > 0) root.tests = { schemaVersion, tests: next };

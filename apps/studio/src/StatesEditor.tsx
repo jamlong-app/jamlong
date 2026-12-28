@@ -33,7 +33,6 @@ import {
   ColorField,
   SettingRow,
   TextField,
-  ValueSetting,
 } from "./DetailsPanel";
 import { hasStop, toggleStop } from "./follow";
 import { startTest } from "./logic";
@@ -74,6 +73,7 @@ import {
 } from "./states";
 import { endStep, get, set, useStudio } from "./store";
 import { text } from "./strings";
+import { ValueSetting } from "./ValueFields";
 
 const s = text.states;
 
@@ -870,7 +870,7 @@ function ArrowForm(
           asksOrder
           value={when.time}
           usual={null}
-          doc={doc}
+          model={doc.model}
           change={(time) => time && setWhen({ kind: "after", time }, "time")}
         />
       )}

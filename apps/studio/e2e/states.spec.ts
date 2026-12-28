@@ -99,7 +99,8 @@ test("a type gets states, and they count", async ({ page }) => {
   const beside = { x: cold.x + 420, y: cold.y + cold.height / 2 };
   await drag(page, dot(page, "Cold"), beside);
   await expect(dialog(page)).toContainText("From Cold");
-  await field(page, "Variation").selectOption({ label: "Between two" });
+  await dialog(page).getByRole("button", { name: "Variation" }).click();
+  await page.getByRole("button", { name: "Between two" }).click();
   await field(page, "Shortest").fill("10 min");
   await field(page, "Longest").fill("20 min");
   await expect(words(page, "after 10 to 20 min")).toBeVisible();

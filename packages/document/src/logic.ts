@@ -18,22 +18,28 @@ const keywords =
   );
 
 /** Whether a formula can have it as it is. */
-const isPlain = (name: string) =>
+export const isPlain = (name: string) =>
   /^[a-z_]\w*$/i.test(name) && !keywords.includes(name);
+
+/** A name as one word, if it can be: "Packing time" is `packing_time`. */
+export function shortName(name: string): string | null {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: all of ASCII.
+  if (!/^[\x00-\x7f]*$/.test(name)) return null;
+  const words = name.toLowerCase().split(/[^a-z0-9]+/);
+  const short = words.filter(Boolean).join("_");
+  return isPlain(short) ? short : null;
+}
 
 /**
  * What formulas call each attribute. The same as `keys` in
- * `crates/sim-compiler/src/logic/mod.rs`; both are tested with `names.json`.
+ * `crates/sim-schema/src/names.rs`; both are tested with `names.json`.
  */
 export function logicKeys(names: string[]): string[] {
   const taken = new Set(reserved);
   return names.map((given) => {
     const name = given.trim();
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: all of ASCII.
-    const isAscii = /^[\x00-\x7f]*$/.test(name);
-    const words = name.toLowerCase().split(/[^a-z0-9]+/);
-    const short = words.filter(Boolean).join("_");
-    let key = isAscii && isPlain(short) && !taken.has(short) ? short : name;
+    const short = shortName(name);
+    let key = short && !taken.has(short) ? short : name;
     for (let n = 2; taken.has(key); n++) key = `${name} ${n}`;
     taken.add(key);
     return key;
@@ -235,20 +241,72 @@ export function functionsFor(
   return Object.fromEntries(found);
 }
 
+const ASKS_ORDER = /(?<![\w.])order\s*[.[]/;
+
+/** Texts that ask something of the order get the new names. Null if none does. */
+function renameIn(
+  values: Record<string, unknown> | undefined,
+  names: NewNames,
+): Record<string, unknown> | null {
+  let isNew = false;
+  const next = Object.entries(values ?? {}).map(([key, old]) => {
+    if (typeof old !== "string" || !ASKS_ORDER.test(old)) return [key, old];
+    const now = rewrite(old, names);
+    isNew ||= now !== old;
+    return [key, now];
+  });
+  return isNew ? Object.fromEntries(next) : null;
+}
+
+/** The same for the values that scenarios give to settings. */
+export function followNamesIn(
+  before: ModelDocument,
+  model: ModelDocument,
+  all: Record<string, unknown>[],
+): Record<string, unknown>[] | null {
+  if (before.attributes === model.attributes) return null;
+  const fields = renamed(attributeKeys(before), attributeKeys(model));
+  const names = { fields, types: {}, states: {}, functions: {} };
+  const next = all.map((values) => renameIn(values, names));
+  return next.some(Boolean) ? next.map((it, i) => it ?? all[i] ?? {}) : null;
+}
+
+/** Whether a value asks for the attribute with this key. */
+export const usesAttribute = (text: unknown, key: string): boolean =>
+  typeof text === "string" &&
+  rewrite(text, {
+    ...{ types: {}, states: {}, functions: {} },
+    fields: { [key]: `${key}_` },
+  }) !== text;
+
 /** The model with other names in all of its logic. Null if nothing changes. */
 function withNames<M extends ModelDocument>(
   model: M,
   names: NewNames,
 ): M | null {
   let count = 0;
+  // Values of settings, such as `order.lines * 30 s`. What an ID or a choice is
+  // never looks like that.
+  const inSettings = (settings: Block["settings"]): Block["settings"] => {
+    const of = settings.kind === "subsystem" ? settings.values : settings;
+    const next = renameIn(of as Record<string, unknown>, names);
+    if (!next) return settings;
+    count++;
+    return (
+      settings.kind === "subsystem" ? { ...settings, values: next } : next
+    ) as Block["settings"];
+  };
   const change = (blocks: Record<string, Block> = {}) =>
     Object.fromEntries(
       Object.entries(blocks).map(([id, block]) => {
-        if (!block.logic) return [id, block];
-        const logic = structuredClone(block.logic);
-        if (!reword(logic, names)) return [id, block];
+        const settings = inSettings(block.settings);
+        const now =
+          settings === block.settings ? block : { ...block, settings };
+        if (!now.logic) return [id, now];
+        const logic = structuredClone(now.logic);
+        if (!reword(logic, names)) return [id, now];
         count++;
-        return [id, { ...block, logic }];
+        return [id, { ...now, logic }];
       }),
     );
   const next = { ...model, blocks: change(model.blocks) };
@@ -262,6 +320,7 @@ function withNames<M extends ModelDocument>(
         const was = JSON.stringify([arrow.test, when]);
         if (arrow.test) arrow.test = rewrite(arrow.test, names);
         if (when.kind === "chance") when.hourly = rewrite(when.hourly, names);
+        if (when.kind === "after") when.time = rewrite(when.time, names);
         if (JSON.stringify([arrow.test, when]) !== was) count++;
       }
     }

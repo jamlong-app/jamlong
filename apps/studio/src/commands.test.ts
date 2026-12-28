@@ -16,7 +16,6 @@ import {
   changeMeasure,
   copy,
   duplicate,
-  fromAttribute,
   goOut,
   groupChosen,
   linkProblem,
@@ -249,26 +248,24 @@ test("removing a type or an attribute removes what asks for it", () => {
     Object.assign(model.blocks[source]?.settings ?? {}, { entityType: type });
     Object.assign(model.blocks[service]?.settings ?? {}, {
       ...{ order: "highestFirst", orderBy: lines },
-      time: fromAttribute(lines, "number"),
-      patience: fromAttribute(lines, "number"),
+      time: "order.attribute * 1 min",
+      patience: "2 * order.attribute * 1 min",
     });
-    const values = {
-      [lines]: { from: "constant", value: { value: 3, unit: "" } },
-    };
+    const values = { [lines]: "3" };
     Object.assign(model.entityTypes?.[type] ?? {}, { values });
   });
 
   // As a time, it needs no time for each, and the number 3 means nothing.
   changeMeasure(lines, "time");
+  // A longer formula stays, and shows what is wrong with it.
   expect(now(service)).toMatchObject({
-    time: { from: "attribute", id: lines },
+    ...{ time: "order.attribute", patience: "2 * order.attribute * 1 min" },
   });
-  expect(now(service)).not.toHaveProperty("time.each");
   expect(get().doc.model.entityTypes?.[type]?.values).toEqual({});
 
   removeFromAll(lines);
   expect(now(service)).toMatchObject({
-    time: { from: "exponential" },
+    time: "exponential(4 min)",
     patience: null,
   });
   expect(now(service)).not.toHaveProperty("orderBy");

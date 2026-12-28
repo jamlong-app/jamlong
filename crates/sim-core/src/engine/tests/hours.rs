@@ -5,7 +5,7 @@ use super::*;
 fn once(at: f64) -> Source {
     Source {
         every: fixed(at),
-        at_a_time: 1,
+        at_a_time: Sampler::Constant(1.0),
         rush_share: 0.0,
         start_after: 0.0,
         stop_after: Some(1),
@@ -84,7 +84,7 @@ fn the_end_of_a_shift_by_hand() {
 #[test]
 fn a_pool_follows_a_schedule_by_hand() {
     let source = Source {
-        at_a_time: 4,
+        at_a_time: Sampler::Constant(4.0),
         ..once(10.0)
     };
     let mut kinds = vec![Kind::Source(Source {

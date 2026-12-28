@@ -25,6 +25,8 @@ import type {
   Stop,
   ToWorker,
   Trial,
+  ValueDescription,
+  ValueQuestion,
 } from "./index";
 import { type EngineLimits, standardLimits } from "./limits";
 import { LogReader } from "./log-reader";
@@ -268,6 +270,21 @@ export class WorkerHost implements EngineHost {
     );
   }
 
+  describeValue(
+    { schemaVersion, attributes, parameters }: ModelDocument,
+    value: ValueQuestion,
+  ) {
+    // The rest of a large model would only take time.
+    const known = { schemaVersion, name: "", attributes, parameters };
+    return this.#ask<ValueDescription | null>(
+      (id) => ({
+        ...{ type: "value", id, model: JSON.stringify(known) },
+        ...value,
+      }),
+      () => null,
+    );
+  }
+
   timeLogic(model: ModelDocument, layout: LayoutDocument) {
     return this.#ask<LogicTimes>(
       (id) => ({ ...{ type: "time", id }, ...texts(model, layout) }),
@@ -316,7 +333,7 @@ export class WorkerHost implements EngineHost {
       (id) => ({
         ...{ type: "evaluate", id, outcomes },
         experiments: JSON.stringify(experiments),
-        tests: JSON.stringify(tests ?? { schemaVersion: 1 }),
+        tests: JSON.stringify(tests ?? { schemaVersion: 2 }),
       }),
       () => null,
     );

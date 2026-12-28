@@ -116,7 +116,7 @@ fn with_states(mut program: Program, states: Vec<State>) -> Program {
 fn some(count: u32, every: Sampler) -> Kind {
     Kind::Source(Source {
         every,
-        at_a_time: count,
+        at_a_time: Sampler::Constant(f64::from(count)),
         rush_share: 0.0,
         start_after: 0.0,
         stop_after: Some(count),

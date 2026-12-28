@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Carts and one narrow aisle",
   "run": {
     "start": "08:00",
@@ -10,13 +10,7 @@
       "name": "Parts are picked",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 40,
-            "unit": "s"
-          }
-        }
+        "every": "exponential(40 s)"
       }
     },
     "ready": {
@@ -30,21 +24,7 @@
       "settings": {
         "kind": "service",
         "workers": 10,
-        "time": {
-          "from": "triangular",
-          "min": {
-            "value": 2,
-            "unit": "min"
-          },
-          "mode": {
-            "value": 4,
-            "unit": "min"
-          },
-          "max": {
-            "value": 6,
-            "unit": "min"
-          }
-        }
+        "time": "triangular(2 min, 4 min, 6 min)"
       }
     },
     "shipping": {
@@ -66,36 +46,8 @@
           "value": 1.2,
           "unit": "m/s"
         },
-        "load": {
-          "from": "triangular",
-          "min": {
-            "value": 10,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 15,
-            "unit": "s"
-          },
-          "max": {
-            "value": 25,
-            "unit": "s"
-          }
-        },
-        "unload": {
-          "from": "triangular",
-          "min": {
-            "value": 10,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 15,
-            "unit": "s"
-          },
-          "max": {
-            "value": 25,
-            "unit": "s"
-          }
-        },
+        "load": "triangular(10 s, 15 s, 25 s)",
+        "unload": "triangular(10 s, 15 s, 25 s)",
         "meet": "keepApart",
         "room": {
           "value": 3,

@@ -184,6 +184,7 @@ Nothing in Visualization changes a result.
 - One line per setting: label on the left, value on the right. Sections collapse, show a short summary when closed, and behave the same for every object.
 - Help is a tooltip on the label, also shown when the field has focus. No help text sits in the panel.
 - A dot marks a value changed from its default; the tooltip gives the default.
+- **Values that vary.** The field holds the function that the simulation uses, such as `lognormal(5 min, 2.5 min)`, and that text is all that is stored. It also takes a plain time, or a formula such as `1 min + exponential(4 min)`, with the same names as in Edit logic. The field is as wide as any other: at rest a long text ends in …, and while typing it moves along with the cursor. Pointing at the field or typing in it opens a tooltip right below, with a picture of the values that come out, the average, and the values below which half and 95% stay. **Variation** chooses a kind by picture, everyday name (Long tail) and name in statistics (Lognormal), and writes the function; the rows below it, such as Average and Spread, change the values inside it. So nobody has to type a function, and everybody can. Another kind keeps the average. A time is never below 0: such values are drawn again, or count as 0 in a longer formula, and the tooltip says how many.
 - Settings that point at another object ("From: Workers") are chosen from what exists, and filled in when there is only one choice.
 
 ### Running

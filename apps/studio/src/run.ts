@@ -65,6 +65,7 @@ export function connect(): () => void {
     host.tryOut(model, layout, block);
   engine.describeFunction = (...of) => host.describeFunction(...of);
   engine.describePart = (...of) => host.describePart(...of);
+  engine.describeValue = (...of) => host.describeValue(...of);
   engine.timeLogic = ({ model, layout }) => host.timeLogic(model, layout);
   engine.branches = (block) => host.branches(block);
   engine.checkExperiment = ({ model, layout }, experiments) =>

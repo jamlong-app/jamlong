@@ -17,7 +17,7 @@ fn experiments(text: &str) -> ExperimentsDocument {
 /// No change, two workers, and one worker that is 5% faster.
 fn ideas(replications: u32, more: &str) -> ExperimentsDocument {
     experiments(&format!(
-        r#"{{"schemaVersion": 1, "replications": {replications}, {more}
+        r#"{{"schemaVersion": 2, "replications": {replications}, {more}
         "factors": [
             {{"id": "w", "block": "packing", "key": "workers"}},
             {{"id": "t", "block": "packing", "key": "time"}}
@@ -25,9 +25,7 @@ fn ideas(replications: u32, more: &str) -> ExperimentsDocument {
         "scenarios": [
             {{"id": "a", "name": "Same", "values": {{}}}},
             {{"id": "b", "name": "Two", "values": {{"w": 2}}}},
-            {{"id": "c", "name": "Faster", "values": {{"t":
-                {{"from": "exponential", "mean": {{"value": 3.8, "unit": "min"}}}}
-            }}}}
+            {{"id": "c", "name": "Faster", "values": {{"t": "exponential(3.8 min)"}}}}
         ]}}"#
     ))
 }
@@ -96,7 +94,7 @@ fn results_do_not_depend_on_what_is_missing() {
 fn after_a_warm_up_theory_holds() {
     let long = MODEL.replace("\"16:00\"", "\"08:00\"");
     let experiments = experiments(
-        r#"{"schemaVersion": 1, "replications": 400,
+        r#"{"schemaVersion": 2, "replications": 400,
             "warmUp": {"value": 8, "unit": "h"}}"#,
     );
     let ready = Prepared::new(&long, LAYOUT, &experiments, 0).unwrap();
@@ -150,7 +148,7 @@ fn tests_of_a_model_compare_averages_and_wait_for_all_runs() {
     let mean = spread(&results, What::TimeInSystem)[2].kpi.mean.unwrap();
     let time = r#""measure": {"what": "timeInSystem"}"#;
     let tests: TestsDocument = serde_json::from_str(&format!(
-        r#"{{"schemaVersion": 1, "tests": [
+        r#"{{"schemaVersion": 2, "tests": [
             {{"id": "in", "scenario": "b", {time}, "min": {mean}, "max": {mean}}},
             {{"id": "over", "scenario": "b", {time}, "max": {}}},
             {{"id": "other", {time}, "max": {mean}}},

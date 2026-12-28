@@ -10,7 +10,11 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 | :-- | :-: | :-- |
 | Process flow (discrete-event) | 1-2 | core |
 | Hierarchical, reusable subsystems with parameters and ports | 2 | core |
-| Entity types with typed attributes; schedules; calendars and shifts | 2 | core |
+| Entity types with typed attributes; schedules and shifts that repeat each day | 2 | core |
+| Runs over several days; weekly schedules with exceptions | 3 | core |
+| Random values: exponential, uniform, triangular | 1 | core |
+| Random values: normal, lognormal, gamma, Erlang, Weibull, Poisson, and the user's own values | 3 | core |
+| Costs for time, orders and uses | 3 | core |
 | Events: timeout, rate, condition | 2 | core |
 | Statecharts: composite states, history, timeout / rate / condition / message transitions | 4 | core |
 | Time that an order spends in each state, and states as a choice for exits and conditions | 4 | core |
@@ -27,13 +31,15 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 
 | Library | Contents | Phase | Engine |
 | :-- | :-- | :-: | :-- |
-| Process | Source, Sink, Queue, Delay, Service, Seize/Release, ResourcePool, Select, Split, Combine, Batch/Unbatch, Assemble, Match, Hold, Gate, Schedule, Start/Stop timer, Enter/Exit, Pick up/Drop off, Zone start/end, Send, Attach/Detach, Prepare/Wrap up | 1-2 | core |
+| Process | Source, Sink, Queue, Delay, Service, Seize/Release, ResourcePool, Select, Split, Combine, Batch/Unbatch, Assemble, Match, Hold, Gate, Schedule, Start/Stop timer, Enter/Exit, Pick up/Drop off, Zone start/end, Send, Attach/Detach, Prepare/Wrap up | 1-3 | core |
 | Reliability | Failures, repair, planned maintenance, setups and changeovers | 2 | core |
 | Transport | Path networks, free movement, vehicle fleets, dispatch rules, charging | 3 | kernel |
+| Lifts | Vehicles and orders that change to another storey of a building | 5 | kernel |
 | Conveyor | Accumulating and non-accumulating, merges, diverts, stations | 3 | kernel |
 | Storage | Racks, slots, putaway and picking policies, cranes / AS-RS | 3 | kernel |
 | Warehousing | Docks, receiving, wave and batch picking, packing | 3 | pack |
-| Manufacturing | Workstations, cells, buffers, operators, robots, bill of materials | 3 | pack |
+| Manufacturing | Workstations, cells, buffers, operators | 3 | pack |
+| Manufacturing, second part | Robots, materials counted as amounts, bill of materials with several levels | 5 | pack |
 | Supply chain | Sites, inventory policies, sourcing, lead times, map view | 5 | pack |
 | Fluid and bulk | Tanks, pipes, valves, batches, mixing | 6 | kernel |
 | Pedestrian | Walls, services, queues, crowd movement, density maps | 6 | kernel |
@@ -51,6 +57,7 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 | Compare scenarios with common random numbers | 2 |
 | Parameter sweep; Monte Carlo output distributions | 2 |
 | Sensitivity analysis; design of experiments | 5 |
+| Choosing the best scenario with a stated certainty | 5 |
 | Optimisation: single objective, constraints, noisy objectives | 5 |
 | Multi-objective optimisation; calibration to data | 5 |
 | Scripted experiments through the CLI and Python | 5, 7 |
@@ -60,9 +67,11 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 
 | Capability | Phase |
 | :-- | :-: |
-| Tables inside the model; CSV import and export | 2 |
+| CSV export of results, CSV import into a Schedule | 2 |
+| Tables inside the model, from CSV; arrivals from a table | 3 |
 | Excel import and export; distribution fitting from data | 5 |
 | Parquet export; SQL over results | 5 |
+| Gantt view of workers, machines and orders | 5 |
 | Database and HTTP sources (desktop and CLI) | 7 |
 | Live data feeds for digital twins | 7 |
 

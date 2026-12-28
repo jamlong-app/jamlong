@@ -3,6 +3,7 @@
 use crate::diagnostics::Diagnostic;
 use crate::experiments::ExperimentsDocument;
 use crate::layout::LayoutDocument;
+use crate::migrate;
 use crate::model::{ModelDocument, SCHEMA_VERSION};
 use crate::tests::TestsDocument;
 use serde::de::DeserializeOwned;
@@ -23,6 +24,7 @@ const COLLECTIONS: [&str; 7] = [
 const MIGRATIONS: [fn(&mut Map<String, Value>); SCHEMA_VERSION as usize] = [
     // Version 0 had only a name. Everything new has a default.
     |_| {},
+    migrate::to_2,
 ];
 
 pub fn load_model(text: &str) -> Result<ModelDocument, Vec<Diagnostic>> {
@@ -54,7 +56,7 @@ fn load<T: DeserializeOwned>(text: &str, file: &str) -> Result<T, Vec<Diagnostic
     let Value::Object(mut root) = value else {
         return Err(whole(format!("{file} does not hold a document")));
     };
-    migrate(&mut root, file).map_err(whole)?;
+    update(&mut root, file).map_err(whole)?;
 
     // One problem would otherwise hide all others, and its place is unknown.
     let mut problems = Vec::new();
@@ -83,7 +85,7 @@ fn load<T: DeserializeOwned>(text: &str, file: &str) -> Result<T, Vec<Diagnostic
     T::deserialize(Value::Object(root)).map_err(|e| whole(format!("{file}: {e}")))
 }
 
-fn migrate(root: &mut Map<String, Value>, file: &str) -> Result<(), String> {
+fn update(root: &mut Map<String, Value>, file: &str) -> Result<(), String> {
     let version = root
         .get("schemaVersion")
         .and_then(Value::as_u64)
@@ -112,15 +114,41 @@ mod tests {
         assert_eq!(model.run.start, "08:00");
     }
 
+    /// Each file of version 1 with the same in version 2.
+    macro_rules! both {
+        ($name:literal) => {
+            (
+                include_str!(concat!("../fixtures/v1/", $name)),
+                include_str!(concat!("../fixtures/v2/", $name)),
+            )
+        };
+    }
+
+    #[test]
+    fn version_1_becomes_version_2() {
+        let (old, new) = both!("model.json");
+        assert_eq!(save(&load_model(old).unwrap()), new);
+        let (old, new) = both!("values.json");
+        assert_eq!(save(&load_model(old).unwrap()), new);
+        let (old, new) = both!("layout.json");
+        assert_eq!(save(&load_layout(old).unwrap()), new);
+        let (old, new) = both!("experiments.json");
+        assert_eq!(save(&load_experiments(old).unwrap()), new);
+        let (old, new) = both!("tests.json");
+        assert_eq!(save(&load_tests(old).unwrap()), new);
+    }
+
     #[test]
     fn saving_and_loading_changes_nothing() {
-        let text = include_str!("../fixtures/v1/model.json");
+        let text = both!("model.json").1;
         assert_eq!(save(&load_model(text).unwrap()), text);
-        let text = include_str!("../fixtures/v1/layout.json");
+        let text = both!("values.json").1;
+        assert_eq!(save(&load_model(text).unwrap()), text);
+        let text = both!("layout.json").1;
         assert_eq!(save(&load_layout(text).unwrap()), text);
-        let text = include_str!("../fixtures/v1/experiments.json");
+        let text = both!("experiments.json").1;
         assert_eq!(save(&load_experiments(text).unwrap()), text);
-        let text = include_str!("../fixtures/v1/tests.json");
+        let text = both!("tests.json").1;
         assert_eq!(save(&load_tests(text).unwrap()), text);
     }
 

@@ -8,19 +8,13 @@
       "key": "time"
     }
   ],
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "scenarios": [
     {
       "id": "s1",
       "name": "Steady machine",
       "values": {
-        "f1": {
-          "from": "constant",
-          "value": {
-            "value": 4.2,
-            "unit": "min"
-          }
-        }
+        "f1": "4.2 min"
       }
     }
   ]

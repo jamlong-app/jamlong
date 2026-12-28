@@ -51,7 +51,7 @@ fn store() -> Kind {
 fn at(seconds: f64, count: u32) -> Kind {
     Kind::Source(Source {
         every: fixed(seconds),
-        at_a_time: count,
+        at_a_time: Sampler::Constant(f64::from(count)),
         rush_share: 0.0,
         start_after: 0.0,
         stop_after: Some(count),

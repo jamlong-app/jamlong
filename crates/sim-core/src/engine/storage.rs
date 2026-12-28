@@ -483,11 +483,9 @@ impl Simulation {
             if let Some(of) = of {
                 self.entities.get(entity).of = of;
                 self.types[of as usize].created += 1;
-                let samplers = &self.program.types[of as usize].values;
-                for (value, (stream, sampler)) in
-                    (self.entities.values(entity).iter_mut()).zip(values.iter_mut().zip(samplers))
-                {
-                    *value = stream.draw(*sampler);
+                let all = self.entities.values(entity);
+                if let Err(message) = self.program.draw_values(of, &mut values, all) {
+                    self.fail(block, None, message);
                 }
             }
             if let Some(watch) = &mut self.watch {
@@ -783,8 +781,9 @@ impl Simulation {
     fn handle(&mut self, block: u32, machine: usize, at: u32, job: Job, doing: Doing) {
         let time = (self.storage(block).machines).map(|it| it.handling);
         let time = time.expect("there is a machine");
-        let time = self.entities.resolve(time, job.entity);
-        let takes = racks(&mut self.blocks, block).handling.draw(time);
+        let stream = &mut racks(&mut self.blocks, block).handling;
+        let drawn = (self.program).draw(time, stream, self.entities.all(job.entity));
+        let takes = self.or_fail(block, drawn);
         self.set_machine(block, machine, at, doing, duration(takes));
     }
 

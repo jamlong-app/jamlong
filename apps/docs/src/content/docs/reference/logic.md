@@ -54,7 +54,9 @@ An attribute with spaces has underscores: *Number of lines* is `order.number_of_
 
 ## Functions
 
-Times are in seconds, and distances in metres. In a field of a diagram you can also type `5 min`.
+Times are in seconds, and distances in metres. In a field you can also type `5 min`.
+
+The settings of objects take the same functions, such as `lognormal(5 min, 2 min)` for **Time each**. There a time always has its unit, and the spread is the standard deviation. [Use your own times and numbers](../../guides/values-that-vary/) shows which one to choose.
 
 | Function | What it gives |
 | :-- | :-- |
@@ -67,6 +69,13 @@ Times are in seconds, and distances in metres. In a field of a diagram you can a
 | `exponential(mean)` | A random time, often short |
 | `uniform(least, most)` | Any value between two |
 | `triangular(least, usual, most)` | A random value, mostly near the usual one |
+| `normal(mean, spread)` | As often above the average as below it |
+| `lognormal(mean, spread)` | Near the average, and now and then far longer |
+| `gamma(mean, spread)` | From often short to around the average, by its spread |
+| `erlang(mean, steps)` | A whole number of short steps after each other |
+| `weibull(mean, ageing)` | Time until something fails. With *ageing* above 1, old ones fail more often |
+| `poisson(mean)` | A whole number around the average |
+| `values(a, 30, b, 70)` | One of your own values. After each value comes its share |
 | `math.min`, `math.max` | The least or the most of several |
 | `math.floor`, `math.ceil`, `math.round` | Rounds down, up, or to the nearest |
 | `math.abs`, `math.sqrt` | Without its sign, and the square root |

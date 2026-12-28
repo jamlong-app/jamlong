@@ -13,7 +13,8 @@ FloorView          ObjectModel, Link, Conveyor, Racks, Node, TurningPoint, NameP
                    DrawnLabels, DrawnGrips, HeatPanel
 LessonPanel
 BottomPanel        ResultsTab, OutputTab > OutputPages, RunsTab
-DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, TimesField, CopySettings,
+DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, FunctionField, TimesField, CopySettings,
+                   VariationField > VariationPicker, OwnValues,
                    NodeFields, TurningPointList, VisualizationSection > LookFields, LogicSection,
                    StopSection, StopList, FunctionList, DrawnDetails, PlanSection, or OrderPanel in place of all
 TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
@@ -440,7 +441,7 @@ The times of a Schedule. Code: `apps/studio`.
 What one copy of a subsystem sets for itself. Code: `apps/studio`.
 
 - **On screen:** Details of a subsystem, Settings.
-- **Contains:** Which subsystem it is, and a field for each setting that is shown, with its name above if the value varies. Inside a subsystem, a button beside each setting shows it on every copy, or hides it again.
+- **Contains:** Which subsystem it is, and a field for each setting that is shown. Inside a subsystem, a button beside each setting shows it on every copy, or hides it again.
 - **States:** No settings shown (a sentence says how to choose some), standard value, changed.
 - **Behaviour:** A value that equals the one inside is not kept, so the copy follows the inside. With nothing selected inside, Details lists the shown settings to rename or hide them. On the main floor it lists all subsystems; one without copies can be removed.
 - **Data:** Shown settings of the subsystem, values of the copy.
@@ -454,6 +455,46 @@ One setting. Code: `apps/studio`.
 - **States:** Standard value, changed (blue dot), wrong (red edge and a message that says what to enter), greyed.
 - **Behaviour:** Accepts 5 min, 90 s, 1.5 m or 10%. A number without a unit is refused with an example. Empty means standard.
 - **Data:** Name, type, unit, standard, limits, help text.
+
+### FunctionField
+
+A time or a number that can vary. The field holds the function that the simulation uses, and shows a picture of its values while it is in use. Code: `apps/studio`.
+
+- **On screen:** Time each, Interarrival time, At a time.
+- **Contains:** Label, field, and a tooltip right below the field: the picture with the average as a dotted line, the average, and the values below which half and 95% stay.
+- **States:** At rest (long text ends in …), pointed at or in use (the tooltip is open), a plain time (no tooltip), a function, a longer formula (the average is an estimate), wrong (red edge and a message, no picture), values below 0 (a line says how many).
+- **Behaviour:** As wide as any other field; while typing, the text moves along with the cursor. The tooltip never takes a click. Enter and Escape leave the field. Takes a time, a function such as lognormal(5 min, 2 min), or a formula with + - * / and math.max. The names are those of Edit logic. Choosing a variation writes the function here, and typing here changes the variation.
+- **Data:** The text of the function, stored as typed. The picture and its numbers come from sim-stats.
+
+### VariationField
+
+The kind of variation, and one row for each value inside its function. Code: `apps/studio`.
+
+- **On screen:** Variation.
+- **Contains:** A button with a small picture and the name of the kind; a row for each value, such as Average and Spread.
+- **States:** None (the button only), a kind, Formula (the button only, for a formula that is not one single kind), wrong value.
+- **Behaviour:** Changing a row rewrites the function in the field above, and the other way round. Another kind keeps the average.
+- **Data:** Read from the text of the function. Nothing is stored twice.
+
+### VariationPicker
+
+Shows every kind of variation as a picture, so nobody has to know its mathematical name. Code: `apps/studio`.
+
+- **On screen:** The open list of kinds.
+- **Contains:** A tile for each kind with its picture, an everyday name and the name used in statistics; a sentence on when to use it.
+- **States:** For times: often used and special cases. For numbers of orders: None, Between two, By chance, Own values. From a table is grey until it is built.
+- **Behaviour:** Pointing at a tile or moving to it with Tab explains it. A click chooses it and closes the list, as one undo step. Escape or a click elsewhere closes it.
+- **Data:** The text of the function, which it reads and writes. The engine describes each kind and draws its curve.
+
+### OwnValues
+
+The list of values that can come up, and how often each does. Code: `apps/studio`.
+
+- **On screen:** Own values.
+- **Contains:** For each value a line with the value, its share, the percentage that this makes, and a button that removes it; Add a value; From CSV.
+- **States:** Normal, empty, wrong value or share.
+- **Behaviour:** Shares are compared with each other, so they need not add up to 100. From CSV takes one value on each line, with its share after it if there is one, and counts the same values together. A long list scrolls.
+- **Data:** Read from values(...) in the function above, which holds each value and its share.
 
 ### FieldTip
 

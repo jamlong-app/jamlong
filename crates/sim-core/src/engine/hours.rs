@@ -403,8 +403,9 @@ impl Simulation {
         let downtime = self.downtime(block);
         let state = &mut self.blocks[block as usize];
         let stream = state.arrivals.as_mut().expect("a Downtime has a stream");
-        let left = duration(stream.draw(downtime.every));
-        state.outage.left = left;
+        let drawn = self.program.draw(downtime.every, stream, &[]);
+        let left = duration(self.or_fail(block, drawn));
+        self.blocks[block as usize].outage.left = left;
         if !downtime.while_working {
             self.schedule(block, BREAKS, 0, left);
         } else if let Stops::Block(target) = downtime.stops {
@@ -485,7 +486,8 @@ impl Simulation {
         let lasts = self.downtime(block).lasts;
         let state = &mut self.blocks[block as usize];
         let stream = state.work.as_mut().expect("a Downtime has a stream");
-        let seconds = stream.draw(lasts);
+        let drawn = self.program.draw(lasts, stream, &[]);
+        let seconds = self.or_fail(block, drawn);
         self.schedule(block, REPAIRED, 0, duration(seconds));
         let now = self.now();
         if let Some(watch) = &mut self.watch {

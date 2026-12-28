@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "name": "All kinds of values",
+  "parameters": {
+    "pack-time": {
+      "name": "Packing time",
+      "value": { "value": 4.5, "unit": "min" }
+    },
+    "thai": { "name": "เวลา", "value": { "value": 90, "unit": "s" } }
+  },
+  "attributes": {
+    "a1": { "name": "Number of lines", "measures": "number" },
+    "a2": { "name": "น้ำหนัก", "measures": "number" },
+    "a3": { "name": "Work", "measures": "time" }
+  },
+  "entityTypes": {
+    "t1": {
+      "name": "Order",
+      "color": "#c8582b",
+      "values": {
+        "a1": {
+          "from": "uniform",
+          "min": { "value": 1, "unit": "" },
+          "max": { "value": 9, "unit": "" }
+        },
+        "a3": { "from": "constant", "value": { "value": 0.1, "unit": "h" } }
+      },
+      "states": {
+        "s1": {
+          "name": "Fresh",
+          "arrows": [
+            {
+              "to": "s2",
+              "when": {
+                "kind": "after",
+                "time": {
+                  "from": "exponential",
+                  "mean": { "value": 2, "unit": "h" }
+                }
+              }
+            }
+          ]
+        },
+        "s2": { "name": "Spoiled" }
+      },
+      "start": "s1"
+    }
+  },
+  "subsystems": {
+    "inner": {
+      "name": "Inner",
+      "settings": {
+        "size": { "name": "Size", "block": "in", "key": "atATime" }
+      },
+      "blocks": {
+        "in": { "name": "In", "settings": { "kind": "source", "atATime": 3 } }
+      }
+    },
+    "outer": {
+      "name": "Outer",
+      "settings": {
+        "batch": { "name": "Batch", "block": "copy", "key": "size" }
+      },
+      "blocks": {
+        "copy": {
+          "name": "Copy",
+          "settings": {
+            "kind": "subsystem",
+            "of": "inner",
+            "values": { "size": 4 }
+          }
+        }
+      }
+    }
+  },
+  "blocks": {
+    "constant": {
+      "name": "Constant",
+      "settings": { "kind": "source", "atATime": 2, "stopAfter": 20 }
+    },
+    "one": {
+      "name": "One",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "attribute",
+          "id": "a1",
+          "each": { "value": 30, "unit": "s" }
+        },
+        "patience": { "from": "attribute", "id": "a3" }
+      }
+    },
+    "two": {
+      "name": "Two",
+      "settings": {
+        "kind": "service",
+        "time": {
+          "from": "triangular",
+          "min": { "value": 1, "unit": "min" },
+          "mode": { "value": 2.5, "unit": "min" },
+          "max": { "value": 9, "unit": "min" }
+        }
+      }
+    },
+    "three": {
+      "name": "Three",
+      "settings": {
+        "kind": "delay",
+        "time": {
+          "from": "attribute",
+          "id": "a2",
+          "each": { "value": 1, "unit": "s" }
+        }
+      }
+    },
+    "four": {
+      "name": "Four",
+      "settings": {
+        "kind": "delay",
+        "time": { "from": "parameter", "id": "pack-time" }
+      }
+    },
+    "five": {
+      "name": "Five",
+      "settings": {
+        "kind": "delay",
+        "time": { "from": "parameter", "id": "thai" }
+      }
+    },
+    "six": {
+      "name": "Six",
+      "settings": {
+        "kind": "subsystem",
+        "of": "outer",
+        "values": { "batch": 7 }
+      }
+    }
+  },
+  "connections": { "l1": { "from": "constant", "to": "one" } }
+}

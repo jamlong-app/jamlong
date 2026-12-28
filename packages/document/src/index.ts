@@ -9,3 +9,5 @@ export * from "./quantity";
 export * from "./states";
 export * from "./subsystems";
 export * from "./tests";
+export * from "./upgrade";
+export * from "./varying";

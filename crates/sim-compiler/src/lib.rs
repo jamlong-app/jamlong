@@ -13,27 +13,28 @@ pub mod route;
 mod states;
 mod steps;
 mod storage;
+pub mod value;
 
 use clock_time::parse_clock_time;
 use expand::MOST_BLOCKS;
 use fleet::Plan;
 use geometry::Place;
 use sim_core::engine::grouped;
-use sim_core::program::{self, Kind, Program, Roads, Sampler, Waiting, Workers};
+use sim_core::program::{
+    self, Kind, MOST_AT_ONCE, Program, Roads, Sampler, Term, Waiting, Workers,
+};
 use sim_core::time::SimTime;
 use sim_schema::diagnostics::{Diagnostic, Severity};
 use sim_schema::layout::LayoutDocument;
 use sim_schema::load::{load_layout, load_model};
-use sim_schema::model::{
-    Block, Connection, Distance, Logic, ModelDocument, Route, Settings, ValueSource,
-};
+use sim_schema::model::{Block, Connection, Distance, Logic, ModelDocument, Route, Settings};
 use sim_schema::spec::{BlockSpec, spec_of};
 use sim_schema::units::{Dimension, Quantity};
 use std::collections::{BTreeMap, BTreeSet};
+use value::{Names, Wanted};
 
 /// A Source or a Split makes at most this many entities at once, and above the
 /// second number it brings a warning.
-const MOST_AT_ONCE: u32 = 100_000;
 const MANY_AT_ONCE: u32 = 10_000;
 
 /// Without errors there is a program, possibly with warnings.
@@ -124,6 +125,8 @@ fn compile_plain(
             .collect(),
         diagnostics: Vec::new(),
         uses_attributes: false,
+        names: Names::of(model),
+        formulas: Vec::new(),
         run: (SimTime(0), SimTime(0)),
     };
     let (functions, problems) = logic::functions(model);
@@ -134,6 +137,7 @@ fn compile_plain(
     };
     let program = Program {
         words: functions.into_words(),
+        formulas: std::mem::take(&mut compiler.formulas),
         ..program
     };
     let failed = compiler
@@ -154,6 +158,10 @@ struct Compiler<'a> {
     diagnostics: Vec<Diagnostic>,
     /// Whether a block asks for an attribute of an entity.
     uses_attributes: bool,
+    /// What values of settings can use.
+    names: Names,
+    /// See `Program::formulas`.
+    formulas: Vec<Vec<Term>>,
     /// When the run starts, and how long it lasts.
     run: (SimTime, SimTime),
 }
@@ -307,7 +315,7 @@ impl<'a> Compiler<'a> {
         // it on again never brings a surprise.
         let (kind, route) = match &block.settings {
             Settings::Source(s) => {
-                self.entities_at_once(id, "atATime", s.at_a_time);
+                let at_a_time = self.number_at_once(id, "atATime", &s.at_a_time);
                 if let Some(count) = s.stop_after {
                     self.at_least_one(id, "stopAfter", count);
                 }
@@ -323,17 +331,13 @@ impl<'a> Compiler<'a> {
                 if schedule.is_some() {
                     // The schedule says how many, and chance says when.
                     every = Sampler::Exponential { mean: 1.0 };
-                }
-                if every == Sampler::Constant(0.0) {
-                    let at = At {
-                        element: id,
-                        setting: "every",
-                    };
-                    self.error(at, "Time between arrivals must be more than 0");
+                } else {
+                    let message = "Time between arrivals must be more than 0";
+                    self.above_0(id, "every", &s.every, message);
                 }
                 let source = program::Source {
                     every,
-                    at_a_time: s.at_a_time,
+                    at_a_time,
                     rush_share: s.rush_share / 100.0,
                     start_after: self.quantity(id, "startAfter", s.start_after, Dimension::Time),
                     stop_after: s.stop_after,
@@ -579,80 +583,70 @@ impl<'a> Compiler<'a> {
     }
 
     /// A time, which may depend on the entity.
-    fn sampler(&mut self, element: &str, setting: &str, source: &ValueSource) -> Sampler {
-        let ValueSource::Attribute { id, each } = source else {
-            return self.alone(element, setting, source, Dimension::Time);
-        };
-        let at = At { element, setting };
-        let Some((attribute, measures)) = self.attribute(at, Some(id)) else {
-            return Sampler::Constant(0.0);
-        };
-        let times = match (measures, each) {
-            (Dimension::Time, None) => 1.0,
-            (Dimension::Number, Some(each)) => {
-                self.quantity(element, setting, *each, Dimension::Time)
-            }
-            (Dimension::Number, None) => {
-                self.error(at, "It needs a time for each, such as 5 s");
-                0.0
-            }
-            _ => {
-                self.error(
-                    at,
-                    "This attribute is no number, so it cannot be multiplied",
-                );
-                0.0
-            }
-        };
-        Sampler::Attribute { attribute, times }
+    fn sampler(&mut self, element: &str, setting: &str, text: &str) -> Sampler {
+        self.value(element, setting, text, Dimension::Time, true)
     }
 
     /// A value that does not depend on the entity.
-    fn alone(
+    fn alone(&mut self, element: &str, setting: &str, text: &str, dimension: Dimension) -> Sampler {
+        self.value(element, setting, text, dimension, false)
+    }
+
+    fn value(
         &mut self,
         element: &str,
         setting: &str,
-        source: &ValueSource,
+        text: &str,
         dimension: Dimension,
+        asks_order: bool,
     ) -> Sampler {
-        let at = At { element, setting };
-        let parameters = &self.model.parameters;
-        let mut read = |quantity| self.quantity(element, setting, quantity, dimension);
-        match source {
-            ValueSource::Constant { value } => Sampler::Constant(read(*value)),
-            ValueSource::Exponential { mean } => {
-                let mean = read(*mean);
-                if mean == 0.0 {
-                    self.error(at, "An average must be more than 0");
-                }
-                Sampler::Exponential { mean }
-            }
-            ValueSource::Uniform { min, max } => {
-                let (min, max) = (read(*min), read(*max));
-                if min > max {
-                    self.error(at, "The lowest value is higher than the highest");
-                }
-                Sampler::Uniform { min, max }
-            }
-            ValueSource::Triangular { min, mode, max } => {
-                let (min, mode, max) = (read(*min), read(*mode), read(*max));
-                if min > mode || mode > max {
-                    self.error(at, "The usual value must lie between the other two");
-                }
-                Sampler::Triangular { min, mode, max }
-            }
-            ValueSource::Parameter { id } => match parameters.get(id) {
-                Some(parameter) => Sampler::Constant(read(parameter.value)),
-                None => {
-                    self.error(at, "The parameter that it uses no longer exists");
-                    Sampler::Constant(0.0)
-                }
-            },
-            ValueSource::Attribute { .. } => {
-                self.error(at, "This cannot depend on an attribute of the order");
-                Sampler::Constant(0.0)
+        let wanted = Wanted {
+            dimension,
+            asks_order,
+        };
+        let terms = value::read(text, &self.names, wanted).unwrap_or_else(|message| {
+            self.error(At { element, setting }, message);
+            // Something that no other check minds.
+            vec![Term::Number(1.0)]
+        });
+        self.uses_attributes |= terms.iter().any(|it| matches!(it, Term::Attribute(_)));
+        value::sampler(&terms).unwrap_or_else(|| {
+            self.formulas.push(terms);
+            Sampler::Formula(self.formulas.len() as u32 - 1)
+        })
+    }
+
+    /// Times between events must not all be 0, or a run would never go on.
+    fn above_0(&mut self, element: &str, setting: &str, text: &str, message: &str) {
+        let wanted = Wanted {
+            dimension: Dimension::Time,
+            asks_order: false,
+        };
+        let terms = value::read(text, &self.names, wanted).unwrap_or_default();
+        let all = (!terms.is_empty()).then(|| value::samples(&terms, 1000));
+        if all
+            .flatten()
+            .is_some_and(|it| it.iter().all(|&it| it == 0.0))
+        {
+            self.error(At { element, setting }, message);
+        }
+    }
+
+    /// How many entities come together, which nothing can interrupt.
+    fn number_at_once(&mut self, element: &str, setting: &str, text: &str) -> Sampler {
+        let wanted = Wanted {
+            dimension: Dimension::Number,
+            asks_order: false,
+        };
+        if let Ok(terms) = value::read(text, &self.names, wanted) {
+            if let Err(message) = value::check_count(&terms) {
+                self.error(At { element, setting }, message);
+            } else if let Some(all) = value::samples(&terms, 1000) {
+                let most = all.into_iter().fold(1.0, f64::max);
+                self.entities_at_once(element, setting, most.round() as u32);
             }
         }
+        self.alone(element, setting, text, Dimension::Number)
     }
 
     /// Converts to seconds, metres or metres per second. Never negative.

@@ -25,6 +25,8 @@ description: The words of the studio and of simulation.
 
 **Deadlock.** Some wait for each other in a ring, so none of them can ever go on. Vehicles that keep apart can get into one.
 
+**Distribution.** How often each value of something that varies comes up, such as exponential or lognormal. The studio calls it *variation*, and shows it as a picture.
+
 **Downtime.** Time in which a machine or a place cannot work, such as a breakdown or maintenance.
 
 **Fleet.** Vehicles or people that carry orders over links. Which one goes where is called *dispatching* in simulation books.

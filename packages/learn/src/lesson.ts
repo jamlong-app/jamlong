@@ -1,5 +1,7 @@
 // What a lesson is made of. Writing one needs no code: see lessons.ts.
-import type { Logic, Point, ValueSource } from "@jamlong/schema-types";
+
+import type { VaryingKind } from "@jamlong/document";
+import type { Logic, Point } from "@jamlong/schema-types";
 
 export interface Lesson {
   id: string;
@@ -52,7 +54,7 @@ export type Check =
       check: "variation";
       kind: string;
       key: string;
-      from: ValueSource["from"];
+      from: VaryingKind;
     }
   /** A setting that names an object of this kind. */
   | { check: "names"; kind: string; key: string; of: string }
@@ -79,7 +81,7 @@ export type Check =
       check: "scenario";
       kind: string;
       key: string;
-      from?: ValueSource["from"];
+      from?: VaryingKind;
       min?: number;
       max?: number;
     }

@@ -36,21 +36,13 @@ const table = (head, rows) =>
 
 /* Objects */
 
-const variations = {
-  constant: "always the same",
-  exponential: "often short",
-  uniform: "between two",
-  triangular: "mostly near",
-};
 function shown(value) {
   if (value === undefined || value === null) return "None";
   if (Array.isArray(value)) {
     return value.map((it) => `${it.from}: ${it.level}`).join(", ");
   }
   if (typeof value !== "object") return `${value}`;
-  if ("unit" in value) return `${value.value} ${value.unit}`.trim();
-  const { from, ...parts } = value;
-  return `${Object.values(parts).map(shown).join(", ")}, ${variations[from]}`;
+  return `${value.value} ${value.unit}`.trim();
 }
 function expects({ type, ...rest }) {
   switch (type) {

@@ -602,10 +602,6 @@ textarea.field {
   grid-template-columns: 1fr 1fr auto;
   gap: 4px;
 }
-.value-title {
-  padding-top: 4px;
-  font-weight: 600;
-}
 .row {
   display: flex;
   align-items: flex-start;
@@ -616,6 +612,13 @@ textarea.field {
   width: 88px;
   flex: none;
   padding-top: 4px;
+}
+.row > .one-line {
+  width: auto;
+  min-width: 96px;
+  margin-right: -8px;
+  letter-spacing: -0.25px;
+  white-space: nowrap;
 }
 .row .help {
   border-bottom: 1px dotted var(--mute);
@@ -678,6 +681,142 @@ textarea.field {
   background: var(--tip);
   color: var(--on-tip);
   pointer-events: none;
+}
+
+/* Values that vary */
+.varying {
+  position: relative;
+}
+.varying > .field:not(:focus) {
+  text-overflow: ellipsis;
+}
+.likely {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 6;
+  width: 232px;
+  padding: 8px;
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.varying:hover > .likely,
+.varying:focus-within > .likely {
+  display: block;
+}
+.likely svg {
+  display: block;
+  margin-bottom: 3px;
+}
+.likely .ends {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  justify-content: space-between;
+}
+.likely .warn {
+  white-space: normal;
+  color: var(--warn);
+}
+.variation {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+.variation svg:first-child {
+  color: var(--in);
+}
+.picker-back {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+}
+.picker {
+  position: fixed;
+  z-index: 45;
+  width: 372px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+}
+.picker .tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.picker .tiles .button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  height: auto;
+  padding: 7px 8px 6px;
+  text-align: left;
+  line-height: 1.25;
+}
+.picker .tiles svg {
+  margin-bottom: 4px;
+  color: var(--in);
+}
+.picker .tiles span {
+  white-space: nowrap;
+}
+.picker .tiles small {
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--mute);
+}
+.picker .tiles [aria-disabled="true"] {
+  cursor: default;
+  color: var(--mute);
+}
+.picker .tiles [aria-disabled="true"] svg {
+  color: var(--mute);
+}
+.picker p {
+  min-height: 57px;
+  padding: 7px 8px 0;
+  border-top: 1px solid var(--line);
+}
+.own-values {
+  padding-bottom: 4px;
+}
+.own-values > div:first-child,
+.own-values .list > div {
+  display: grid;
+  grid-template-columns: 1fr 58px 34px 26px;
+  align-items: center;
+  gap: 6px;
+}
+.own-values .list {
+  max-height: 170px;
+  overflow-y: auto;
+  display: grid;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.own-values .list > div > span {
+  text-align: right;
+}
+.own-values .buttons {
+  display: flex;
+  gap: 4px;
+}
+.own-values .wrong {
+  margin-left: 0;
 }
 
 /* Results, timeline and status */

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "A day of calls",
   "run": {
     "start": "08:00",
@@ -17,22 +17,10 @@
       "name": "Answer calls",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(4 min)",
         "workers": 3,
         "schedule": "staff",
-        "patience": {
-          "from": "exponential",
-          "mean": {
-            "value": 10,
-            "unit": "min"
-          }
-        },
+        "patience": "exponential(10 min)",
         "maxFinished": null
       }
     },

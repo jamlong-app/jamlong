@@ -4,6 +4,7 @@
 
 use super::{ANY_EXIT, GOES_ON, Handle, NEAREST, NO_TYPE, Role, RunError, RunKey, SHORTEST};
 use super::{Simulation, What, duration, seconds_between};
+use crate::formula::check;
 use crate::program::{self, Binary, Field, Flow, Function, Hook, Op, Print};
 use crate::program::{SharedFunction, Words};
 use crate::random::{Stream, StreamKey};
@@ -200,7 +201,7 @@ impl Host {
         let own = Function::ALL
             .into_iter()
             .filter(|(_, name, ..)| !name.starts_with("math."));
-        for (function, name, least, _) in own {
+        for (function, name, least, most) in own {
             let context = Rc::clone(&context);
             functions.push(HostFunction::new(name, move |args| {
                 let numbers = args.iter().map(|it| match it {
@@ -208,7 +209,7 @@ impl Host {
                     _ => None,
                 });
                 let numbers: Option<Vec<f64>> = numbers.collect();
-                let numbers = numbers.filter(|it| it.len() == least as usize);
+                let numbers = numbers.filter(|it| (least..=most).contains(&(it.len() as u32)));
                 let numbers = numbers.ok_or_else(|| needs(name, least))?;
                 let context = context.borrow();
                 let Context { exits, stream, .. } = &*context;
@@ -1107,7 +1108,7 @@ fn compile(host: &Rc<Host>, source: &str) -> Result<Compiled, Wrong> {
     })
 }
 
-fn evaluate(
+pub(crate) fn evaluate(
     function: Function,
     values: &[f64],
     stream: &mut Stream,
@@ -1119,27 +1120,22 @@ fn evaluate(
         let number = exit_number(at(0))?;
         exit(number as usize).ok_or_else(|| format!("There is no exit {}", at(0)))
     };
-    // Written like this so that something that is no number fails as well.
-    let need = |ok: bool, message: &str| ok.then_some(()).ok_or_else(|| message.to_owned());
+    check(function, values)?;
     Ok(match function {
         Function::Random => {
             let (low, high) = (values.first().copied(), values.get(1).copied());
             random_number(&mut || stream.bits(), low, high)?
         }
-        Function::Exponential => {
-            need(at(0) > 0.0, "exponential needs an average above 0")?;
-            stream.exponential(at(0))
-        }
-        Function::Uniform => {
-            need(at(0) <= at(1), "uniform needs the lowest value first")?;
-            stream.uniform_between(at(0), at(1))
-        }
-        Function::Triangular => {
-            let is_sorted = at(0) <= at(1) && at(1) <= at(2);
-            let message = "triangular needs the lowest, the usual and the highest value";
-            need(is_sorted, message)?;
-            stream.triangular(at(0), at(1), at(2))
-        }
+        Function::Exponential => stream.exponential(at(0)),
+        Function::Uniform => stream.uniform_between(at(0), at(1)),
+        Function::Triangular => stream.triangular(at(0), at(1), at(2)),
+        Function::Normal => stream.normal(at(0), at(1)),
+        Function::Lognormal => stream.lognormal(at(0), at(1)),
+        Function::Gamma => stream.gamma(at(0), at(1)),
+        Function::Erlang => stream.erlang(at(0), at(1) as u32),
+        Function::Weibull => stream.weibull(at(0), at(1)),
+        Function::Poisson => stream.poisson(at(0)),
+        Function::Values => stream.one_of(values),
         Function::Seconds => at(0),
         Function::Minutes => at(0) * 60.0,
         Function::Hours => at(0) * 3600.0,
@@ -1170,7 +1166,7 @@ fn needs(name: &str, count: u32) -> String {
 }
 
 /// The same as in Luau, bit for bit.
-fn binary(op: Binary, a: f64, b: f64) -> f64 {
+pub(crate) fn binary(op: Binary, a: f64, b: f64) -> f64 {
     match op {
         Binary::Add => a + b,
         Binary::Subtract => a - b,
@@ -1190,7 +1186,7 @@ fn yes_no(yes: bool) -> f64 {
     f64::from(u8::from(yes))
 }
 
-fn finite(value: f64) -> Result<f64, String> {
+pub(crate) fn finite(value: f64) -> Result<f64, String> {
     let message = "This gives no number. Is something divided by 0?";
     if value.is_finite() {
         Ok(value)

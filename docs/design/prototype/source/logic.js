@@ -70,12 +70,12 @@ const stepText = (s) => { const f = s.on === 'own' ? s.name || 'Own value' : FIE
 // The object's own steps, with the places where a user can add theirs.
 function backbone(n) {
   const v = n.v, k = n.kind, room = (c) => (c && c.trim() ? 'up to ' + c : 'no limit'), F = (text, note, tab) => ({ text, note, tab }), H = (hook) => ({ hook }), go = F('Send it on', v.route ? SAY[v.route] : k === 'exit' ? 'to its Enter' : 'by its link number', 'Outgoing'), come = F('Order arrives', '', 'Incoming');
-  if (k === 'source') return [F('Create an order', 'every ' + v.gap, 'Arrivals'), H('on_create'), F('Wait in OUT', 'no limit', 'Outgoing'), go];
+  if (k === 'source') return [F('Create an order', 'every ' + avgText(v), 'Arrivals'), H('on_create'), F('Wait in OUT', 'no limit', 'Outgoing'), go];
   if (k === 'sink') return [come, H('on_arrive'), F('Count it and remove it', '', '')];
   if (k === 'queue') return [come, H('on_arrive'), F('Wait for space ahead', room(v.cap), 'Waiting'), go];
   if (k === 'exit' || k === 'enter') return [come, H('on_arrive'), go];
-  if (STAFFED.includes(k)) return [come, H('on_arrive'), F('Wait in IN', k === 'service' ? room(v.cap) + ', ' + SAY[v.order] : 'for all its parts', 'Incoming'), F('Take a free worker', v.staff + ' in total', 'Work'), H('on_start'), F('Work', v.work + ', ' + SAY[v.spread], 'Work'), H('on_finish'), F('Wait in OUT', room(v.outCap), 'Outgoing'), go];
-  if (k === 'delay') return [come, H('on_arrive'), F('Wait in IN', room(v.cap), 'Incoming'), H('on_start'), F('Stay here', v.work + ', ' + SAY[v.spread], 'Delay'), H('on_finish'), go];
+  if (STAFFED.includes(k)) return [come, H('on_arrive'), F('Wait in IN', k === 'service' ? room(v.cap) + ', ' + SAY[v.order] : 'for all its parts', 'Incoming'), F('Take a free worker', v.staff + ' in total', 'Work'), H('on_start'), F('Work', avgText(v) + ', ' + howSay(v), 'Work'), H('on_finish'), F('Wait in OUT', room(v.outCap), 'Outgoing'), go];
+  if (k === 'delay') return [come, H('on_arrive'), F('Wait in IN', room(v.cap), 'Incoming'), H('on_start'), F('Stay here', avgText(v) + ', ' + howSay(v), 'Delay'), H('on_finish'), go];
   return [come, H('on_arrive'), F(SPEC[k].type, SPEC[k].about, SPEC[k].groups.map((q) => q[0]).find((q) => !['Property', 'Nodes', 'Visualization'].includes(q))), H('on_leave'), go];
 }
 const SW = 178, SH = 40, LINK = 36, COL = 26;

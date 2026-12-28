@@ -2,7 +2,7 @@
 
 use crate::clock_time::parse_clock_time;
 use crate::{At, Compiler};
-use sim_core::program::{self, Kind, Program, Rules, Sampler, Stops};
+use sim_core::program::{self, Kind, Program, Rules, Stops};
 use sim_core::time::SimTime;
 use sim_schema::diagnostics::Diagnostic;
 use sim_schema::model::{
@@ -146,9 +146,8 @@ impl Compiler<'_> {
             setting,
         };
         let every = self.alone(id, "every", &downtime.every, Dimension::Time);
-        if every == Sampler::Constant(0.0) {
-            self.error(at("every"), "Time between stops must be more than 0");
-        }
+        let message = "Time between stops must be more than 0";
+        self.above_0(id, "every", &downtime.every, message);
         let lasts = self.alone(id, "lasts", &downtime.lasts, Dimension::Time);
         if let Some(units) = downtime.units {
             self.at_least_one(id, "units", units);

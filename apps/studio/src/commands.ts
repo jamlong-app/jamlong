@@ -3,6 +3,7 @@
 import {
   allFloors,
   allStates,
+  attributeKeys,
   BELT_SPEED,
   contains,
   copyLinked,
@@ -14,6 +15,7 @@ import {
   lineOf,
   linkLength,
   linksAt,
+  logicField,
   logicOf,
   nodeOf,
   placeOf,
@@ -28,6 +30,7 @@ import {
   toDoc,
   toFloorData,
   ungroup,
+  usesAttribute,
   usesFunction,
   waysOf,
   whyNotGroup,
@@ -52,7 +55,6 @@ import type {
   Point,
   Quantity,
   Settings,
-  ValueSource,
 } from "@jamlong/schema-types";
 import { removeDrawn } from "./drawing";
 import { isPart, partOf } from "./offers";
@@ -143,8 +145,16 @@ export function renumber(id: string, side: "exit" | "entrance", to: number) {
   });
 }
 
-/** Takes away what an object says about others, where `gone` says so. */
-function forget(doc: Doc, settings: Settings, gone: (id: string) => boolean) {
+/**
+ * Takes away what an object says about others, where `gone` says so. `keys` are
+ * what formulas called the attributes that are gone.
+ */
+function forget(
+  doc: Doc,
+  settings: Settings,
+  gone: (id: string) => boolean,
+  keys: string[] = [],
+) {
   const isCopy = settings.kind === "subsystem";
   if (isCopy) settings.values ??= {};
   const values = (isCopy ? settings.values : settings) as unknown as Record<
@@ -159,8 +169,7 @@ function forget(doc: Doc, settings: Settings, gone: (id: string) => boolean) {
   for (const { key, type } of list) {
     const value = values[key];
     if (type.type === "value") {
-      const source = value as ValueSource | null | undefined;
-      if (source && "id" in source && gone(source.id)) {
+      if (keys.some((it) => usesAttribute(value, it))) {
         if (isCopy) delete values[key];
         else values[key] = defaults[key] ?? null;
       }
@@ -172,9 +181,13 @@ function forget(doc: Doc, settings: Settings, gone: (id: string) => boolean) {
 const naming = new Set(["reference", "entityType", "attribute", "state"]);
 
 /** The same for the objects on all floors. */
-export function forgetAll(root: Doc, gone: (id: string) => boolean) {
+export function forgetAll(
+  root: Doc,
+  gone: (id: string) => boolean,
+  keys: string[] = [],
+) {
   for (const { settings } of allFloors(root).flatMap(Object.values<Block>)) {
-    forget(root, settings, gone);
+    forget(root, settings, gone, keys);
   }
 }
 
@@ -927,13 +940,16 @@ export function removeFromAll(id: string) {
   editAll((root) => {
     const { model, layout } = root;
     const states = Object.keys(model.entityTypes?.[id]?.states ?? {});
+    const key =
+      model.attributes?.[id] && attributeKeys(model as Doc["model"])[id];
     delete model.entityTypes?.[id];
     delete model.attributes?.[id];
     for (const type of Object.values(model.entityTypes ?? {})) {
       delete type.values?.[id];
     }
     for (const it of states) delete layout.states?.[it];
-    forgetAll(root as Doc, (it) => it === id || states.includes(it));
+    const gone = (it: string) => it === id || states.includes(it);
+    forgetAll(root as Doc, gone, key ? [key] : []);
   });
 }
 
@@ -954,6 +970,13 @@ export function changeMeasure(id: string, measures: Dimension) {
       delete type.values?.[id];
     }
     const all = allFloors(root as Doc).flatMap((it) => Object.values(it));
+    const name = logicField(attributeKeys(model as Doc["model"])[id] ?? "");
+    const isSimple = (value: unknown) =>
+      typeof value === "string" &&
+      value.startsWith(name) &&
+      /^(\s*\*\s*[\d.]+\s*[a-z]*)?$/.test(value.slice(name.length));
+    // A number needs a time for each.
+    const follows = measures === "number" ? `${name} * 1 min` : name;
     for (const { settings } of all) {
       const isCopy = settings.kind === "subsystem";
       const values = (isCopy ? (settings.values ?? {}) : settings) as Record<
@@ -967,9 +990,9 @@ export function changeMeasure(id: string, measures: Dimension) {
           }))
         : specOf(settings.kind).settings;
       for (const { key, type } of list) {
-        const source = values[key] as ValueSource | null | undefined;
-        if (type.type === "value" && source?.from === "attribute") {
-          if (source.id === id) values[key] = fromAttribute(id, measures);
+        if (type.type === "value") {
+          // A longer formula shows what is wrong with it.
+          if (isSimple(values[key])) values[key] = follows;
         } else if (type.type === "attributeValue") {
           if (values[type.attribute] === id) values[key] = oneOf(measures);
         }
@@ -977,16 +1000,6 @@ export function changeMeasure(id: string, measures: Dimension) {
     }
   });
 }
-
-/** A time that follows from an attribute. A number needs a time for each. */
-export const fromAttribute = (
-  id: string,
-  measures: Dimension | undefined,
-  each = oneOf("time"),
-): ValueSource => ({
-  ...{ from: "attribute", id },
-  ...(measures === "number" && { each }),
-});
 
 /** Changes how an object lies on the floor. */
 export function changeLayout(

@@ -18,12 +18,12 @@ const PACKS: [(&str, &str, &str); 2] = [
 ];
 
 fn minutes(value: f64) -> Value {
-    json!({"from": "constant", "value": {"value": value, "unit": "min"}})
+    json!(format!("{value} min"))
 }
 
 /// From minute 10 on, more than anybody can handle. That leaves 590 min.
 fn plenty() -> Value {
-    json!({"every": minutes(10.0), "atATime": 100})
+    json!({"every": minutes(10.0), "atATime": "100"})
 }
 
 /// In minutes, for those that left.
@@ -115,7 +115,7 @@ fn packs_are_complete_and_need_no_script() {
 #[test]
 fn a_receiving_dock_unloads_and_checks() {
     let values = json!({
-        "every": minutes(60.0), "pallets": 10, "doors": 2, "unload": minutes(4.0),
+        "every": minutes(60.0), "pallets": "10", "doors": 2, "unload": minutes(4.0),
         "checkers": 1, "check": minutes(3.0),
     });
     let report = run_part("warehousing-receivingDock", &values, &[]);

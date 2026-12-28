@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Current version of the document format.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// A stable ID of a block, connection or parameter. Names can change; IDs do not.
 pub type Id = String;
@@ -92,7 +92,7 @@ pub struct EntityType {
     pub color: String,
     /// By the ID of the attribute. One that is not here is 0.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub values: BTreeMap<Id, ValueSource>,
+    pub values: BTreeMap<Id, Varying>,
     /// What each of them can be in, such as fresh and spoiled, and how it goes
     /// from one to the next. No two states of a model have the same ID.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -156,7 +156,7 @@ pub struct Arrow {
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum When {
     /// This long after it came into the state.
-    After { time: ValueSource },
+    After { time: Varying },
     /// By chance, this many times an hour on average. The number is found again
     /// whenever something of the entity changes.
     Chance { hourly: Formula },
@@ -194,47 +194,10 @@ pub struct ShownSetting {
     pub key: String,
 }
 
-/// Where a setting gets its value.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "from", rename_all = "camelCase", deny_unknown_fields)]
-pub enum ValueSource {
-    /// Always the same.
-    Constant { value: Quantity },
-    /// Often short, with a few long ones. Random arrivals follow it.
-    Exponential { mean: Quantity },
-    /// Every value between the two is equally likely.
-    Uniform { min: Quantity, max: Quantity },
-    /// Between the two, and mostly near `mode`.
-    Triangular {
-        min: Quantity,
-        mode: Quantity,
-        max: Quantity,
-    },
-    /// The value of a model parameter.
-    Parameter { id: Id },
-    /// What the entity has. A number is multiplied by the value of `each`.
-    Attribute {
-        id: Id,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        each: Option<Quantity>,
-    },
-}
-
-impl ValueSource {
-    #[must_use]
-    pub const fn constant(value: f64, unit: Unit) -> Self {
-        Self::Constant {
-            value: Quantity::new(value, unit),
-        }
-    }
-
-    #[must_use]
-    pub const fn exponential(mean: f64, unit: Unit) -> Self {
-        Self::Exponential {
-            mean: Quantity::new(mean, unit),
-        }
-    }
-}
+/// A value that can vary, as a function: `5 min`, `exponential(5 min)` or
+/// `1 min + order.lines * 30 s`. Numbers have their units, unless the value has
+/// none. Each entity or event draws its own.
+pub type Varying = String;
 
 /// Something that entities pass through, or that serves those which do.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -454,9 +417,11 @@ pub enum QueueOrder {
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct Source {
     /// Time between arrivals.
-    pub every: ValueSource,
-    /// Entities in each arrival.
-    pub at_a_time: u32,
+    pub every: Varying,
+    /// Entities in each arrival, rounded to a whole number.
+    #[serde(deserialize_with = "number_or_text")]
+    #[schemars(with = "Varying")]
+    pub at_a_time: Varying,
     /// Percentage of entities that are in a hurry.
     pub rush_share: f64,
     /// Time before the first arrival.
@@ -473,11 +438,26 @@ pub struct Source {
     pub route: Route,
 }
 
+/// In version 1 it was a plain number. Scenarios of an old experiment can still
+/// have one, because only the model knows which of their values this is.
+fn number_or_text<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Varying, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        Number(f64),
+        Text(Varying),
+    }
+    Ok(match Either::deserialize(from)? {
+        Either::Number(number) => number.to_string(),
+        Either::Text(text) => text,
+    })
+}
+
 impl Default for Source {
     fn default() -> Self {
         Self {
-            every: ValueSource::exponential(5.0, Unit::Minute),
-            at_a_time: 1,
+            every: "exponential(5 min)".to_owned(),
+            at_a_time: "1".to_owned(),
             rush_share: 0.0,
             start_after: Quantity::new(0.0, Unit::Minute),
             stop_after: None,
@@ -500,7 +480,7 @@ pub struct Queue {
     pub order_by: Option<Id>,
     /// Entities that have waited this long give up. Absent means never.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub patience: Option<ValueSource>,
+    pub patience: Option<Varying>,
     /// The Enter where they go then. Absent means that they leave the model.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gives_up_to: Option<Id>,
@@ -519,12 +499,12 @@ pub struct Delay {
     pub order_by: Option<Id>,
     /// Entities that have waited this long give up. Absent means never.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub patience: Option<ValueSource>,
+    pub patience: Option<Varying>,
     /// The Enter where they go then. Absent means that they leave the model.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gives_up_to: Option<Id>,
     /// How long each entity stays.
-    pub time: ValueSource,
+    pub time: Varying,
     /// How many can stay at the same time. Absent means no limit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at_once: Option<u32>,
@@ -539,7 +519,7 @@ impl Default for Delay {
             order_by: None,
             patience: None,
             gives_up_to: None,
-            time: ValueSource::constant(10.0, Unit::Minute),
+            time: "10 min".to_owned(),
             at_once: None,
             route: Route::default(),
         }
@@ -558,12 +538,12 @@ pub struct Service {
     pub order_by: Option<Id>,
     /// Entities that have waited this long give up. Absent means never.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub patience: Option<ValueSource>,
+    pub patience: Option<Varying>,
     /// The Enter where they go then. Absent means that they leave the model.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gives_up_to: Option<Id>,
     /// Time to work on one entity.
-    pub time: ValueSource,
+    pub time: Varying,
     /// Extra time before each entity.
     pub setup: Quantity,
     #[serde(skip_serializing_if = "is_standard")]
@@ -601,7 +581,7 @@ impl Default for Service {
             order_by: None,
             patience: None,
             gives_up_to: None,
-            time: ValueSource::exponential(4.0, Unit::Minute),
+            time: "exponential(4 min)".to_owned(),
             setup: Quantity::new(0.0, Unit::Minute),
             setup_when: SetupWhen::default(),
             interrupts: Interrupts::default(),
@@ -711,9 +691,9 @@ pub struct Downtime {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub units: Option<u32>,
     /// From the end of one stop to the start of the next.
-    pub every: ValueSource,
+    pub every: Varying,
     pub counts: Counts,
-    pub lasts: ValueSource,
+    pub lasts: Varying,
     /// Workers of a pool always finish first.
     pub work: AtStop,
     /// Take workers from this pool for the repair. Absent means that it needs
@@ -729,9 +709,9 @@ impl Default for Downtime {
         Self {
             stops: None,
             units: None,
-            every: ValueSource::exponential(4.0, Unit::Hour),
+            every: "exponential(4 h)".to_owned(),
             counts: Counts::default(),
-            lasts: ValueSource::exponential(15.0, Unit::Minute),
+            lasts: "exponential(15 min)".to_owned(),
             work: AtStop::GoOn,
             pool: None,
             crew: 1,
@@ -833,8 +813,8 @@ pub struct Fleet {
     pub speed: Quantity,
     /// Instead of the speed of the link.
     pub loaded_speed: Quantity,
-    pub load: ValueSource,
-    pub unload: ValueSource,
+    pub load: Varying,
+    pub unload: Varying,
     pub next: NextCall,
     pub sends: Sends,
     pub when_free: WhenFree,
@@ -860,8 +840,8 @@ impl Default for Fleet {
             size: 2,
             speed: Quantity::new(2.0, Unit::MetrePerSecond),
             loaded_speed: Quantity::new(1.5, Unit::MetrePerSecond),
-            load: ValueSource::constant(20.0, Unit::Second),
-            unload: ValueSource::constant(20.0, Unit::Second),
+            load: "20 s".to_owned(),
+            unload: "20 s".to_owned(),
             next: NextCall::default(),
             sends: Sends::default(),
             when_free: WhenFree::default(),
@@ -1065,7 +1045,7 @@ pub struct Assemble {
     /// Entities from link 2 for each one from link 1.
     pub parts: u32,
     /// Time to build one.
-    pub time: ValueSource,
+    pub time: Varying,
     /// Each worker builds one at a time.
     pub workers: u32,
     /// As in a Service.
@@ -1078,7 +1058,7 @@ impl Default for Assemble {
     fn default() -> Self {
         Self {
             parts: 1,
-            time: ValueSource::exponential(4.0, Unit::Minute),
+            time: "exponential(4 min)".to_owned(),
             workers: 1,
             max_finished: None,
             route: Route::default(),
@@ -1126,7 +1106,7 @@ pub struct Seize {
     pub order_by: Option<Id>,
     /// Entities that have waited this long give up. Absent means never.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub patience: Option<ValueSource>,
+    pub patience: Option<Varying>,
     /// The Enter where they go then. Absent means that they leave the model.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gives_up_to: Option<Id>,
@@ -1307,7 +1287,7 @@ pub struct Storage {
     pub lift_speed: Quantity,
     pub lifts: Lifts,
     /// To pick up an entity, and again to put it down.
-    pub handling: ValueSource,
+    pub handling: Varying,
     pub next: NextJob,
 }
 
@@ -1328,7 +1308,7 @@ impl Default for Storage {
             speed: Quantity::new(2.0, Unit::MetrePerSecond),
             lift_speed: Quantity::new(0.5, Unit::MetrePerSecond),
             lifts: Lifts::default(),
-            handling: ValueSource::constant(10.0, Unit::Second),
+            handling: "10 s".to_owned(),
             next: NextJob::default(),
         }
     }
@@ -1348,7 +1328,7 @@ pub struct Store {
     pub order_by: Option<Id>,
     /// Entities that have waited this long give up. Absent means never.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub patience: Option<ValueSource>,
+    pub patience: Option<Varying>,
     /// The Enter where they go then. Absent means that they leave the model.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gives_up_to: Option<Id>,
@@ -1404,7 +1384,7 @@ pub struct Retrieve {
     pub order_by: Option<Id>,
     /// Entities that have waited this long give up. Absent means never.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub patience: Option<ValueSource>,
+    pub patience: Option<Varying>,
     /// The Enter where they go then. Absent means that they leave the model.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gives_up_to: Option<Id>,

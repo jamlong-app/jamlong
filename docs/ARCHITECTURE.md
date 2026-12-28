@@ -42,7 +42,7 @@ interface EngineHost {
 | D3 | Time is `u64` nanoseconds; events order by `(time, priority, sequence)` | Exact comparison; modelers can control ties |
 | D4 | Pinned `libm` for transcendental functions | Std results vary by platform (section 4) |
 | D5 | One named random stream per use site | Allows common random numbers; adding a block leaves others unchanged |
-| D6 | Parameters are a typed `ValueSource`. Logic slots take a preset, a flow or a script | No code required, code always allowed; presets and flows skip the interpreter |
+| D6 | A parameter that can vary is the text of a function, such as `lognormal(5 min, 2 min)`. Logic slots take a preset, a flow or a script | No code required, code always allowed; one text says what the simulation does, and forms read and write it; none of it needs the interpreter |
 | D7 | Algorithm-heavy libraries are native kernels; packs only compose | Conveyors, traffic and crowds need speed and proper tests |
 | D8 | Moving things are described as motion segments | Exact corners, tiny data volume, independent of run speed |
 | D9 | One Three.js scene for 2D and 3D | One editor, one picking system, no drift between views |
@@ -77,7 +77,7 @@ my-model/
 - Paths, areas, measurements and the picture of the building are in `floor`, for each floor. Only paths can change a result, so the others do not make another scenario or start a run again.
 - An object can have a **look** in place of its tile: a supplied model by name, or a file in `assets/`. An imported `.glb` is always written again, as one shape with a colour at each corner. So a file holds no links, scripts or textures, `glb.ts` can read it without a loader, and `readGlb` refuses any other. Nothing in a look reaches the engine or makes another scenario.
 - Links have a number at each end (`exitOrder`, `entranceOrder`; absent means 0). They matter only at blocks that tell their links apart, and links with the same number are in the order of their IDs.
-- `attributes` says what is known about each entity, a number or a time. `entityTypes` gives each type a name, a colour and a `ValueSource` for each attribute. A Source names the type of its entities.
+- `attributes` says what is known about each entity, a number or a time. `entityTypes` gives each type a name, a colour and a value for each attribute, which can vary. A Source names the type of its entities.
 - Node places (offsets from the back left corner of the block; absent means the middle of the edge) and turning points (floor positions) are in `layout.json`, beside the positions they belong to.
 - `model.json` holds the start and stop time of the run. Event times count from the start; the clock on screen adds the start time.
 - `layout.json` also holds each object's size and look: model, colour, picture or `.glb` reference, how many waiting entities to draw, notes shown or not. Size reaches the engine only through link lengths; the look, including the drawn width of a link, never does. Imported files go in `assets/`.
@@ -89,11 +89,14 @@ my-model/
 - **The compiler expands copies.** The block `packing` in the copy `table1` becomes `table1/packing`, with its own random streams, results and log lines, so the engine knows only plain blocks. Doors become pass-throughs. One entity can stand in a door when what follows is full, so a grouped model can hold one more there than the same model drawn out. The shortest-queue rule looks through pass-throughs at the line behind them.
 - Storage in the browser: OPFS for projects, assets and results; the File System Access API where available, otherwise import and export.
 
-`ValueSource`, used by every parameter:
+**Values that vary** (`Varying` in `sim-schema`) are stored as text: `5 min`, `exponential(4 min)`, `1 min + gamma(4 min, 2 min)`, `order.lines * 30 s`. Before version 2 of the format they were objects; the migration rewrites them, and results stay the same.
 
-```text
-constant | distribution | attribute | parameter | table lookup | schedule | logic flow | script expression
-```
+- `sim_compiler::value` reads them with the formula parser of logic. A number has a unit, dimensions must fit, constant parts are worked out, and parameters and attributes have the names of formulas.
+- A function that the engine draws by itself becomes that `Sampler`. Anything else becomes a `Sampler::Formula`: steps in postfix order that `sim-core` works out, without Luau. Both draw from the random stream of their use site.
+- Averages are given directly: `lognormal(mean, spread)`, not the parameters of the logarithm. Values are never below 0: a single `normal` is drawn again, and a longer formula counts as 0.
+- `value::describe` says what is wrong with a text, or how it varies: the average, the median, 95%, and a picture. Known functions use their formulas, longer ones are tried out. The studio asks for this through the worker and has no such maths of its own.
+- A Source also draws how many arrive (`atATime`), from its own stream, when it plans the arrival.
+- Later: a table of the model as a source of values (5.3).
 
 **Logic flows** (`UX.md`, "Building logic") are attached to fixed hooks of a block: `on_create`, `on_arrive`, `on_start`, `on_finish`, `on_leave`. The steps between the hooks belong to the block and are not stored; `BlockSpec` lists them for the diagram.
 

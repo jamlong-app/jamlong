@@ -74,6 +74,42 @@ impl Unit {
         }
     }
 
+    /// How people write each unit. The studio knows the same (`quantity.ts`).
+    const NAMES: [(&'static str, Self); 16] = [
+        ("ms", Self::Millisecond),
+        ("s", Self::Second),
+        ("sec", Self::Second),
+        ("min", Self::Minute),
+        ("h", Self::Hour),
+        ("hour", Self::Hour),
+        ("hours", Self::Hour),
+        ("d", Self::Day),
+        ("day", Self::Day),
+        ("days", Self::Day),
+        ("cm", Self::Centimetre),
+        ("m", Self::Metre),
+        ("km", Self::Kilometre),
+        ("ft", Self::Foot),
+        ("m/s", Self::MetrePerSecond),
+        ("km/h", Self::KilometrePerHour),
+    ];
+
+    /// The unit with which a text begins, and how long it is there.
+    #[must_use]
+    pub fn at_start(text: &str) -> Option<(Self, usize)> {
+        let fits = |name: &str| {
+            let start = text.get(..name.len());
+            let next = text.get(name.len()..).and_then(|it| it.chars().next());
+            // Not the beginning of a longer word.
+            let ends = next.is_none_or(|c| !(c.is_alphanumeric() || c == '_' || c == '('));
+            ends && start.is_some_and(|it| it.eq_ignore_ascii_case(name))
+        };
+        let all = Self::NAMES.into_iter().filter(|(name, _)| fits(name));
+        // `m/s` and not `m`.
+        let (name, unit) = all.max_by_key(|it| it.0.len())?;
+        Some((unit, name.len()))
+    }
+
     #[must_use]
     pub fn dimension(self) -> Dimension {
         self.definition().0

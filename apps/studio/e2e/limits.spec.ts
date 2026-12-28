@@ -15,10 +15,7 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
-const seconds = (value: number) => ({ value, unit: "s" as const });
-const always = (value: number) => ({
-  ...{ from: "constant" as const, value: seconds(value) },
-});
+const always = (value: number) => `${value} s`;
 
 /** Separate lines from a Source to a Sink. */
 function linesOf(count: number, { every = 1, work = 0.5, atATime = 1 } = {}) {
@@ -30,7 +27,9 @@ function linesOf(count: number, { every = 1, work = 0.5, atATime = 1 } = {}) {
     const [x, y] = [(i % wide) * 60, Math.floor(i / wide) * 12];
     blocks[`in${i}`] = {
       name: `In ${i}`,
-      settings: { kind: "source", every: always(every), atATime },
+      settings: {
+        ...{ kind: "source", every: always(every), atATime: `${atATime}` },
+      },
     };
     blocks[`work${i}`] = {
       name: `Work ${i}`,
@@ -126,7 +125,7 @@ test("many orders that nobody serves end with an error, and it goes on", async (
   const many = page.getByLabel("At a time", { exact: true });
   await many.fill("1");
   await many.press("Enter");
-  const every = page.getByLabel("One every", { exact: true });
+  const every = page.getByLabel("Interarrival time", { exact: true });
   await every.fill("100 s");
   await every.press("Enter");
   await press(page, "Fast-forward");

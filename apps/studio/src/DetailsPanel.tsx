@@ -52,7 +52,6 @@ import type {
   ScheduleTime,
   SettingSpec,
   Settings,
-  ValueSource,
   WhenBlocked,
 } from "@jamlong/schema-types";
 import { type ReactNode, useId, useState } from "react";
@@ -67,7 +66,6 @@ import {
   changeMeasure,
   duplicate,
   fleetsOf,
-  fromAttribute,
   moveBy,
   moveOnBelt,
   newFunction,
@@ -92,6 +90,7 @@ import { OrderPanel } from "./OrderPanel";
 import { useLive } from "./scope";
 import { edit, editAll, endStep, set, toggleFold, useStudio } from "./store";
 import { text } from "./strings";
+import { ValueSetting } from "./ValueFields";
 
 const t = text.details;
 
@@ -316,6 +315,8 @@ interface RowProps {
   ) => ReactNode;
   /** Name for links from messages to this field. */
   field?: string | undefined;
+  /** Whether the label stays on one line, a little over its width. */
+  oneLine?: boolean;
 }
 
 /** One line: label, field, help beside it and a message below. */
@@ -326,6 +327,7 @@ export function SettingRow({
   wrong,
   children,
   field,
+  oneLine,
 }: RowProps) {
   const own = useId();
   const id = field ? `setting-${field}` : own;
@@ -345,7 +347,12 @@ export function SettingRow({
   return (
     <div>
       <div className="row">
-        <label htmlFor={id} onPointerEnter={show} onPointerLeave={hide}>
+        <label
+          htmlFor={id}
+          className={oneLine ? "one-line" : undefined}
+          onPointerEnter={show}
+          onPointerLeave={hide}
+        >
           <span
             className={`${say ? "help" : ""} ${standard !== undefined ? "changed" : ""}`}
           >
@@ -571,15 +578,15 @@ export function BlockSetting(props: {
     case "value":
       return (
         <ValueSetting
-          {...{ ...common, change, doc }}
+          {...{ ...common, change }}
+          model={doc.model}
           dimension={type.dimension}
+          whole={type.whole}
           empty={type.empty ?? undefined}
           // Before it is made, an order has no attributes yet.
           asksOrder={kind !== "source"}
-          // A copy can show several, one below the other.
-          titled={own !== undefined}
-          value={value as ValueSource | null}
-          usual={usual as ValueSource | null}
+          value={typeof value === "string" ? value : null}
+          usual={typeof usual === "string" ? usual : null}
         />
       );
     case "quantity":
@@ -861,207 +868,6 @@ export function DraftInput(props: {
   );
 }
 
-type Spread = ValueSource["from"];
-
-/** The middle of any kind of value, to keep it when the kind changes. */
-function typical(value: ValueSource, doc: Doc): Quantity {
-  switch (value.from) {
-    case "constant":
-      return value.value;
-    case "exponential":
-      return value.mean;
-    case "triangular":
-      return value.mode;
-    case "uniform":
-      return value.min.unit === value.max.unit
-        ? {
-            value: round((value.min.value + value.max.value) / 2),
-            unit: value.min.unit,
-          }
-        : value.max;
-    case "parameter":
-      return (
-        doc.model.parameters?.[value.id]?.value ?? { value: 1, unit: "min" }
-      );
-    case "attribute":
-      return value.each ?? oneOf("time");
-  }
-}
-
-function toSpread(value: ValueSource, from: Spread, doc: Doc): ValueSource {
-  const middle = typical(value, doc);
-  const times = (factor: number) => ({
-    ...middle,
-    value: round(middle.value * factor),
-  });
-  switch (from) {
-    case "constant":
-      return { from, value: middle };
-    case "exponential":
-      return { from, mean: middle };
-    case "uniform":
-      return { from, min: times(0.5), max: times(1.5) };
-    case "triangular":
-      return { from, min: times(0.5), mode: middle, max: times(1.5) };
-    case "parameter":
-      return { from, id: Object.keys(doc.model.parameters ?? {})[0] ?? "" };
-    case "attribute": {
-      const [id = "", it] = Object.entries(doc.model.attributes ?? {})[0] ?? [];
-      return fromAttribute(id, it?.measures, middle);
-    }
-  }
-}
-
-/** The value itself, and below it how much it varies. */
-export function ValueSetting(props: {
-  label: string;
-  help: string;
-  field: string;
-  dimension: Dimension;
-  /** What it means without a value, if it can be empty. */
-  empty?: string | undefined;
-  /** Whether it can follow from an attribute of the order. */
-  asksOrder: boolean;
-  /** Whether its name still shows when it has several fields. */
-  titled?: boolean;
-  value: ValueSource | null;
-  usual: ValueSource | null;
-  doc: Doc;
-  change: (value: ValueSource | null) => void;
-}) {
-  const { label, help, field, dimension, empty, usual, doc, change } = props;
-  const value = props.value ?? {
-    from: "constant",
-    value: { value: 0, unit: standardUnits[dimension] },
-  };
-  // A field that can be cleared, for a value that need not be there.
-  const clears = empty !== undefined && value.from === "constant";
-  const isTime = dimension === "time";
-  const [low, high] = isTime ? [t.shortest, t.longest] : [t.lowest, t.highest];
-  const fields: [string, string][] = clears
-    ? []
-    : value.from === "constant"
-      ? [["value", label]]
-      : value.from === "exponential"
-        ? [["mean", label]]
-        : value.from === "uniform"
-          ? [
-              ["min", low],
-              ["max", high],
-            ]
-          : value.from === "triangular"
-            ? [
-                ["min", low],
-                ["mode", t.usual],
-                ["max", high],
-              ]
-            : [];
-  const parameters = Object.entries(doc.model.parameters ?? {});
-  const { attributes = {} } = doc.model;
-  const possible: Record<string, boolean> = {
-    parameter: parameters.length > 0,
-    attribute: props.asksOrder && Object.keys(attributes).length > 0,
-  };
-  const spreads = Object.entries(t.variations).filter(
-    ([from]) => possible[from] ?? true,
-  );
-  const same = value.from === usual?.from;
-  return (
-    <>
-      {clears && (
-        <TextField
-          {...{ label, help, field }}
-          value={props.value ? showQuantity(value.value) : ""}
-          blank={empty}
-          standard={props.value ? empty : undefined}
-          change={(typed) => {
-            const next = parseQuantity(typed, dimension);
-            if (typed.trim() && !next) {
-              return t.wrongQuantity(examples[dimension]);
-            }
-            change(next && { from: "constant", value: next });
-            return null;
-          }}
-        />
-      )}
-      {props.titled && fields.length > 1 && (
-        <strong className="value-title">{label}</strong>
-      )}
-      {fields.map(([key, name], i) => {
-        const now = (value as unknown as Record<string, Quantity>)[key] ?? {
-          value: 0,
-          unit: standardUnits[dimension],
-        };
-        const old = same
-          ? (usual as unknown as Record<string, Quantity>)[key]
-          : undefined;
-        return (
-          <QuantityField
-            key={key}
-            {...{ dimension, help }}
-            label={name}
-            field={i === 0 ? field : undefined}
-            value={now}
-            standard={
-              old && showQuantity(old) !== showQuantity(now)
-                ? showQuantity(old)
-                : undefined
-            }
-            change={(next) => change({ ...value, [key]: next } as ValueSource)}
-          />
-        );
-      })}
-      {value.from === "parameter" && (
-        <ChoiceField
-          {...{ label, help, field }}
-          value={value.id}
-          options={parameters.map(([id, p]) => [
-            id,
-            `${p.name}: ${showQuantity(p.value)}`,
-          ])}
-          change={(id) => change({ from: "parameter", id })}
-        />
-      )}
-      {value.from === "attribute" && (
-        <ChoiceField
-          {...{ label, help, field }}
-          value={value.id}
-          options={Object.entries(attributes).map(([id, it]) => [id, it.name])}
-          change={(id) =>
-            change(
-              fromAttribute(
-                id,
-                attributes[id]?.measures,
-                value.each ?? undefined,
-              ),
-            )
-          }
-        />
-      )}
-      {value.from === "attribute" && value.each && (
-        <QuantityField
-          label={t.each}
-          help={text.tips.each}
-          {...{ dimension }}
-          value={value.each}
-          change={(each) => change({ ...value, each })}
-        />
-      )}
-      {props.value && (
-        <ChoiceField
-          label={t.variation}
-          field={`${field}-variation`}
-          help={text.tips.variation}
-          value={value.from}
-          options={spreads}
-          standard={same || !usual ? undefined : t.variations[usual.from]}
-          change={(from) => change(toSpread(value, from as Spread, doc))}
-        />
-      )}
-    </>
-  );
-}
-
 function Notes({
   value,
   change,
@@ -1185,10 +991,9 @@ function OrderDetails({ doc }: { doc: Doc }) {
                 field={`${id}-${key}`}
                 dimension={attribute.measures}
                 asksOrder={false}
-                titled
                 value={type.values?.[key] ?? nothing(attribute.measures)}
                 usual={nothing(attribute.measures)}
-                doc={doc}
+                model={doc.model}
                 change={(value) =>
                   change(id, key, (it) => {
                     it.values ??= {};
@@ -1275,10 +1080,8 @@ function OrderDetails({ doc }: { doc: Doc }) {
 }
 
 /** What a type has while nobody said anything else. */
-const nothing = (dimension: Dimension): ValueSource => ({
-  from: "constant",
-  value: { value: 0, unit: standardUnits[dimension] },
-});
+const nothing = (dimension: Dimension) =>
+  `0 ${standardUnits[dimension]}`.trim();
 
 function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
   const block = doc.model.blocks[id];

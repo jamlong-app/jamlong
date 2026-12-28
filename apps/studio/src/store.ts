@@ -4,6 +4,7 @@ import {
   floorItem,
   followBlocks,
   followNames,
+  followNamesIn,
   followTests,
   type Path,
   putBack,
@@ -22,6 +23,8 @@ import type {
   Motion,
   Stop,
   Trial,
+  ValueDescription,
+  ValueQuestion,
 } from "@jamlong/engine-host";
 import type { View } from "@jamlong/renderer";
 import type {
@@ -290,7 +293,17 @@ export function editAll(change: (root: Draft<Doc>) => void, step?: string) {
 
 function keep(change: Doc, step?: string) {
   const model = followNames(get().root.model, change.model);
-  const named = model ? { ...change, model } : change;
+  const named = { ...change, ...(model && { model }) };
+  const { scenarios = [] } = change.experiments ?? {};
+  const values = scenarios.map((it) => it.values ?? {});
+  const renamed = followNamesIn(get().root.model, change.model, values);
+  if (renamed && named.experiments) {
+    const next = scenarios.map((it, i) => ({
+      ...it,
+      values: renamed[i] ?? {},
+    }));
+    named.experiments = { ...named.experiments, scenarios: next };
+  }
   const experiments = followBlocks(named);
   const moved = experiments ? { ...named, experiments } : named;
   const tests = followTests(moved);
@@ -423,6 +436,10 @@ export const engine: {
     setting: string,
     it: FunctionLogic,
   ) => Promise<LogicDescription<LogicStep[]> | null>;
+  describeValue: (
+    model: ModelDocument,
+    value: ValueQuestion,
+  ) => Promise<ValueDescription | null>;
   tryOut: (root: Doc, block: string) => Promise<Trial | null>;
   timeLogic: (root: Doc) => Promise<LogicTimes | null>;
   branches: (block: string) => Promise<number[]>;
@@ -450,6 +467,7 @@ export const engine: {
   describeLogic: async () => null,
   describeFunction: async () => null,
   describePart: async () => null,
+  describeValue: async () => null,
   tryOut: async () => null,
   timeLogic: async () => null,
   branches: async () => [],

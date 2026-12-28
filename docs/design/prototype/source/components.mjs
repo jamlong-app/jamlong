@@ -1,7 +1,7 @@
 // Cuts the component sheets out of the workspace and writes COMPONENTS.md. Called by build.mjs.
 import fs from 'fs'; import { BOARDS } from './parts.mjs';
 const T = fs.readFileSync('b3.part', 'utf8').split('\n'), head = fs.readFileSync('h3.part', 'utf8'), rd = (f) => fs.readFileSync(f, 'utf8');
-const app = ['models.js', 'about.js', 'spec.js', 'logic.js', 'sim.part', 'app.js', 'ui.js'].map(rd).join('').replace('class Component extends DCLogic', 'class App extends DCLogic').replace('Object.assign(Component.prototype', 'Object.assign(App.prototype');
+const app = ['models.js', 'about.js', 'spread.js', 'spec.js', 'logic.js', 'sim.part', 'app.js', 'ui.js'].map(rd).join('').replace('class Component extends DCLogic', 'class App extends DCLogic').replace('Object.assign(Component.prototype', 'Object.assign(App.prototype');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const cut = (p, cuts) => { let src = cuts.map(([a, b]) => T.slice(a - 1, b).join('\n')).join('\n'), loops = new Set([...src.matchAll(/ as="(\w+)"/g)].map((m) => m[1]));
   const n = (t) => [(src.match(new RegExp('<' + t + '[\\s>]', 'g')) || []).length, (src.match(new RegExp('</' + t + '>', 'g')) || []).length]; for (;;) { const m = /<\/([\w-]+)>\s*$/.exec(src); if (!m) break; const [a, b] = n(m[1]); if (b <= a) break; src = src.slice(0, m.index); } for (const t of ['div', 'section', 'aside', 'main', 'header', 'footer', 'button', 'span', 'sc-if', 'sc-for', 'nav', 'table']) { const [a, b] = n(t); if (a !== b) throw new Error(p + ' ' + t + ' ' + a + '/' + b); }

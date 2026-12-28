@@ -34,6 +34,7 @@ import { drawnOn, floorNameOf } from "./floor";
 import { metres, metresPerSecond, parseClock } from "./quantity";
 import { allStates, stateColor, stateName } from "./states";
 import { findIn, viewOf } from "./subsystems";
+import { VERSION } from "./upgrade";
 
 export const specs = blockSpecs as unknown as BlockSpec[];
 const byKind = new Map(specs.map((spec) => [spec.kind, spec]));
@@ -57,8 +58,6 @@ export interface Doc {
   /** Pictures by their file name, as data URLs. */
   assets?: Record<string, string>;
 }
-
-const VERSION = 1;
 
 export function toDoc(
   model: ModelDocument,

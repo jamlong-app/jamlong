@@ -107,7 +107,7 @@ fn three_calls(next: NextCall, rush: f64) -> Vec<(f64, What, u64)> {
     let order = |at: f64, rush_share: f64| {
         Kind::Source(Source {
             every: fixed(at),
-            at_a_time: 1,
+            at_a_time: Sampler::Constant(1.0),
             rush_share,
             start_after: 0.0,
             stop_after: Some(1),
@@ -154,7 +154,7 @@ fn the_vehicle_that_should_goes() {
     let order = |at: f64| {
         Kind::Source(Source {
             every: fixed(at),
-            at_a_time: 1,
+            at_a_time: Sampler::Constant(1.0),
             rush_share: 0.0,
             start_after: 0.0,
             stop_after: Some(1),

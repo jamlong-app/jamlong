@@ -1,5 +1,6 @@
 import type {
   Diagnostic,
+  Dimension,
   ExperimentsDocument,
   FunctionLogic,
   Hook,
@@ -79,6 +80,11 @@ export interface EngineHost {
     setting: string,
     logic: FunctionLogic,
   ): Promise<LogicDescription<LogicStep[]> | null>;
+  /** What is wrong with the value of a setting, or how it varies. */
+  describeValue(
+    model: ModelDocument,
+    value: ValueQuestion,
+  ): Promise<ValueDescription | null>;
   /** Runs a model apart from the run there is, and measures its logic. */
   timeLogic(model: ModelDocument, layout: LayoutDocument): Promise<LogicTimes>;
   /** Runs one day of a model, apart from the run there is. */
@@ -161,6 +167,42 @@ export interface About {
     slot: number;
     generation: number;
   } | null;
+}
+
+/** A value that somebody types. */
+export interface ValueQuestion {
+  text: string;
+  dimension: Dimension;
+  /** Whether it is a number of orders. */
+  whole: boolean;
+  /** Whether it can depend on an order. */
+  asksOrder: boolean;
+}
+
+/** As in `sim_compiler::value::Description`. */
+export interface ValueDescription {
+  problem: string | null;
+  /** Null if it is always the same, or if it depends on the order. */
+  spread: ValueSpread | null;
+}
+
+/** How a value varies, in seconds, metres or metres a second. */
+export interface ValueSpread {
+  average: number;
+  /** Half of all values are not above it. */
+  half: number;
+  /** 95% of all values are not above it. */
+  most: number;
+  isEstimate: boolean;
+  /** The share that would be below 0. */
+  below: number;
+  /** Those are drawn again. Otherwise they count as 0. */
+  isRedrawn: boolean;
+  /** All values in between can come as well. */
+  isSmooth: boolean;
+  end: number;
+  /** Values with their heights, from 0 to 1. */
+  points: [number, number][];
 }
 
 /** As in `sim_compiler::logic::Description`. */
@@ -517,6 +559,7 @@ export type ToWorker =
       setting: string;
       logic: string;
     }
+  | ({ type: "value"; id: number; model: string } & ValueQuestion)
   | { type: "time"; id: number; model: string; layout: string }
   | {
       type: "try";

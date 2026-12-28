@@ -65,12 +65,14 @@ test("builds M/M/1 from an empty floor, runs it, and undoes and redoes it all", 
 
   // 80% busy: an order each 5 min on average, and 4 min of work.
   await plate(page, "Source").click();
-  await details.getByLabel("One every").fill("5");
-  await expect(details.getByRole("alert")).toContainText("with its unit");
-  await details.getByLabel("One every").fill("300 s");
+  await details.getByLabel("Interarrival time").fill("5");
+  await expect(details.getByRole("alert")).toContainText(
+    "needs a time, such as 5 min",
+  );
+  await details.getByLabel("Interarrival time").fill("exponential(300 s)");
   await plate(page, "Service").click();
   await details.getByLabel("Name").fill("Packing");
-  await details.getByLabel("Time each").fill("240 s");
+  await details.getByLabel("Time each").fill("exponential(240 s)");
   await expect(plate(page, "Packing")).toBeVisible();
 
   // 24 h, computed at once.

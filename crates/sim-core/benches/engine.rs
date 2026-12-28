@@ -88,7 +88,7 @@ fn block_engine(c: &mut Criterion) {
         let kinds = [
             Kind::Source(Source {
                 every: Sampler::Exponential { mean: 0.95 },
-                at_a_time: 1,
+                at_a_time: Sampler::Constant(1.0),
                 rush_share: 0.1,
                 start_after: 0.0,
                 stop_after: None,

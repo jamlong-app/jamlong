@@ -17,7 +17,6 @@ import type {
   ScheduleTime,
   SettingSpec,
   Settings,
-  ValueSource,
 } from "@jamlong/schema-types";
 import { openAsEdit } from "./commands";
 import { engine, get, type Studio, set } from "./store";
@@ -160,19 +159,7 @@ export function showValue(value: unknown, spec: SettingSpec, doc: Doc): string {
   if (type.type === "quantity" || type.type === "attributeValue") {
     return showQuantity(value as Quantity);
   }
-  if (type.type !== "value") return `${value}`;
-  const source = value as ValueSource;
-  const numbers = Object.entries(source).flatMap(([key, part]) =>
-    key !== "from" && part && typeof part === "object"
-      ? showQuantity(part)
-      : [],
-  );
-  if (source.from === "constant") return numbers.join("");
-  if (source.from === "attribute") {
-    return [titleOf(doc, source.id), ...numbers].join(" × ");
-  }
-  const how = text.details.variations[source.from];
-  return `${numbers.join(", ")} (${how.toLowerCase()})`;
+  return `${value}`;
 }
 
 /** What differs between two models, one sentence each. */
