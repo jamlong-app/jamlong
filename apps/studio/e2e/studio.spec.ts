@@ -100,6 +100,15 @@ test("builds M/M/1 from an empty floor, runs it, and undoes and redoes it all", 
   expect(await saved(page)).toEqual(built);
 });
 
+test("the first steps on an empty floor fit into their card", async ({
+  page,
+}) => {
+  const card = page.locator(".empty");
+  await expect(card.getByRole("button")).not.toHaveCount(0);
+  const spill = await card.evaluate((it) => it.scrollWidth - it.clientWidth);
+  expect(spill).toBe(0);
+});
+
 test("run controls, step, jump and an edit during the run", async ({
   page,
 }) => {
