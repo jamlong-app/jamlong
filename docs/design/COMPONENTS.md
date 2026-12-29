@@ -332,7 +332,7 @@ Renames an object or link where it stands. Code: `apps/studio`.
 Helps someone who opens a new model. Code: `apps/studio`.
 
 - **On screen:** First steps on an empty floor.
-- **Contains:** A sentence on how to begin and buttons to start, one of them the first lesson.
+- **Contains:** A sentence on how to begin and buttons to start: a Source, the starter model, the first lesson and each template. Buttons that do not fit go on the next line.
 - **States:** Shown only while the model has no objects.
 - **Behaviour:** Disappears with the first object.
 - **Data:** Number of objects.
