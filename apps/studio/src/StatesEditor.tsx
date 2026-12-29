@@ -7,7 +7,7 @@ import {
   inTree,
   periodOf,
   type States,
-  showClock,
+  showMoment,
   stateColor,
 } from "@jamlong/document";
 import type { Arrow, EntityType, Point, State } from "@jamlong/schema-types";
@@ -33,7 +33,6 @@ import {
   ColorField,
   SettingRow,
   TextField,
-  ValueSetting,
 } from "./DetailsPanel";
 import { hasStop, toggleStop } from "./follow";
 import { startTest } from "./logic";
@@ -74,6 +73,7 @@ import {
 } from "./states";
 import { endStep, get, set, useStudio } from "./store";
 import { text } from "./strings";
+import { ValueSetting } from "./ValueFields";
 
 const s = text.states;
 
@@ -526,15 +526,14 @@ function Followed({ boxes }: { boxes: Record<string, Box> }) {
 }
 
 function RunButtons() {
-  const status = useStudio(({ frame }) => frame.status);
+  useStudio(({ frame }) => frame.status);
   const time = useStudio(({ frame }) => frame.time);
-  const { run, pause, fastForward } = runActions();
-  const { start } = periodOf(get().root.model.run);
-  const main = status === "running" ? pause : run;
+  const { run, fastForward } = runActions();
+  const period = periodOf(get().root.model.run);
   return (
     <>
-      <span className="code mute">{showClock(start + time)}</span>
-      {[main, fastForward].map((it) => (
+      <span className="code mute">{showMoment(period, time)}</span>
+      {[run, fastForward].map((it) => (
         <button
           key={it.label}
           type="button"
@@ -870,7 +869,7 @@ function ArrowForm(
           asksOrder
           value={when.time}
           usual={null}
-          doc={doc}
+          model={doc.model}
           change={(time) => time && setWhen({ kind: "after", time }, "time")}
         />
       )}

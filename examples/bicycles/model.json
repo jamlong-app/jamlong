@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Bicycles",
   "run": {
     "start": "08:00",
@@ -10,27 +10,15 @@
       "name": "Frames",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 10,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(10 min)"
       }
     },
     "wheels": {
       "name": "Wheels",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 10,
-            "unit": "min"
-          }
-        },
-        "atATime": 2
+        "every": "exponential(10 min)",
+        "atATime": "2"
       }
     },
     "build": {
@@ -38,13 +26,7 @@
       "settings": {
         "kind": "assemble",
         "parts": 2,
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 8,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(8 min)",
         "workers": 1
       }
     },

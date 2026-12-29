@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Warehouse with one-way aisles",
   "run": {
     "start": "08:00",
@@ -10,47 +10,21 @@
       "name": "Orders arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 5,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(5 min)"
       }
     },
     "small": {
       "name": "Pick small parts",
       "settings": {
         "kind": "delay",
-        "time": {
-          "from": "triangular",
-          "min": {
-            "value": 1,
-            "unit": "min"
-          },
-          "mode": {
-            "value": 2,
-            "unit": "min"
-          },
-          "max": {
-            "value": 5,
-            "unit": "min"
-          }
-        }
+        "time": "triangular(1 min, 2 min, 5 min)"
       }
     },
     "packing": {
       "name": "Packing",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 3.5,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(3.5 min)",
         "workers": 1
       }
     },

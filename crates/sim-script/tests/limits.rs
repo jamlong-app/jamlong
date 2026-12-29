@@ -202,3 +202,48 @@ fn a_record_has_fixed_fields_and_errors_know_their_line() {
         assert_eq!(error.line, Some(3), "{body}: {error}");
     }
 }
+
+#[test]
+fn scripts_change_variables_but_not_constants_or_tables() {
+    let mut host = host();
+    host.constant("size", &Value::Number(4.0)).unwrap();
+    let columns = ["pieces"];
+    host.table("products", &columns, |key| match key {
+        Value::Text(key) if key == "Lamp" => Ok(vec![Value::Number(5.0)]),
+        _ => Err("There is no such row".to_owned()),
+    })
+    .unwrap();
+    host.variables(&["stock"]).unwrap();
+    let order = host.record("order", &["lines"]).unwrap();
+    let run = |source: &str| {
+        let source = format!("local order = ...; {source}");
+        let script = host.compile("test", &source)?;
+        let mut values = [Value::Number(1.0), Value::Number(10.0)];
+        host.call_with_record(&script, &order, &mut values)?;
+        Ok::<_, ScriptError>(values)
+    };
+    let source = "stock = stock - size; order.lines = products.Lamp.pieces";
+    assert_eq!(
+        run(source).unwrap(),
+        [Value::Number(5.0), Value::Number(6.0)]
+    );
+    // Built-in functions work as before.
+    assert_eq!(
+        run("stock = math.floor(2.5)").unwrap()[1],
+        Value::Number(2.0)
+    );
+    for wrong in [
+        "size = 1",
+        "math = 1",
+        "sold = 1",
+        "products = 1",
+        "products.Lamp = 1",
+        "products.Lamp.pieces = 1",
+        "local a = products.Lamp.colour",
+        "local a = products.Sofa",
+        "getmetatable(products).__index = 1",
+    ] {
+        assert!(run(wrong).is_err(), "{wrong}");
+        assert_eq!(run("").unwrap()[1], Value::Number(10.0));
+    }
+}

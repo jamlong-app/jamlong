@@ -63,18 +63,9 @@ test("the times of a schedule come from a table", async ({ page }) => {
     read("call-centre", "layout"),
   ];
   await page.goto(`/${toHash({ model, layout })}`);
-  const [, schedule] = Object.entries<{
-    name: string;
-    settings: { kind: string };
-  }>(model.blocks).find(([, it]) => it.settings.kind === "schedule") ?? [
-    "",
-    null,
-  ];
-  await page
-    .locator(".plate")
-    .filter({ hasText: schedule?.name ?? "" })
-    .click();
-  const button = page.getByRole("button", { name: "From a CSV file" });
+  await page.getByRole("button", { name: "Definitions", exact: true }).click();
+  await page.getByRole("button", { name: /^Schedules/ }).click();
+  const button = page.getByRole("button", { name: "From CSV" });
   const choose = async (content: string) => {
     const path = test.info().outputPath("times.csv");
     writeFileSync(path, content);
@@ -88,7 +79,9 @@ test("the times of a schedule come from a table", async ({ page }) => {
   await expect(page.getByLabel("Time 2", { exact: true })).toHaveValue("12:00");
   await expect(page.getByLabel("Number from time 2")).toHaveValue("5");
   await choose("nothing in here");
-  await expect(page.locator(".message")).toContainText("This file has no rows");
+  await expect(page.locator(".page-note")).toContainText(
+    "This file has no rows",
+  );
 });
 
 test("a report is one page that needs nothing else", async ({
@@ -144,6 +137,9 @@ for (const [name, finds, runs] of [
   ["Call centre", "Support team", 100],
   ["Production line", "Weld", 100],
   ["Warehouse", "Receiving dock", 80],
+  ["Online shop", "Desk 1", 90],
+  ["Furniture workshop", "Paint booth", 90],
+  ["Support centre", "Experts", 90],
 ] as const) {
   test(`the template ${name} opens, runs and passes its tests`, async ({
     page,

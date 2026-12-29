@@ -2,6 +2,8 @@
 //! every statement is a step.
 
 use sim_core::program::{Binary, Hook};
+pub use sim_schema::names::{is_keyword, is_name, quote};
+use sim_schema::units::{Quantity, Unit};
 
 /// Deeper formulas and decisions are refused, like in Luau.
 const DEEPEST: usize = 30;
@@ -24,12 +26,20 @@ pub struct Expr {
 #[derive(Clone, Debug, PartialEq)]
 pub enum What {
     Number(f64),
+    /// With its unit, which only values of settings have.
+    Quantity(Quantity),
     Text(String),
     YesNo(bool),
     /// A helper value.
     Name(String),
     /// Of the order.
     Field(String),
+    /// The value of a column in the row of a table that has this key.
+    Cell {
+        table: String,
+        key: Box<Expr>,
+        column: String,
+    },
     Not(Box<Expr>),
     Negate(Box<Expr>),
     And(Box<Expr>, Box<Expr>),
@@ -68,6 +78,7 @@ pub struct Script {
 #[derive(Clone, Debug, PartialEq)]
 enum Token {
     Number(f64),
+    Quantity(Quantity),
     Text(String),
     Name(String),
     Sign(&'static str),
@@ -86,30 +97,13 @@ const SIGNS: [&str; 34] = [
     "::", "->", "+", "-", "*", "/", "%", "^", "<", ">", "=", "(", ")", "[", "]", ".", ",", ";",
     "#",
 ];
-const KEYWORDS: [&str; 21] = [
-    "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local",
-    "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
-];
-
-pub fn is_keyword(name: &str) -> bool {
-    KEYWORDS.contains(&name)
-}
-
-/// Whether Luau reads it as one name.
-pub fn is_name(text: &str) -> bool {
-    let mut letters = text.bytes();
-    let first = letters
-        .next()
-        .is_some_and(|c| c.is_ascii_alphabetic() || c == b'_');
-    first && letters.all(|c| c.is_ascii_alphanumeric() || c == b'_') && !is_keyword(text)
-}
-
 fn problem<T>(line: u32, message: impl Into<String>) -> Result<T, Problem> {
     let message = message.into();
     Err(Problem { line, message })
 }
 
-fn tokens(source: &str) -> Result<(Vec<Placed>, Vec<String>), Problem> {
+/// With `units`, `5 min` is one token.
+fn tokens(source: &str, units: bool) -> Result<(Vec<Placed>, Vec<String>), Problem> {
     let bytes = source.as_bytes();
     let (mut at, mut line) = (0, 1);
     let (mut all, mut comments) = (Vec::new(), Vec::new());
@@ -150,9 +144,27 @@ fn tokens(source: &str) -> Result<(Vec<Placed>, Vec<String>), Problem> {
                 }
                 end += 1;
             }
+            let mut text = &source[start..end];
+            let mut unit = None;
+            if units {
+                let letters = |c: char| c.is_ascii_alphabetic();
+                // "5min" is a number and a unit, but "1e3" is a number.
+                if text.parse::<f64>().is_err() {
+                    text = text.split(letters).next().unwrap_or(text);
+                }
+                end = start + text.len();
+                let after = source[end..].trim_start_matches(' ');
+                if let Some((found, length)) = Unit::at_start(after) {
+                    unit = Some(found);
+                    end = source.len() - after.len() + length;
+                }
+            }
             at = end;
-            match source[start..end].parse::<f64>() {
-                Ok(number) if number.is_finite() => Token::Number(number),
+            match (text.parse::<f64>(), unit) {
+                (Ok(value), Some(unit)) if value.is_finite() => {
+                    Token::Quantity(Quantity { value, unit })
+                }
+                (Ok(number), None) if number.is_finite() => Token::Number(number),
                 _ => return problem(line, format!("\"{}\" is not a number", &source[start..end])),
             }
         } else if c == b'"' || c == b'\'' {
@@ -205,23 +217,18 @@ fn quoted(source: &str, line: u32) -> Result<(String, usize), Problem> {
     problem(line, "This text has no closing quote")
 }
 
-/// Writes a text the way that [`quoted`] reads it.
-pub fn quote(text: &str) -> String {
-    let mut out = String::from("\"");
-    for letter in text.chars() {
-        match letter {
-            '\n' => out.push_str("\\n"),
-            '\t' => out.push_str("\\t"),
-            '\\' | '"' => out.extend(['\\', letter]),
-            _ => out.push(letter),
-        }
-    }
-    out + "\""
+pub fn formula(source: &str) -> Result<Expr, String> {
+    one(source, false)
 }
 
-pub fn formula(source: &str) -> Result<Expr, String> {
+/// Like [`formula`], but numbers can have a unit.
+pub fn value(source: &str) -> Result<Expr, String> {
+    one(source, true)
+}
+
+fn one(source: &str, units: bool) -> Result<Expr, String> {
     let read = || {
-        let (tokens, comments) = tokens(source)?;
+        let (tokens, comments) = tokens(source, units)?;
         let mut reader = Reader { tokens, at: 0 };
         if reader.is_end() {
             return problem(1, "Enter a value");
@@ -237,7 +244,7 @@ pub fn formula(source: &str) -> Result<Expr, String> {
 
 /// Fails with the first thing that no step can show.
 pub fn script(source: &str) -> Result<Script, Problem> {
-    let (tokens, comments) = tokens(source)?;
+    let (tokens, comments) = tokens(source, false)?;
     let mut reader = Reader { tokens, at: 0 };
     let mut hooks: Vec<(Hook, Vec<Statement>)> = Vec::new();
     while !reader.is_end() {
@@ -269,7 +276,7 @@ pub fn script(source: &str) -> Result<Script, Problem> {
 
 /// Like [`script`], for what stands inside one function. With its comments.
 pub fn body(source: &str) -> Result<(Vec<Statement>, Vec<String>), Problem> {
-    let (tokens, comments) = tokens(source)?;
+    let (tokens, comments) = tokens(source, false)?;
     let mut reader = Reader { tokens, at: 0 };
     let mut all = Vec::new();
     while !reader.is_end() {
@@ -322,6 +329,7 @@ impl Reader {
     fn found(&self) -> String {
         match self.token() {
             Token::Number(number) => format!("{number}"),
+            Token::Quantity(it) => format!("{}", it.value),
             Token::Text(text) => quote(text),
             Token::Name(name) => format!("\"{name}\""),
             Token::Sign(sign) => format!("\"{sign}\""),
@@ -526,6 +534,10 @@ impl Reader {
                 self.at += 1;
                 What::Number(number)
             }
+            Token::Quantity(quantity) => {
+                self.at += 1;
+                What::Quantity(quantity)
+            }
             Token::Text(text) => {
                 self.at += 1;
                 What::Text(text)
@@ -536,7 +548,7 @@ impl Reader {
             }
             Token::Name(name) if !is_keyword(&name) => {
                 self.at += 1;
-                self.named(name)?
+                self.named(name, depth)?
             }
             Token::Sign("(") => {
                 self.at += 1;
@@ -561,7 +573,7 @@ impl Reader {
         Ok(Expr { what, line, span })
     }
 
-    fn named(&mut self, mut name: String) -> Result<What, Problem> {
+    fn named(&mut self, mut name: String, depth: usize) -> Result<What, Problem> {
         if name == "order" {
             if self.eat("[") {
                 let Token::Text(key) = self.token().clone() else {
@@ -576,6 +588,17 @@ impl Reader {
             }
             return Ok(What::Field(self.name("a name after order.")?));
         }
+        if self.eat("[") {
+            let key = Box::new(self.expr(0, depth + 1)?);
+            self.need("]")?;
+            if !self.eat(".") {
+                let message = format!("Say which column of {name}, such as {name}[...].time");
+                return problem(self.line(), message);
+            }
+            let column = self.name("the name of a column")?;
+            let table = name;
+            return Ok(What::Cell { table, key, column });
+        }
         while self.eat(".") {
             name = format!("{name}.{}", self.name("a name after the dot")?);
         }
@@ -587,7 +610,7 @@ impl Reader {
             if !values.is_empty() {
                 self.need(",")?;
             }
-            values.push(self.expr(0, values.len() + 1)?);
+            values.push(self.expr(0, depth + 1)?);
         }
         Ok(What::Call(name, values))
     }

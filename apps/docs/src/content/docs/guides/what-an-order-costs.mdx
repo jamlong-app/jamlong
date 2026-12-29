@@ -1,0 +1,58 @@
+---
+title: See what an order costs
+description: Type what people, orders and space cost, and find out where the money goes and what a change is worth.
+---
+import Live from "../../../components/Live.astro";
+import Number from "../../../components/Number.astro";
+
+A plan that is faster is not always cheaper. With costs in the model, the same run tells you both.
+
+In this shop, two people pick orders and two pack them. Orders wait between them on a cold shelf, and a courier takes them away. An order costs <Number example="order-costs" of="costPerOrder" digits={2} />, on average over 30 days.
+
+<Live
+  example="order-costs"
+  description="Standard and rush orders are picked, wait on a cold shelf, are packed, and leave with a courier."
+  controls={[
+    { block: "packing", setting: "workers", label: "Packers", min: 1, max: 4 },
+  ]}
+/>
+
+## Type what things cost
+
+Select an object and open **Costs** in Details. There are three amounts, and most objects need only one of them:
+
+1. **Worker hour** is what one worker or machine costs for an hour. Type `18` at *Picking*. With **Paid for** you say whether idle time is paid too. For your own people it usually is.
+2. **Each order** is paid once for each order, such as a box and tape at *Packing*.
+3. **Order hour** is what it costs to keep one order there for an hour. At the cold shelf that is `2.50`.
+
+An amount can also be a formula. When both desks have the same wage, make an [input](../../reference/definitions/#the-lists-in-definitions) named *wage*, and type `wage` and `wage * 1.1`. The courier here asks for `order.postage`, an attribute of each order.
+
+All amounts together are in **Definitions**, under **Costs**. You can type them there one below the other.
+
+## Pay in more than one currency
+
+Boxes are bought in dollars, and wages are paid in euros. Type `0.80 USD`, or choose the currency beside the amount.
+
+Under **Costs**, open **Currencies** to add one, and type what it is worth. The studio never looks up a rate by itself, so the model gives the same result tomorrow. Write in the notes where your rate is from.
+
+## Find out where the money goes
+
+Run the model. In the **Results** tab, **Costs** shows a bar for each object. **Reports…** opens [seven reports](../../reference/costs/#reports). Three questions that they answer here:
+
+- **What makes an order expensive?** *Cost to serve* compares the types. A rush order costs more, and nearly all of the difference is the courier.
+- **How much do we pay for waiting?** *Capacity* shows that more than a third of the wages is paid while nobody has work.
+- **Do we stay within the plan?** Type a **Budget** for an object in the *Budget* report. The cold shelf goes over it.
+
+When you change an amount or a rate, the studio counts the last run again. Costs never change what happens, so no new run is needed.
+
+## Try a cheaper plan
+
+One packer instead of two saves half of the wages at that desk. Run the model with two, then set **Workers** to 1 and run it again. *Compare runs* shows what each object adds or saves.
+
+The packer cannot keep up. Orders wait on the cold shelf for more than an hour, fewer of them leave, and each one that does costs more than before.
+
+One run can be luck. For a decision, open the experiment (E) and compare the **Cost per finished order** of both plans over many days, as in [Compare two ideas](../compare-two-ideas/).
+
+:::caution
+The model knows only the costs that you type. Rent, managers and lost customers are not in it, unless you add them.
+:::

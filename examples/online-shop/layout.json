@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 3,
+  "blocks": {
+    "standard": {
+      "x": 0,
+      "y": 2
+    },
+    "express": {
+      "x": 0,
+      "y": 24
+    },
+    "picking": {
+      "x": 23,
+      "y": 13,
+      "width": 12
+    },
+    "desk1": {
+      "x": 48,
+      "y": 0
+    },
+    "desk2": {
+      "x": 48,
+      "y": 13
+    },
+    "desk3": {
+      "x": 48,
+      "y": 26
+    },
+    "printer": {
+      "x": 28,
+      "y": 29
+    },
+    "door": {
+      "x": 72,
+      "y": 13
+    },
+    "courier": {
+      "x": 91,
+      "y": 13
+    }
+  },
+  "floor": {
+    "areas": {
+      "a1": {
+        "name": "Shelves",
+        "x": 18,
+        "y": 7,
+        "width": 22,
+        "length": 14,
+        "color": "#2b6cab"
+      },
+      "a2": {
+        "name": "Packing",
+        "x": 43,
+        "y": -5,
+        "width": 20,
+        "length": 40,
+        "color": "#c98a1b"
+      },
+      "a3": {
+        "name": "Dock",
+        "x": 67,
+        "y": 7,
+        "width": 34,
+        "length": 14,
+        "color": "#2c6b3b"
+      }
+    }
+  },
+  "connections": {}
+}

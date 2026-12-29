@@ -4,7 +4,8 @@ use super::functions::Known;
 use super::words::{self, Expr, What, is_name, quote};
 use super::{Context, reference, short_list};
 use sim_core::engine::is_taken;
-use sim_core::program::{Binary, Field, Flow, Function, Hook, Op, Print};
+use sim_core::formula::check;
+use sim_core::program::{Binary, Field, Flow, Function, Holds, Hook, Op, Print};
 use sim_schema::model::{self, LogicStep};
 use std::collections::BTreeMap;
 
@@ -22,6 +23,14 @@ enum Type {
 }
 
 impl Type {
+    const fn of(holds: &Holds) -> Self {
+        match holds {
+            Holds::Number => Self::Number,
+            Holds::YesNo => Self::YesNo,
+            Holds::Text | Holds::Choice(_) => Self::Text,
+        }
+    }
+
     const fn name(self) -> &'static str {
         match self {
             Self::YesNo => "yes or no",
@@ -348,7 +357,7 @@ impl<'a> Lower<'a> {
                     match self.expr(&value)? {
                         Type::Number => Print::Number,
                         Type::YesNo => Print::YesNo,
-                        Type::Text => return only_here("A diagram writes one text or one number"),
+                        Type::Text => Print::Word,
                     }
                 };
                 self.emit(Op::Print(print));
@@ -435,8 +444,8 @@ impl<'a> Lower<'a> {
     fn set(&mut self, what: &str, to: &str) -> Result<(), Fault> {
         let target = read(what)?;
         match target.what {
-            What::Field(key) => {
-                let (field, wanted) = self.field(&key)?;
+            What::Field(ref key) => {
+                let (field, wanted) = self.field(key)?;
                 if field == Field::State {
                     return fault(
                         "order.state can be read but not changed. Send a message, and let an \
@@ -444,32 +453,55 @@ impl<'a> Lower<'a> {
                     );
                 }
                 if matches!(field, Field::Age | Field::Number | Field::Type) {
-                    return fault(format!("{} can be read but not changed", reference(&key)));
+                    return fault(format!("{} can be read but not changed", reference(key)));
                 }
-                self.formula(to, wanted)?;
+                let value = read(to)?;
+                self.typed(&value, wanted)?;
+                self.is_choice(&target, &value)?;
                 self.emit(Op::Set(field));
             }
-            What::Name(name) if is_name(&name) => {
-                if is_taken(&name) || self.context.functions.find(&name).is_some() {
+            What::Name(ref name) if is_name(name) => {
+                let name = name.clone();
+                let words = self.context.functions.words();
+                let is_table = words.tables.iter().any(|it| it.name == name);
+                if is_taken(&name) || is_table || self.context.functions.find(&name).is_some() {
                     return fault(format!("{name} already means something else"));
                 }
                 let found = self.locals.iter().rfind(|(it, ..)| *it == name).cloned();
+                if found.is_none()
+                    && let Some((field, wanted)) = self.variable(&name)
+                {
+                    let value = read(to)?;
+                    self.typed(&value, wanted)?;
+                    self.is_choice(&target, &value)?;
+                    self.emit(Op::Set(field));
+                    return Ok(());
+                }
+                if found.is_none() && words.constants.iter().any(|it| it.0 == name) {
+                    self.wrong.push(Wrong {
+                        step: self.step,
+                        message: format!(
+                            "This makes a helper value. The input {name} stays the same during a run"
+                        ),
+                        only_here: false,
+                        is_warning: true,
+                    });
+                }
                 if let Some((_, at, wanted)) = found {
                     self.formula(to, wanted)?;
                     self.emit(Op::SetLocal(at));
                 } else {
                     let value = read(to)?;
                     let kind = self.expr(&value)?;
-                    if kind == Type::Text {
-                        return only_here("A helper value is a number, or yes or no");
-                    }
                     let at = self.flow.locals;
                     self.flow.locals += 1;
                     self.emit(Op::SetLocal(at));
                     self.locals.push((name, at, kind));
                 }
             }
-            _ => return fault("Only a value of the order or a helper value can be set"),
+            _ => {
+                return fault("Only a value of the order, a variable or a helper value can be set");
+            }
         }
         Ok(())
     }
@@ -529,6 +561,96 @@ impl<'a> Lower<'a> {
         only_here(format!("This must be {wanted}, but it is {found}"))
     }
 
+    /// A value of the whole model.
+    fn variable(&self, name: &str) -> Option<(Field, Type)> {
+        let variables = &self.context.functions.words().variables;
+        let at = variables.iter().position(|it| it.0 == name)?;
+        Some((Field::Variable(at as u32), Type::of(&variables[at].1)))
+    }
+
+    /// What an attribute or a variable can be, if it is a choice.
+    fn choices(&self, of: &Expr) -> Option<&[u32]> {
+        let words = self.context.functions.words();
+        let holds = match &of.what {
+            What::Field(key) => {
+                let at = self.context.keys.iter().position(|it| it == key)?;
+                words.holds.get(at)?
+            }
+            What::Name(name) if !self.locals.iter().any(|it| it.0 == *name) => {
+                &words.variables.iter().find(|it| it.0 == *name)?.1
+            }
+            _ => return None,
+        };
+        match holds {
+            Holds::Choice(choices) => Some(choices),
+            _ => None,
+        }
+    }
+
+    /// If `value` is a text in quotes, it must be one of what `of` can be.
+    fn is_choice(&self, of: &Expr, value: &Expr) -> Result<(), Fault> {
+        let (Some(choices), What::Text(text)) = (self.choices(of), &value.what) else {
+            return Ok(());
+        };
+        let texts = &self.context.functions.words().texts;
+        let all: Vec<_> = (choices.iter())
+            .map(|&it| texts[it as usize].clone())
+            .collect();
+        if all.contains(text) {
+            return Ok(());
+        }
+        let what = match &of.what {
+            What::Field(key) => reference(key),
+            What::Name(name) => name.clone(),
+            _ => unreachable!("only these have choices"),
+        };
+        fault(match short_list(&all) {
+            Some(all) => format!("{what} is never {}, only {all}", quote(text)),
+            None => format!("{what} is never {}", quote(text)),
+        })
+    }
+
+    /// Looks a value up in a table.
+    fn cell(&mut self, table: &str, key: &Expr, column: &str) -> Result<Type, Fault> {
+        let words = self.context.functions.words();
+        let tables = &words.tables;
+        let Some(at) = tables.iter().position(|it| it.name == table) else {
+            return fault(format!("There is no table {table}"));
+        };
+        let found = &tables[at];
+        let Some(by) = found.key else {
+            return fault(format!(
+                "Rows of {table} cannot be looked up, because none of its columns is the key"
+            ));
+        };
+        let Some(which) = found.columns.iter().position(|it| it.0 == column) else {
+            return fault(format!("There is no column {column} in {table}"));
+        };
+        let wanted = Type::of(&found.columns[by as usize].1);
+        let kind = Type::of(&found.columns[which].1);
+        let literal = match &key.what {
+            What::Text(text) if wanted == Type::Text => {
+                let at = words.texts.iter().position(|it| it == text);
+                Some((quote(text), at.map(|it| it as f64)))
+            }
+            What::Number(number) if wanted == Type::Number => {
+                Some((number.to_string(), Some(*number)))
+            }
+            _ => None,
+        };
+        if let Some((name, key)) = literal
+            && key.and_then(|it| found.row(it)).is_none()
+        {
+            return fault(found.no_row(&name));
+        }
+        self.typed(key, wanted)?;
+        self.emit(Op::Look {
+            table: at as u32,
+            column: which as u32,
+        });
+        Ok(kind)
+    }
+
     fn field(&self, key: &str) -> Result<(Field, Type), Fault> {
         let at = self.context.keys.iter().position(|it| it == key);
         Ok(match key {
@@ -546,7 +668,11 @@ impl<'a> Lower<'a> {
             "work_time" if self.hook == Hook::Start => (Field::WorkTime, Type::Number),
             "work_time" => return fault("order.work_time is only known before work starts"),
             _ => match at {
-                Some(at) => (Field::Attribute(at as u32), Type::Number),
+                Some(at) => {
+                    let holds = self.context.functions.words().holds.get(at);
+                    let kind = holds.map_or(Type::Number, Type::of);
+                    (Field::Attribute(at as u32), kind)
+                }
                 None => {
                     return fault(format!(
                         "There is no {}. Add it to the attributes of the model",
@@ -560,31 +686,49 @@ impl<'a> Lower<'a> {
     fn expr(&mut self, value: &Expr) -> Result<Type, Fault> {
         match &value.what {
             What::Number(number) => self.emit(Op::Number(*number)),
+            What::Quantity(_) => unreachable!("formulas of logic have no units"),
             What::YesNo(yes) => {
                 self.emit(Op::Number(f64::from(u8::from(*yes))));
                 return Ok(Type::YesNo);
             }
             What::Text(text) => {
-                let message = format!("The text {} has no use here", quote(text));
-                return only_here(message);
+                let at = self.context.functions.text(text);
+                self.emit(Op::Number(at.into()));
+                return Ok(Type::Text);
             }
+            What::Cell { table, key, column } => return self.cell(table, key, column),
             What::Name(name) => {
                 let found = self.locals.iter().rfind(|(it, ..)| it == name).cloned();
-                let Some((_, at, kind)) = found else {
-                    return fault(format!("{name} is not known here"));
+                if let Some((_, at, kind)) = found {
+                    self.emit(Op::Local(at));
+                    return Ok(kind);
+                }
+                if let Some((field, kind)) = self.variable(name) {
+                    if self.lasting {
+                        return fault(format!(
+                            "Nothing looks at {name} again when it changes. Use an arrow that \
+                             waits for a message"
+                        ));
+                    }
+                    self.emit(Op::Read(field));
+                    return Ok(kind);
+                }
+                let words = self.context.functions.words();
+                let Some(input) = words.constants.iter().find(|it| it.0 == *name) else {
+                    return fault(if words.tables.iter().any(|it| it.name == *name) {
+                        format!("Say which row of {name}, such as {name}[order.product]")
+                    } else {
+                        format!("{name} is not known here")
+                    });
                 };
-                self.emit(Op::Local(at));
-                return Ok(kind);
+                self.emit(Op::Number(input.1));
             }
             What::Field(key) => {
                 let (field, kind) = self.field(key)?;
-                if kind == Type::Text {
-                    let field = reference(key);
-                    return only_here(format!(
-                        "Compare {field} with a name, such as {field} == \"Red\""
-                    ));
-                }
-                self.emit(Op::Read(field));
+                self.emit(match field {
+                    Field::Type | Field::State => Op::Name(field),
+                    _ => Op::Read(field),
+                });
                 return Ok(kind);
             }
             What::Not(inner) => {
@@ -752,6 +896,12 @@ impl<'a> Lower<'a> {
                 self.emit(Op::Binary(op));
                 return Ok(Type::YesNo);
             }
+            // A load of different ones has none of the choices.
+            let is_empty = |it: &Expr| matches!(&it.what, What::Text(text) if text.is_empty());
+            if !is_empty(a) && !is_empty(b) {
+                self.is_choice(a, b)?;
+                self.is_choice(b, a)?;
+            }
             let kind = self.expr(a)?;
             self.typed(b, kind)?;
             self.emit(Op::Binary(op));
@@ -799,14 +949,7 @@ impl<'a> Lower<'a> {
         if is_exit && self.context.in_state {
             return fault("A state has no exits. Ask for them in an object");
         }
-        let changes_by_itself = matches!(
-            function,
-            Function::Random
-                | Function::Exponential
-                | Function::Uniform
-                | Function::Triangular
-                | Function::TimeOfDay
-        );
+        let changes_by_itself = function.is_random() || function == Function::TimeOfDay;
         if self.lasting && changes_by_itself {
             return fault(format!(
                 "{name} changes, but nothing looks at it again before a value of the order \
@@ -825,6 +968,16 @@ impl<'a> Lower<'a> {
         }
         for value in values {
             self.typed(value, Type::Number)?;
+        }
+        // The engine would only find this out during a run.
+        let numbers: Option<Vec<f64>> = (values.iter())
+            .map(|it| match it.what {
+                What::Number(number) => Some(number),
+                _ => None,
+            })
+            .collect();
+        if let Some(numbers) = numbers {
+            check(function, &numbers).map_err(|message| (message, false))?;
         }
         if is_exit {
             self.is_exit(&values[0])?;

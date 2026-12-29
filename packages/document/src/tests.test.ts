@@ -6,7 +6,7 @@ import { followTests } from "./tests";
 const withTest = (doc: Doc, element: string): Doc => ({
   ...doc,
   tests: {
-    schemaVersion: 1,
+    schemaVersion: 2,
     tests: [{ id: "t1", measure: { what: "waitingTime", element }, max: 60 }],
   },
 });

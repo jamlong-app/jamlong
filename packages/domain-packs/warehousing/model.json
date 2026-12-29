@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Warehousing",
   "run": {
     "start": "08:00",
@@ -24,26 +24,14 @@
       "name": "Small orders",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 2,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(2 min)"
       }
     },
     "large": {
       "name": "Large orders",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(4 min)"
       }
     },
     "batches": {
@@ -160,14 +148,8 @@
           "name": "Trucks",
           "settings": {
             "kind": "source",
-            "every": {
-              "from": "exponential",
-              "mean": {
-                "value": 40,
-                "unit": "min"
-              }
-            },
-            "atATime": 20
+            "every": "exponential(40 min)",
+            "atATime": "20"
           }
         },
         "unload": {
@@ -175,21 +157,7 @@
           "settings": {
             "kind": "service",
             "workers": 2,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 1,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 1.5,
-                "unit": "min"
-              },
-              "max": {
-                "value": 3,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(1 min, 1.5 min, 3 min)",
             "maxFinished": null
           }
         },
@@ -198,21 +166,7 @@
           "settings": {
             "kind": "service",
             "workers": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 0.5,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 1,
-                "unit": "min"
-              },
-              "max": {
-                "value": 2,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(0.5 min, 1 min, 2 min)",
             "maxFinished": null
           }
         },
@@ -305,21 +259,7 @@
           "settings": {
             "kind": "service",
             "workers": 4,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 3,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 5,
-                "unit": "min"
-              },
-              "max": {
-                "value": 12,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(3 min, 5 min, 12 min)",
             "maxFinished": null
           }
         },
@@ -415,21 +355,7 @@
           "settings": {
             "kind": "service",
             "workers": 3,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 8,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 12,
-                "unit": "min"
-              },
-              "max": {
-                "value": 20,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(8 min, 12 min, 20 min)",
             "maxFinished": null
           }
         },
@@ -444,21 +370,7 @@
           "settings": {
             "kind": "service",
             "workers": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 10,
-                "unit": "s"
-              },
-              "mode": {
-                "value": 20,
-                "unit": "s"
-              },
-              "max": {
-                "value": 40,
-                "unit": "s"
-              }
-            },
+            "time": "triangular(10 s, 20 s, 40 s)",
             "maxFinished": null
           }
         },
@@ -564,21 +476,7 @@
           "settings": {
             "kind": "service",
             "workers": 3,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 1,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 2,
-                "unit": "min"
-              },
-              "max": {
-                "value": 6,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(1 min, 2 min, 6 min)",
             "maxFinished": 3
           }
         },
@@ -587,21 +485,7 @@
           "settings": {
             "kind": "service",
             "workers": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 15,
-                "unit": "s"
-              },
-              "mode": {
-                "value": 25,
-                "unit": "s"
-              },
-              "max": {
-                "value": 45,
-                "unit": "s"
-              }
-            },
+            "time": "triangular(15 s, 25 s, 45 s)",
             "maxFinished": null,
             "maxWaiting": 6
           }
@@ -688,21 +572,7 @@
           "settings": {
             "kind": "service",
             "workers": 2,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 20,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 30,
-                "unit": "min"
-              },
-              "max": {
-                "value": 50,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(20 min, 30 min, 50 min)",
             "maxFinished": null
           }
         },

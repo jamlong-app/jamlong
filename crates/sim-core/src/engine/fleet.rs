@@ -94,6 +94,8 @@ struct Vehicle {
     /// How long its way takes if nobody is in the way.
     way: SimTime,
     is_held_up: bool,
+    /// When it took its call.
+    called: SimTime,
 }
 
 impl Vehicle {
@@ -185,6 +187,7 @@ impl FleetState {
             left: fleet.battery.map_or(0, |it| it.lasts.0),
             way: SimTime(0),
             is_held_up: false,
+            called: SimTime(0),
         };
         let mut phases = [Level::default(); 6];
         phases[Phase::Idle as usize].set(0, size);
@@ -406,7 +409,13 @@ impl Simulation {
             it.doing = doing;
             it.start = now;
             it.end = SimTime(now.0.saturating_add(after.0));
+            if matches!(doing, Doing::Fetching(_)) {
+                it.called = now;
+            }
         });
+        if let Doing::Fetching(call) = doing {
+            self.cost_fetch(fleet, pool, call.entity);
+        }
         let by = i32::from(doing.call().is_some()) - i32::from(before.call().is_some());
         if by != 0 {
             let used = &mut self.pools[pool as usize].used;
@@ -601,6 +610,8 @@ impl Simulation {
                 self.stand(fleet, vehicle, Doing::Unloading(call), takes);
             }
             Doing::Unloading(call) => {
+                let since = parts(&mut self.blocks, fleet).vehicles[vehicle as usize].called;
+                self.cost_trip(self.fleet(fleet).pool, call.entity, since);
                 parts(&mut self.blocks, fleet).trips += 1;
                 self.say(fleet, What::Delivered, call.entity, 0.0);
                 self.arrive_over(call.link, call.entity);
@@ -628,14 +639,14 @@ impl Simulation {
         } else {
             settings.unload
         };
-        let time = self.entities.resolve(time, entity);
         let state = parts(&mut self.blocks, fleet);
         let stream = if loads {
             &mut state.load
         } else {
             &mut state.unload
         };
-        duration(stream.draw(time))
+        let drawn = (self.program).draw(time, stream, self.entities.all(entity), &self.variables);
+        duration(self.or_fail(fleet, drawn))
     }
 
     fn stand(&mut self, fleet: u32, vehicle: u32, doing: Doing, takes: SimTime) {

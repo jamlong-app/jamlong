@@ -3,18 +3,21 @@
 import {
   allFloors,
   allStates,
+  attributeKeys,
   BELT_SPEED,
   contains,
   copyLinked,
   type Doc,
+  dimensionIn,
   findState,
   floorItem,
   functionsFor,
   group,
+  hasFormula,
   lineOf,
   linkLength,
   linksAt,
-  logicOf,
+  logicField,
   nodeOf,
   placeOf,
   references,
@@ -23,12 +26,10 @@ import {
   settingOf,
   shownOf,
   specOf,
-  standardUnits,
   titleOf,
   toDoc,
   toFloorData,
   ungroup,
-  usesFunction,
   waysOf,
   whyNotGroup,
   withPools,
@@ -47,15 +48,15 @@ import {
 import type {
   Block,
   Connection,
-  Dimension,
+  Kind,
   ModelDocument,
   Point,
-  Quantity,
   Settings,
-  ValueSource,
 } from "@jamlong/schema-types";
+import { focusSetting, goPage, oneOf, reveal } from "./define";
 import { removeDrawn } from "./drawing";
 import { isPart, partOf } from "./offers";
+import { allOf, kinds } from "./parts";
 import { goTo } from "./scope";
 import {
   type Clip,
@@ -151,22 +152,13 @@ function forget(doc: Doc, settings: Settings, gone: (id: string) => boolean) {
     string,
     unknown
   >;
-  // Without a value of its own, a copy has what is inside.
-  const defaults = isCopy ? {} : specOf(settings.kind).defaults;
   const list = isCopy
     ? shownOf(doc, settings.of).map(({ id, spec }) => ({ ...spec, key: id }))
     : specOf(settings.kind).settings;
   for (const { key, type } of list) {
     const value = values[key];
-    if (type.type === "value") {
-      const source = value as ValueSource | null | undefined;
-      if (source && "id" in source && gone(source.id)) {
-        if (isCopy) delete values[key];
-        else values[key] = defaults[key] ?? null;
-      }
-    } else if (naming.has(type.type) && typeof value === "string") {
-      if (gone(value)) delete values[key];
-    }
+    if (!naming.has(type.type) || typeof value !== "string") continue;
+    if (gone(value)) delete values[key];
   }
 }
 const naming = new Set(["reference", "entityType", "attribute", "state"]);
@@ -217,14 +209,15 @@ function tidy(root: Doc) {
   }
 }
 
-function freeName(
+export function freeName(
   doc: Doc,
   wanted: string,
   among: Record<string, { name: string }> = doc.model.blocks,
+  gap = " ",
 ) {
   const names = new Set(Object.values(among).map((it) => it.name));
   let name = wanted;
-  for (let i = 2; names.has(name); i++) name = `${wanted} ${i}`;
+  for (let i = 2; names.has(name); i++) name = `${wanted}${gap}${i}`;
   return name;
 }
 
@@ -816,10 +809,9 @@ export function paste(at?: Point) {
         model.blocks[pool] ? pool : null,
       );
     }
-    const { parameters, attributes, entityTypes, functions } = model;
     const states = allStates(model as ModelDocument).map((it) => it.id);
     const all = {
-      ...{ ...parameters, ...attributes, ...entityTypes, ...functions },
+      ...Object.assign({}, ...kinds.map((it) => allOf(draft as Doc, it))),
       ...Object.fromEntries(states.map((it) => [it, true])),
     };
     forget(draft as Doc, settings, (it) => !model.blocks[it] && !all[it]);
@@ -871,89 +863,26 @@ export const rename = (id: string, name: string) => {
   }
 };
 
-const typeColors = ["#2b6cab", "#38804a", "#c8582b", "#1f7a76", "#e0ad1a"];
-
-/** Adds a type of orders, or something to know about each order. */
-export function addType() {
-  edit(({ model }) => {
-    model.entityTypes ??= {};
-    const all = model.entityTypes;
-    const color = typeColors[Object.keys(all).length % typeColors.length];
-    const name = freeName(get().doc, text.details.newType, all);
-    all[newId()] = { name, color: color as string };
-  });
-}
-
-export function addAttribute() {
-  edit(({ model }) => {
-    model.attributes ??= {};
-    const all = model.attributes;
-    const name = freeName(get().doc, text.details.newAttribute, all);
-    all[newId()] = { name, measures: "number" };
-  });
-}
-
-/** Opens the editor for a new function. The model gets it with Apply. */
-export const newFunction = () =>
-  set({ popup: { type: "function", id: newId() } });
-
-export const removeFunction = (id: string) =>
-  editAll(({ model }) => {
-    delete model.functions?.[id];
-  });
-
-/** How many objects, states and other functions use a function. */
-export function usesOf(root: Doc, name: string): number {
-  const blocks = allFloors(root).flatMap((it) => Object.values(it));
-  const others = Object.values(root.model.functions ?? {});
-  const states = allStates(root.model).filter(({ state }) => {
-    const parts = logicOf(state).map(({ logic }) => logic);
-    const formulas = (state.arrows ?? []).flatMap(({ test, when }) => [
-      ...[test ?? "", when.kind === "chance" ? when.hourly : ""],
-    ]);
-    const asked = formulas.map((it) => ({ script: it }));
-    return [...parts, ...asked].some((logic) => usesFunction(logic, name));
-  });
-  return (
-    states.length +
-    [...blocks, ...others.filter((it) => it.name !== name)].filter((it) =>
-      usesFunction(it.logic, name),
-    ).length
-  );
-}
-
-/** Removes a type or an attribute, and everything that asks for it. */
-export function removeFromAll(id: string) {
-  editAll((root) => {
-    const { model, layout } = root;
-    const states = Object.keys(model.entityTypes?.[id]?.states ?? {});
-    delete model.entityTypes?.[id];
-    delete model.attributes?.[id];
-    for (const type of Object.values(model.entityTypes ?? {})) {
-      delete type.values?.[id];
-    }
-    for (const it of states) delete layout.states?.[it];
-    forgetAll(root as Doc, (it) => it === id || states.includes(it));
-  });
-}
-
-/** One of whatever it measures. */
-export const oneOf = (dimension: Dimension): Quantity => ({
-  value: 1,
-  unit: standardUnits[dimension],
-});
-
-/** Makes an attribute a number or a time. Values in the other unit start anew. */
-export function changeMeasure(id: string, measures: Dimension) {
+/** Makes an attribute hold something else. Its values start anew. */
+export function changeMeasure(id: string, measures: Kind) {
   editAll((root) => {
     const { model } = root;
     const attribute = model.attributes?.[id];
     if (!attribute || attribute.measures === measures) return;
     attribute.measures = measures;
+    delete attribute.default;
+    if (measures !== "choice") delete attribute.choices;
     for (const type of Object.values(model.entityTypes ?? {})) {
       delete type.values?.[id];
     }
     const all = allFloors(root as Doc).flatMap((it) => Object.values(it));
+    const name = logicField(attributeKeys(model as Doc["model"])[id] ?? "");
+    const isSimple = (value: unknown) =>
+      typeof value === "string" &&
+      value.startsWith(name) &&
+      /^(\s*\*\s*[\d.]+\s*[a-z]*)?$/.test(value.slice(name.length));
+    // A number needs a time for each.
+    const follows = measures === "number" ? `${name} * 1 min` : name;
     for (const { settings } of all) {
       const isCopy = settings.kind === "subsystem";
       const values = (isCopy ? (settings.values ?? {}) : settings) as Record<
@@ -967,26 +896,19 @@ export function changeMeasure(id: string, measures: Dimension) {
           }))
         : specOf(settings.kind).settings;
       for (const { key, type } of list) {
-        const source = values[key] as ValueSource | null | undefined;
-        if (type.type === "value" && source?.from === "attribute") {
-          if (source.id === id) values[key] = fromAttribute(id, measures);
+        if (type.type === "value") {
+          // A longer formula shows what is wrong with it.
+          if (isSimple(values[key])) values[key] = follows;
         } else if (type.type === "attributeValue") {
-          if (values[type.attribute] === id) values[key] = oneOf(measures);
+          if (values[type.attribute] !== id) continue;
+          if (hasFormula(attribute)) values[key] = oneOf(dimensionIn(measures));
+          // Nobody can have at least so much of a word.
+          else values[type.attribute] = null;
         }
       }
     }
   });
 }
-
-/** A time that follows from an attribute. A number needs a time for each. */
-export const fromAttribute = (
-  id: string,
-  measures: Dimension | undefined,
-  each = oneOf("time"),
-): ValueSource => ({
-  ...{ from: "attribute", id },
-  ...(measures === "number" && { each }),
-});
 
 /** Changes how an object lies on the floor. */
 export function changeLayout(
@@ -1109,7 +1031,7 @@ export function openProperty(full: string, setting = "name", line?: number) {
   if (setting === "logic" && id in get().doc.model.blocks) {
     return set({ selected: id, popup: { type: "logic", id, line } });
   }
-  if (id in (get().root.model.functions ?? {})) {
+  if (setting === "logic" && id in (get().root.model.functions ?? {})) {
     return set({ popup: { type: "function", id, line } });
   }
   const found = findState(get().root.model, id);
@@ -1125,24 +1047,14 @@ export function openProperty(full: string, setting = "name", line?: number) {
   if (setting === "start" && id in (get().root.model.entityTypes ?? {})) {
     return set({ popup: { type: "states", of: id } });
   }
-  const { panels, folded } = get().preferences;
-  prefer({
-    panels: { ...panels, details: true },
-    folded: folded.filter((name) => !name.startsWith("section.")),
-  });
-  // Types and attributes are in Details while nothing is selected.
+  if (reveal(id, setting)) return;
+  // The settings of an object are in Details on both tabs.
+  if (get().page !== "defs" || get().part !== "props") goPage("work");
   const { blocks, connections } = get().doc.model;
   const isOnFloor =
     id in blocks || id in connections || floorItem(get().doc, id) !== null;
-  const name = isOnFloor ? setting : `${id}-${setting}`;
-  // They are in Details of the whole model.
-  if (!isOnFloor && get().path.length > 0) openPath([]);
   set({ selected: isOnFloor ? id : null, popup: null });
-  requestAnimationFrame(() => {
-    const field = document.getElementById(`setting-${name}`);
-    field?.focus();
-    if (field instanceof HTMLInputElement) field.select();
-  });
+  focusSetting(setting);
 }
 
 /** Puts another model in place of this one, as a change that can be undone. */
@@ -1174,7 +1086,7 @@ export function openDoc(doc: Doc) {
       editing: null,
     },
     ...{ selected: null, popup: null, linking: null, notice: "" },
-    tool: null,
+    ...{ tool: null, pair: {}, showIn: null },
   });
   zoomToFit();
 }

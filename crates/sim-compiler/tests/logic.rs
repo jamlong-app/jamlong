@@ -365,13 +365,20 @@ fn a_flow_with_chance_matches_queueing_theory() {
     let program = compile_text(&model.to_string(), LAYOUT).program.unwrap();
     let mut program = program;
     program.length = sim_core::time::SimTime::from_seconds(86400.0 * 400.0).unwrap();
-    let means: Vec<f64> = (0..10)
-        .map(|replication| {
-            let mut run = Simulation::new(program.clone(), RunKey { replication, ..KEY });
-            run.run_to_end().unwrap();
-            run.report().time_in_system.mean().unwrap() - walk
-        })
-        .collect();
+    // Side by side, because each of them takes seconds.
+    let means: Vec<f64> = std::thread::scope(|scope| {
+        let all: Vec<_> = (0..10)
+            .map(|replication| {
+                let program = program.clone();
+                scope.spawn(move || {
+                    let mut run = Simulation::new(program, RunKey { replication, ..KEY });
+                    run.run_to_end().unwrap();
+                    run.report().time_in_system.mean().unwrap() - walk
+                })
+            })
+            .collect();
+        all.into_iter().map(|it| it.join().unwrap()).collect()
+    });
     let mean = means.iter().sum::<f64>() / 10.0;
     let spread = means.iter().map(|m| (m - mean) * (m - mean)).sum::<f64>() / 9.0;
     let error = (spread / 10.0).sqrt();

@@ -1,0 +1,466 @@
+{
+  "schemaVersion": 3,
+  "name": "Orders from a list",
+  "run": {
+    "start": "08:00",
+    "stop": "17:00"
+  },
+  "parameters": {
+    "day": {
+      "name": "Cartons a day",
+      "value": {
+        "value": 200,
+        "unit": ""
+      }
+    }
+  },
+  "attributes": {
+    "product": {
+      "name": "Product",
+      "notes": "A name in the table products",
+      "measures": "text",
+      "default": "Chair"
+    },
+    "pieces": {
+      "name": "Pieces",
+      "measures": "number",
+      "default": "1"
+    }
+  },
+  "variables": {
+    "cartons": {
+      "name": "cartons",
+      "notes": "How many empty cartons are left at the tables",
+      "measures": "number",
+      "start": "60"
+    }
+  },
+  "tables": {
+    "products": {
+      "name": "products",
+      "notes": "How long each product takes",
+      "columns": [
+        {
+          "id": "c1",
+          "name": "product",
+          "holds": "text",
+          "key": true,
+          "required": true
+        },
+        {
+          "id": "c2",
+          "name": "pick_time",
+          "holds": "time",
+          "required": true
+        },
+        {
+          "id": "c3",
+          "name": "pack_time",
+          "holds": "time",
+          "required": true
+        },
+        {
+          "id": "c4",
+          "name": "cartons",
+          "holds": "whole",
+          "default": "1"
+        }
+      ],
+      "rows": [
+        ["Chair", "3 min", "2 min", "1"],
+        ["Desk", "8 min", "6 min", "3"],
+        ["Lamp", "2 min", "3 min", "1"],
+        ["Rug", "4 min", "1 min", "1"],
+        ["Shelf", "6 min", "5 min", "2"]
+      ]
+    },
+    "orders": {
+      "name": "orders",
+      "notes": "The orders of one day",
+      "columns": [
+        {
+          "id": "c1",
+          "name": "arrives",
+          "holds": "timeOfDay",
+          "required": true,
+          "fills": "arrival"
+        },
+        {
+          "id": "c2",
+          "name": "type",
+          "holds": "text",
+          "fills": "type"
+        },
+        {
+          "id": "c3",
+          "name": "product",
+          "holds": "text",
+          "required": true,
+          "fills": {
+            "attribute": "product"
+          }
+        },
+        {
+          "id": "c4",
+          "name": "pieces",
+          "holds": "whole",
+          "default": "1",
+          "fills": {
+            "attribute": "pieces"
+          }
+        }
+      ],
+      "rows": [
+        ["08:05", "Express", "Lamp", "2"],
+        ["08:07", "Normal", "Rug", "1"],
+        ["08:11", "Normal", "Desk", "3"],
+        ["08:18", "Normal", "Chair", "2"],
+        ["08:25", "Normal", "Chair", "2"],
+        ["08:28", "Express", "Rug", "1"],
+        ["08:34", "Normal", "Lamp", "3"],
+        ["08:38", "Normal", "Lamp", "1"],
+        ["08:46", "Normal", "Lamp", "1"],
+        ["08:52", "Normal", "Lamp", "2"],
+        ["08:57", "Normal", "Lamp", "1"],
+        ["09:00", "Normal", "Chair", "1"],
+        ["09:09", "Normal", "Lamp", "1"],
+        ["09:18", "Normal", "Rug", "4"],
+        ["09:20", "Normal", "Rug", "3"],
+        ["09:28", "Normal", "Shelf", "1"],
+        ["09:30", "Normal", "Rug", "1"],
+        ["09:34", "Normal", "Lamp", "1"],
+        ["09:35", "Normal", "Rug", "3"],
+        ["09:42", "Express", "Shelf", "1"],
+        ["09:43", "Normal", "Shelf", "3"],
+        ["09:44", "Normal", "Rug", "3"],
+        ["09:51", "Normal", "Shelf", "1"],
+        ["09:57", "Normal", "Rug", "2"],
+        ["09:59", "Normal", "Rug", "1"],
+        ["10:02", "Express", "Shelf", "1"],
+        ["10:04", "Express", "Rug", "3"],
+        ["10:05", "Express", "Chair", "2"],
+        ["10:08", "Normal", "Chair", "1"],
+        ["10:09", "Normal", "Lamp", "1"],
+        ["10:10", "Normal", "Rug", "1"],
+        ["10:13", "Normal", "Shelf", "3"],
+        ["10:19", "Normal", "Shelf", "1"],
+        ["10:26", "Express", "Shelf", "1"],
+        ["10:27", "Normal", "Rug", "3"],
+        ["10:29", "Normal", "Rug", "1"],
+        ["10:35", "Normal", "Desk", "3"],
+        ["10:40", "Express", "Lamp", "3"],
+        ["10:49", "Normal", "Desk", "1"],
+        ["10:52", "Normal", "Lamp", "2"],
+        ["10:59", "Express", "Shelf", "3"],
+        ["11:02", "Normal", "Chair", "3"],
+        ["11:06", "Normal", "Chair", "2"],
+        ["11:08", "Normal", "Shelf", "2"],
+        ["11:10", "Normal", "Chair", "1"],
+        ["11:17", "Normal", "Chair", "1"],
+        ["11:22", "Normal", "Shelf", "2"],
+        ["11:27", "Express", "Shelf", "1"],
+        ["11:34", "Express", "Shelf", "1"],
+        ["11:43", "Normal", "Chair", "1"],
+        ["11:47", "Normal", "Shelf", "1"],
+        ["11:52", "Normal", "Rug", "2"],
+        ["11:56", "Normal", "Chair", "2"],
+        ["12:03", "Express", "Chair", "1"],
+        ["12:07", "Normal", "Rug", "1"],
+        ["12:08", "Express", "Rug", "1"],
+        ["12:11", "Normal", "Rug", "1"],
+        ["12:12", "Normal", "Desk", "2"],
+        ["12:20", "Normal", "Rug", "2"],
+        ["12:21", "Normal", "Desk", "1"],
+        ["12:28", "Normal", "Rug", "1"],
+        ["12:34", "Express", "Desk", "1"],
+        ["12:38", "Normal", "Chair", "1"],
+        ["12:44", "Normal", "Chair", "2"],
+        ["12:49", "Normal", "Shelf", "2"],
+        ["12:51", "Normal", "Chair", "1"],
+        ["12:58", "Normal", "Lamp", "1"],
+        ["13:00", "Express", "Desk", "1"],
+        ["13:05", "Express", "Shelf", "1"],
+        ["13:10", "Express", "Shelf", "3"],
+        ["13:19", "Normal", "Shelf", "1"],
+        ["13:27", "Normal", "Rug", "2"],
+        ["13:35", "Normal", "Chair", "3"],
+        ["13:43", "Normal", "Shelf", "1"],
+        ["13:48", "Express", "Desk", "2"],
+        ["13:50", "Normal", "Shelf", "4"],
+        ["13:58", "Normal", "Lamp", "2"],
+        ["14:05", "Normal", "Desk", "1"],
+        ["14:09", "Express", "Shelf", "1"],
+        ["14:10", "Normal", "Lamp", "2"],
+        ["14:14", "Express", "Chair", "1"],
+        ["14:20", "Normal", "Shelf", "1"],
+        ["14:27", "Normal", "Rug", "1"],
+        ["14:36", "Normal", "Lamp", "2"],
+        ["14:43", "Normal", "Rug", "1"],
+        ["14:47", "Normal", "Chair", "1"],
+        ["14:51", "Normal", "Desk", "1"],
+        ["14:56", "Normal", "Desk", "2"],
+        ["15:02", "Normal", "Chair", "2"],
+        ["15:03", "Express", "Desk", "4"],
+        ["15:08", "Express", "Rug", "2"],
+        ["15:12", "Normal", "Shelf", "2"],
+        ["15:14", "Normal", "Rug", "2"],
+        ["15:17", "Express", "Shelf", "1"],
+        ["15:21", "Normal", "Shelf", "1"],
+        ["15:23", "Normal", "Lamp", "1"],
+        ["15:29", "Normal", "Rug", "1"]
+      ]
+    }
+  },
+  "entityTypes": {
+    "normal": {
+      "name": "Normal",
+      "color": "#2f6db5"
+    },
+    "express": {
+      "name": "Express",
+      "color": "#c2410c"
+    }
+  },
+  "groups": {
+    "tables": {
+      "name": "Packing tables",
+      "items": ["table-1", "table-2"]
+    }
+  },
+  "statistics": {
+    "finish": {
+      "name": "Time to finish",
+      "notes": "From the order to the dock",
+      "measures": {
+        "kind": "timeInModel"
+      },
+      "target": {
+        "value": 45,
+        "unit": "min"
+      }
+    },
+    "express-finish": {
+      "name": "Express to finish",
+      "measures": {
+        "kind": "timeInModel"
+      },
+      "of": "express",
+      "target": {
+        "value": 30,
+        "unit": "min"
+      }
+    },
+    "wait": {
+      "name": "Wait for a table",
+      "measures": {
+        "kind": "timeWaiting",
+        "at": "tables"
+      }
+    },
+    "busy": {
+      "name": "Packers busy",
+      "measures": {
+        "kind": "workersBusy",
+        "at": "tables"
+      }
+    },
+    "share": {
+      "name": "Share of waiting",
+      "measures": {
+        "kind": "formula",
+        "formula": "average(\"Wait for a table\") / average(\"Time to finish\")"
+      }
+    }
+  },
+  "blocks": {
+    "list": {
+      "name": "Orders",
+      "settings": {
+        "kind": "source",
+        "table": "orders",
+        "route": "shortestQueue"
+      },
+      "logic": {
+        "steps": {
+          "on_create": [
+            {
+              "do": "if",
+              "test": "order.type == \"Express\"",
+              "yes": [
+                {
+                  "do": "set",
+                  "what": "order.rush",
+                  "to": "true"
+                }
+              ],
+              "no": []
+            }
+          ]
+        }
+      }
+    },
+    "picking": {
+      "name": "Picking",
+      "settings": {
+        "kind": "service",
+        "order": "rushFirst",
+        "time": "products[order.product].pick_time * order.pieces",
+        "workers": 2,
+        "perOrder": 1,
+        "route": "shortestQueue"
+      }
+    },
+    "table-1": {
+      "name": "Table 1",
+      "settings": {
+        "kind": "service",
+        "order": "rushFirst",
+        "time": "products[order.product].pack_time * order.pieces",
+        "workers": 1,
+        "perOrder": 1,
+        "route": "shortestQueue"
+      },
+      "logic": {
+        "steps": {
+          "on_finish": [
+            {
+              "do": "set",
+              "what": "cartons",
+              "to": "cartons - products[order.product].cartons * order.pieces"
+            },
+            {
+              "do": "if",
+              "test": "cartons < 20",
+              "yes": [
+                {
+                  "do": "set",
+                  "what": "cartons",
+                  "to": "cartons_a_day / 2"
+                },
+                {
+                  "do": "count",
+                  "name": "Cartons fetched"
+                }
+              ],
+              "no": []
+            }
+          ]
+        }
+      }
+    },
+    "table-2": {
+      "name": "Table 2",
+      "settings": {
+        "kind": "service",
+        "order": "rushFirst",
+        "time": "products[order.product].pack_time * order.pieces",
+        "workers": 1,
+        "perOrder": 1,
+        "route": "shortestQueue"
+      },
+      "logic": {
+        "steps": {
+          "on_finish": [
+            {
+              "do": "set",
+              "what": "cartons",
+              "to": "cartons - products[order.product].cartons * order.pieces"
+            },
+            {
+              "do": "if",
+              "test": "cartons < 20",
+              "yes": [
+                {
+                  "do": "set",
+                  "what": "cartons",
+                  "to": "cartons_a_day / 2"
+                },
+                {
+                  "do": "count",
+                  "name": "Cartons fetched"
+                }
+              ],
+              "no": []
+            }
+          ]
+        }
+      }
+    },
+    "printer": {
+      "name": "Label printer",
+      "notes": "Both tables need its labels",
+      "settings": {
+        "kind": "downtime",
+        "stops": "tables",
+        "every": "exponential(3 h)",
+        "counts": "always",
+        "work": "finish",
+        "lasts": "triangular(5 min, 10 min, 30 min)",
+        "crew": 1
+      }
+    },
+    "dock": {
+      "name": "Dock",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "list",
+      "to": "picking",
+      "distance": {
+        "mode": "drawn"
+      },
+      "speed": {
+        "value": 1.2,
+        "unit": "m/s"
+      }
+    },
+    "l2": {
+      "from": "picking",
+      "to": "table-1",
+      "distance": {
+        "mode": "drawn"
+      },
+      "speed": {
+        "value": 1.2,
+        "unit": "m/s"
+      }
+    },
+    "l3": {
+      "from": "picking",
+      "to": "table-2",
+      "distance": {
+        "mode": "drawn"
+      },
+      "speed": {
+        "value": 1.2,
+        "unit": "m/s"
+      }
+    },
+    "l4": {
+      "from": "table-1",
+      "to": "dock",
+      "distance": {
+        "mode": "drawn"
+      },
+      "speed": {
+        "value": 1.2,
+        "unit": "m/s"
+      }
+    },
+    "l5": {
+      "from": "table-2",
+      "to": "dock",
+      "distance": {
+        "mode": "drawn"
+      },
+      "speed": {
+        "value": 1.2,
+        "unit": "m/s"
+      }
+    }
+  }
+}

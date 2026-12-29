@@ -1,0 +1,114 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 516.4666666666667,
+    "halfWidth": 10.029002884898398
+  },
+  "left": {
+    "mean": 516.2,
+    "halfWidth": 10.015410388626277
+  },
+  "timeInSystem": {
+    "mean": 21644.571117312855,
+    "halfWidth": 369.8476418612921
+  },
+  "mostWaiting": {
+    "mean": 89.63333333333334,
+    "halfWidth": 2.416933123415025
+  },
+  "utilisation": {
+    "mean": 0.42409792792458845,
+    "halfWidth": 0.010915951118076188
+  },
+  "blocks": [
+    {
+      "id": "orders",
+      "entered": {
+        "mean": 516.4666666666667,
+        "halfWidth": 10.029002884898398
+      },
+      "left": {
+        "mean": 516.4666666666667,
+        "halfWidth": 10.029002884898398
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "packing",
+      "entered": {
+        "mean": 516.4666666666667,
+        "halfWidth": 10.029002884898398
+      },
+      "left": {
+        "mean": 516.2,
+        "halfWidth": 10.015410388626277
+      },
+      "averageWaiting": {
+        "mean": 29.546312470085415,
+        "halfWidth": 0.959869104649714
+      },
+      "mostWaiting": {
+        "mean": 89.63333333333334,
+        "halfWidth": 2.416933123415025
+      },
+      "waitingTime": {
+        "mean": 21389.961412509405,
+        "halfWidth": 369.0741926884466
+      },
+      "utilisation": {
+        "mean": 0.42409792792458845,
+        "halfWidth": 0.010915951118076188
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "shipped",
+      "entered": {
+        "mean": 516.2,
+        "halfWidth": 10.015410388626277
+      },
+      "left": {
+        "mean": 516.2,
+        "halfWidth": 10.015410388626277
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": []
+}

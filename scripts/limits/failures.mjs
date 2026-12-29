@@ -14,7 +14,6 @@ const PATIENCE = 15_000;
 /** Work without an end. */
 const ANY = Number.MAX_SAFE_INTEGER;
 const HUGE = 4_000_000_000;
-const seconds = (value) => ({ value, unit: "s" });
 
 /** One line, with changes to the settings of its Source and Service. */
 const line = (change, options = {}) => {
@@ -32,12 +31,12 @@ const between = (blocks, model, settings) => {
 const cases = {
   "4 billion orders at a time": () =>
     line(({ in0 }) => {
-      in0.settings.atATime = HUGE;
+      in0.settings.atATime = `${HUGE}`;
     }),
   "2 million orders at a time": () =>
     line(({ in0 }) => {
-      in0.settings.atATime = 2_000_000;
-      in0.settings.every.value = seconds(30);
+      in0.settings.atATime = "2000000";
+      in0.settings.every = "30 s";
     }),
   "4 billion copies": () =>
     line((blocks, model) =>
@@ -49,11 +48,11 @@ const cases = {
     }),
   "an order each nanosecond": () =>
     line(({ in0 }) => {
-      in0.settings.every.value = seconds(1e-9);
+      in0.settings.every = "0.000000001 s";
     }),
   "work without time, in a circle": () =>
     line((blocks, model) => {
-      blocks.work0.settings.time.value = seconds(0);
+      blocks.work0.settings.time = "0 s";
       model.connections.b0.to = "work0";
     }),
   "a script that never ends": () =>

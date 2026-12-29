@@ -1,7 +1,8 @@
-import { emptyDoc } from "@jamlong/document";
+import { emptyDoc, usersOf } from "@jamlong/document";
 import type { State } from "@jamlong/schema-types";
-import { beforeEach, expect, test } from "vitest";
-import { addType, openDoc, usesOf } from "./commands";
+import { beforeEach, expect, test, vi } from "vitest";
+import { openDoc } from "./commands";
+import { define, renameTo } from "./define";
 import {
   arrowsOf,
   boxesOf,
@@ -25,9 +26,11 @@ import {
 import { get, undo } from "./store";
 
 let of = "";
+vi.stubGlobal("requestAnimationFrame", () => 0);
+
 beforeEach(() => {
   openDoc(emptyDoc());
-  addType();
+  define("otype");
   of = Object.keys(get().root.model.entityTypes ?? {})[0] ?? "";
 });
 const type = () => {
@@ -109,10 +112,7 @@ test("states without a place come where their arrows lead", () => {
       to: id,
       when: {
         kind: "after" as const,
-        time: {
-          from: "constant" as const,
-          value: { value: 1, unit: "min" as const },
-        },
+        time: "1 min",
       },
     },
   });
@@ -153,10 +153,9 @@ test("an arrow says when orders take it", () => {
     return arrow && sayArrow(arrow, get().root);
   };
   expect(say()).toBe("after 10 min");
-  const minutes = (value: number) => ({ value, unit: "min" as const });
   const times = [
-    [{ from: "exponential", mean: minutes(3) }, "after about 3 min"],
-    [{ from: "uniform", min: minutes(3), max: minutes(5) }, "after 3 to 5 min"],
+    ["exponential(3 min)", "after about 3 min"],
+    ["uniform(3 min, 5 min)", "after 3 to 5 min"],
   ] as const;
   for (const [time, wanted] of times) {
     changeArrow(of, a, 0, (it) => {
@@ -207,9 +206,12 @@ test("a function that a state uses is in use", () => {
   addState(of);
   const a = idOf("State");
   addArrow(of, a, a);
-  expect(usesOf(get().root, "is_old")).toBe(0);
+  define("function");
+  const id = Object.keys(get().root.model.functions ?? {})[0] ?? "";
+  expect(renameTo("function", id, "is_old")).toBeNull();
+  expect(usersOf(get().root, id)).toHaveLength(0);
   changeArrow(of, a, 0, (it) => {
     it.test = "is_old(order.age)";
   });
-  expect(usesOf(get().root, "is_old")).toBe(1);
+  expect(usersOf(get().root, id)).toHaveLength(1);
 });

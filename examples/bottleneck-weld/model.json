@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Three machines, two welders",
   "run": {
     "start": "06:00",
@@ -10,34 +10,14 @@
       "name": "Parts arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(4 min)"
       }
     },
     "cut": {
       "name": "Cut",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "triangular",
-          "min": {
-            "value": 2,
-            "unit": "min"
-          },
-          "mode": {
-            "value": 3,
-            "unit": "min"
-          },
-          "max": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "time": "triangular(2 min, 3 min, 4 min)",
         "workers": 1,
         "maxFinished": 1,
         "maxWaiting": null
@@ -47,21 +27,7 @@
       "name": "Weld",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "triangular",
-          "min": {
-            "value": 2.5,
-            "unit": "min"
-          },
-          "mode": {
-            "value": 3.7,
-            "unit": "min"
-          },
-          "max": {
-            "value": 5.2,
-            "unit": "min"
-          }
-        },
+        "time": "triangular(2.5 min, 3.7 min, 5.2 min)",
         "workers": 2,
         "maxWaiting": 4,
         "maxFinished": 1
@@ -71,21 +37,7 @@
       "name": "Paint",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "triangular",
-          "min": {
-            "value": 2,
-            "unit": "min"
-          },
-          "mode": {
-            "value": 3,
-            "unit": "min"
-          },
-          "max": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "time": "triangular(2 min, 3 min, 4 min)",
         "workers": 1,
         "maxWaiting": 4,
         "maxFinished": 1

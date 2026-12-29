@@ -55,6 +55,24 @@ A Hold releases ten orders at a time, and a Gate opens the dock door once an hou
 
 <Live example="waves" description="Orders wait until ten are there, are picked together, and leave when the dock door opens." />
 
+## Orders from a list
+
+The orders of one day come from a table, and a second table knows how long each product takes. Two packing tables are a group, which one label printer stops and which is measured as one.
+
+<Live
+  example="order-list"
+  description="Orders from a list are picked, and packed at one of two tables. Express orders go first."
+/>
+
+## What an order costs
+
+Workers, boxes, a cold shelf and a courier cost money, partly in dollars. The experiment tries one packer less.
+
+<Live
+  example="order-costs"
+  description="Standard and rush orders are picked, wait on a cold shelf, are packed, and leave with a courier."
+/>
+
 ## Boxes on pallets
 
 A Batch packs twelve boxes, so the forklift makes one trip instead of twelve.
@@ -121,11 +139,65 @@ The packers of the first schedule, with a label printer that breaks down.
 
 <Live example="shifts-breakdown" description="Two packers follow a schedule, and a Downtime stops them now and then." />
 
+## A week of packing
+
+Orders come in day and night, and two packers work from 8:00 to 16:00. Each morning begins with the orders of the night.
+
+<Live example="shifts-week" description="A run from Monday to Friday. Orders wait through the night until the packers come back." />
+
+## A parcel desk
+
+Every way to let times and numbers vary: a van brings 2 to 8 parcels, and each kind of work has its own pattern. See [Use your own times and numbers](../guides/values-that-vary/).
+
+<Live example="parcel-desk" description="Vans bring parcels, which are labelled, packed and weighed. The scale breaks down now and then." />
+
 ## A day of calls
 
 One Schedule says how many calls come in an hour, and another how many people answer them.
 
 <Live example="call-centre" description="Calls come more often at busy hours, and people work in shifts." />
+
+## Online shop: ten days with a holiday
+
+A template. A shop in Bangkok sends orders to all of Thailand. People order day and night, most of all in the evening, but on Labour Day nobody works. How long does it take to catch up, and what does an order cost?
+
+- **Definitions** has the shifts with the holiday, the orders in an hour for each weekday, and a function that chooses the carton by weight.
+- **Database** has the postage for each part of the country, and the price of cartons in Chinese yuan.
+- **Costs** adds up wages, cartons, postage and late fees in baht.
+- The experiment keeps the warehouse open longer on the Saturday after the holiday, or works with one picker less. Compare the cost of each finished order, not only the wages.
+
+<Live
+  example="online-shop"
+  description="Standard and express orders are picked, packed at one of three desks, and wait for the courier, who comes three times a day."
+/>
+
+## Furniture workshop: orders from a table
+
+A template. Every order of the week is a row in a table, with its product, pieces, finish and the time in which the customer wants it. The paint booth is cleaned for each new colour. Is it better to pay a second painter, or to change colours faster?
+
+- **Database** has the orders, and how long each product takes at each station. Put your own list in its place.
+- An older saw blade breaks more often, and a few orders are painted again.
+- **Costs** has boards in Swedish kronor, and everything else in euros.
+- The experiment compares both ideas, with what they do to late orders and to the cost of an order.
+
+<Live
+  example="furniture-workshop"
+  description="Orders are sawn, assembled, painted and dried. A van takes them to the customers."
+/>
+
+## Support centre: 80% within 30 seconds
+
+A template. A team in Manila answers calls from Monday to Saturday, and has promised to answer 80% of them within 30 seconds. Mondays are the busiest. Callers who wait too long hang up, and some of them leave for good.
+
+- **Definitions** has the calls in an hour for each weekday, the shifts, and the promise as the target of a statistic.
+- **Database** has how long each topic takes, and how often the first agent can solve it.
+- **Costs** has wages in Philippine pesos, and lost callers in dollars.
+- The experiment tries more agents on Mondays, or one more expert.
+
+<Live
+  example="support-centre"
+  description="Agents answer private and business calls. What they cannot solve goes to an expert."
+/>
 
 ## Call centre with two teams
 

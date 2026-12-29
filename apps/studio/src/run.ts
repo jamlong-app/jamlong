@@ -1,10 +1,17 @@
 // Connects the document to the engine: problems after each edit, and the run.
 
-import { countingLayout, type Doc } from "@jamlong/document";
+import { countingLayout, type Doc, hasSameFlow } from "@jamlong/document";
 import { openEngine } from "@jamlong/engine-host";
 import { limitOf } from "./limits";
 import { addSamples, begin, record } from "./runs";
 import { engine, get, noFrame, set, useStudio } from "./store";
+
+/** Whether a run of both goes the same way, so that only what it cost and what
+ * it measured has to be counted again. */
+const goesTheSame = (a: Doc, b: Doc) =>
+  hasSameFlow(a, b) &&
+  JSON.stringify(countingLayout(a.layout)) ===
+    JSON.stringify(countingLayout(b.layout));
 
 /** Whether the same model is in both. Areas, colours, models and pictures are
  * for people, so a run goes on. */
@@ -20,15 +27,19 @@ export function connect(): () => void {
   let timer = 0;
   /** False until a run is loaded for the first time. A replay keeps its ID. */
   let isLoaded = false;
+  /** Until the results of the run that was given up have come. */
+  let isRestarting = false;
   const hasError = () => get().problems.some((p) => p.severity === "error");
 
   /** Gives the engine the model as it is now, if it can run. */
   const load = () => {
     const { root: doc, runs, current } = get();
     if (doc === loaded || hasError()) return;
+    const isSameRun = loaded !== null && goesTheSame(loaded, doc);
     loaded = doc;
     // A changed model is another run, unless this one is not in the list yet.
-    if (!current || (isLoaded && runs.some((r) => r.id === current.id))) {
+    const isListed = runs.some((r) => r.id === current?.id);
+    if (!current || (isLoaded && isListed && !isSameRun)) {
       begin();
     }
     isLoaded = true;
@@ -39,6 +50,7 @@ export function connect(): () => void {
   const clear = () => {
     loaded = null;
     isLoaded = false;
+    isRestarting = false;
     host.command({ do: "clear" });
     set({ frame: noFrame, current: null });
   };
@@ -51,10 +63,21 @@ export function connect(): () => void {
     const { status } = get().frame;
     // A run that goes on is replayed with the new settings.
     if (status === "running" || status === "paused") load();
-    else if (loaded && doc !== loaded) clear();
+    else if (loaded && doc !== loaded) {
+      // One that has ended is counted again, as long as nothing else changed.
+      const isOver = status === "finished" || status === "stopped";
+      if (isOver && !hasError() && goesTheSame(loaded, doc)) load();
+      else clear();
+    }
   };
 
   engine.clear = clear;
+  engine.runAgain = () => {
+    const { status } = get().frame;
+    isRestarting = status === "running" || status === "paused";
+    if (isRestarting) host.command({ do: "stop" });
+    else engine.send({ do: "run" });
+  };
   engine.log = (query) => host.log(query);
   engine.readLog = (...of) => host.readLog(...of);
   engine.cancelReading = () => host.cancelReading();
@@ -65,6 +88,7 @@ export function connect(): () => void {
     host.tryOut(model, layout, block);
   engine.describeFunction = (...of) => host.describeFunction(...of);
   engine.describePart = (...of) => host.describePart(...of);
+  engine.describeValue = (...of) => host.describeValue(...of);
   engine.timeLogic = ({ model, layout }) => host.timeLogic(model, layout);
   engine.branches = (block) => host.branches(block);
   engine.checkExperiment = ({ model, layout }, experiments) =>
@@ -72,6 +96,9 @@ export function connect(): () => void {
   engine.evaluate = (...of) => host.evaluate(...of);
   engine.stopAt = (stops) => host.stopAt(stops);
   engine.about = (number) => host.about(number);
+  engine.statistics = () => host.statistics();
+  engine.costs = () => host.costs();
+  engine.compareCosts = (...of) => host.compareCosts(...of);
   engine.numberOf = (...of) => host.numberOf(...of);
   engine.onMotion = (listener) => host.onMotion(listener);
   engine.send = async (command) => {
@@ -111,6 +138,10 @@ export function connect(): () => void {
       record(frame);
       const { history } = get();
       if (history?.run === frame.run) set({ ended: history });
+      if (isRestarting) {
+        clear();
+        engine.send({ do: "run" });
+      }
     }
   });
   const stopDocs = useStudio.subscribe((now, before) => {

@@ -1,9 +1,55 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Production line with three stations",
   "run": {
     "start": "06:00",
     "stop": "22:00"
+  },
+  "schedules": {
+    "shifts": {
+      "name": "Machines that run",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "06:00",
+              "level": 2
+            },
+            {
+              "from": "10:00",
+              "level": 1
+            },
+            {
+              "from": "10:15",
+              "level": 2
+            },
+            {
+              "from": "18:00",
+              "level": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "arrivalRates": {
+    "plan": {
+      "name": "Parts in an hour",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "06:00",
+              "level": 20
+            },
+            {
+              "from": "18:00",
+              "level": 9
+            }
+          ]
+        }
+      ]
+    }
   },
   "subsystems": {
     "station": {
@@ -37,21 +83,7 @@
           "name": "Machine",
           "settings": {
             "kind": "service",
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 3,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 4,
-                "unit": "min"
-              },
-              "max": {
-                "value": 6,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(3 min, 4 min, 6 min)",
             "workers": 1,
             "maxWaiting": 6,
             "maxFinished": 2
@@ -62,30 +94,10 @@
           "settings": {
             "kind": "downtime",
             "stops": "machine",
-            "every": {
-              "from": "exponential",
-              "mean": {
-                "value": 4,
-                "unit": "h"
-              }
-            },
+            "every": "exponential(4 h)",
             "counts": "working",
             "work": "goOn",
-            "lasts": {
-              "from": "triangular",
-              "min": {
-                "value": 5,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 15,
-                "unit": "min"
-              },
-              "max": {
-                "value": 45,
-                "unit": "min"
-              }
-            }
+            "lasts": "triangular(5 min, 15 min, 45 min)"
           }
         },
         "out": {
@@ -115,51 +127,15 @@
         "schedule": "plan"
       }
     },
-    "plan": {
-      "name": "Parts in an hour",
-      "settings": {
-        "kind": "schedule",
-        "times": [
-          {
-            "from": "06:00",
-            "level": 20
-          },
-          {
-            "from": "18:00",
-            "level": 9
-          }
-        ]
-      }
-    },
     "cut": {
       "name": "Cut",
       "settings": {
         "kind": "subsystem",
         "of": "station",
         "values": {
-          "time": {
-            "from": "triangular",
-            "min": {
-              "value": 3,
-              "unit": "min"
-            },
-            "mode": {
-              "value": 4,
-              "unit": "min"
-            },
-            "max": {
-              "value": 6,
-              "unit": "min"
-            }
-          },
+          "time": "triangular(3 min, 4 min, 6 min)",
           "crew": "shifts",
-          "stop": {
-            "from": "exponential",
-            "mean": {
-              "value": 6,
-              "unit": "h"
-            }
-          }
+          "stop": "exponential(6 h)"
         }
       }
     },
@@ -169,29 +145,9 @@
         "kind": "subsystem",
         "of": "station",
         "values": {
-          "time": {
-            "from": "triangular",
-            "min": {
-              "value": 4,
-              "unit": "min"
-            },
-            "mode": {
-              "value": 5,
-              "unit": "min"
-            },
-            "max": {
-              "value": 6,
-              "unit": "min"
-            }
-          },
+          "time": "triangular(4 min, 5 min, 6 min)",
           "crew": "shifts",
-          "stop": {
-            "from": "exponential",
-            "mean": {
-              "value": 3,
-              "unit": "h"
-            }
-          }
+          "stop": "exponential(3 h)"
         }
       }
     },
@@ -201,29 +157,9 @@
         "kind": "subsystem",
         "of": "station",
         "values": {
-          "time": {
-            "from": "triangular",
-            "min": {
-              "value": 3,
-              "unit": "min"
-            },
-            "mode": {
-              "value": 4,
-              "unit": "min"
-            },
-            "max": {
-              "value": 5,
-              "unit": "min"
-            }
-          },
+          "time": "triangular(3 min, 4 min, 5 min)",
           "crew": "shifts",
-          "stop": {
-            "from": "exponential",
-            "mean": {
-              "value": 8,
-              "unit": "h"
-            }
-          }
+          "stop": "exponential(8 h)"
         }
       }
     },
@@ -245,30 +181,6 @@
       "name": "Scrapped",
       "settings": {
         "kind": "sink"
-      }
-    },
-    "shifts": {
-      "name": "Machines that run",
-      "settings": {
-        "kind": "schedule",
-        "times": [
-          {
-            "from": "06:00",
-            "level": 2
-          },
-          {
-            "from": "10:00",
-            "level": 1
-          },
-          {
-            "from": "10:15",
-            "level": 2
-          },
-          {
-            "from": "18:00",
-            "level": 1
-          }
-        ]
       }
     }
   },

@@ -18,6 +18,7 @@ async function print(...args) {
 
 const schema = await print();
 const specs = await print("--specs");
+const linkCosts = await print("--link-costs");
 const types = await compile(schema, "Documents", {
   bannerComment:
     "// GENERATED from crates/sim-schema by `pnpm gen`. Do not edit.",
@@ -28,6 +29,7 @@ const dir = join(root, "packages/schema-types/src");
 const files = {
   "model.schema.json": `${JSON.stringify(schema, null, 2)}\n`,
   "block-specs.json": `${JSON.stringify(specs, null, 2)}\n`,
+  "link-costs.json": `${JSON.stringify(linkCosts, null, 2)}\n`,
   "index.ts": types,
 };
 

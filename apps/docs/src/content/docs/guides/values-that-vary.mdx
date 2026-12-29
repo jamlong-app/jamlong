@@ -1,0 +1,64 @@
+---
+title: Use your own times and numbers
+description: Say how times vary with a picture, a function, or a list that you measured.
+---
+import Live from "../../../components/Live.astro";
+
+Work never takes exactly 5 minutes. How much it varies decides how long the lines get, so it is worth a minute to choose it well.
+
+## Choose how a time varies
+
+1. Select an object, and press **Variation** below **Time each** or **Interarrival time**.
+2. Choose the picture that looks like your times. The average stays the same.
+3. Fill in the rows below it, such as **Average** and **Spread**.
+
+| Choose | When |
+| :-- | :-- |
+| **Often short** | People or orders come by themselves, at any moment |
+| **Mostly near** | Somebody who does the work can tell the shortest, the usual and the longest time |
+| **Between two** | You only know the limits |
+| **Long tail** | People do the work, and now and then one takes far longer |
+| **Bell shape** | A machine or practised hands do the work |
+| **Until it fails** | Something wears out, such as the time between breakdowns |
+| **Several steps** | The work is a number of short steps after each other |
+| **Own values** | You measured it |
+
+Point at the field to see which values come out, their average, and what half and 95% of them stay below.
+
+## Type the function
+
+The field holds the function that the simulation uses. You can type in it as well:
+
+| Typed | What it is |
+| :-- | :-- |
+| `5 min` | Always the same |
+| `lognormal(5 min, 2 min)` | 5 minutes on average, with a spread of 2 |
+| `1 min + exponential(4 min)` | At least 1 minute, and 5 on average |
+| `order.lines * 30 s` | Half a minute for each line of the order |
+
+Write the unit with every time. All functions are in [Formulas and scripts](../../reference/logic/#functions).
+
+A time is never below 0. If a function could give one, the picture says how many, and what happens with them.
+
+## Use times that you measured
+
+1. Under **Variation**, choose **Own values**.
+2. Type each value and its **Share**, or press **From CSV**.
+
+The file has one value on each line, with its share after a comma if you know it. The same values are counted together, and a number without a unit is in minutes.
+
+Only the values in the list come up. With few measurements, a curve such as **Long tail** with the same average and spread is often closer to the truth, because it also gives the times in between.
+
+## Let several orders come at a time
+
+At a Source, **At a time** can vary too: **Between two** for any number from 2 to 8, or **By chance** around an average.
+
+This desk uses all of it. Vans bring 2 to 8 parcels, labels take at least 20 seconds, packing has a long tail, and one parcel in ten is hard to weigh.
+
+<Live
+  example="parcel-desk"
+  description="Vans bring parcels, which are labelled, packed and weighed. The scale breaks down now and then."
+  controls={[
+    { block: "pack", setting: "time", label: "Time to pack, on average", min: 2, max: 5, step: 0.1, unit: "min" },
+  ]}
+/>

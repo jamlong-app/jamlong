@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "A repair shop with urgent jobs",
   "run": {
     "start": "08:00",
@@ -10,26 +10,14 @@
       "name": "Normal jobs",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 60,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(60 min)"
       }
     },
     "urgent": {
       "name": "Urgent jobs",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 120,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(120 min)",
         "rushShare": 100
       }
     },
@@ -37,13 +25,7 @@
       "name": "Repair",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 35,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(35 min)",
         "order": "rushFirst",
         "interrupts": "goOn",
         "workers": 1

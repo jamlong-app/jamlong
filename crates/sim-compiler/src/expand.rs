@@ -471,7 +471,14 @@ fn ways(of: &str, subsystem: &Subsystem, layout: &LayoutDocument, out: bool) -> 
 /// A name of another block on the same floor becomes its full ID.
 fn complete(value: &Value, kind: Option<SettingKind>, prefix: &str) -> Value {
     match (value, kind) {
-        (Value::String(id), Some(SettingKind::Reference { .. })) => format!("{prefix}{id}").into(),
+        // Schedules and tables belong to the whole model.
+        (Value::String(id), Some(SettingKind::Reference { kinds, .. }))
+            if !kinds
+                .iter()
+                .any(|it| matches!(*it, "schedule" | "arrivalRate" | "table")) =>
+        {
+            format!("{prefix}{id}").into()
+        }
         _ => value.clone(),
     }
 }

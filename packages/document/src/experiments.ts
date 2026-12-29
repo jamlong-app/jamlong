@@ -6,11 +6,12 @@ import type {
   Quantity,
   SettingSpec,
   Settings,
-  ValueSource,
 } from "@jamlong/schema-types";
 import { type Doc, settingOf, specOf } from "./document";
-import { round } from "./quantity";
+import { dimensionOf, round } from "./quantity";
 import { shownOf, viewOf } from "./subsystems";
+import { VERSION } from "./upgrade";
+import { mainOf, withMain } from "./varying";
 
 export type Experiments = Required<
   Omit<ExperimentsDocument, "warmUp" | "scenarios">
@@ -27,7 +28,7 @@ export type Experiments = Required<
 export function experimentsOf({ experiments: it }: Doc): Experiments {
   return {
     ...{ replications: 10, seed: 42, factors: [] },
-    ...{ schemaVersion: 1, ...it },
+    ...{ schemaVersion: VERSION, ...it },
     scenarios: (it?.scenarios ?? []).map((scenario) => ({
       ...scenario,
       values: scenario.values ?? {},
@@ -50,12 +51,14 @@ export interface Changeable {
   settings: Settings;
   /** Of the block, with that of the subsystem around it. */
   object: string;
+  /** The value is the hours of a week, for people or for arrivals. */
+  hours?: "schedule" | "rate";
 }
 
 /** Others name an object or an attribute, and make sense only together. */
 const canChange = [
   ...["value", "quantity", "count", "limit", "percent", "choice"],
-  ...["times", "entityType", "state"],
+  ...["entityType", "state"],
 ];
 
 /** All settings of a block that scenarios can change. */
@@ -66,7 +69,7 @@ export function changeables(
 ): Changeable[] {
   const floor = floorOf(doc, subsystem);
   const found = floor.model.blocks[block];
-  if (!found) return [];
+  if (!found) return ofDefinition(doc, block);
   const { settings } = found;
   const around = doc.model.subsystems?.[subsystem ?? ""]?.name;
   const base = {
@@ -99,6 +102,30 @@ export function changeables(
     spec: { ...spec, label: label(spec) },
     now: settingOf(settings, spec.key),
   }));
+}
+
+/** The value of an input, or the hours of a schedule or an arrival rate. */
+function ofDefinition({ model }: Doc, id: string): Changeable[] {
+  const of = (
+    { name }: { name: string },
+    ...[key, label, now, type]: [string, string, unknown, SettingSpec["type"]]
+  ) => ({
+    ...{ factor: { block: id, key }, now, object: name },
+    // It is not an object, so it has no kind and no other settings.
+    ...{ kind: "", settings: {} as Settings },
+    spec: { key, label, type, section: "", help: "", when: [] },
+  });
+  const input = model.parameters?.[id];
+  if (input) {
+    const dimension = dimensionOf(input.value.unit);
+    const type = { type: "quantity", dimension } as const;
+    return [of(input, "value", "Value", input.value, type)];
+  }
+  const rate = model.arrivalRates?.[id];
+  const it = rate ?? model.schedules?.[id];
+  if (!it) return [];
+  const hours = rate ? "rate" : "schedule";
+  return [{ ...of(it, "hours", "Hours", it.hours, { type: "shown" }), hours }];
 }
 
 export const changeableOf = (doc: Doc, it: Omit<Factor, "id">) =>
@@ -147,33 +174,18 @@ export function numberOf(
   value: unknown,
 ): { value: number; unit: string } | null {
   if (typeof value === "number") return { value, unit: "" };
+  if (typeof value === "string") return mainOf(value);
   if (value === null || typeof value !== "object") return null;
-  if ("unit" in value) return value as Quantity;
-  const source = value as ValueSource;
-  if (source.from === "constant") return source.value;
-  if (source.from === "exponential") return source.mean;
-  if (source.from === "triangular") return source.mode;
-  return null;
+  return "unit" in value ? (value as Quantity) : null;
 }
 
 /** The same kind of value with another number. The spread grows along. */
 export function withNumber(old: unknown, value: number): unknown {
   const now = numberOf(old);
   if (!now || typeof old === "number") return value;
-  const source = old as ValueSource;
-  if (!("from" in source)) return { ...(old as Quantity), value };
-  if (source.from === "constant")
-    return { ...source, value: { ...source.value, value } };
-  if (source.from === "exponential")
-    return { ...source, mean: { ...source.mean, value } };
-  if (source.from !== "triangular" || now.value === 0) return old;
-  const by = value / now.value;
-  const times = (it: Quantity) => ({ ...it, value: round(it.value * by) });
-  return {
-    ...source,
-    ...{ min: times(source.min), max: times(source.max) },
-    mode: { ...source.mode, value },
-  };
+  if (typeof old === "string")
+    return withMain(old, { ...now, value } as Quantity);
+  return { ...(old as Quantity), value };
 }
 
 /** Even steps from one number to another, both included. */

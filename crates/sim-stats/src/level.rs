@@ -40,6 +40,14 @@ impl Level {
         area as f64 / (now - self.from) as f64
     }
 
+    /// The value times the seconds that it held, such as the hours of all workers
+    /// together.
+    #[must_use]
+    pub fn seconds(&self, now: u64) -> f64 {
+        let area = self.area + u128::from(self.value) * u128::from(now - self.since);
+        area as f64 / 1e9
+    }
+
     /// Forgets the past, for the end of a warm-up.
     pub fn restart(&mut self, now: u64) {
         *self = Self {
@@ -64,6 +72,7 @@ mod tests {
         // 10 at 0, 10 at 4 and 20 at 1.
         assert_eq!(level.average(40), 1.5);
         assert_eq!(level.max(), 4);
+        assert_eq!(level.seconds(40), 60.0 / 1e9);
         level.restart(40);
         assert_eq!(level.average(40), 1.0);
         assert_eq!(level.average(50), 1.0);

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "replications": 50,
   "seed": 42,
   "factors": [
@@ -14,13 +14,7 @@
       "id": "s1",
       "name": "Welders serviced more often",
       "values": {
-        "f1": {
-          "from": "exponential",
-          "mean": {
-            "value": 12,
-            "unit": "h"
-          }
-        }
+        "f1": "exponential(12 h)"
       }
     }
   ]

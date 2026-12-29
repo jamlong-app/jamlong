@@ -480,7 +480,7 @@ impl Simulation {
     fn start_timer(&mut self, all: &[State], entity: Handle, state: u32, arrow: u32) {
         let when = &all[state as usize].arrows[arrow as usize].when;
         let (sampler, hourly) = match when {
-            When::After(time) => (Some(self.entities.resolve(*time, entity)), None),
+            When::After(time) => (Some(*time), None),
             When::Chance(hourly) => {
                 let Some(hourly) = self.chance(state, hourly, entity) else {
                     return;
@@ -506,7 +506,10 @@ impl Simulation {
             };
             let charts = self.charts.as_mut().expect("the caller looked");
             let stream = charts.streams[state as usize][arrow as usize].as_mut();
-            let delay = duration(stream.expect("it has one").draw(sampler));
+            let stream = stream.expect("it has one");
+            let drawn =
+                (self.program).draw(sampler, stream, self.entities.all(entity), &self.variables);
+            let delay = duration(self.or_fail(self.first_state() + state, drawn));
             timer.due = SimTime(self.clock.now().0.saturating_add(delay.0));
             timer.event = Some(self.clock.schedule(delay, 0, event));
         }

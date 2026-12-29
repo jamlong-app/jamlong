@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 3,
+  "blocks": {
+    "private": {
+      "x": 0,
+      "y": 0
+    },
+    "business": {
+      "x": 0,
+      "y": 10
+    },
+    "front": {
+      "x": 18,
+      "y": 5,
+      "width": 14,
+      "length": 5
+    },
+    "expert": {
+      "x": 52,
+      "y": 12
+    },
+    "done": {
+      "x": 72,
+      "y": 5
+    },
+    "callBack": {
+      "x": 20,
+      "y": 20
+    },
+    "gone": {
+      "x": 32,
+      "y": 20
+    }
+  },
+  "floor": {
+    "areas": {
+      "a1": {
+        "name": "First line",
+        "x": 14,
+        "y": 1,
+        "width": 22,
+        "length": 14,
+        "color": "#2b6cab"
+      },
+      "a2": {
+        "name": "Second line",
+        "x": 49,
+        "y": 9,
+        "width": 18,
+        "length": 11,
+        "color": "#7d3a5c"
+      }
+    }
+  },
+  "connections": {}
+}

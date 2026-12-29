@@ -174,8 +174,14 @@ fn run(options: &Options) -> Result<String, String> {
     Ok(if options.json {
         to_json(&summary)
     } else {
-        table(&summary)
+        table(&summary, &currency(&model))
     })
+}
+
+/// The code of the currency of a model, such as " EUR". Empty without one.
+fn currency(model: &str) -> String {
+    let load = sim_experiments::currency_of(model);
+    load.map_or(String::new(), |code| format!(" {code}"))
 }
 
 /// Milliseconds to measure logic for, if one run takes less.
@@ -337,6 +343,18 @@ fn say_measure(measure: &Measure) -> (String, f64) {
         What::Down => ("Down (%) by", 100.0),
         What::Count => ("Counted at", 1.0),
         What::Recorded => ("Average at", 1.0),
+        What::Statistic => ("Statistic", 1.0),
+        What::StatisticTime => ("Statistic (s)", 1.0),
+        What::StatisticShare => ("Statistic (%)", 100.0),
+        What::StatisticMost => ("95% below in statistic", 1.0),
+        What::StatisticMostTime => ("95% below (s) in statistic", 1.0),
+        What::StatisticWithin => ("In target (%) of statistic", 100.0),
+        What::StatisticCost => ("Statistic (money)", 1.0),
+        What::StatisticMostCost => ("95% below (money) in statistic", 1.0),
+        What::TotalCost => ("Total cost", 1.0),
+        What::CostPerOrder => ("Cost for each finished order", 1.0),
+        What::IdleCost => ("Paid while idle", 1.0),
+        What::CostAt => ("Cost at", 1.0),
     };
     let about = [&measure.element, &measure.name].into_iter().flatten();
     let about: String = about.map(|it| format!(" {it}")).collect();
@@ -379,7 +397,7 @@ fn comparison(results: &Evaluation) -> String {
     text
 }
 
-fn table(summary: &Summary) -> String {
+fn table(summary: &Summary, currency: &str) -> String {
     let value = |kpi: Kpi| match (kpi.mean, kpi.half_width) {
         (Some(mean), Some(half)) => format!("{mean:.2} ± {half:.2}"),
         (Some(mean), None) => format!("{mean:.2}"),
@@ -555,6 +573,63 @@ fn table(summary: &Summary) -> String {
         let (block, name, count) = (&tally.block, &tally.name, value(tally.count));
         let average = (tally.value).map_or(String::new(), |it| format!(", average {}", value(it)));
         let _ = writeln!(text, "{before}{name} at {block}: {count}{average}");
+    }
+    for (i, it) in summary.statistics.iter().enumerate() {
+        let before = if i == 0 { "\n" } else { "" };
+        let (say, unit): (&dyn Fn(Kpi) -> String, _) = match it.shows {
+            "time" => (&value, " s"),
+            "share" => (&percent, " %"),
+            "money" => (&value, currency),
+            _ => (&value, ""),
+        };
+        let _ = write!(text, "{before}{}: {}{unit}", it.id, say(it.average));
+        if let Some(count) = it.orders {
+            let _ = write!(text, " on average, of {}", value(count));
+        }
+        if let Some([_, _, most]) = it.below {
+            let _ = write!(text, ", 95% below {}{unit}", say(most));
+        }
+        if let Some(within) = it.within {
+            let _ = write!(text, ", {} % in target", percent(within));
+        }
+        text.push('\n');
+    }
+    if let Some(costs) = &summary.costs {
+        let _ = writeln!(
+            text,
+            "\nTotal cost: {}{currency}, {} for each finished order\n\n{:<20}{:>18}{:>18}{:>18}{:>18}{:>18}",
+            value(costs.total),
+            value(costs.each),
+            "Cost",
+            "At work",
+            "Idle",
+            "Orders",
+            "Keeping",
+            "Total"
+        );
+        let mut row = |name: &str, all: [Kpi; 5]| {
+            let _ = write!(text, "{name:<20}");
+            for it in all {
+                let _ = write!(text, "{:>18}", value(it));
+            }
+            text.push('\n');
+        };
+        for it in &costs.rows {
+            row(&it.id, [it.work, it.idle, it.orders, it.keep, it.total]);
+        }
+        let all = [costs.work, costs.idle, costs.orders, costs.keep];
+        row("Whole model", [all[0], all[1], all[2], all[3], costs.total]);
+        for it in &costs.rows {
+            if let Some(budget) = it.budget {
+                let over = it.total.mean.map(|mean| mean - budget);
+                let _ = writeln!(
+                    text,
+                    "Budget of {}: {budget:.2}, difference {:+.2}",
+                    it.id,
+                    over.unwrap_or(0.0)
+                );
+            }
+        }
     }
     text
 }

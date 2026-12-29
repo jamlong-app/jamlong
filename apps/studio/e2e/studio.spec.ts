@@ -65,12 +65,14 @@ test("builds M/M/1 from an empty floor, runs it, and undoes and redoes it all", 
 
   // 80% busy: an order each 5 min on average, and 4 min of work.
   await plate(page, "Source").click();
-  await details.getByLabel("One every").fill("5");
-  await expect(details.getByRole("alert")).toContainText("with its unit");
-  await details.getByLabel("One every").fill("300 s");
+  await details.getByLabel("Interarrival time").fill("5");
+  await expect(details.getByRole("alert")).toContainText(
+    "needs a time, such as 5 min",
+  );
+  await details.getByLabel("Interarrival time").fill("exponential(300 s)");
   await plate(page, "Service").click();
   await details.getByLabel("Name").fill("Packing");
-  await details.getByLabel("Time each").fill("240 s");
+  await details.getByLabel("Time each").fill("exponential(240 s)");
   await expect(plate(page, "Packing")).toBeVisible();
 
   // 24 h, computed at once.
@@ -116,7 +118,7 @@ test("run controls, step, jump and an edit during the run", async ({
   await expect(status(page)).toHaveText("Ready");
   const clock = page.getByLabel("Simulation time. Type a time");
   await page.getByRole("button", { name: "Step" }).click();
-  await expect(clock).not.toHaveValue("08:00:00.000");
+  await expect(clock).not.toHaveValue("05/01/2026 08:00:00.000");
   await expect(status(page)).toHaveText("Paused");
 
   // On a button, Space presses it. Clicking the floor leaves the button.
@@ -129,11 +131,11 @@ test("run controls, step, jump and an edit during the run", async ({
 
   await clock.fill("9:15:30.250");
   await clock.press("Enter");
-  await expect(clock).toHaveValue("09:15:30.250");
+  await expect(clock).toHaveValue("05/01/2026 09:15:30.250");
   await clock.fill("7:00");
   await clock.press("Enter");
   await expect(
-    page.getByText("Enter a time from 08:00 to 16:00"),
+    page.getByText("Enter a time from 05/01/2026 08:00 to 05/01/2026 16:00"),
   ).toBeVisible();
   await clock.press("Escape");
 
@@ -141,7 +143,7 @@ test("run controls, step, jump and an edit during the run", async ({
   await plate(page, "Packing").click();
   await page.getByLabel("Workers").fill("2");
   await expect(plate(page, "Packing")).toContainText("/2");
-  await expect(clock).toHaveValue("09:15:30.250");
+  await expect(clock).toHaveValue("05/01/2026 09:15:30.250");
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(status(page)).toHaveText("Stopped");
   await expect(

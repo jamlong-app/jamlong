@@ -1,0 +1,189 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 197.76666666666665,
+    "halfWidth": 6.781617070443602
+  },
+  "left": {
+    "mean": 193.56666666666672,
+    "halfWidth": 6.353342767558524
+  },
+  "timeInSystem": {
+    "mean": 655.4757846926829,
+    "halfWidth": 29.732703874064743
+  },
+  "mostWaiting": {
+    "mean": 10.166666666666668,
+    "halfWidth": 0.8091291643665224
+  },
+  "utilisation": {
+    "mean": 0.4887429853520072,
+    "halfWidth": 0.01826923158901813
+  },
+  "blocks": [
+    {
+      "id": "label",
+      "entered": {
+        "mean": 197.76666666666665,
+        "halfWidth": 6.781617070443602
+      },
+      "left": {
+        "mean": 196.93333333333334,
+        "halfWidth": 6.636315550893925
+      },
+      "averageWaiting": {
+        "mean": 1.081036995139331,
+        "halfWidth": 0.07910416549444856
+      },
+      "mostWaiting": {
+        "mean": 8.966666666666667,
+        "halfWidth": 0.7369832360736436
+      },
+      "waitingTime": {
+        "mean": 156.79128983870905,
+        "halfWidth": 8.3143263331524
+      },
+      "utilisation": {
+        "mean": 0.4105280070194699,
+        "halfWidth": 0.015550895112680914
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "pack",
+      "entered": {
+        "mean": 196.93333333333334,
+        "halfWidth": 6.636315550893925
+      },
+      "left": {
+        "mean": 194.56666666666666,
+        "halfWidth": 6.431565077608888
+      },
+      "averageWaiting": {
+        "mean": 1.0125245283101791,
+        "halfWidth": 0.15993597447925423
+      },
+      "mostWaiting": {
+        "mean": 8.266666666666667,
+        "halfWidth": 0.8545031784778298
+      },
+      "waitingTime": {
+        "mean": 145.13546817185937,
+        "halfWidth": 19.57493808512318
+      },
+      "utilisation": {
+        "mean": 0.6057804381340429,
+        "halfWidth": 0.024240388254281042
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "shipped",
+      "entered": {
+        "mean": 193.56666666666672,
+        "halfWidth": 6.353342767558524
+      },
+      "left": {
+        "mean": 193.56666666666672,
+        "halfWidth": 6.353342767558524
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "vans",
+      "entered": {
+        "mean": 197.76666666666665,
+        "halfWidth": 6.781617070443602
+      },
+      "left": {
+        "mean": 197.76666666666665,
+        "halfWidth": 6.781617070443602
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "weigh",
+      "entered": {
+        "mean": 194.56666666666666,
+        "halfWidth": 6.431565077608888
+      },
+      "left": {
+        "mean": 193.63333333333333,
+        "halfWidth": 6.351677660303331
+      },
+      "averageWaiting": {
+        "mean": 0.3646550302407928,
+        "halfWidth": 0.0748700882036646
+      },
+      "mostWaiting": {
+        "mean": 7.2666666666666675,
+        "halfWidth": 1.0783766159020678
+      },
+      "waitingTime": {
+        "mean": 51.5936243531385,
+        "halfWidth": 10.627261259723856
+      },
+      "utilisation": {
+        "mean": 0.3328830581204734,
+        "halfWidth": 0.01413092021646449
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": [],
+  "outages": [
+    {
+      "id": "breaks",
+      "count": {
+        "mean": 2.266666666666666,
+        "halfWidth": 0.391426992470462
+      },
+      "down": {
+        "mean": 0.04190982691824421,
+        "halfWidth": 0.008634571369379358
+      }
+    }
+  ]
+}

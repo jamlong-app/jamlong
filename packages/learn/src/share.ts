@@ -1,4 +1,5 @@
 // A model inside a link, so the website can open a copy of it in the studio.
+import { upgrade } from "@jamlong/document";
 import type {
   ExperimentsDocument,
   LayoutDocument,
@@ -34,7 +35,9 @@ export function fromHash(hash: string): Shared | null {
     const { model, layout, experiments, tests } = JSON.parse(
       new TextDecoder().decode(bytes),
     );
-    return model && layout ? { model, layout, experiments, tests } : null;
+    if (!model || !layout) return null;
+    // Old links stay good.
+    return upgrade({ model, layout, experiments, tests }) as unknown as Shared;
   } catch {
     return null;
   }

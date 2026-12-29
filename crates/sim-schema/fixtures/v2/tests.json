@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 2,
+  "tests": [
+    {
+      "id": "t1",
+      "measure": {
+        "what": "timeInSystem"
+      },
+      "max": 600.0
+    },
+    {
+      "id": "t2",
+      "scenario": "s1",
+      "measure": {
+        "what": "count",
+        "element": "packing",
+        "name": "Rush orders"
+      },
+      "min": 10.0,
+      "max": 20.0
+    }
+  ]
+}

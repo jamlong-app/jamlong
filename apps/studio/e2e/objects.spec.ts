@@ -19,6 +19,14 @@ const open = (page: Page, name: string) => {
   const [model, layout] = [read(name, "model"), read(name, "layout")];
   return page.goto(`/${toHash({ model, layout })}`);
 };
+/** Goes to one of the lists in the Definitions tab. */
+async function define(page: Page, list: string) {
+  await page.getByRole("button", { name: "Definitions", exact: true }).click();
+  const lists = page.getByRole("navigation", { name: "Definitions" });
+  await lists.getByRole("button", { name: list }).click();
+}
+const toWork = (page: Page) =>
+  page.getByRole("button", { name: "Workspace", exact: true }).click();
 const status = (page: Page) => page.getByTestId("status");
 
 // One test each, so that more examples do not run into the time limit of one.
@@ -66,17 +74,23 @@ test("workers follow a schedule, and a machine breaks down", async ({
   await expect(status(page)).toHaveText("Ready");
   const objects = page.getByRole("complementary", { name: "Objects" });
   const details = page.getByRole("complementary", { name: "Details" });
-  await objects.getByRole("button", { name: "Schedule" }).click();
+  await define(page, "Schedules");
+  await page.getByRole("button", { name: "Add a schedule" }).click();
   await details.getByLabel("Number from time 1", { exact: true }).fill("0");
   await details.getByLabel("Time 2", { exact: true }).fill("25:00");
-  await expect(details.getByRole("alert")).toContainText("time of the day");
+  // A schedule that nothing follows yet has a warning too.
+  await expect(
+    details.getByRole("alert").filter({ hasText: "time of the day" }),
+  ).toBeVisible();
   await details.getByLabel("Time 2", { exact: true }).fill("10:00");
+  await details.getByRole("button", { name: "Remove time 4" }).click();
   await details.getByRole("button", { name: "Remove time 3" }).click();
   await details.getByRole("button", { name: "Add a time" }).click();
   await expect(details.getByLabel("Time 3", { exact: true })).toHaveValue(
     "11:00",
   );
   await details.getByRole("button", { name: "Remove time 3" }).click();
+  await toWork(page);
 
   const packing = page.locator(".plate").filter({ hasText: "Packing" });
   await packing.click();
@@ -103,22 +117,24 @@ test("types and attributes decide how long work takes", async ({ page }) => {
   await open(page, "single-server");
   await expect(status(page)).toHaveText("Ready");
   const details = page.getByRole("complementary", { name: "Details" });
-  await details.getByRole("button", { name: "Add an attribute" }).click();
-  const attribute = details.getByRole("group", { name: "Attribute" });
-  await attribute.getByLabel("Name").fill("Lines");
-  await details.getByRole("button", { name: "Add a type" }).click();
-  const type = details.getByRole("group", { name: "Type" });
-  await type.getByLabel("Lines").fill("4");
-  await type.getByRole("button", { name: "Orange" }).click();
+  await define(page, "Attributes");
+  await page.getByRole("button", { name: "Add an attribute" }).click();
+  await details.getByLabel("Name", { exact: true }).fill("Lines");
+  await define(page, "Order types");
+  await page.getByRole("button", { name: "Add a type" }).click();
+  await details.getByLabel("Lines").fill("4");
+  await details.getByRole("button", { name: "Orange" }).click();
+  await toWork(page);
 
   await page.locator(".plate").filter({ hasText: "Orders arrive" }).click();
   await details.getByLabel("Type", { exact: true }).selectOption("Type");
   await page.locator(".plate").filter({ hasText: "Packing" }).click();
   const work = details.getByRole("region", { name: "Work" });
-  await work.getByLabel("Variation").selectOption("From the order");
+  await work.getByRole("button", { name: "Variation" }).click();
+  await page.getByRole("button", { name: "From the order" }).click();
   await work.getByLabel("Time for each").fill("30 s");
   await details.getByLabel("Give up after").fill("soon");
-  await expect(details.getByRole("alert")).toContainText("Enter a value");
+  await expect(details.getByRole("alert")).toBeVisible();
   await details.getByLabel("Give up after").fill("1 min");
   await page.getByRole("button", { name: "Fast-forward" }).click();
   await expect(status(page)).toHaveText(/^Finished/);

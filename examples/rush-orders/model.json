@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Rush orders to the shortest line",
   "run": {
     "start": "08:00",
@@ -10,13 +10,7 @@
       "name": "Orders arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 5,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(5 min)",
         "rushShare": 20
       }
     },
@@ -24,13 +18,7 @@
       "name": "Check the order",
       "settings": {
         "kind": "delay",
-        "time": {
-          "from": "constant",
-          "value": {
-            "value": 1,
-            "unit": "min"
-          }
-        }
+        "time": "1 min"
       },
       "logic": {
         "steps": {
@@ -59,13 +47,7 @@
       "name": "Near table",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 5,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(5 min)",
         "workers": 1
       }
     },
@@ -73,13 +55,7 @@
       "name": "Left table",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 5,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(5 min)",
         "workers": 1
       }
     },
@@ -87,13 +63,7 @@
       "name": "Right table",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 5,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(5 min)",
         "workers": 1
       }
     },

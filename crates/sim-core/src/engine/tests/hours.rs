@@ -5,12 +5,13 @@ use super::*;
 fn once(at: f64) -> Source {
     Source {
         every: fixed(at),
-        at_a_time: 1,
+        at_a_time: Sampler::Constant(1.0),
         rush_share: 0.0,
         start_after: 0.0,
         stop_after: Some(1),
         of: None,
         schedule: None,
+        list: None,
     }
 }
 
@@ -20,6 +21,7 @@ fn schedule(steps: &[(f64, f64)]) -> Kind {
 
 fn downtime(stops: Stops, every: f64, lasts: f64) -> Downtime {
     Downtime {
+        also: (0, 0),
         stops,
         units: None,
         every: fixed(every),
@@ -84,7 +86,7 @@ fn the_end_of_a_shift_by_hand() {
 #[test]
 fn a_pool_follows_a_schedule_by_hand() {
     let source = Source {
-        at_a_time: 4,
+        at_a_time: Sampler::Constant(4.0),
         ..once(10.0)
     };
     let mut kinds = vec![Kind::Source(Source {
@@ -240,6 +242,7 @@ fn arrivals_follow_a_schedule_by_hand() {
     let coming = Source {
         stop_after: None,
         schedule: Some(1),
+        list: None,
         ..once(1.0)
     };
     let steps = schedule(&[(0.0, 3600.0), (10.0, 0.0), (20.0, 1800.0)]);
@@ -270,6 +273,7 @@ fn scheduled_arrivals_match_theory() {
         every: Sampler::Exponential { mean: 1.0 },
         stop_after: None,
         schedule: Some(1),
+        list: None,
         ..once(1.0)
     };
     let steps = schedule(&[(0.0, 360.0), (5000.0, 1080.0)]);

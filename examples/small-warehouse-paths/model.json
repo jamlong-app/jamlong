@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "A small warehouse with forklifts on a path",
   "run": {
     "start": "08:00",
@@ -20,13 +20,7 @@
       "name": "Orders",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 3,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(3 min)",
         "entityType": "orders"
       }
     },
@@ -34,13 +28,7 @@
       "name": "Pallets arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 3,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(3 min)",
         "entityType": "pallets"
       }
     },
@@ -61,13 +49,7 @@
       "name": "Racks",
       "settings": {
         "bays": 10,
-        "handling": {
-          "from": "constant",
-          "value": {
-            "unit": "s",
-            "value": 10
-          }
-        },
+        "handling": "10 s",
         "kind": "storage",
         "levelHeight": {
           "unit": "m",
@@ -130,13 +112,7 @@
           "unit": "h",
           "value": 6
         },
-        "load": {
-          "from": "constant",
-          "value": {
-            "unit": "s",
-            "value": 20
-          }
-        },
+        "load": "20 s",
         "loadedSpeed": {
           "unit": "m/s",
           "value": 1.5
@@ -153,13 +129,7 @@
           "unit": "m/s",
           "value": 2
         },
-        "unload": {
-          "from": "constant",
-          "value": {
-            "unit": "s",
-            "value": 20
-          }
-        },
+        "unload": "20 s",
         "whenFree": "stay"
       }
     }

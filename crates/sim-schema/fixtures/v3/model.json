@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 3,
+  "name": "Packing",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "parameters": {
+    "pack-time": {
+      "name": "Packing time",
+      "value": {
+        "value": 4.0,
+        "unit": "min"
+      }
+    }
+  },
+  "blocks": {
+    "buffer": {
+      "name": "Shelf",
+      "settings": {
+        "kind": "queue",
+        "maxWaiting": 20,
+        "order": "rushFirst",
+        "route": "shortestQueue"
+      }
+    },
+    "crew": {
+      "name": "Crew",
+      "settings": {
+        "kind": "resourcePool",
+        "size": 3
+      }
+    },
+    "dock": {
+      "name": "Dock",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "drying": {
+      "name": "Drying",
+      "settings": {
+        "kind": "delay",
+        "order": "firstCome",
+        "time": "uniform(5 min, 15 min)",
+        "atOnce": 10,
+        "route": "shortestQueue"
+      }
+    },
+    "orders": {
+      "name": "Orders",
+      "notes": "Measured in March.",
+      "settings": {
+        "kind": "source",
+        "every": "exponential(5 min)",
+        "atATime": "1",
+        "rushShare": 10.0,
+        "startAfter": {
+          "value": 0.0,
+          "unit": "min"
+        },
+        "route": "shortestQueue"
+      }
+    },
+    "packing": {
+      "name": "Packing",
+      "settings": {
+        "kind": "service",
+        "order": "rushFirst",
+        "time": "packing_time",
+        "setup": {
+          "value": 30.0,
+          "unit": "s"
+        },
+        "pool": "crew",
+        "workers": 1,
+        "perOrder": 2,
+        "maxFinished": 3,
+        "route": "shortestQueue"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "orders",
+      "to": "buffer",
+      "distance": {
+        "mode": "drawn"
+      },
+      "speed": {
+        "value": 1.2,
+        "unit": "m/s"
+      }
+    },
+    "l2": {
+      "from": "buffer",
+      "to": "packing",
+      "distance": {
+        "mode": "drawn"
+      },
+      "speed": {
+        "value": 1.2,
+        "unit": "m/s"
+      },
+      "maxMoving": 4
+    },
+    "l3": {
+      "name": "Belt",
+      "from": "packing",
+      "to": "drying",
+      "distance": {
+        "mode": "typed",
+        "length": {
+          "value": 60.0,
+          "unit": "ft"
+        }
+      },
+      "speed": {
+        "value": 3.6,
+        "unit": "km/h"
+      }
+    },
+    "l4": {
+      "from": "drying",
+      "to": "dock",
+      "distance": {
+        "mode": "drawn"
+      },
+      "speed": {
+        "value": 1.2,
+        "unit": "m/s"
+      }
+    }
+  }
+}

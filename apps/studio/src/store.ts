@@ -4,6 +4,7 @@ import {
   floorItem,
   followBlocks,
   followNames,
+  followNamesIn,
   followTests,
   type Path,
   putBack,
@@ -13,20 +14,26 @@ import {
 import type {
   About,
   Command,
+  CostReports,
+  EngineHost,
   Evaluation,
   Frame,
   LogicDescription,
   LogicTimes,
   LogLine,
   LogQuery,
+  Measured,
   Motion,
   Stop,
   Trial,
+  ValueDescription,
+  ValueQuestion,
 } from "@jamlong/engine-host";
 import type { View } from "@jamlong/renderer";
 import type {
   Block,
   BlockLayout,
+  Currency,
   Diagnostic,
   ExperimentsDocument,
   FunctionLogic,
@@ -41,10 +48,13 @@ import type {
 import { type Draft, produce } from "immer";
 import { create } from "zustand";
 import type { Progress as ExperimentProgress } from "./experiment";
+import { leaveGroups } from "./groups";
 import type { HeatKind } from "./heat";
 import type { Progress } from "./lesson";
 import type { LimitKey } from "./limits";
+import type { Kind, Part } from "./parts";
 import type { History, Run } from "./runs";
+import type { text } from "./strings";
 
 export interface Clip {
   block: Block;
@@ -123,8 +133,13 @@ export interface Preferences {
   /** What people chose in place of the standard. Read it with `limitOf`. */
   limits: Partial<Record<LimitKey, number>>;
   lesson: Progress | null;
+  /** That of the last model, for the next new one. */
+  currency: Pick<Currency, "name" | "sign" | "title"> | null;
 }
+/** The three parts of the app. Which one is open is not in the model. */
+export type Page = "work" | "defs" | "data";
 export type Tab = "results" | "output" | "runs";
+export type ReportKind = keyof typeof text.costs.reports.kinds;
 export type LineKind = "event" | "calculation" | "logic" | "warning" | "error";
 export type Panel = "objects" | "details" | "results" | "outline";
 
@@ -145,6 +160,29 @@ export interface Studio {
   selected: string | null;
   /** Other objects that are selected with it. */
   also: string[];
+  page: Page;
+  /** What the Definitions tab lists. */
+  part: Part;
+  /** The line that is chosen for each kind of definition. */
+  picks: Partial<Record<Kind, string | null>>;
+  /** The column that is chosen in the Database tab. */
+  column: string | null;
+  dataTab: "columns" | "rows";
+  costTab: "amounts" | "reports" | "currencies";
+  /** Which report on costs is open. */
+  report: ReportKind;
+  /** The runs that one of them compares. Absent for the two latest. */
+  pair: { before?: string; after?: string };
+  /** The currency that totals are shown in. Null for that of the model. */
+  showIn: string | null;
+  /** What Results shows. */
+  resultsView: "orders" | "costs";
+  /** What the table of the open tab is searched for. */
+  pageFind: string;
+  /** Headers in the table of settings that are not as they begin. */
+  turned: string[];
+  /** The week that the picture shows. Null for that of the clock. */
+  week: number | null;
   popup: Popup | null;
   /** The link tool: `from` is absent until the first object is chosen. */
   linking: { from?: string } | null;
@@ -210,6 +248,7 @@ const standard: Preferences = {
   tab: "results",
   limits: {},
   lesson: null,
+  currency: null,
 };
 
 function loadPreferences(): Preferences {
@@ -232,6 +271,11 @@ export const useStudio = create<Studio>(() => ({
   ...{ past: [], future: [], editing: null, engineHash: "" },
   ...{ selected: null, popup: null, linking: null, notice: "", clip: null },
   ...{ tool: null, heat: null },
+  ...{ page: "work", part: "props", picks: {}, pageFind: "" },
+  ...{ column: null, dataTab: "columns" },
+  ...{ costTab: "amounts", report: "parts", pair: {}, showIn: null },
+  resultsView: "orders",
+  ...{ turned: [], week: null },
   view: { plan: true, turn: 14, zoom: 24, x: 60, y: 120 },
   size: { width: 0, height: 0 },
   ...{ current: null, runs: [], scenarios: {}, picked: null },
@@ -290,7 +334,18 @@ export function editAll(change: (root: Draft<Doc>) => void, step?: string) {
 
 function keep(change: Doc, step?: string) {
   const model = followNames(get().root.model, change.model);
-  const named = model ? { ...change, model } : change;
+  const named = { ...change, ...(model && { model }) };
+  const { scenarios = [] } = change.experiments ?? {};
+  const values = scenarios.map((it) => it.values ?? {});
+  const renamed = followNamesIn(get().root.model, change.model, values);
+  if (renamed && named.experiments) {
+    const next = scenarios.map((it, i) => ({
+      ...it,
+      values: renamed[i] ?? {},
+    }));
+    named.experiments = { ...named.experiments, scenarios: next };
+  }
+  named.model = leaveGroups(named.model) ?? named.model;
   const experiments = followBlocks(named);
   const moved = experiments ? { ...named, experiments } : named;
   const tests = followTests(moved);
@@ -397,6 +452,8 @@ export const engine: {
   send: (command: Command) => void;
   /** Forgets the run, but not the list of runs. */
   clear: () => void;
+  /** Gives up the run, keeps it in the list and plays a new one. */
+  runAgain: () => void;
   log: (query: LogQuery) => Promise<LogLine[]>;
   readLog: (
     query: LogQuery,
@@ -423,6 +480,10 @@ export const engine: {
     setting: string,
     it: FunctionLogic,
   ) => Promise<LogicDescription<LogicStep[]> | null>;
+  describeValue: (
+    model: ModelDocument,
+    value: ValueQuestion,
+  ) => Promise<ValueDescription | null>;
   tryOut: (root: Doc, block: string) => Promise<Trial | null>;
   timeLogic: (root: Doc) => Promise<LogicTimes | null>;
   branches: (block: string) => Promise<number[]>;
@@ -437,10 +498,14 @@ export const engine: {
   ) => Promise<Evaluation | null>;
   stopAt: (stops: Stop[]) => void;
   about: (number: number) => Promise<About | null>;
+  statistics: () => Promise<Measured | null>;
+  costs: () => Promise<CostReports | null>;
+  compareCosts: EngineHost["compareCosts"];
   numberOf: (slot: number, generation: number) => Promise<number>;
 } = {
   send: () => {},
   clear: () => {},
+  runAgain: () => {},
   log: async () => [],
   readLog: async () => false,
   cancelReading: () => {},
@@ -450,6 +515,7 @@ export const engine: {
   describeLogic: async () => null,
   describeFunction: async () => null,
   describePart: async () => null,
+  describeValue: async () => null,
   tryOut: async () => null,
   timeLogic: async () => null,
   branches: async () => [],
@@ -457,6 +523,9 @@ export const engine: {
   evaluate: async () => null,
   stopAt: () => {},
   about: async () => null,
+  statistics: async () => null,
+  costs: async () => null,
+  compareCosts: async () => null,
   numberOf: async () => 0,
 };
 

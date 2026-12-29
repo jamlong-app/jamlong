@@ -50,11 +50,23 @@ Steps that let time pass are only possible when the order arrives, at objects wi
 | `order.work_time` | Seconds that the work takes, without setup. Only before work starts | Yes |
 | `order.lines` | Your attribute *Lines* | Yes |
 
-An attribute with spaces has underscores: *Number of lines* is `order.number_of_lines`. Other names stand in brackets: `order["น้ำหนัก"]`. When you rename an attribute, a type or a state, your logic follows.
+An attribute holds a number, a time, yes or no, a text or one of its choices. An attribute with spaces has underscores: *Number of lines* is `order.number_of_lines`. Other names stand in brackets: `order["น้ำหนัก"]`. When you rename an attribute, a type or a state, your logic follows.
+
+## The model
+
+| Value | What it is | Can change |
+| :-- | :-- | :-- |
+| `cartons` | Your [variable](../definitions/#attributes-and-variables) *cartons*. All objects see the same one | Yes |
+| `walk_time` | Your input *Walk time* | No |
+| `products["Chair"].pack_time` | A value of your [table](../definitions/#tables) *products*, in the row with this key | No |
+
+A run stops when a table has no row with the key, and the message says which key it was.
 
 ## Functions
 
-Times are in seconds, and distances in metres. In a field of a diagram you can also type `5 min`.
+Times are in seconds, and distances in metres. In a field you can also type `5 min`.
+
+The settings of objects take the same functions, such as `lognormal(5 min, 2 min)` for **Time each**. There a time always has its unit, and the spread is the standard deviation. [Use your own times and numbers](../../guides/values-that-vary/) shows which one to choose.
 
 | Function | What it gives |
 | :-- | :-- |
@@ -67,6 +79,13 @@ Times are in seconds, and distances in metres. In a field of a diagram you can a
 | `exponential(mean)` | A random time, often short |
 | `uniform(least, most)` | Any value between two |
 | `triangular(least, usual, most)` | A random value, mostly near the usual one |
+| `normal(mean, spread)` | As often above the average as below it |
+| `lognormal(mean, spread)` | Near the average, and now and then far longer |
+| `gamma(mean, spread)` | From often short to around the average, by its spread |
+| `erlang(mean, steps)` | A whole number of short steps after each other |
+| `weibull(mean, ageing)` | Time until something fails. With *ageing* above 1, old ones fail more often |
+| `poisson(mean)` | A whole number around the average |
+| `values(a, 30, b, 70)` | One of your own values. After each value comes its share |
 | `math.min`, `math.max` | The least or the most of several |
 | `math.floor`, `math.ceil`, `math.round` | Rounds down, up, or to the nearest |
 | `math.abs`, `math.sqrt` | Without its sign, and the square root |
@@ -79,7 +98,7 @@ A number divided by 0 stops the run. A diagram stops at the step that did it. A 
 
 ## Functions of your own
 
-A function is logic with a name that every object of the model can use. You find them in Details while nothing is selected.
+A function is logic with a name that every object of the model can use. You find them in the **Definitions** tab.
 
 | Part | Rules |
 | :-- | :-- |
@@ -95,4 +114,4 @@ A diagram can use a function that is a script, and the other way round. Both for
 
 ## Limits of scripts
 
-Scripts are [Luau](https://luau.org/), a kind of Lua. A model can come from anybody, so scripts cannot open files, use the network or run without end. One script that runs for too long stops the run, and the message names its line. A script cannot keep values from one order to the next: put them into an attribute of the order.
+Scripts are [Luau](https://luau.org/), a kind of Lua. A model can come from anybody, so scripts cannot open files, use the network or run without end. One script that runs for too long stops the run, and the message names its line. To keep a value from one order to the next, use a [variable](../definitions/#attributes-and-variables).

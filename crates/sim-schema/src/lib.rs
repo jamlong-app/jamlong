@@ -1,10 +1,13 @@
 //! Model document types. JSON Schema and TypeScript are generated from here.
 
+pub mod costs;
 pub mod diagnostics;
 pub mod experiments;
 pub mod layout;
 pub mod load;
+mod migrate;
 pub mod model;
+pub mod names;
 pub mod spec;
 pub mod tests;
 pub mod units;

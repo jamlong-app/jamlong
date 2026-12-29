@@ -25,32 +25,58 @@
     "numberedOut": false,
     "settings": [
       {
-        "key": "schedule",
+        "key": "table",
         "section": "Arrivals",
-        "label": "Schedule",
-        "help": "A Schedule that says how many orders come in an hour.",
+        "label": "From a table",
+        "help": "Each row of the table is one order, in place of the times below. Make tables in the Database tab.",
         "type": {
           "type": "reference",
           "kinds": [
-            "schedule"
+            "table"
           ],
-          "empty": "Always the same"
+          "empty": "None"
         },
         "when": []
       },
       {
+        "key": "schedule",
+        "section": "Arrivals",
+        "label": "Arrival rate",
+        "help": "How many orders come in an hour, through the day and the week, instead of the interarrival time. Make arrival rates in Definitions.",
+        "type": {
+          "type": "reference",
+          "kinds": [
+            "arrivalRate"
+          ],
+          "empty": "None"
+        },
+        "when": [
+          {
+            "key": "table",
+            "filled": false,
+            "values": []
+          }
+        ]
+      },
+      {
         "key": "every",
         "section": "Arrivals",
-        "label": "One every",
+        "label": "Interarrival time",
         "help": "Time between arrivals. Use any unit: 90 s, 1.5 min or 1 h.",
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": [
           {
             "key": "schedule",
+            "filled": false,
+            "values": []
+          },
+          {
+            "key": "table",
             "filled": false,
             "values": []
           }
@@ -62,10 +88,18 @@
         "label": "At a time",
         "help": "Orders in each arrival.",
         "type": {
-          "type": "count",
-          "min": 1
+          "type": "value",
+          "dimension": "number",
+          "whole": true,
+          "empty": null
         },
-        "when": []
+        "when": [
+          {
+            "key": "table",
+            "filled": false,
+            "values": []
+          }
+        ]
       },
       {
         "key": "rushShare",
@@ -81,7 +115,7 @@
         "key": "entityType",
         "section": "Arrivals",
         "label": "Type",
-        "help": "What kind of orders these are. Make types in Details, with nothing selected.",
+        "help": "What kind of orders these are. Make types in Definitions.",
         "type": {
           "type": "entityType",
           "empty": "None"
@@ -97,7 +131,13 @@
           "type": "quantity",
           "dimension": "time"
         },
-        "when": []
+        "when": [
+          {
+            "key": "table",
+            "filled": false,
+            "values": []
+          }
+        ]
       },
       {
         "key": "stopAfter",
@@ -137,14 +177,8 @@
       }
     ],
     "defaults": {
-      "atATime": 1,
-      "every": {
-        "from": "exponential",
-        "mean": {
-          "unit": "min",
-          "value": 5
-        }
-      },
+      "atATime": "1",
+      "every": "exponential(5 min)",
       "kind": "source",
       "route": "shortestQueue",
       "rushShare": 0,
@@ -164,6 +198,7 @@
       {
         "name": "Create an order",
         "settings": [
+          "table",
           "every",
           "schedule",
           "atATime"
@@ -176,6 +211,20 @@
           "route"
         ],
         "hook": null
+      }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each new order costs, such as its material.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
       }
     ]
   },
@@ -223,6 +272,14 @@
         "name": "Count it and remove it",
         "settings": [],
         "hook": null
+      }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each finished order costs, such as its delivery.",
+        "when": []
       }
     ]
   },
@@ -320,6 +377,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": "Never"
         },
         "when": []
@@ -402,6 +460,20 @@
           "route"
         ],
         "hook": null
+      }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it comes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
       }
     ]
   },
@@ -501,6 +573,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": "Never"
         },
         "when": []
@@ -567,6 +640,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -654,7 +728,7 @@
         "key": "schedule",
         "section": "Work",
         "label": "Schedule",
-        "help": "A Schedule that says how many workers are there, instead of Workers.",
+        "help": "The working hours that say how many workers are there, instead of Workers. Make schedules in Definitions.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -752,13 +826,7 @@
         "unit": "min",
         "value": 0
       },
-      "time": {
-        "from": "exponential",
-        "mean": {
-          "unit": "min",
-          "value": 4
-        }
-      },
+      "time": "exponential(4 min)",
       "workers": 1
     },
     "live": [
@@ -817,6 +885,32 @@
           "route"
         ],
         "hook": null
+      }
+    ],
+    "costs": [
+      {
+        "key": "workerHour",
+        "label": "Worker hour",
+        "help": "What one worker or machine costs for one hour. A number, or a formula with inputs.",
+        "when": [
+          {
+            "key": "pool",
+            "filled": false,
+            "values": []
+          }
+        ]
+      },
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when work on it starts, such as a box and tape.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
       }
     ]
   },
@@ -915,6 +1009,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": "Never"
         },
         "when": []
@@ -947,6 +1042,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -992,13 +1088,7 @@
       "kind": "delay",
       "order": "firstCome",
       "route": "shortestQueue",
-      "time": {
-        "from": "constant",
-        "value": {
-          "unit": "min",
-          "value": 10
-        }
-      }
+      "time": "10 min"
     },
     "live": [
       "waiting",
@@ -1038,6 +1128,20 @@
           "route"
         ],
         "hook": null
+      }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it starts here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
       }
     ]
   },
@@ -1261,6 +1365,20 @@
         "settings": [],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -1359,6 +1477,20 @@
           "route"
         ],
         "hook": null
+      }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
       }
     ]
   },
@@ -1519,6 +1651,20 @@
         ],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -1547,11 +1693,12 @@
         "key": "to",
         "section": "Jump",
         "label": "Goes to",
-        "help": "The Enter where orders come out.",
+        "help": "The Enter where orders come out. With a group of them, each order goes to the one with the fewest orders.",
         "type": {
           "type": "reference",
           "kinds": [
-            "enter"
+            "enter",
+            "group"
           ],
           "empty": null
         },
@@ -1584,6 +1731,20 @@
           "to"
         ],
         "hook": null
+      }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
       }
     ]
   },
@@ -1661,6 +1822,20 @@
           "route"
         ],
         "hook": null
+      }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
       }
     ]
   },
@@ -1761,6 +1936,20 @@
         ],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each load costs once, such as a pallet.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -1859,6 +2048,20 @@
         ],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -1944,6 +2147,20 @@
         "settings": [],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -2027,6 +2244,20 @@
         ],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -2083,6 +2314,20 @@
         "settings": [],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -2127,6 +2372,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -2184,13 +2430,7 @@
       "maxFinished": 3,
       "parts": 1,
       "route": "shortestQueue",
-      "time": {
-        "from": "exponential",
-        "mean": {
-          "unit": "min",
-          "value": 4
-        }
-      },
+      "time": "exponential(4 min)",
       "workers": 1
     },
     "live": [
@@ -2242,6 +2482,26 @@
           "route"
         ],
         "hook": null
+      }
+    ],
+    "costs": [
+      {
+        "key": "workerHour",
+        "label": "Worker hour",
+        "help": "What one worker or machine costs for one hour. A number, or a formula with inputs.",
+        "when": []
+      },
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when work on it starts, such as a box and tape.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
       }
     ]
   },
@@ -2341,6 +2601,20 @@
         ],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -2411,6 +2685,20 @@
         "settings": [],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -2442,7 +2730,7 @@
         "key": "schedule",
         "section": "Team",
         "label": "Schedule",
-        "help": "A Schedule that says how many are there. Whoever leaves finishes first.",
+        "help": "The working hours that say how many are there. Whoever leaves finishes first. Make schedules in Definitions.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -2478,7 +2766,21 @@
       "inUse"
     ],
     "hooks": [],
-    "flow": []
+    "flow": [],
+    "costs": [
+      {
+        "key": "workerHour",
+        "label": "Worker hour",
+        "help": "What one worker or machine costs for one hour. A number, or a formula with inputs.",
+        "when": []
+      },
+      {
+        "key": "eachOrder",
+        "label": "Each use",
+        "help": "What it costs each time an order takes one.",
+        "when": []
+      }
+    ]
   },
   {
     "kind": "fleet",
@@ -2623,6 +2925,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -2635,6 +2938,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -2817,13 +3121,7 @@
         "unit": "h",
         "value": 6
       },
-      "load": {
-        "from": "constant",
-        "value": {
-          "unit": "s",
-          "value": 20
-        }
-      },
+      "load": "20 s",
       "loadedSpeed": {
         "unit": "m/s",
         "value": 1.5
@@ -2840,13 +3138,7 @@
         "unit": "m/s",
         "value": 2
       },
-      "unload": {
-        "from": "constant",
-        "value": {
-          "unit": "s",
-          "value": 20
-        }
-      },
+      "unload": "20 s",
       "whenFree": "stay"
     },
     "live": [
@@ -2854,7 +3146,21 @@
       "waiting"
     ],
     "hooks": [],
-    "flow": []
+    "flow": [],
+    "costs": [
+      {
+        "key": "workerHour",
+        "label": "Vehicle hour",
+        "help": "What one vehicle costs for one hour, with its driver. A number, or a formula with inputs.",
+        "when": []
+      },
+      {
+        "key": "eachOrder",
+        "label": "Each trip",
+        "help": "What it costs each time a vehicle fetches an order.",
+        "when": []
+      }
+    ]
   },
   {
     "kind": "seize",
@@ -2950,6 +3256,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": "Never"
         },
         "when": []
@@ -3068,6 +3375,20 @@
         ],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -3168,6 +3489,20 @@
         ],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -3199,14 +3534,15 @@
         "key": "stops",
         "section": "Stop",
         "label": "Stops",
-        "help": "The object that stops.",
+        "help": "The object that stops, or a group of objects that stop together.",
         "type": {
           "type": "reference",
           "kinds": [
             "service",
             "delay",
             "assemble",
-            "resourcePool"
+            "resourcePool",
+            "group"
           ],
           "empty": null
         },
@@ -3232,6 +3568,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -3288,6 +3625,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": []
@@ -3327,87 +3665,24 @@
     "defaults": {
       "counts": "always",
       "crew": 1,
-      "every": {
-        "from": "exponential",
-        "mean": {
-          "unit": "h",
-          "value": 4
-        }
-      },
+      "every": "exponential(4 h)",
       "kind": "downtime",
-      "lasts": {
-        "from": "exponential",
-        "mean": {
-          "unit": "min",
-          "value": 15
-        }
-      },
+      "lasts": "exponential(15 min)",
       "work": "goOn"
     },
     "live": [
       "down"
     ],
     "hooks": [],
-    "flow": []
-  },
-  {
-    "kind": "schedule",
-    "name": "Schedule",
-    "description": "A number that changes during the day, for others to follow.",
-    "search": [
-      "shift",
-      "hours",
-      "break",
-      "calendar",
-      "peak",
-      "roster"
-    ],
-    "group": "timing",
-    "symbol": "schedule",
-    "footprint": {
-      "incoming": 0,
-      "model": 5,
-      "outgoing": 0,
-      "length": 3
-    },
-    "hasIn": false,
-    "hasOut": false,
-    "secondIn": null,
-    "numberedOut": false,
-    "settings": [
+    "flow": [],
+    "costs": [
       {
-        "key": "times",
-        "section": "Every day",
-        "label": "Times",
-        "help": "From each time on, this number holds: workers, or orders in an hour. A Gate is open above 0.",
-        "type": {
-          "type": "times"
-        },
+        "key": "eachOrder",
+        "label": "Each stop",
+        "help": "What each stop costs, such as a repair.",
         "when": []
       }
-    ],
-    "defaults": {
-      "kind": "schedule",
-      "times": [
-        {
-          "from": "08:00",
-          "level": 2
-        },
-        {
-          "from": "12:00",
-          "level": 1
-        },
-        {
-          "from": "13:00",
-          "level": 2
-        }
-      ]
-    },
-    "live": [
-      "level"
-    ],
-    "hooks": [],
-    "flow": []
+    ]
   },
   {
     "kind": "startTimer",
@@ -3489,6 +3764,20 @@
           "route"
         ],
         "hook": null
+      }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
       }
     ]
   },
@@ -3589,6 +3878,20 @@
           "route"
         ],
         "hook": null
+      }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
       }
     ]
   },
@@ -3704,6 +4007,20 @@
         ],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -3804,6 +4121,20 @@
           "route"
         ],
         "hook": null
+      }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
       }
     ]
   },
@@ -4111,6 +4442,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": null
         },
         "when": [
@@ -4126,13 +4458,7 @@
     ],
     "defaults": {
       "bays": 10,
-      "handling": {
-        "from": "constant",
-        "value": {
-          "unit": "s",
-          "value": 10
-        }
-      },
+      "handling": "10 s",
       "kind": "storage",
       "levelHeight": {
         "unit": "m",
@@ -4165,7 +4491,21 @@
       "waiting"
     ],
     "hooks": [],
-    "flow": []
+    "flow": [],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it is put away.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
+    ]
   },
   {
     "kind": "store",
@@ -4263,6 +4603,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": "Never"
         },
         "when": []
@@ -4335,6 +4676,20 @@
           "storage"
         ],
         "hook": "on_leave"
+      }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
       }
     ]
   },
@@ -4457,6 +4812,7 @@
         "type": {
           "type": "value",
           "dimension": "time",
+          "whole": false,
           "empty": "Never"
         },
         "when": [
@@ -4689,6 +5045,20 @@
         ],
         "hook": null
       }
+    ],
+    "costs": [
+      {
+        "key": "eachOrder",
+        "label": "Each order",
+        "help": "What each order costs once, when it passes here.",
+        "when": []
+      },
+      {
+        "key": "orderHour",
+        "label": "Order hour",
+        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "when": []
+      }
     ]
   },
   {
@@ -4746,7 +5116,8 @@
       "finished"
     ],
     "hooks": [],
-    "flow": []
+    "flow": [],
+    "costs": []
   },
   {
     "kind": "wayIn",
@@ -4804,7 +5175,8 @@
       "passed"
     ],
     "hooks": [],
-    "flow": []
+    "flow": [],
+    "costs": []
   },
   {
     "kind": "wayOut",
@@ -4862,6 +5234,7 @@
       "passed"
     ],
     "hooks": [],
-    "flow": []
+    "flow": [],
+    "costs": []
   }
 ]

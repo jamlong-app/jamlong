@@ -17,6 +17,7 @@ const units: Record<Dimension, Partial<Record<string, Unit>>> = {
   length: { cm: "cm", m: "m", km: "km", ft: "ft" },
   speed: { "m/s": "m/s", "km/h": "km/h" },
   number: { "": "" },
+  money: { "": "" },
 };
 
 export const examples: Record<Dimension, string> = {
@@ -24,6 +25,7 @@ export const examples: Record<Dimension, string> = {
   length: "2.5 m",
   speed: "1.2 m/s",
   number: "3 or 2.5",
+  money: "12.50",
 };
 
 export const standardUnits: Record<Dimension, Unit> = {
@@ -31,6 +33,7 @@ export const standardUnits: Record<Dimension, Unit> = {
   length: "m",
   speed: "m/s",
   number: "",
+  money: "",
 };
 
 export const dimensionOf = (unit: Unit) =>
@@ -38,14 +41,26 @@ export const dimensionOf = (unit: Unit) =>
     Object.values(units[it]).includes(unit),
   ) as Dimension;
 
+/** How many seconds, metres or metres a second one of each unit is. */
+const sizes: Record<Unit, number> = {
+  ...{ ms: 0.001, s: 1, min: 60, h: 3600, d: 86400 },
+  ...{ cm: 0.01, m: 1, km: 1000, ft: 0.3048 },
+  ...{ "m/s": 1, "km/h": 1 / 3.6, "": 1 },
+};
+export const baseValue = ({ value, unit }: Quantity) => value * sizes[unit];
+
 const NUMBER = /^(\d+(?:[.,]\d+)?|[.,]\d+)\s*(.*)$/;
 
+/** Without a dimension, any unit is right. */
 export function parseQuantity(
   text: string,
-  dimension: Dimension,
+  dimension: Dimension | null,
 ): Quantity | null {
   const [, number = "", name = ""] = NUMBER.exec(text.trim()) ?? [];
-  const unit = units[dimension][name.trim().toLowerCase()];
+  const known = dimension
+    ? units[dimension]
+    : Object.assign({}, ...Object.values(units));
+  const unit = known[name.trim().toLowerCase()];
   return number && unit !== undefined
     ? { value: Number(number.replace(",", ".")), unit }
     : null;
@@ -104,13 +119,6 @@ export function showClock(seconds: number, precise = true): string {
   return precise
     ? `${text}:${pad(Math.floor(ms / 1000) % 60)}.${pad(ms % 1000, 3)}`
     : text;
-}
-
-/** Length of the simulated period. A stop at or before the start is a day later. */
-export function periodOf(run: { start: string; stop: string }) {
-  const start = parseClock(run.start) ?? 0;
-  const stop = parseClock(run.stop) ?? 0;
-  return { start, length: stop > start ? stop - start : stop + 86400 - start };
 }
 
 export function showDuration(seconds: number | null): string {

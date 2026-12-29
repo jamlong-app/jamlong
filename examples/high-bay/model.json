@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "High-bay warehouse",
   "run": {
     "start": "08:00",
@@ -20,13 +20,7 @@
       "name": "Drinks arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(4 min)",
         "entityType": "drinks"
       }
     },
@@ -34,13 +28,7 @@
       "name": "Snacks arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(4 min)",
         "entityType": "snacks"
       }
     },
@@ -76,34 +64,14 @@
           "value": 0.5,
           "unit": "m/s"
         },
-        "handling": {
-          "from": "triangular",
-          "min": {
-            "value": 10,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 15,
-            "unit": "s"
-          },
-          "max": {
-            "value": 20,
-            "unit": "s"
-          }
-        }
+        "handling": "triangular(10 s, 15 s, 20 s)"
       }
     },
     "drinksOut": {
       "name": "Orders for drinks",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(4 min)",
         "entityType": "drinks"
       }
     },
@@ -111,13 +79,7 @@
       "name": "Orders for snacks",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(4 min)",
         "entityType": "snacks"
       }
     },
@@ -134,21 +96,7 @@
       "name": "Load truck",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "triangular",
-          "min": {
-            "value": 40,
-            "unit": "s"
-          },
-          "mode": {
-            "value": 60,
-            "unit": "s"
-          },
-          "max": {
-            "value": 90,
-            "unit": "s"
-          }
-        },
+        "time": "triangular(40 s, 60 s, 90 s)",
         "workers": 1
       }
     },

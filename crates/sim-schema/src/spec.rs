@@ -2,7 +2,7 @@
 //! of block (`docs/ARCHITECTURE.md` section 3). Adding a block needs no React.
 
 use crate::model::{
-    Delay, Downtime, Fleet, Hook, Queue, ResourcePool, Schedule, Service, Settings, Sink, Source,
+    Delay, Downtime, Fleet, Hook, Queue, ResourcePool, Service, Settings, Sink, Source,
     SubsystemCopy, Way,
 };
 use crate::units::Dimension;
@@ -38,6 +38,8 @@ pub struct BlockSpec {
     /// What it does with an entity by itself, for the diagram of its logic.
     /// Empty if it has no hooks.
     pub flow: Vec<BuiltIn>,
+    /// What can cost money here.
+    pub costs: Vec<CostSpec>,
 }
 
 /// A step that belongs to the block, and the place below it.
@@ -106,9 +108,11 @@ pub struct Condition {
 #[derive(Clone, Copy, Debug, Serialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum SettingKind {
-    /// A `ValueSource`.
+    /// A `Varying`.
     Value {
         dimension: Dimension,
+        /// Whether only whole numbers make sense.
+        whole: bool,
         /// What it means when it is empty. Absent if it has to be filled in.
         empty: Option<&'static str>,
     },
@@ -147,8 +151,6 @@ pub enum SettingKind {
     AttributeValue {
         attribute: &'static str,
     },
-    /// Times of day, and a number from each on.
-    Times,
     /// Which subsystem a block is a copy of.
     Subsystem,
     /// Values for what that subsystem shows. Each is a setting of its own.
@@ -173,8 +175,6 @@ pub enum LiveValue {
     Timed,
     /// How many are in its area.
     Inside,
-    /// The number of a Schedule.
-    Level,
     /// Whether a Downtime goes on.
     Down,
 }
@@ -191,6 +191,7 @@ const INCOMING: &str = "Incoming";
 const OUTGOING: &str = "Outgoing";
 const TIME: SettingKind = SettingKind::Value {
     dimension: Dimension::Time,
+    whole: false,
     empty: None,
 };
 const PLAIN_TIME: SettingKind = SettingKind::Quantity {
@@ -336,6 +337,7 @@ fn patience() -> SettingSpec {
         "Give up after",
         SettingKind::Value {
             dimension: Dimension::Time,
+            whole: false,
             empty: Some("Never"),
         },
         "Orders that have waited this long stop waiting.",
@@ -394,7 +396,6 @@ pub fn block_specs() -> Vec<BlockSpec> {
         seize(),
         release(),
         downtime(),
-        schedule(),
         start_timer(),
         stop_timer(),
         zone_start(),
@@ -408,6 +409,7 @@ pub fn block_specs() -> Vec<BlockSpec> {
     ];
     for spec in &mut all {
         spec.flow = flow_of(spec);
+        spec.costs = costs_of(spec);
     }
     all
 }
@@ -417,6 +419,7 @@ pub fn block_specs() -> Vec<BlockSpec> {
 pub fn spec_of(settings: &Settings) -> BlockSpec {
     let mut spec = plain_spec_of(settings);
     spec.flow = flow_of(&spec);
+    spec.costs = costs_of(&spec);
     spec
 }
 
@@ -435,7 +438,7 @@ fn flow_of(spec: &BlockSpec) -> Vec<BuiltIn> {
         [Hook::OnCreate, ..] => vec![
             step(
                 "Create an order",
-                &["every", "schedule", "atATime"],
+                &["table", "every", "schedule", "atATime"],
                 Some(Hook::OnCreate),
             ),
             send(),
@@ -552,28 +555,57 @@ fn source() -> BlockSpec {
         settings: vec![
             setting(
                 "Arrivals",
-                "schedule",
-                "Schedule",
-                SCHEDULE,
-                "A Schedule that says how many orders come in an hour.",
+                "table",
+                "From a table",
+                SettingKind::Reference {
+                    kinds: &["table"],
+                    empty: Some("None"),
+                },
+                "Each row of the table is one order, in place of the times below. Make tables in the Database tab.",
             ),
             when(
                 setting(
                     "Arrivals",
-                    "every",
-                    "One every",
-                    TIME,
-                    "Time between arrivals. Use any unit: 90 s, 1.5 min or 1 h.",
+                    "schedule",
+                    "Arrival rate",
+                    SettingKind::Reference {
+                        kinds: &["arrivalRate"],
+                        empty: Some("None"),
+                    },
+                    "How many orders come in an hour, through the day and the week, instead of the interarrival time. Make arrival rates in Definitions.",
                 ),
-                "schedule",
+                "table",
                 false,
             ),
-            setting(
-                "Arrivals",
-                "atATime",
-                "At a time",
-                SettingKind::Count { min: 1 },
-                "Orders in each arrival.",
+            when(
+                when(
+                    setting(
+                        "Arrivals",
+                        "every",
+                        "Interarrival time",
+                        TIME,
+                        "Time between arrivals. Use any unit: 90 s, 1.5 min or 1 h.",
+                    ),
+                    "schedule",
+                    false,
+                ),
+                "table",
+                false,
+            ),
+            when(
+                setting(
+                    "Arrivals",
+                    "atATime",
+                    "At a time",
+                    SettingKind::Value {
+                        dimension: Dimension::Number,
+                        whole: true,
+                        empty: None,
+                    },
+                    "Orders in each arrival.",
+                ),
+                "table",
+                false,
             ),
             setting(
                 "Arrivals",
@@ -589,14 +621,18 @@ fn source() -> BlockSpec {
                 SettingKind::EntityType {
                     empty: Some("None"),
                 },
-                "What kind of orders these are. Make types in Details, with nothing selected.",
+                "What kind of orders these are. Make types in Definitions.",
             ),
-            setting(
-                "Arrivals",
-                "startAfter",
-                "Start after",
-                PLAIN_TIME,
-                "Time before the first arrival.",
+            when(
+                setting(
+                    "Arrivals",
+                    "startAfter",
+                    "Start after",
+                    PLAIN_TIME,
+                    "Time before the first arrival.",
+                ),
+                "table",
+                false,
             ),
             setting(
                 "Arrivals",
@@ -613,6 +649,7 @@ fn source() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnCreate],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -634,6 +671,7 @@ fn sink() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -677,6 +715,7 @@ fn queue() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -766,7 +805,7 @@ fn service() -> BlockSpec {
                     "schedule",
                     "Schedule",
                     SCHEDULE,
-                    "A Schedule that says how many workers are there, instead of Workers.",
+                    "The working hours that say how many workers are there, instead of Workers. Make schedules in Definitions.",
                 ),
                 "pool",
                 false,
@@ -809,6 +848,7 @@ fn service() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnStart, Hook::OnFinish],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -846,6 +886,7 @@ fn delay() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnStart, Hook::OnFinish],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -866,7 +907,7 @@ fn pool() -> BlockSpec {
                 "schedule",
                 "Schedule",
                 SCHEDULE,
-                "A Schedule that says how many are there. Whoever leaves finishes first.",
+                "The working hours that say how many are there. Whoever leaves finishes first. Make schedules in Definitions.",
             ),
             when(
                 setting(
@@ -886,6 +927,7 @@ fn pool() -> BlockSpec {
         numbered_out: false,
         hooks: &[],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -1042,33 +1084,30 @@ fn fleet() -> BlockSpec {
         numbered_out: false,
         hooks: &[],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
+/// Not an object that the user can place. See [`Settings::Schedule`].
 fn schedule() -> BlockSpec {
     BlockSpec {
         kind: "schedule",
         name: "Schedule",
-        description: "A number that changes during the day, for others to follow.",
-        search: &["shift", "hours", "break", "calendar", "peak", "roster"],
+        description: "",
+        search: &[],
         group: Group::Timing,
-        symbol: "schedule",
+        symbol: "",
         footprint: footprint(0.0, 5.0, 0.0),
         has_in: false,
         has_out: false,
-        settings: vec![setting(
-            "Every day",
-            "times",
-            "Times",
-            SettingKind::Times,
-            "From each time on, this number holds: workers, or orders in an hour. A Gate is open above 0.",
-        )],
-        defaults: defaults(&Settings::Schedule(Schedule::default())),
-        live: &[LiveValue::Level],
+        settings: Vec::new(),
+        defaults: Map::new(),
+        live: &[],
         second_in: None,
         numbered_out: false,
         hooks: &[],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -1098,10 +1137,10 @@ fn downtime() -> BlockSpec {
                 "stops",
                 "Stops",
                 SettingKind::Reference {
-                    kinds: &["service", "delay", "assemble", "resourcePool"],
+                    kinds: &["service", "delay", "assemble", "resourcePool", "group"],
                     empty: None,
                 },
-                "The object that stops.",
+                "The object that stops, or a group of objects that stop together.",
             ),
             setting(
                 STOP,
@@ -1163,6 +1202,7 @@ fn downtime() -> BlockSpec {
         numbered_out: false,
         hooks: &[],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -1199,6 +1239,7 @@ fn subsystem() -> BlockSpec {
         numbered_out: false,
         hooks: &[],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -1220,6 +1261,7 @@ fn way_in() -> BlockSpec {
         numbered_out: false,
         hooks: &[],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -1241,9 +1283,13 @@ fn way_out() -> BlockSpec {
         numbered_out: false,
         hooks: &[],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
+mod costs;
+use costs::costs_of;
+pub use costs::{CostKey, CostSpec, link_costs};
 mod storage;
 use storage::{retrieve, storage, store};
 mod steps;

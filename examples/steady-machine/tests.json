@@ -1,13 +1,13 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "tests": [
     {
       "id": "t1",
       "measure": {
         "what": "timeInSystem"
       },
-      "min": 840.0,
-      "max": 1080.0
+      "min": 840,
+      "max": 1080
     },
     {
       "id": "t2",
@@ -15,8 +15,8 @@
       "measure": {
         "what": "timeInSystem"
       },
-      "min": 720.0,
-      "max": 840.0
+      "min": 720,
+      "max": 840
     },
     {
       "id": "t3",

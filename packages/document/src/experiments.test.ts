@@ -28,10 +28,10 @@ test("steps of a range include both ends and have no rounding noise", () => {
 });
 
 test("a range changes the number and keeps how it varies", () => {
-  const now = { from: "exponential", mean: { value: 4, unit: "min" } };
-  expect(withNumber(now, 3)).toEqual({
-    ...{ from: "exponential", mean: { value: 3, unit: "min" } },
-  });
+  expect(withNumber("exponential(4 min)", 3)).toBe("exponential(3 min)");
+  const usual = "triangular(2 min, 4 min, 10 min)";
+  expect(withNumber(usual, 2)).toBe("triangular(1 min, 2 min, 5 min)");
+  expect(withNumber("weibull(4 h, 2)", 6)).toBe("weibull(6 h, 2)");
   expect(withNumber(2, 3)).toBe(3);
 });
 

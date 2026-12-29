@@ -22,7 +22,7 @@ import type {
   ModelDocument,
   Point,
   Quantity,
-  ScheduleTime,
+  RunPeriod,
   SettingSpec,
   Settings,
   TestsDocument,
@@ -31,9 +31,11 @@ import blockSpecs from "@jamlong/schema-types/block-specs.json" with {
   type: "json",
 };
 import { drawnOn, floorNameOf } from "./floor";
-import { metres, metresPerSecond, parseClock } from "./quantity";
+import { metres, metresPerSecond } from "./quantity";
 import { allStates, stateColor, stateName } from "./states";
 import { findIn, viewOf } from "./subsystems";
+import { VERSION } from "./upgrade";
+import { mostOf } from "./week";
 
 export const specs = blockSpecs as unknown as BlockSpec[];
 const byKind = new Map(specs.map((spec) => [spec.kind, spec]));
@@ -44,7 +46,7 @@ export interface Doc {
   model: ModelDocument & {
     blocks: Record<string, Block>;
     connections: Record<string, Connection>;
-    run: { start: string; stop: string };
+    run: RunPeriod;
   };
   layout: LayoutDocument & {
     blocks: Record<string, BlockLayout>;
@@ -57,8 +59,6 @@ export interface Doc {
   /** Pictures by their file name, as data URLs. */
   assets?: Record<string, string>;
 }
-
-const VERSION = 1;
 
 export function toDoc(
   model: ModelDocument,
@@ -195,21 +195,10 @@ export function usualOf(kind: string, key: string): unknown {
     : defaults[key];
 }
 
-/** The number of a schedule at a time of day. */
-export function levelAt(times: ScheduleTime[], clock: string): number {
-  const at = parseClock(clock) ?? 0;
-  const day = times
-    .map(({ from, level }) => ({ from: parseClock(from) ?? 0, level }))
-    .sort((a, b) => a.from - b.from);
-  // Before the first time, the number of the evening before still holds.
-  return (day.findLast(({ from }) => from <= at) ?? day.at(-1))?.level ?? 0;
-}
-
-/** The most that a schedule ever gives. */
-function mostOf(doc: Doc, id: unknown): number | null {
-  const block = doc.model.blocks[id as string];
-  if (block?.settings.kind !== "schedule" || block.off) return null;
-  return Math.max(0, ...(block.settings.times ?? []).map((it) => it.level));
+/** The most workers that a schedule ever gives. */
+function staffOf(doc: Doc, id: unknown): number | null {
+  const schedule = doc.model.schedules?.[id as string];
+  return schedule ? mostOf(schedule) : null;
 }
 
 export const DEFAULT_HEIGHT = 0.42;
@@ -249,7 +238,7 @@ export function toFloorData(
     const layout = doc.layout.blocks[id];
     const count = (key: string) =>
       (settingOf(settings, key) as number | null | undefined) ?? null;
-    const staff = mostOf(doc, settingOf(settings, "schedule"));
+    const staff = staffOf(doc, settingOf(settings, "schedule"));
     return {
       ...{ id, place: where, off: block.off ?? false },
       spec: specOf(settings.kind),
@@ -399,6 +388,20 @@ export const isShown = ({ when }: SettingSpec, settings: Settings) => {
   });
 };
 
+/** What the Definitions tab has under this ID. */
+export const definitionOf = (model: ModelDocument, id: string) =>
+  model.entityTypes?.[id] ??
+  model.attributes?.[id] ??
+  model.functions?.[id] ??
+  model.parameters?.[id] ??
+  model.variables?.[id] ??
+  model.schedules?.[id] ??
+  model.arrivalRates?.[id] ??
+  model.groups?.[id] ??
+  model.statistics?.[id] ??
+  model.tables?.[id] ??
+  model.currencies?.[id];
+
 export const titleOf = (doc: Doc, id: string): string => {
   if (id.includes("/")) {
     const { path, id: own } = findIn(doc, id);
@@ -410,10 +413,9 @@ export const titleOf = (doc: Doc, id: string): string => {
   const block = doc.model.blocks[id];
   if (block) return block.name;
   const link = doc.model.connections[id];
-  const { attributes, entityTypes, functions } = doc.model;
   if (!link) {
     return (
-      (entityTypes?.[id] ?? attributes?.[id] ?? functions?.[id])?.name ??
+      definitionOf(doc.model, id)?.name ??
       stateName(doc.model, id) ??
       floorNameOf(doc, id) ??
       ""

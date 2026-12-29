@@ -5,7 +5,7 @@
 use super::{
     ANY_EXIT, Entity, GATE_CLOSES, GATE_OPENS, Handle, Role, Simulation, What, seconds_between,
 };
-use crate::program::{Choice, Hook, Step};
+use crate::program::{Choice, Holds, Hook, Step};
 use crate::time::SimTime;
 
 impl Simulation {
@@ -70,7 +70,8 @@ impl Simulation {
                     return false;
                 };
                 self.note_wait(block, part);
-                self.use_up(block, part);
+                let into = self.blocks[block as usize].waiting.first();
+                self.use_up(block, part, into.expect("one is here"));
                 self.pass(block, ANY_EXIT);
             }
             Step::Match => {
@@ -89,6 +90,7 @@ impl Simulation {
                     };
                     self.note_wait(block, other);
                     self.say(block, What::PickedUp, other, 0.0);
+                    self.goes(other);
                     self.entities.extra(entity).contents.push(other);
                 }
             }
@@ -99,6 +101,7 @@ impl Simulation {
                 }
                 let entity = self.pass(block, ANY_EXIT);
                 self.entities.extra(entity).taken.push((pool, each));
+                self.cost_use(block, entity, (pool, each), false, true);
             }
             Step::Release { pool } => {
                 let entity = self.pass(block, ANY_EXIT);
@@ -148,6 +151,7 @@ impl Simulation {
             from != pool
         });
         if units > 0 {
+            self.cost_release(entity, pool);
             self.give_back(pool, units);
         }
     }
@@ -155,11 +159,14 @@ impl Simulation {
     pub(super) fn note_wait(&mut self, block: u32, entity: Handle) {
         let waited = seconds_between(self.entities.get(entity).since, self.now());
         self.blocks[block as usize].stats.waiting_time.add(waited);
+        self.measure_wait(block, entity, waited);
     }
 
     pub(super) fn finish(&mut self, block: u32, entity: Handle, exit: u32) {
+        self.comes(block, entity);
         self.entities.get(entity).exit = exit;
         self.run_logic(block, Hook::Leave, entity, 0.0);
+        self.cost_once(block, Some(entity));
         self.blocks[block as usize].finished.push_back(entity);
     }
 
@@ -201,16 +208,25 @@ impl Simulation {
         let load = self.entities.add(now, false);
         self.entities.get(load).load = true;
         self.entities.loads += 1;
-        for _ in 0..size {
+        for at in 0..size {
             let line = &mut self.blocks[block as usize].waiting;
             let entity = line.take_first().expect("checked by the caller");
             self.note_wait(block, entity);
+            self.goes(entity);
             let rush = self.entities.get(entity).rush;
             self.entities.get(load).rush |= rush;
-            // A load has the total of what is in it.
+            // A load has the total of what is in it. It is a yes if one of them
+            // is, and has a text if all of them have the same.
             for attribute in 0..self.entities.attributes {
                 let value = self.entities.value(entity, attribute as u32);
-                self.entities.values(load)[attribute] += value;
+                let total = &mut self.entities.values(load)[attribute];
+                match self.program.words.holds.get(attribute) {
+                    None | Some(Holds::Number) => *total += value,
+                    Some(Holds::YesNo) => *total = total.max(value),
+                    Some(Holds::Text | Holds::Choice(_)) if at == 0 => *total = value,
+                    Some(_) if *total == value => {}
+                    Some(_) => *total = 0.0,
+                }
             }
             self.entities.extra(load).contents.push(entity);
         }
@@ -226,10 +242,12 @@ impl Simulation {
             return self.finish(block, entity, ANY_EXIT);
         }
         self.say(block, What::Unpacked, entity, 0.0);
+        self.cost_settle(entity);
         for inside in self.entities.take_contents(entity) {
             self.finish(block, inside, ANY_EXIT);
         }
         self.give_back_all(entity);
+        self.goes(entity);
         self.end_chart(entity);
         self.entities.remove(entity);
     }
@@ -268,11 +286,14 @@ impl Simulation {
     }
 
     /// It becomes a part of another entity, with all that it carries.
-    pub(super) fn use_up(&mut self, block: u32, entity: Handle) {
+    pub(super) fn use_up(&mut self, block: u32, entity: Handle, into: Handle) {
+        self.cost_settle(entity);
         for inside in self.entities.take_contents(entity) {
-            self.use_up(block, inside);
+            self.use_up(block, inside, into);
         }
+        self.cost_moves(entity, into);
         self.give_back_all(entity);
+        self.goes(entity);
         if !self.entities.get(entity).load {
             self.used += 1;
             self.say(block, What::UsedUp, entity, 0.0);

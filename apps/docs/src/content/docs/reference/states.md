@@ -5,7 +5,7 @@ description: What states and arrows can do, in which order, and what they cannot
 
 A type of orders can have states. Each of its orders is in one of them from the moment it is created until it leaves the model, wherever it is on the floor. In simulation books, a drawing of states is called a *statechart*.
 
-You find them in Details while nothing is selected, under **Types of orders**. How to begin is in [Let orders change while they wait](../../guides/orders-that-change/).
+You find them in the **Definitions** tab, under **Order types**. How to begin is in [Let orders change while they wait](../../guides/orders-that-change/).
 
 ## When orders take an arrow
 

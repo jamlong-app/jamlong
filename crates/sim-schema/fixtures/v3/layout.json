@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 3,
+  "blocks": {
+    "buffer": {
+      "x": 12.0,
+      "y": 0.0,
+      "look": {
+        "from": "supplied",
+        "name": "rack",
+        "turn": 90
+      }
+    },
+    "crew": {
+      "x": 22.0,
+      "y": 8.0
+    },
+    "dock": {
+      "x": 50.0,
+      "y": 10.0
+    },
+    "drying": {
+      "x": 40.0,
+      "y": 0.0,
+      "width": 6.0
+    },
+    "orders": {
+      "x": 0.0,
+      "y": 0.0,
+      "color": "#3d6fa3",
+      "look": {
+        "from": "file",
+        "file": "gate.glb"
+      }
+    },
+    "packing": {
+      "x": 22.0,
+      "y": 0.0,
+      "inNode": {
+        "x": 1.0,
+        "y": 3.0
+      }
+    }
+  },
+  "connections": {
+    "l2": {
+      "line": "curve",
+      "turns": [
+        {
+          "x": 20.0,
+          "y": 4.0
+        }
+      ]
+    },
+    "l4": {
+      "line": "paths",
+      "laneWidth": 1.5
+    }
+  },
+  "floor": {
+    "points": {
+      "p1": {
+        "x": 0.0,
+        "y": 8.0,
+        "name": "Gate"
+      },
+      "p2": {
+        "x": 40.0,
+        "y": 8.0
+      }
+    },
+    "paths": {
+      "w1": {
+        "from": "p1",
+        "to": "p2",
+        "name": "Main aisle",
+        "oneWay": true,
+        "width": 3.0
+      }
+    },
+    "areas": {
+      "a1": {
+        "name": "Packing area",
+        "x": 20.0,
+        "y": -2.0,
+        "width": 12.0,
+        "length": 8.0,
+        "color": "#38804a"
+      }
+    },
+    "measures": {
+      "m1": {
+        "from": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "to": {
+          "x": 3.0,
+          "y": 4.0
+        }
+      }
+    },
+    "picture": {
+      "file": "plan.webp",
+      "x": -2.0,
+      "y": -3.0,
+      "width": 60.0,
+      "length": 40.0,
+      "strength": 0.4
+    }
+  }
+}

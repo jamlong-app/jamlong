@@ -32,6 +32,15 @@ const shot = async (page: Page, name: string) => {
 const results = (page: Page) =>
   page.getByRole("region", { name: "Results, output and runs" });
 
+/** Goes to one of the lists in the Definitions tab. */
+async function define(page: Page, list: string) {
+  await page.getByRole("button", { name: "Definitions", exact: true }).click();
+  const lists = page.getByRole("navigation", { name: "Definitions" });
+  await lists.getByRole("button", { name: list }).click();
+}
+const toWork = (page: Page) =>
+  page.getByRole("button", { name: "Workspace", exact: true }).click();
+
 /** Runs to the end. Each run has an ID, so this never reads the one before. */
 async function run(page: Page) {
   const id = results(page).locator(".run-name .code");
@@ -54,7 +63,10 @@ test("one function gives both tables their times", async ({ page }) => {
   await page.goto(`/${toHash({ model: bare, layout })}`);
   expect(await run(page)).not.toBe(wanted);
 
+  await define(page, "Functions");
   await page.getByRole("button", { name: "Add a function" }).click();
+  await expect(details(page)).toContainText("my_function");
+  await details(page).getByRole("button", { name: "Edit logic" }).click();
   await expect(dialog(page)).toHaveAccessibleName("Function my_function");
   await field(page, "Name").fill("pack_time");
   await field(page, "Inputs").fill("lines");
@@ -72,8 +84,8 @@ test("one function gives both tables their times", async ({ page }) => {
   await button(page, "Add a step: Rush order? first on the Yes side").click();
   await button(page, /^Give a value back/).click();
   await field(page, "Formula").fill("(60 + 20 * lines) / 2");
-  await button(page, "Add a step: after Rush order?").click();
-  await button(page, /^Give a value back/).click();
+  // It gives something back from the beginning.
+  await button(page, "Give 0 back").click();
   await field(page, "Formula").fill("60 + 20 * lines");
   await shot(page, "drawn");
   // Nothing comes after the end of a function.
@@ -81,7 +93,8 @@ test("one function gives both tables their times", async ({ page }) => {
   await button(page, "Validate").click();
   await expect(page.getByTestId("logic-check")).toContainText("No problems");
   await button(page, "Apply").click();
-  await expect(details(page)).toContainText("0 uses");
+  await expect(details(page)).toContainText("Nothing yet.");
+  await toWork(page);
 
   await plate(page, "Near table").click();
   await page.keyboard.press("l");
@@ -110,18 +123,21 @@ test("one function gives both tables their times", async ({ page }) => {
   expect(await run(page)).toBe(wanted);
 
   // As a script, the function does the same. Whoever uses it knows its new name.
-  await page.keyboard.press("Escape");
-  await page.locator(".floor").click({ position: { x: 5, y: 5 } });
-  await expect(details(page)).toContainText("2 uses");
+  await define(page, "Functions");
+  const users = details(page).getByRole("region", { name: "Used by" });
+  await expect(users.getByRole("button", { name: /table/ })).toHaveCount(2);
   await shot(page, "list");
-  await details(page).getByRole("button", { name: "Edit pack_time" }).click();
+  await details(page).getByRole("button", { name: "Edit logic" }).click();
   await button(page, "Lua script").click();
   await expect(code).toContainText("return (60 + 20 * lines) / 2");
   await shot(page, "script");
   await field(page, "Name").fill("time_to_pack");
   await button(page, "Apply").click();
-  await expect(details(page)).toContainText("time_to_pack(lines)");
-  await expect(details(page)).toContainText("2 uses");
+  await expect(details(page).getByLabel("In a formula").last()).toHaveValue(
+    "time_to_pack(lines)",
+  );
+  await users.getByRole("button", { name: "Near table" }).click();
+  await expect(details(page)).toContainText("Near table");
   expect(await run(page)).toBe(wanted);
 });
 

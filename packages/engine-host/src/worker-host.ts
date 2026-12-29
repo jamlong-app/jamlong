@@ -13,6 +13,8 @@ import type {
 import type {
   About,
   Command,
+  CostBridge,
+  CostReports,
   EngineHost,
   Evaluation,
   Frame,
@@ -21,10 +23,14 @@ import type {
   LogicTimes,
   LogLine,
   LogQuery,
+  Measured,
   Motion,
+  RunCosts,
   Stop,
   ToWorker,
   Trial,
+  ValueDescription,
+  ValueQuestion,
 } from "./index";
 import { type EngineLimits, standardLimits } from "./limits";
 import { LogReader } from "./log-reader";
@@ -268,6 +274,21 @@ export class WorkerHost implements EngineHost {
     );
   }
 
+  describeValue(
+    { schemaVersion, attributes, parameters }: ModelDocument,
+    value: ValueQuestion,
+  ) {
+    // The rest of a large model would only take time.
+    const known = { schemaVersion, name: "", attributes, parameters };
+    return this.#ask<ValueDescription | null>(
+      (id) => ({
+        ...{ type: "value", id, model: JSON.stringify(known) },
+        ...value,
+      }),
+      () => null,
+    );
+  }
+
   timeLogic(model: ModelDocument, layout: LayoutDocument) {
     return this.#ask<LogicTimes>(
       (id) => ({ ...{ type: "time", id }, ...texts(model, layout) }),
@@ -316,7 +337,7 @@ export class WorkerHost implements EngineHost {
       (id) => ({
         ...{ type: "evaluate", id, outcomes },
         experiments: JSON.stringify(experiments),
-        tests: JSON.stringify(tests ?? { schemaVersion: 1 }),
+        tests: JSON.stringify(tests ?? { schemaVersion: 3 }),
       }),
       () => null,
     );
@@ -330,6 +351,31 @@ export class WorkerHost implements EngineHost {
   about(number: number) {
     return this.#ask<About | null>(
       (id) => ({ type: "about", id, number }),
+      () => null,
+    );
+  }
+
+  statistics() {
+    return this.#ask<Measured | null>(
+      (id) => ({ type: "statistics", id }),
+      () => null,
+    );
+  }
+
+  costs() {
+    return this.#ask<CostReports | null>(
+      (id) => ({ type: "costs", id }),
+      () => null,
+    );
+  }
+
+  compareCosts(before: RunCosts, after: RunCosts, worth: number) {
+    return this.#ask<CostBridge | null>(
+      (id) => ({
+        ...{ type: "compare", id, worth },
+        before: JSON.stringify(before),
+        after: JSON.stringify(after),
+      }),
       () => null,
     );
   }

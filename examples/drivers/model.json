@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Drivers and trucks",
   "run": {
     "start": "08:00",
@@ -10,26 +10,14 @@
       "name": "Trucks",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 20,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(20 min)"
       }
     },
     "loading": {
       "name": "Loading",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 15,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(15 min)",
         "workers": 1
       }
     },
@@ -37,13 +25,7 @@
       "name": "Drivers",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 20,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(20 min)"
       }
     },
     "gate": {

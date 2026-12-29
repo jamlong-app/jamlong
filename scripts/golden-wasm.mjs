@@ -33,7 +33,7 @@ function experiment() {
     });
   });
   const lists = outcomes.map((list) => `[${list.join()}]`);
-  return `${evaluateExperiment(files[2], '{"schemaVersion":1}', `[${lists.join()}]`)}\n`;
+  return `${evaluateExperiment(files[2], '{"schemaVersion":3}', `[${lists.join()}]`)}\n`;
 }
 const outputs = {
   "--window": () => determinismWindow(Number(second)),

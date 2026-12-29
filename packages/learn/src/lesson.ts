@@ -1,5 +1,7 @@
 // What a lesson is made of. Writing one needs no code: see lessons.ts.
-import type { Logic, Point, ValueSource } from "@jamlong/schema-types";
+
+import type { VaryingKind } from "@jamlong/document";
+import type { Logic, Point, ScheduleTime } from "@jamlong/schema-types";
 
 export interface Lesson {
   id: string;
@@ -52,7 +54,7 @@ export type Check =
       check: "variation";
       kind: string;
       key: string;
-      from: ValueSource["from"];
+      from: VaryingKind;
     }
   /** A setting that names an object of this kind. */
   | { check: "names"; kind: string; key: string; of: string }
@@ -62,7 +64,9 @@ export type Check =
   | { check: "carried"; from: string; to: string }
   /** So many links of a Fleet follow paths that are on the floor. */
   | { check: "onPaths"; min: number }
-  /** The number of a Schedule at a time of day. */
+  /** There is a definition of this kind. */
+  | { check: "defined"; kind: Defined }
+  /** The number of a schedule at a time of day. */
   | { check: "level"; at: string; min?: number; max?: number }
   /** An object of this kind is inside a subsystem that is on the floor. */
   | { check: "grouped"; kind: string }
@@ -79,7 +83,7 @@ export type Check =
       check: "scenario";
       kind: string;
       key: string;
-      from?: ValueSource["from"];
+      from?: VaryingKind;
       min?: number;
       max?: number;
     }
@@ -93,6 +97,9 @@ export type Check =
   | { check: "finished" }
   | { check: "answered" };
 
+/** What lessons add in the Definitions tab. */
+export type Defined = "schedule";
+
 export type Action =
   /** `at` is where its middle goes, in metres. `into` is a link, by its ends. */
   | {
@@ -105,7 +112,9 @@ export type Action =
   | { do: "link"; from: string; to: string }
   /** `id` as in the check. */
   | { do: "set"; kind: string; key: string; value: unknown; id?: string }
-  /** Names the object of a kind in a setting. */
+  /** Adds a schedule to the definitions, or gives it these hours every day. */
+  | { do: "schedule"; times?: ScheduleTime[] }
+  /** Names the object of a kind in a setting, or the first schedule. */
   | { do: "name"; kind: string; key: string; of: string }
   /** Lets the Fleet carry what goes over a link. */
   | { do: "carry"; from: string; to: string }

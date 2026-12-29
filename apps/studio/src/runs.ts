@@ -3,9 +3,13 @@
 
 import {
   countingLayout,
+  currencyOf,
   type Doc,
+  hasSameFlow,
+  periodOf,
   settingOf,
   shownOf,
+  showPeriod,
   showQuantity,
   specOf,
   titleOf,
@@ -13,13 +17,14 @@ import {
 } from "@jamlong/document";
 import type { Frame, Results, Samples } from "@jamlong/engine-host";
 import type {
+  Amount,
+  Block,
   Quantity,
-  ScheduleTime,
   SettingSpec,
   Settings,
-  ValueSource,
 } from "@jamlong/schema-types";
 import { openAsEdit } from "./commands";
+import { allOf, kinds } from "./parts";
 import { engine, get, type Studio, set } from "./store";
 import { text } from "./strings";
 
@@ -86,21 +91,40 @@ export function record(frame: Frame) {
   const { doc } = current;
   const at = runs.findIndex((run) => run.id === current.id);
   const old = runs[at];
+  const isStopped = frame.status === "stopped";
+  // The same run with other costs or statistics, counted again.
+  const isRecount =
+    old !== undefined &&
+    old.doc !== doc &&
+    hasSameFlow(old.doc, doc) &&
+    (old.stopped !== undefined || !isStopped);
   // Stopping a replay does not undo that the run once finished.
-  if (old && old.stopped === undefined) return;
+  if (old && old.stopped === undefined && !isRecount) return;
   const before = at < 0 ? runs.at(-1) : runs[at - 1];
   const run: Run = {
     ...{ ...current, results },
-    ...(frame.status === "stopped" && { stopped: frame.time }),
+    ...(isStopped && { stopped: frame.time }),
     changes: before ? changes(before.doc, doc) : null,
   };
   const key = keyOf(doc);
+  const next = old
+    ? runs.map((it) => (it === old ? run : it))
+    : [...runs, run].slice(-MOST_RUNS);
+  const names = { ...scenarios };
+  // It is still the same scenario, unless another run has it as it was.
+  if (isRecount && !(key in names)) {
+    const before = keyOf(old.doc);
+    const name = names[before];
+    const isLeft = !next.some((it) => keyOf(it.doc) === before);
+    if (name && isLeft) {
+      delete names[before];
+      names[key] = name;
+    }
+  }
+  names[key] ??= scenarioOf({ ...get(), scenarios: names }, doc);
   set({
-    runs: old
-      ? runs.map((it) => (it === old ? run : it))
-      : [...runs, run].slice(-MOST_RUNS),
+    ...{ runs: next, scenarios: names },
     ...(!old && { picked: run.id }),
-    scenarios: { ...scenarios, [key]: scenarioOf(get(), doc) },
   });
 }
 
@@ -152,27 +176,11 @@ export function showValue(value: unknown, spec: SettingSpec, doc: Doc): string {
   if (type.type === "subsystem") {
     return doc.model.subsystems?.[`${value}`]?.name ?? "";
   }
-  if (type.type === "times") {
-    const times = value as ScheduleTime[];
-    return times.map((it) => `${it.from}: ${it.level}`).join(", ");
-  }
   if (type.type === "percent") return `${value}%`;
   if (type.type === "quantity" || type.type === "attributeValue") {
     return showQuantity(value as Quantity);
   }
-  if (type.type !== "value") return `${value}`;
-  const source = value as ValueSource;
-  const numbers = Object.entries(source).flatMap(([key, part]) =>
-    key !== "from" && part && typeof part === "object"
-      ? showQuantity(part)
-      : [],
-  );
-  if (source.from === "constant") return numbers.join("");
-  if (source.from === "attribute") {
-    return [titleOf(doc, source.id), ...numbers].join(" × ");
-  }
-  const how = text.details.variations[source.from];
-  return `${numbers.join(", ")} (${how.toLowerCase()})`;
+  return `${value}`;
 }
 
 /** What differs between two models, one sentence each. */
@@ -203,13 +211,52 @@ function changesOn(was: Doc, is: Doc): string[] {
   const arrow = (a: unknown, b: unknown) => `${a} → ${b}`;
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-  for (const key of ["start", "stop"] as const) {
-    const [a, b] = [was.model.run[key], is.model.run[key]];
-    if (a !== b) list.push(`${c[key]} ${arrow(a, b)}`);
+  const [before, now] = [was, is].map(({ model }) => periodOf(model.run));
+  if (before && now) {
+    // Only another date or number of days is worth the dates.
+    const isDated = before.date !== now.date || before.days !== now.days;
+    const starts = [was, is].map(({ model }) =>
+      isDated ? showPeriod(model.run)[0] : model.run.start,
+    );
+    const stops = [was, is].map(({ model }) =>
+      isDated ? showPeriod(model.run)[1] : model.run.stop,
+    );
+    for (const [name, [a, b]] of [
+      [c.start, starts],
+      [c.stop, stops],
+    ] as const) {
+      if (a !== b) list.push(`${name} ${arrow(a, b)}`);
+    }
   }
-  if (!same(was.model.parameters, is.model.parameters)) list.push(c.parameters);
-  for (const key of ["entityTypes", "attributes", "functions"] as const) {
-    if (!same(was.model[key], is.model[key])) list.push(c[key]);
+  const isTurned = was.model.currency !== is.model.currency;
+  /** What it costs, each amount with its currency. */
+  const costsOf = ({ model }: Doc, { costs }: { costs?: Block["costs"] }) =>
+    Object.entries((costs ?? {}) as Record<string, Amount>).map(
+      ([key, { currency, ...it }]) => [
+        ...[key, it, currency ?? model.currency],
+      ],
+    );
+  for (const kind of kinds) {
+    type All = Record<string, { name: string; notes?: string }>;
+    const [old, now] = [was, is].map((it) => allOf(it, kind) as All);
+    if (!old || !now || old === now) continue;
+    // Notes are for people, and change no result. Neither do rates that were
+    // only turned round for another currency of the model.
+    const counts = ({ notes: _, ...it }: All[string]) =>
+      kind === "currency" && isTurned ? it.name : it;
+    for (const [id, it] of Object.entries(now)) {
+      const before = old[id];
+      if (!before) list.push(c.added(it.name));
+      else if (!same(counts(before), counts(it))) list.push(c.changed(it.name));
+    }
+    for (const [id, it] of Object.entries(old)) {
+      if (!(id in now)) list.push(c.removed(it.name));
+    }
+  }
+
+  const money = currencyOf(is.model);
+  if (money && isTurned) {
+    list.push(c.currency(money.name));
   }
 
   const paths = ({ layout }: Doc) => countingLayout(layout).floor;
@@ -233,6 +280,8 @@ function changesOn(was: Doc, is: Doc): string[] {
       list.push((block.off ? c.off : c.on)(block.name));
     }
     if (!same(old.logic, block.logic)) list.push(c.logic(block.name));
+    if (!same(costsOf(was, old), costsOf(is, block)))
+      list.push(c.costs(block.name));
     const shown =
       block.settings.kind === "subsystem"
         ? shownOf(is, block.settings.of).map((it) => ({
@@ -273,6 +322,8 @@ function changesOn(was: Doc, is: Doc): string[] {
       ];
       if (!same(line(was), line(is))) list.push(c.line(title));
       if (!same(travel(old), travel(link))) list.push(c.travel(title));
+      if (!same(costsOf(was, old), costsOf(is, link)))
+        list.push(c.costs(title));
       if (old.from !== link.from || old.to !== link.to)
         list.push(c.line(title));
     }

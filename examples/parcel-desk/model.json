@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 3,
+  "name": "Parcel desk",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "blocks": {
+    "vans": {
+      "name": "Vans bring parcels",
+      "settings": {
+        "kind": "source",
+        "every": "gamma(12 min, 5 min)",
+        "atATime": "math.random(2, 8)",
+        "startAfter": {
+          "value": 0,
+          "unit": "min"
+        },
+        "rushShare": 0,
+        "route": "shortestQueue"
+      }
+    },
+    "label": {
+      "name": "Label",
+      "settings": {
+        "kind": "service",
+        "order": "firstCome",
+        "time": "20 s + exponential(40 s)",
+        "setup": {
+          "value": 0,
+          "unit": "min"
+        },
+        "workers": 1,
+        "perOrder": 1,
+        "maxFinished": null,
+        "route": "shortestQueue"
+      }
+    },
+    "pack": {
+      "name": "Pack",
+      "settings": {
+        "kind": "service",
+        "order": "firstCome",
+        "time": "lognormal(3 min, 2 min)",
+        "setup": {
+          "value": 0,
+          "unit": "min"
+        },
+        "workers": 2,
+        "perOrder": 1,
+        "maxFinished": null,
+        "route": "shortestQueue"
+      }
+    },
+    "weigh": {
+      "name": "Weigh",
+      "settings": {
+        "kind": "service",
+        "order": "firstCome",
+        "time": "values(30 s, 60, 45 s, 30, 3 min, 10)",
+        "setup": {
+          "value": 0,
+          "unit": "min"
+        },
+        "workers": 1,
+        "perOrder": 1,
+        "maxFinished": null,
+        "route": "shortestQueue"
+      }
+    },
+    "shipped": {
+      "name": "Shipped",
+      "settings": {
+        "kind": "sink"
+      }
+    },
+    "breaks": {
+      "name": "Scale breaks",
+      "settings": {
+        "kind": "downtime",
+        "stops": "weigh",
+        "every": "weibull(3 h, 2)",
+        "counts": "always",
+        "work": "goOn",
+        "lasts": "erlang(10 min, 3)",
+        "crew": 1
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "vans",
+      "to": "label"
+    },
+    "l2": {
+      "from": "label",
+      "to": "pack"
+    },
+    "l3": {
+      "from": "pack",
+      "to": "weigh"
+    },
+    "l4": {
+      "from": "weigh",
+      "to": "shipped"
+    }
+  }
+}

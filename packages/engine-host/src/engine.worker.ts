@@ -3,9 +3,11 @@ import { canRunEngine, oldBrowserMessage } from "./browser-support";
 import init, {
   checkExperiment,
   checkModel,
+  compareCosts,
   describeFunction,
   describeLogic,
   describePart,
+  describeValue,
   evaluateExperiment,
   StudioRun,
   selfCheckHash,
@@ -146,6 +148,11 @@ function answer(data: ToWorker, why: string | null) {
     const { id, model, state, setting, logic } = data;
     const say = () => JSON.parse(describePart(model, state, setting, logic));
     reply({ type: "answer", id, answer: why ? null : say() });
+  } else if (data.type === "value") {
+    const { id, model, text, dimension, whole, asksOrder } = data;
+    const say = () =>
+      JSON.parse(describeValue(model, text, dimension, whole, asksOrder));
+    reply({ type: "answer", id, answer: why ? null : say() });
   } else if (data.type === "time") {
     reply({ type: "answer", id: data.id, answer: timed(data, why) });
   } else if (data.type === "try") {
@@ -180,6 +187,16 @@ function answer(data: ToWorker, why: string | null) {
   } else if (data.type === "about") {
     const answer = run ? JSON.parse(run.about(data.number)) : null;
     reply({ type: "answer", id: data.id, answer });
+  } else if (data.type === "statistics") {
+    const answer = run ? JSON.parse(run.statistics()) : null;
+    reply({ type: "answer", id: data.id, answer });
+  } else if (data.type === "costs") {
+    const answer = run ? JSON.parse(run.costs()) : null;
+    reply({ type: "answer", id: data.id, answer });
+  } else if (data.type === "compare") {
+    const { id, before, after, worth } = data;
+    const say = () => JSON.parse(compareCosts(before, after, worth));
+    reply({ type: "answer", id, answer: why ? null : say() });
   } else if (data.type === "number") {
     const answer = run?.number(data.slot, data.generation) ?? 0;
     reply({ type: "answer", id: data.id, answer });

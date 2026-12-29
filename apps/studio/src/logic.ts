@@ -6,6 +6,7 @@ import {
   allSteps,
   attributeKeys,
   type Doc,
+  dimensionOf,
   functionsFor,
   givesValue,
   inside,
@@ -20,6 +21,7 @@ import {
   specOf,
   stepsOf,
   titleOf,
+  wordsOf,
 } from "@jamlong/document";
 import type { BuiltIn, Hook, LogicStep } from "@jamlong/schema-types";
 import { text } from "./strings";
@@ -212,8 +214,10 @@ export interface Value {
   /** As formulas write it. */
   formula: string;
   label: string;
-  is: "yesNo" | "number" | "time" | "type" | "state";
+  is: "yesNo" | "number" | "time" | "text" | "choice" | "type" | "state";
   readOnly?: boolean;
+  /** Of a choice: what it can be. */
+  choices?: string[];
 }
 
 /** What a formula can ask here. */
@@ -225,7 +229,21 @@ export function valuesAt(site: Site, hook: Moment): Value[] {
     ([key, it]): Value => ({
       formula: logicField(keys[key] ?? ""),
       label: it.name,
-      is: it.measures === "time" ? "time" : "number",
+      is: it.measures ?? "number",
+      ...(it.choices && { choices: it.choices }),
+    }),
+  );
+  const variables = Object.values(doc.model.variables ?? {}).map(
+    (it): Value => ({
+      ...{ formula: it.name, label: it.name, is: it.measures ?? "number" },
+      ...(it.choices && { choices: it.choices }),
+    }),
+  );
+  const words = wordsOf(doc.model);
+  const shared = Object.entries(doc.model.parameters ?? {}).map(
+    ([key, it]): Value => ({
+      ...{ formula: words[key] ?? key, label: it.name, readOnly: true },
+      is: dimensionOf(it.value.unit) === "time" ? "time" : "number",
     }),
   );
   const inputs = "inputs" in site ? site.inputs : [];
@@ -237,6 +255,8 @@ export function valuesAt(site: Site, hook: Moment): Value[] {
     { formula: "order.type", label: f.type, is: "type", readOnly: true },
     ...statesAt(doc),
     ...attributes,
+    ...variables,
+    ...shared,
     { formula: "order.age", label: f.age, is: "time", readOnly: true },
     { formula: "order.number", label: f.number, is: "number", readOnly: true },
   ];
@@ -343,18 +363,21 @@ export function writeTest(test: Exclude<Test, { on: "formula" }>): string {
   return to === "no" ? `not ${value.formula}` : value.formula;
 }
 
-/** Whether it is one of the types or states, by its name. */
-export const isNamed = ({ is }: Value) => is === "type" || is === "state";
+/** Whether it is one of the types, states or choices, by its name. */
+export const isNamed = ({ is }: Value) =>
+  is === "type" || is === "state" || is === "choice";
 
 export const startTest = (value: Value, doc: Doc): string => {
   if (value.is === "yesNo") return value.formula;
   if (value.is === "time") return `${value.formula} > minutes(10)`;
   if (value.is === "number") return `${value.formula} > 1`;
+  if (value.is === "text") return `${value.formula} == ""`;
   return `${value.formula} == ${toText(namesFor(value, doc)[0] ?? "")}`;
 };
 
 /** All types, or all states that have nothing inside. */
-export function namesFor({ is }: Value, { model }: Doc): string[] {
+export function namesFor({ is, choices }: Value, { model }: Doc): string[] {
+  if (is === "choice") return choices ?? [];
   const types = Object.values(model.entityTypes ?? {});
   if (is === "type") return types.map(({ name }) => name);
   const states = allStates(model).filter(

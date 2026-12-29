@@ -1,0 +1,654 @@
+{
+  "schemaVersion": 3,
+  "name": "Support centre, one week of calls",
+  "run": {
+    "start": "08:00",
+    "stop": "20:00",
+    "date": "2026-06-01",
+    "days": 6
+  },
+  "currency": "usd",
+  "currencies": {
+    "usd": {
+      "name": "USD",
+      "sign": "$",
+      "title": "US dollar"
+    },
+    "php": {
+      "name": "PHP",
+      "sign": "₱",
+      "title": "Philippine peso",
+      "notes": "The team works in Manila. An example rate: type your own",
+      "worth": 0.017
+    }
+  },
+  "parameters": {
+    "agentHour": {
+      "name": "Agent hour",
+      "notes": "In pesos, with office and training",
+      "value": {
+        "value": 290,
+        "unit": ""
+      }
+    },
+    "expertHour": {
+      "name": "Expert hour",
+      "notes": "In pesos",
+      "value": {
+        "value": 520,
+        "unit": ""
+      }
+    },
+    "lineHour": {
+      "name": "Line hour",
+      "notes": "One phone line in use for an hour, in dollars",
+      "value": {
+        "value": 1.2,
+        "unit": ""
+      }
+    },
+    "lost": {
+      "name": "Lost caller",
+      "notes": "What a caller who hangs up costs, in dollars: some of them leave",
+      "value": {
+        "value": 4,
+        "unit": ""
+      }
+    },
+    "patienceMean": {
+      "name": "Patience mean",
+      "notes": "How long callers wait on average before they hang up",
+      "value": {
+        "value": 4,
+        "unit": "min"
+      }
+    }
+  },
+  "attributes": {
+    "topic": {
+      "name": "Topic",
+      "measures": "choice",
+      "choices": ["Bill", "Order", "Fault"]
+    },
+    "solved": {
+      "name": "Solved",
+      "notes": "Whether the first agent could help",
+      "measures": "yesNo",
+      "default": "yes"
+    }
+  },
+  "entityTypes": {
+    "private": {
+      "name": "Private",
+      "color": "#2b6cab"
+    },
+    "business": {
+      "name": "Business",
+      "color": "#7d3a5c"
+    }
+  },
+  "tables": {
+    "topicTable": {
+      "name": "topics",
+      "notes": "How long agents talk about it, from last month's calls",
+      "columns": [
+        {
+          "id": "c1",
+          "name": "topic",
+          "holds": "text",
+          "key": true,
+          "required": true
+        },
+        {
+          "id": "c2",
+          "name": "talk",
+          "holds": "time",
+          "required": true
+        },
+        {
+          "id": "c3",
+          "name": "notes_after",
+          "holds": "time",
+          "notes": "Writing it down afterwards"
+        },
+        {
+          "id": "c4",
+          "name": "solved_share",
+          "holds": "number",
+          "notes": "By the first agent, from 0 to 1"
+        }
+      ],
+      "rows": [
+        ["Bill", "4 min", "40 s", "0.95"],
+        ["Order", "3 min", "30 s", "0.97"],
+        ["Fault", "6 min", "90 s", "0.55"]
+      ]
+    }
+  },
+  "schedules": {
+    "frontShift": {
+      "name": "Agents on shift",
+      "hours": [
+        {
+          "days": ["mon", "tue", "wed", "thu", "fri"],
+          "times": [
+            {
+              "from": "08:00",
+              "level": 8
+            },
+            {
+              "from": "09:00",
+              "level": 12
+            },
+            {
+              "from": "12:00",
+              "level": 10
+            },
+            {
+              "from": "14:00",
+              "level": 12
+            },
+            {
+              "from": "18:00",
+              "level": 6
+            },
+            {
+              "from": "20:00",
+              "level": 0
+            }
+          ]
+        },
+        {
+          "days": ["sat"],
+          "times": [
+            {
+              "from": "09:00",
+              "level": 7
+            },
+            {
+              "from": "17:00",
+              "level": 0
+            }
+          ]
+        }
+      ]
+    },
+    "expertShift": {
+      "name": "Experts on shift",
+      "hours": [
+        {
+          "days": ["mon", "tue", "wed", "thu", "fri"],
+          "times": [
+            {
+              "from": "08:00",
+              "level": 2
+            },
+            {
+              "from": "09:00",
+              "level": 4
+            },
+            {
+              "from": "18:00",
+              "level": 2
+            },
+            {
+              "from": "20:00",
+              "level": 0
+            }
+          ]
+        },
+        {
+          "days": ["sat"],
+          "times": [
+            {
+              "from": "09:00",
+              "level": 2
+            },
+            {
+              "from": "17:00",
+              "level": 0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "arrivalRates": {
+    "privateRate": {
+      "name": "Private calls in an hour",
+      "notes": "Mondays are the busiest",
+      "hours": [
+        {
+          "days": ["mon"],
+          "times": [
+            {
+              "from": "08:00",
+              "level": 70
+            },
+            {
+              "from": "09:00",
+              "level": 125
+            },
+            {
+              "from": "12:00",
+              "level": 90
+            },
+            {
+              "from": "14:00",
+              "level": 110
+            },
+            {
+              "from": "17:00",
+              "level": 70
+            },
+            {
+              "from": "20:00",
+              "level": 0
+            }
+          ]
+        },
+        {
+          "days": ["tue", "wed", "thu", "fri"],
+          "times": [
+            {
+              "from": "08:00",
+              "level": 50
+            },
+            {
+              "from": "09:00",
+              "level": 95
+            },
+            {
+              "from": "12:00",
+              "level": 72
+            },
+            {
+              "from": "14:00",
+              "level": 88
+            },
+            {
+              "from": "17:00",
+              "level": 55
+            },
+            {
+              "from": "20:00",
+              "level": 0
+            }
+          ]
+        },
+        {
+          "days": ["sat"],
+          "times": [
+            {
+              "from": "08:00",
+              "level": 0
+            },
+            {
+              "from": "09:00",
+              "level": 60
+            },
+            {
+              "from": "13:00",
+              "level": 40
+            },
+            {
+              "from": "17:00",
+              "level": 0
+            }
+          ]
+        }
+      ]
+    },
+    "businessRate": {
+      "name": "Business calls in an hour",
+      "hours": [
+        {
+          "days": ["mon", "tue", "wed", "thu", "fri"],
+          "times": [
+            {
+              "from": "08:00",
+              "level": 18
+            },
+            {
+              "from": "09:00",
+              "level": 30
+            },
+            {
+              "from": "12:00",
+              "level": 18
+            },
+            {
+              "from": "14:00",
+              "level": 28
+            },
+            {
+              "from": "18:00",
+              "level": 0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "groups": {
+    "agents": {
+      "name": "Everyone on the phone",
+      "items": ["front", "expert"]
+    }
+  },
+  "statistics": {
+    "answer": {
+      "name": "Wait for an agent",
+      "notes": "The promise: 80% within 30 seconds",
+      "measures": {
+        "kind": "timeWaiting",
+        "at": "front"
+      },
+      "target": {
+        "value": 30,
+        "unit": "s"
+      }
+    },
+    "answerBusiness": {
+      "name": "Business wait",
+      "measures": {
+        "kind": "timeWaiting",
+        "at": "front"
+      },
+      "of": "business",
+      "target": {
+        "value": 30,
+        "unit": "s"
+      }
+    },
+    "expertWait": {
+      "name": "Wait for an expert",
+      "measures": {
+        "kind": "timeWaiting",
+        "at": "expert"
+      },
+      "target": {
+        "value": 2,
+        "unit": "min"
+      }
+    },
+    "busy": {
+      "name": "Phones busy",
+      "measures": {
+        "kind": "workersBusy",
+        "at": "agents"
+      }
+    },
+    "each": {
+      "name": "Cost of a call",
+      "measures": {
+        "kind": "costOfOrder"
+      }
+    },
+    "people": {
+      "name": "Cost of the team",
+      "measures": {
+        "kind": "cost",
+        "at": "agents"
+      }
+    }
+  },
+  "functions": {
+    "ask": {
+      "name": "ask_topic",
+      "notes": "What the caller wants, and whether the first agent can help",
+      "inputs": [],
+      "logic": {
+        "steps": [
+          {
+            "do": "set",
+            "what": "dice",
+            "to": "math.random()"
+          },
+          {
+            "do": "if",
+            "test": "dice < 0.45",
+            "yes": [
+              {
+                "do": "set",
+                "what": "order.topic",
+                "to": "\"Bill\""
+              }
+            ],
+            "no": [
+              {
+                "do": "if",
+                "test": "dice < 0.75",
+                "yes": [
+                  {
+                    "do": "set",
+                    "what": "order.topic",
+                    "to": "\"Order\""
+                  }
+                ],
+                "no": [
+                  {
+                    "do": "set",
+                    "what": "order.topic",
+                    "to": "\"Fault\""
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "do": "set",
+            "what": "order.solved",
+            "to": "math.random() < topics[order.topic].solved_share"
+          }
+        ]
+      }
+    }
+  },
+  "blocks": {
+    "private": {
+      "name": "Private calls",
+      "settings": {
+        "kind": "source",
+        "schedule": "privateRate",
+        "entityType": "private"
+      },
+      "logic": {
+        "steps": {
+          "on_create": [
+            {
+              "do": "call",
+              "function": "ask_topic",
+              "values": []
+            }
+          ]
+        }
+      }
+    },
+    "business": {
+      "name": "Business calls",
+      "settings": {
+        "kind": "source",
+        "schedule": "businessRate",
+        "entityType": "business"
+      },
+      "logic": {
+        "steps": {
+          "on_create": [
+            {
+              "do": "call",
+              "function": "ask_topic",
+              "values": []
+            },
+            {
+              "do": "set",
+              "what": "order.rush",
+              "to": "true"
+            }
+          ]
+        }
+      }
+    },
+    "front": {
+      "logic": {
+        "steps": {
+          "on_finish": [
+            {
+              "do": "if",
+              "test": "order.solved",
+              "yes": [
+                {
+                  "do": "send",
+                  "to": "1"
+                }
+              ],
+              "no": [
+                {
+                  "do": "send",
+                  "to": "2"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "First agents",
+      "notes": "Business callers go first",
+      "settings": {
+        "kind": "service",
+        "order": "rushFirst",
+        "time": "topics[order.topic].notes_after + lognormal(topics[order.topic].talk, 0.7 * topics[order.topic].talk)",
+        "workers": 12,
+        "schedule": "frontShift",
+        "patience": "patience_mean",
+        "maxFinished": null,
+        "givesUpTo": "callBack"
+      },
+      "costs": {
+        "workerHour": {
+          "amount": "agent_hour",
+          "currency": "php"
+        },
+        "orderHour": {
+          "amount": "line_hour"
+        }
+      }
+    },
+    "expert": {
+      "name": "Experts",
+      "notes": "They get the calls that the first agent could not solve",
+      "settings": {
+        "kind": "service",
+        "order": "firstCome",
+        "time": "lognormal(9 min, 6 min)",
+        "workers": 4,
+        "schedule": "expertShift",
+        "patience": "patience_mean",
+        "maxFinished": null,
+        "givesUpTo": "callBack"
+      },
+      "costs": {
+        "workerHour": {
+          "amount": "expert_hour",
+          "currency": "php"
+        },
+        "orderHour": {
+          "amount": "line_hour"
+        }
+      }
+    },
+    "callBack": {
+      "name": "Hung up",
+      "settings": {
+        "kind": "enter"
+      }
+    },
+    "gone": {
+      "name": "Lost callers",
+      "settings": {
+        "kind": "sink"
+      },
+      "costs": {
+        "eachOrder": {
+          "amount": "lost_caller"
+        }
+      }
+    },
+    "done": {
+      "name": "Helped",
+      "settings": {
+        "kind": "sink"
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "private",
+      "to": "front",
+      "distance": {
+        "mode": "typed",
+        "length": {
+          "value": 0,
+          "unit": "m"
+        }
+      }
+    },
+    "l2": {
+      "from": "business",
+      "to": "front",
+      "distance": {
+        "mode": "typed",
+        "length": {
+          "value": 0,
+          "unit": "m"
+        }
+      }
+    },
+    "l3": {
+      "from": "front",
+      "to": "done",
+      "exitOrder": 0,
+      "distance": {
+        "mode": "typed",
+        "length": {
+          "value": 0,
+          "unit": "m"
+        }
+      }
+    },
+    "l4": {
+      "from": "front",
+      "to": "expert",
+      "exitOrder": 1,
+      "distance": {
+        "mode": "typed",
+        "length": {
+          "value": 0,
+          "unit": "m"
+        }
+      }
+    },
+    "l6": {
+      "from": "expert",
+      "to": "done",
+      "distance": {
+        "mode": "typed",
+        "length": {
+          "value": 0,
+          "unit": "m"
+        }
+      }
+    },
+    "l7": {
+      "from": "callBack",
+      "to": "gone",
+      "distance": {
+        "mode": "typed",
+        "length": {
+          "value": 0,
+          "unit": "m"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+process.chdir(__dirname);
+// Runs over several days: the period, the clock, typed moments, the timeline and the daily Schedule.
+const h=require('fs').readFileSync('../Main.dc.html','utf8');const js=h.split(/data-dc-script[^\n]*>\n/)[1].split('</script>')[0];
+global.DCLogic=class{constructor(p){this.props=p||{}}setState(u){const n=typeof u==='function'?u(this.state):u;if(n)this.state={...this.state,...n}}};
+global.window={};const X=new Function(js+';return {Component,simulate,stamp,setDay,dayOf,momentAt,dayMarks,DEFAULTS:typeof DEFAULTS==="undefined"?null:DEFAULTS,day:()=>DAY}')();
+let bad=0;const ok=(n,c,x)=>{if(!c)bad++;console.log((c?'ok   ':'FAIL ')+n,x===undefined?'':x)};
+const el={clientWidth:900,clientHeight:560,offsetWidth:900,offsetHeight:560,getBoundingClientRect:()=>({left:0,top:0,width:900,height:560})};
+const mk=(p)=>{const c=new X.Component(p||{startWith:'starter'});c.ws.current=el;c.root.current={...el,focus(){},querySelector:()=>null};c.stop();return c};
+const R=(c)=>c.renderVals(),start=(c,t)=>{R(c).setStart({target:{value:t}});R(c).dayDone()},stop=(c,t)=>{R(c).setStop({target:{value:t}});R(c).dayDone()},jump=(c,t)=>{R(c).setClock({target:{value:t}});R(c).clockDone()},days=(c)=>X.dayOf(c.state.doc).days,cell=(c,d)=>R(c).cells.find(q=>q.label.endsWith(d));
+{const c=mk(),v=R(c);ok('the clock has its date',v.clock==='05/01/2026 08:00:00.000'&&v.clockValue===v.clock,v.clock);ok('start and stop too',v.startValue==='05/01/2026 08:00'&&v.stopValue==='05/01/2026 16:00');ok('one day: only times in the chart',!v.many&&v.axisC==='16:00'&&v.days.length===0);
+ v.openStop();let w=R(c);ok('the calendar opens at the stop',w.dayOpen&&w.calSay==='Stop'&&w.calTitle==='January 2026'&&w.cells.length===42&&cell(c,'05/01/2026').pressed==='true',w.calTitle);ok('days before the start are off',cell(c,'04/01/2026').off&&!cell(c,'06/01/2026').off);
+ cell(c,'09/01/2026').pick();w=R(c);ok('five days',days(c)===5&&X.day()===4*1440+480&&w.stopValue==='09/01/2026 16:00'&&w.spanSay==='4 days and 8 hours'&&w.dayOpen,w.spanSay);ok('nights are mentioned',w.nights);ok('five marks with names',w.days.map(q=>q.name).join()==='Mon,Tue,Wed,Thu,Fri');
+ w.setTime({target:{value:'17:30'}});R(c).timeDone();ok('the time in the calendar',R(c).stopValue==='09/01/2026 17:30');
+ w=R(c);w.openStart();cell(c,'14/01/2026').pick();w=R(c);ok('a new start date moves the stop along',w.startValue==='14/01/2026 08:00'&&w.stopValue==='18/01/2026 17:30'&&days(c)===5,w.stopValue);
+ w.calNext();ok('next month',R(c).calTitle==='February 2026'&&R(c).cells.filter(q=>q.text).length===28);R(c).calBack();R(c).calBack();ok('over new year',R(c).calTitle==='December 2025');R(c).closeDay();ok('closes',!R(c).dayOpen);
+ while(c.state.past.length>1)c.travel(true);ok('each choice is one undo step',days(c)===5&&R(c).startValue==='05/01/2026 08:00');}
+{const c=mk();stop(c,'09/01/2026 16:00');ok('typing the stop',days(c)===5);jump(c,'07/01/2026 9:15');ok('jump to a date',R(c).clock==='07/01/2026 09:15:00.000',R(c).clock);jump(c,'10:00');ok('a time alone stays on the day',R(c).clock==='07/01/2026 10:00:00.000');
+ for(const q of ['6/1 9:15','6 Jan 9:15','tue 9:15','day 2 9:15']){jump(c,'08:00');jump(c,q);ok('reads '+q,R(c).clock==='06/01/2026 09:15:00.000',R(c).clock);}
+ jump(c,'12/01/2026 9:00');ok('outside is refused',R(c).clock==='06/01/2026 09:15:00.000'&&/09\/01\/2026 16:00/.test(c.state.notice),c.state.notice);
+ stop(c,'17:30');ok('a new time keeps the day',R(c).stopValue==='09/01/2026 17:30');start(c,'07/01/2026 7:00');let v=R(c);ok('typing the start',v.startValue==='07/01/2026 07:00'&&v.stopValue==='11/01/2026 17:30'&&v.days.map(q=>q.name).join()==='Wed,Thu,Fri,Sat,Sun');ok('weekend is shaded',v.days.filter(q=>q.rest!=='transparent').length===2);
+ stop(c,'11/01/2028 9:00');ok('too many days refused',days(c)===5&&/366/.test(c.state.notice));stop(c,'06/01/2026 9:00');ok('a stop before the start refused',days(c)===5);start(c,'31/02/2026 8:00');ok('no such date',R(c).startValue==='07/01/2026 07:00');}
+{const c=mk();start(c,'22:00');stop(c,'06:00');let v=R(c);ok('a night shift',X.day()===480&&v.stopValue==='06/01/2026 06:00');stop(c,'23:00');ok('and becomes one day again',X.day()===60&&!R(c).many);start(c,'00:00');stop(c,'24:00');c.finish();ok('to midnight',R(c).clock==='05/01/2026 24:00:00.000',R(c).clock);}
+{const c=mk();stop(c,'05/03/2026 16:00');let v=R(c);ok('sixty days: a date each week',v.days.filter(q=>q.name)[1].name==='12/01',v.days.filter(q=>q.name).map(q=>q.name).join());}
+// A Schedule comes back every day: from 8:00 to 16:00 there are 3, on each of 5 days.
+{const c=mk();stop(c,'09/01/2026 16:00');c.add('schedule');const n=c.state.doc.defs.filter(q=>q.kind==='schedule').pop();c.setMany(n.id,{hours:[{days:[0,1,2,3,4,5,6],times:[{from:'8:00',level:'3'},{from:'16:00',level:'0'}]}]});c.setMany('o2',{sched:n.id});R(c);const s=X.simulate(c.state.doc),l=(s.levels.o2||[]).filter(q=>q[2]===3);ok('the Schedule repeats every day',l.length===5&&l.every(([a],i)=>a===i*1440)&&l.slice(0,4).every(([a,b])=>b===a+480));ok('and hides the hint',!R(c).nights);}
+{const c=mk();stop(c,'06/01/2026 16:00');c.rush();ok('a run of two days',c.state.t===X.day());c.setState({tab:'output',bottom:true});const t=R(c).rows.find(r=>r.time!=='Model').time;ok('Output has the date',/^06\/01\/2026 \d\d:/.test(t),t);
+ stop(c,'07/01/2026 16:00');c.rush();c.setState({tab:'runs'});ok('Runs says what changed',R(c).runRows[0].diff==='Stop time 06/01/2026 16:00 → 07/01/2026 16:00',R(c).runRows[0].diff);}
+{const c=mk();ok('nothing to restart yet',R(c).noRestart);c.play();c.stop();c.setState({t:100});const id=R(c).sceneId,n=c.state.runs.length;c.restart();c.stop();ok('restart plays from the start, as a new run',c.state.t===0&&c.state.playing&&R(c).sceneId!==id&&R(c).runLabel==='Pause');ok('and the old one stays in the list',c.state.runs.length===n+1&&c.state.runs[n].end===100);}
+console.log(bad?bad+' FAILED':'all passed');

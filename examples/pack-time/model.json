@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Two tables with one rule for the time",
   "run": {
     "start": "08:00",
@@ -16,17 +16,7 @@
       "name": "Order",
       "color": "#2b6cab",
       "values": {
-        "lines": {
-          "from": "uniform",
-          "min": {
-            "value": 1,
-            "unit": ""
-          },
-          "max": {
-            "value": 10,
-            "unit": ""
-          }
-        }
+        "lines": "uniform(1, 10)"
       }
     }
   },
@@ -61,13 +51,7 @@
       "name": "Orders arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 2,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(2 min)",
         "rushShare": 20,
         "entityType": "order"
       }
@@ -76,13 +60,7 @@
       "name": "Near table",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "constant",
-          "value": {
-            "value": 3,
-            "unit": "min"
-          }
-        },
+        "time": "3 min",
         "workers": 1
       },
       "logic": {
@@ -101,13 +79,7 @@
       "name": "Far table",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "constant",
-          "value": {
-            "value": 3,
-            "unit": "min"
-          }
-        },
+        "time": "3 min",
         "workers": 1
       },
       "logic": {

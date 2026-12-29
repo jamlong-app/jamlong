@@ -1,13 +1,14 @@
 import {
   asDrawn,
   type Doc,
+  dayMarks,
   findIn,
   findState,
   periodOf,
   prefixOf,
   round,
-  showClock,
   showDuration,
+  showTime,
   titleOf,
   viewOf,
 } from "@jamlong/document";
@@ -20,12 +21,17 @@ import {
 } from "@jamlong/engine-host";
 import type { Diagnostic } from "@jamlong/schema-types";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ShowIn } from "./Amounts";
+import { Bars } from "./CostReports";
 import { openProperty } from "./commands";
+import { goPage } from "./define";
 import { saveOutput, saveResults, saveRuns } from "./export";
+import { barsOf } from "./findings";
 import { followOrder } from "./follow";
 import { isReadable, limitOf } from "./limits";
 import { recordsTime } from "./logic";
 import { Arrow, arrows } from "./ObjectsPanel";
+import { cash, costKinds, isCosting, useCosts } from "./pricing";
 import {
   type History,
   type Run,
@@ -34,6 +40,7 @@ import {
   SAMPLES,
   scenarioOf,
 } from "./runs";
+import { sayStatistic } from "./Statistics";
 import { fullId, goTo, nameOf } from "./scope";
 import {
   engine,
@@ -127,13 +134,50 @@ function CsvButton(props: { save: () => void; disabled: boolean }) {
   );
 }
 
+/** Whether Results shows costs now. Without any there is no choice. */
+const isOnCosts = () => get().resultsView === "costs" && isCosting(get().root);
+
 function ResultsTools() {
   // It depends on all of the state that `shownRun` reads.
-  useStudio();
+  const { root } = useStudio();
   const run = shownRun();
+  const v = text.costs.view;
+  const onCosts = isOnCosts();
   return (
     <>
+      {isCosting(root) && (
+        // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser.
+        <div className="chips" role="group" aria-label={v.label}>
+          {(["orders", "costs"] as const).map((view) => (
+            <button
+              key={view}
+              type="button"
+              className="button"
+              aria-pressed={(view === "costs") === onCosts}
+              onClick={() => set({ resultsView: view })}
+            >
+              {v[view]}
+            </button>
+          ))}
+        </div>
+      )}
       <span className="grow" />
+      {onCosts && (
+        <>
+          <ShowIn />
+          <button
+            type="button"
+            className="button"
+            title={v.reportsTip}
+            onClick={() => {
+              goPage("defs", "cost");
+              set({ costTab: "reports" });
+            }}
+          >
+            {v.reports}
+          </button>
+        </>
+      )}
       <CsvButton
         disabled={!run}
         save={() => run && saveResults(run.doc, run.results)}
@@ -142,7 +186,114 @@ function ResultsTools() {
   );
 }
 
+/** Where the money goes, and what a finished run came to. */
+function CostsView() {
+  const state = useStudio();
+  const { root, selected, frame } = state;
+  const reports = useCosts();
+  const v = text.costs.view;
+  const run = shownRun();
+  // After an edit nothing is counted yet, but the last run is still there.
+  const ended = run?.results.costs;
+  const doc = reports ? root : (run?.doc ?? root);
+  const rows =
+    reports?.rows ??
+    ended?.rows.map(({ id, ...it }) => ({
+      ...{ id, work: it.work.mean ?? 0, idle: it.idle.mean ?? 0 },
+      ...{ orders: it.orders.mean ?? 0, keep: it.keep.mean ?? 0 },
+      total: it.total.mean ?? 0,
+    })) ??
+    [];
+  const used = costKinds.filter(({ key }) => rows.some((it) => it[key] > 0));
+  const say = (value: number | null) =>
+    value === null ? "–" : cash(run?.doc.model ?? root.model, value);
+  return (
+    <div className="results-body">
+      <figure className="chart grow">
+        <figcaption>
+          <strong className="cut">{v.title}</strong>
+          {used.map(({ key, color }) => (
+            <span key={key} className="legend">
+              <span className="swatch" style={{ background: color }} />
+              {text.costs.kinds[key]}
+            </span>
+          ))}
+        </figcaption>
+        {used.length > 0 ? (
+          <Bars
+            bars={barsOf(doc, rows)}
+            label={v.title}
+            choose={(id) => set({ selected: goTo(id) })}
+            isOn={(id) => selected !== null && id === fullId(selected)}
+          />
+        ) : (
+          <p className="mute">{v.none}</p>
+        )}
+      </figure>
+      <Totals
+        {...{ run }}
+        list={
+          run && ended
+            ? [
+                [v.total, say(ended.total.mean)],
+                [v.each, say(ended.each.mean)],
+                [v.idle, say(ended.idle.mean)],
+                [v.left, `${Math.round(run.results.left.mean ?? 0)}`],
+              ]
+            : []
+        }
+        isNone={!run || !ended || frame.status === "running"}
+      />
+    </div>
+  );
+}
+
+/** What a run came to, with its name. */
+function Totals(props: {
+  run: Run | undefined;
+  list: [string, ReactNode][];
+  isNone?: boolean;
+}) {
+  const { run, list, isNone = !run } = props;
+  const state = useStudio();
+  const r = text.results;
+  if (!run || isNone) {
+    return (
+      <div className="totals">
+        <p className="mute">{r.none}</p>
+      </div>
+    );
+  }
+  const { doc, stopped } = run;
+  return (
+    <div className="totals">
+      <p className="run-name">
+        <strong className="cut">{scenarioOf(state, doc)}</strong>
+        <span className="code mute">{run.id}</span>
+      </p>
+      <dl>
+        {list.map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mute">
+        {stopped === undefined
+          ? r.one
+          : r.stopped(showTime(periodOf(doc.model.run), stopped, false))}
+      </p>
+    </div>
+  );
+}
+
 function ResultsTab() {
+  useStudio();
+  return isOnCosts() ? <CostsView /> : <OrdersView />;
+}
+
+function OrdersView() {
   const state = useStudio();
   const { frame, selected } = state;
   const r = text.results;
@@ -212,6 +363,10 @@ function ResultsTab() {
             : `${round(Number((value.mean ?? 0).toPrecision(3)))}`;
           return [title, r.tally(number(count.mean), average)];
         }),
+        ...(results.statistics ?? []).map((it): [string, string] => [
+          titleOf(run?.doc ?? doc, it.id),
+          sayStatistic(it, run?.doc ?? doc),
+        ]),
         ...(results.types ?? []).map((it): [string, string] => [
           titleOf(run?.doc ?? doc, it.id),
           r.typed(number(it.left.mean), showDuration(it.timeInSystem.mean)),
@@ -227,7 +382,6 @@ function ResultsTab() {
         ),
       ]
     : [];
-  const { start } = periodOf(doc.model.run);
   return (
     <div className="results-body">
       {history && history.count > 1 ? (
@@ -235,31 +389,7 @@ function ResultsTab() {
       ) : (
         <p className="mute grow">{r.noChart}</p>
       )}
-      <div className="totals">
-        {run ? (
-          <>
-            <p className="run-name">
-              <strong className="cut">{scenarioOf(state, run.doc)}</strong>
-              <span className="code mute">{run.id}</span>
-            </p>
-            <dl>
-              {totals.map(([name, value]) => (
-                <div key={name}>
-                  <dt>{name}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mute">
-              {run.stopped === undefined
-                ? r.one
-                : r.stopped(showClock(start + run.stopped, false))}
-            </p>
-          </>
-        ) : (
-          <p className="mute">{r.none}</p>
-        )}
-      </div>
+      <Totals {...{ run }} list={totals} />
     </div>
   );
 }
@@ -282,9 +412,7 @@ function Chart(props: {
   // Nothing ever stays in these, so show the whole model there.
   const floor = viewOf(doc, path);
   const settings = floor.model.blocks[selected ?? ""]?.settings;
-  const isEmpty = ["sink", "schedule", "downtime"].includes(
-    settings?.kind ?? "",
-  );
+  const isEmpty = ["sink", "downtime"].includes(settings?.kind ?? "");
   const full = prefixOf(path) + (selected ?? "");
   // A subsystem has the sum of its inside. So has the open one, while nothing
   // in it is selected.
@@ -351,7 +479,8 @@ function Chart(props: {
     const back = bottom.map((v, i) => `L${i} ${y(v)}`).reverse();
     return `M0 ${y(top[0] ?? 0)}${steps(top, 0).join("")}${back.join("")}Z`;
   };
-  const { start, length } = periodOf(doc.model.run);
+  const period = periodOf(doc.model.run);
+  const marks = dayMarks(period);
   const last = SAMPLES - 1;
   return (
     <figure className="chart grow">
@@ -383,18 +512,39 @@ function Chart(props: {
               fill={`var(${layer.color})`}
             />
           ))}
+          <path
+            d={marks
+              .filter(
+                ({ from, isWeek }) => from > 0 && (isWeek || period.days <= 14),
+              )
+              .map(({ from }) => `M${(from * last).toFixed(2)} 0V${HEIGHT}`)
+              .join("")}
+            className="midnight"
+          />
           {props.time && (
             <path
-              d={`M${(frame.time / length) * last} 0V${HEIGHT}`}
+              d={`M${(frame.time / period.length) * last} 0V${HEIGHT}`}
               className="now"
             />
           )}
         </svg>
-        <div className="axis mute">
-          {[0, 0.5, 1].map((share) => (
-            <span key={share}>{showClock(start + length * share, false)}</span>
-          ))}
-        </div>
+        {period.days > 1 ? (
+          <div className="day-names mute">
+            {marks.map(({ day, from, name }) => (
+              <span key={day} style={{ left: `${from * 100}%` }}>
+                {name}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className="axis mute">
+            {[0, 0.5, 1].map((share) => (
+              <span key={share}>
+                {showTime(period, period.length * share, false)}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </figure>
   );
@@ -608,7 +758,7 @@ function OutputTab() {
       (!only || p.element === only || p.element?.startsWith(`${only}/`)) &&
       p.message.toLowerCase().includes(word),
   );
-  const { start } = periodOf(doc.model.run);
+  const period = periodOf(doc.model.run);
   const row = (
     key: string,
     time: string,
@@ -650,7 +800,7 @@ function OutputTab() {
   const list = (
     <div
       ref={box}
-      className="output code"
+      className={`output code ${period.days > 1 ? "with-day" : ""}`}
       role="log"
       aria-label={text.panels.output}
       aria-live="off"
@@ -659,7 +809,7 @@ function OutputTab() {
       {visible.map((line) =>
         row(
           `${line.line}`,
-          showClock(start + line.time),
+          showTime(period, line.time),
           kindOf(line.kind),
           nameOf(line.element),
           describe(line),
@@ -812,18 +962,22 @@ function RunsTab() {
       </div>
     );
   }
+  const isAnyCost = runs.some(({ results }) => results.costs);
   const statusOf = (run: Run) => {
     const isLive =
       run.id === current?.id &&
       (frame.status === "running" || frame.status === "paused");
     if (isLive) return r.replayingNow;
     if (run.stopped === undefined) return text.status.finished;
-    const { start } = periodOf(run.doc.model.run);
-    return r.stoppedAt(showClock(start + run.stopped, false));
+    const period = periodOf(run.doc.model.run);
+    return r.stoppedAt(showTime(period, run.stopped, false));
   };
   return (
     <div className="output">
-      <table className="runs" aria-label={r.list}>
+      <table
+        className={isAnyCost ? "runs has-costs" : "runs"}
+        aria-label={r.list}
+      >
         <thead>
           <tr>
             {[r.started, r.id, r.scenarioColumn, r.changed].map((name) => (
@@ -831,6 +985,7 @@ function RunsTab() {
             ))}
             <th className="number">{r.finished}</th>
             <th className="number">{r.time}</th>
+            {isAnyCost && <th className="number">{r.each}</th>}
             <th>{r.status}</th>
           </tr>
         </thead>
@@ -871,6 +1026,13 @@ function RunsTab() {
                 <td className="number">
                   {showDuration(results.timeInSystem.mean)}
                 </td>
+                {isAnyCost && (
+                  <td className="number">
+                    {results.costs?.each.mean == null
+                      ? "–"
+                      : cash(run.doc.model, results.costs.each.mean)}
+                  </td>
+                )}
                 <td>{statusOf(run)}</td>
               </tr>
             );

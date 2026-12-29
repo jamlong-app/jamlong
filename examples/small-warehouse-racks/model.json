@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "A small warehouse",
   "run": {
     "start": "08:00",
@@ -20,13 +20,7 @@
       "name": "Orders",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 3,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(3 min)",
         "entityType": "orders"
       }
     },
@@ -34,13 +28,7 @@
       "name": "Pallets arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 3,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(3 min)",
         "entityType": "pallets"
       }
     },
@@ -61,13 +49,7 @@
       "name": "Racks",
       "settings": {
         "bays": 10,
-        "handling": {
-          "from": "constant",
-          "value": {
-            "unit": "s",
-            "value": 10
-          }
-        },
+        "handling": "10 s",
         "kind": "storage",
         "levelHeight": {
           "unit": "m",

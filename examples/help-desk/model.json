@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Help desk",
   "run": {
     "start": "08:00",
@@ -20,48 +20,16 @@
       "name": "Person",
       "color": "#38804a",
       "values": {
-        "questions": {
-          "from": "uniform",
-          "min": {
-            "value": 1,
-            "unit": ""
-          },
-          "max": {
-            "value": 3,
-            "unit": ""
-          }
-        },
-        "urgency": {
-          "from": "constant",
-          "value": {
-            "value": 1,
-            "unit": ""
-          }
-        }
+        "questions": "uniform(1, 3)",
+        "urgency": "1"
       }
     },
     "shop": {
       "name": "Shop",
       "color": "#2b6cab",
       "values": {
-        "questions": {
-          "from": "uniform",
-          "min": {
-            "value": 2,
-            "unit": ""
-          },
-          "max": {
-            "value": 6,
-            "unit": ""
-          }
-        },
-        "urgency": {
-          "from": "constant",
-          "value": {
-            "value": 2,
-            "unit": ""
-          }
-        }
+        "questions": "uniform(2, 6)",
+        "urgency": "2"
       }
     }
   },
@@ -70,13 +38,7 @@
       "name": "Calls from shops",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 6,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(6 min)",
         "entityType": "shop"
       }
     },
@@ -84,13 +46,7 @@
       "name": "Calls from people",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(4 min)",
         "entityType": "person"
       }
     },
@@ -100,22 +56,9 @@
         "kind": "service",
         "order": "highestFirst",
         "orderBy": "urgency",
-        "patience": {
-          "from": "exponential",
-          "mean": {
-            "value": 6,
-            "unit": "min"
-          }
-        },
+        "patience": "exponential(6 min)",
         "givesUpTo": "mail",
-        "time": {
-          "from": "attribute",
-          "id": "questions",
-          "each": {
-            "value": 1.5,
-            "unit": "min"
-          }
-        },
+        "time": "order.questions * 1.5 min",
         "workers": 2,
         "maxFinished": 0
       }
@@ -136,13 +79,7 @@
       "name": "Answer e-mails",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 3,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(3 min)",
         "workers": 1
       }
     },

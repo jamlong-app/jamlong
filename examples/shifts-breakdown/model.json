@@ -1,23 +1,40 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Shifts and breakdowns",
   "run": {
     "start": "08:00",
     "stop": "16:00"
+  },
+  "schedules": {
+    "schedule": {
+      "name": "Shift",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "08:00",
+              "level": 2
+            },
+            {
+              "from": "12:00",
+              "level": 1
+            },
+            {
+              "from": "13:00",
+              "level": 2
+            }
+          ]
+        }
+      ]
+    }
   },
   "blocks": {
     "orders": {
       "name": "Orders arrive",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 4.2,
-            "unit": "min"
-          }
-        },
-        "atATime": 1,
+        "every": "exponential(4.2 min)",
+        "atATime": "1",
         "startAfter": {
           "unit": "min",
           "value": 0
@@ -31,13 +48,7 @@
       "settings": {
         "kind": "service",
         "order": "firstCome",
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(4 min)",
         "setup": {
           "value": 0,
           "unit": "min"
@@ -55,47 +66,15 @@
         "kind": "sink"
       }
     },
-    "schedule": {
-      "name": "Shift",
-      "settings": {
-        "kind": "schedule",
-        "times": [
-          {
-            "from": "08:00",
-            "level": 2
-          },
-          {
-            "from": "12:00",
-            "level": 1
-          },
-          {
-            "from": "13:00",
-            "level": 2
-          }
-        ]
-      }
-    },
     "downtime": {
       "name": "Label printer breaks",
       "settings": {
         "kind": "downtime",
         "stops": "packing",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 120,
-            "unit": "min"
-          }
-        },
+        "every": "exponential(120 min)",
         "counts": "always",
         "work": "goOn",
-        "lasts": {
-          "from": "exponential",
-          "mean": {
-            "value": 20,
-            "unit": "min"
-          }
-        },
+        "lasts": "exponential(20 min)",
         "crew": 1
       }
     }

@@ -1,7 +1,6 @@
 // Models of any size for the measurements of `docs/LIMITS.md`.
-const s = (value) => ({ value, unit: "s" });
-const fixed = (value) => ({ from: "constant", value: s(value) });
-const random = (mean) => ({ from: "exponential", mean: s(mean) });
+const fixed = (value) => `${value} s`;
+const random = (mean) => `exponential(${mean} s)`;
 
 /**
  * Separate lines of Source, Service and Sink. Links take `travel` seconds.
@@ -29,7 +28,7 @@ export function lines({
     const y = Math.floor(i / wide) * 12;
     blocks[id("in")] = {
       name: `In ${i}`,
-      settings: { kind: "source", every: draw(every), atATime },
+      settings: { kind: "source", every: draw(every), atATime: `${atATime}` },
     };
     blocks[id("work")] = {
       name: `Work ${i}`,
@@ -48,12 +47,12 @@ export function lines({
   }
   const pad = (n) => `${n}`.padStart(2, "0");
   const model = {
-    schemaVersion: 1,
+    schemaVersion: 3,
     name: "Limits",
     run: { start: "00:00", stop: `${pad(hours % 24)}:00` },
     ...{ blocks, connections },
   };
-  const layout = { schemaVersion: 1, blocks: places, connections: {} };
+  const layout = { schemaVersion: 3, blocks: places, connections: {} };
   return { model, layout };
 }
 

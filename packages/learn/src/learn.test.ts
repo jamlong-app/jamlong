@@ -7,6 +7,7 @@ import {
 } from "node:fs";
 import {
   copyLinked,
+  DAY_SHIFT,
   type Doc,
   emptyDoc,
   experimentsOf,
@@ -58,9 +59,10 @@ function act(now: ReturnType<typeof situation>, action: Action) {
     (id) => model.blocks[id]?.settings.kind === "subsystem",
   );
   const idOf = (kind: string) =>
-    Object.keys(model.blocks).find(
+    Object.keys((kind === "schedule" && model.schedules) || {})[0] ??
+    (Object.keys(model.blocks).find(
       (id) => model.blocks[id]?.settings.kind === kind,
-    ) as string;
+    ) as string);
   const linkOf = (from: string, to: string) =>
     Object.keys(model.connections).find((id) => {
       const link = model.connections[id];
@@ -119,6 +121,10 @@ function act(now: ReturnType<typeof situation>, action: Action) {
     const shown = shownOf(now.doc, last?.of);
     const { id = "" } = shown.find((it) => it.spec.key === action.key) ?? {};
     if (last) last.values = { ...last.values, [id]: action.value };
+  }
+  if (action.do === "schedule") {
+    const { times = DAY_SHIFT } = action;
+    model.schedules = { schedule: { name: "Schedule", hours: [{ times }] } };
   }
   if (action.do === "carry") {
     const link = model.connections[linkOf(action.from, action.to) ?? ""];
@@ -374,13 +380,7 @@ test("lesson 8 passes through the examples that its numbers come from", () => {
 
 test("reads settings as one number", () => {
   expect(numberOf({ value: 4.2, unit: "min" })).toBeCloseTo(252);
-  expect(
-    numberOf({
-      from: "uniform",
-      min: { value: 1, unit: "min" },
-      max: { value: 3, unit: "min" },
-    }),
-  ).toBe(120);
+  expect(numberOf("uniform(1 min, 3 min)")).toBe(120);
   expect(numberOf(null)).toBeNull();
 });
 
@@ -392,6 +392,25 @@ test("a model survives the trip through a link", () => {
     expect(hash).toMatch(/^#open=[\w-]+$/);
     expect(fromHash(hash)).toEqual(JSON.parse(JSON.stringify(doc)));
   }
+  const old = {
+    ...{ schemaVersion: 1, name: "Old" },
+    blocks: {
+      a: {
+        name: "Work",
+        settings: {
+          ...{ kind: "delay" },
+          time: { from: "exponential", mean: { value: 4, unit: "min" } },
+        },
+      },
+    },
+  };
+  const found = fromHash(
+    toHash({ model: old, layout: { schemaVersion: 1 } } as never),
+  );
+  expect(found?.model.schemaVersion).toBe(3);
+  expect(found?.model.blocks?.a?.settings).toMatchObject({
+    time: "exponential(4 min)",
+  });
   expect(fromHash("#open=%%%")).toBeNull();
   expect(fromHash("#open=e30")).toBeNull();
   expect(fromHash("")).toBeNull();

@@ -68,7 +68,7 @@ pub fn describe(model: &ModelDocument, id: &str, logic: &Logic) -> Option<Descri
     match logic {
         Logic::Steps(steps) => {
             out.steps = Some(steps.clone());
-            match to_script(context.hooks, steps) {
+            match to_script(context.hooks, steps, &functions.variables()) {
                 Ok(script) => out.script = Some(script),
                 Err(why) => out.why = Some(why),
             }
@@ -128,7 +128,8 @@ pub fn describe_function(
     match &function.logic {
         FunctionLogic::Steps(steps) => {
             out.steps = Some(steps.clone());
-            match body_of(&function.inputs, steps) {
+            let known = [functions.variables(), function.inputs.clone()].concat();
+            match body_of(known, steps) {
                 Ok(script) => out.script = Some(script),
                 Err(why) => out.why = Some(why),
             }
@@ -168,7 +169,7 @@ pub fn describe_part(model: &ModelDocument, part: &Part) -> Description<Vec<Logi
     match part.logic {
         FunctionLogic::Steps(steps) => {
             out.steps = Some(steps.clone());
-            match body_of(&[], steps) {
+            match body_of(functions.variables(), steps) {
                 Ok(script) => out.script = Some(script),
                 Err(why) => out.why = Some(why),
             }
@@ -192,9 +193,10 @@ pub fn describe_part(model: &ModelDocument, part: &Part) -> Description<Vec<Logi
 }
 
 /// The steps of a function as a script, without its first and last line.
-pub(super) fn body_of(inputs: &[String], steps: &[LogicStep]) -> Result<String, String> {
+/// `known` are the names that it does not make: variables and inputs.
+pub(super) fn body_of(mut known: Vec<String>, steps: &[LogicStep]) -> Result<String, String> {
     let mut lines = Vec::new();
-    write(steps, 1, &mut inputs.to_vec(), &mut lines)?;
+    write(steps, 1, &mut known, &mut lines)?;
     Ok(lines.join("\n") + "\n")
 }
 
@@ -209,7 +211,7 @@ const fn about(hook: Hook) -> &'static str {
 }
 
 /// With an empty function for each moment without steps, as a place to begin.
-fn to_script(hooks: &[Hook], steps: &Steps) -> Result<String, String> {
+fn to_script(hooks: &[Hook], steps: &Steps, variables: &[String]) -> Result<String, String> {
     let mut out = Vec::new();
     for &it in hooks {
         let mut lines = vec![
@@ -218,7 +220,7 @@ fn to_script(hooks: &[Hook], steps: &Steps) -> Result<String, String> {
         ];
         let none = Vec::new();
         let steps = steps.get(&it).unwrap_or(&none);
-        write(steps, 1, &mut Vec::new(), &mut lines)?;
+        write(steps, 1, &mut variables.to_vec(), &mut lines)?;
         lines.push("end".into());
         out.push(lines.join("\n"));
     }
@@ -293,7 +295,7 @@ pub(super) fn to_steps(source: &str, functions: &Functions) -> Result<(Steps, Ve
         source,
         functions,
         gives: false,
-        known: Vec::new(),
+        known: functions.variables(),
         lines: Vec::new(),
     };
     let mut steps = Steps::new();
@@ -318,7 +320,7 @@ pub(super) fn to_body(
         source,
         functions,
         gives: true,
-        known: inputs.to_vec(),
+        known: [functions.variables(), inputs.to_vec()].concat(),
         lines: Vec::new(),
     };
     let steps = reader.steps(&body)?;
@@ -335,7 +337,7 @@ pub(super) fn to_state(
         source,
         functions,
         gives: false,
-        known: Vec::new(),
+        known: functions.variables(),
         lines: Vec::new(),
     };
     let steps = reader.steps(&body)?;

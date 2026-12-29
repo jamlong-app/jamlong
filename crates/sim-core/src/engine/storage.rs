@@ -483,12 +483,11 @@ impl Simulation {
             if let Some(of) = of {
                 self.entities.get(entity).of = of;
                 self.types[of as usize].created += 1;
-                let samplers = &self.program.types[of as usize].values;
-                for (value, (stream, sampler)) in
-                    (self.entities.values(entity).iter_mut()).zip(values.iter_mut().zip(samplers))
-                {
-                    *value = stream.draw(*sampler);
-                }
+            }
+            let all = self.entities.values(entity);
+            let program = &self.program;
+            if let Err(message) = program.draw_values(of, &mut values, all, &self.variables) {
+                self.fail(block, None, message);
             }
             if let Some(watch) = &mut self.watch {
                 watch.created(now, block, entity, What::Arrives, 0.0);
@@ -555,6 +554,8 @@ impl Simulation {
         // They look again in the order in which they came.
         self.todo.extend(state.looking.iter().copied());
         self.say(block, What::Stored, entity, 0.0);
+        self.cost_once(block, Some(entity));
+        self.cost_comes(block, entity);
     }
 
     fn take_from_place(&mut self, block: u32, place: u32, entity: Handle) {
@@ -569,6 +570,7 @@ impl Simulation {
         let used = &mut self.pools[storage.pool as usize].used;
         used.set(now.0, used.value() - 1);
         self.say(block, What::TakenOut, entity, stayed);
+        self.cost_goes(entity);
     }
 
     /// An entity has joined the line of a Store or a Retrieve.
@@ -783,8 +785,10 @@ impl Simulation {
     fn handle(&mut self, block: u32, machine: usize, at: u32, job: Job, doing: Doing) {
         let time = (self.storage(block).machines).map(|it| it.handling);
         let time = time.expect("there is a machine");
-        let time = self.entities.resolve(time, job.entity);
-        let takes = racks(&mut self.blocks, block).handling.draw(time);
+        let stream = &mut racks(&mut self.blocks, block).handling;
+        let drawn =
+            (self.program).draw(time, stream, self.entities.all(job.entity), &self.variables);
+        let takes = self.or_fail(block, drawn);
         self.set_machine(block, machine, at, doing, duration(takes));
     }
 
@@ -795,6 +799,8 @@ impl Simulation {
         state.left += 1;
         self.note_wait(job.block, job.entity);
         self.run_logic(job.block, Hook::Leave, job.entity, 0.0);
+        self.cost_once(job.block, Some(job.entity));
+        self.cost_goes(job.entity);
         self.todo.push_back(job.block);
     }
 
@@ -814,7 +820,7 @@ impl Simulation {
             } else {
                 (asker, job.entity)
             };
-            self.use_up(block, part);
+            self.use_up(block, part, goes_on);
             goes_on
         } else {
             state.entered += 1;

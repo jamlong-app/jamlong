@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "tests": [
+    {
+      "id": "t1",
+      "measure": {
+        "what": "left"
+      },
+      "min": 80
+    },
+    {
+      "id": "t2",
+      "measure": {
+        "what": "statisticWithin",
+        "element": "through"
+      },
+      "min": 0.9
+    },
+    {
+      "id": "t3",
+      "scenario": "s2",
+      "measure": {
+        "what": "statisticWithin",
+        "element": "through"
+      },
+      "min": 0.98
+    }
+  ]
+}

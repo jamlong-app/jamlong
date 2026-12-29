@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "A trolley on its round",
   "run": {
     "start": "08:00",
@@ -10,26 +10,14 @@
       "name": "Trolley starts",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "constant",
-          "value": {
-            "value": 15,
-            "unit": "min"
-          }
-        }
+        "every": "15 min"
       }
     },
     "parcels": {
       "name": "Parcels",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 3,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(3 min)"
       }
     },
     "stop": {

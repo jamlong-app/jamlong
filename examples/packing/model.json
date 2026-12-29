@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Packing",
   "run": {
     "start": "08:00",
@@ -9,7 +9,7 @@
     "pack-time": {
       "name": "Packing time",
       "value": {
-        "value": 4.0,
+        "value": 4,
         "unit": "min"
       }
     }
@@ -42,17 +42,7 @@
       "settings": {
         "kind": "delay",
         "order": "firstCome",
-        "time": {
-          "from": "uniform",
-          "min": {
-            "value": 5.0,
-            "unit": "min"
-          },
-          "max": {
-            "value": 15.0,
-            "unit": "min"
-          }
-        },
+        "time": "uniform(5 min, 15 min)",
         "atOnce": 10,
         "route": "shortestQueue"
       }
@@ -62,17 +52,11 @@
       "notes": "Measured in March.",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 5.0,
-            "unit": "min"
-          }
-        },
-        "atATime": 1,
-        "rushShare": 10.0,
+        "every": "exponential(5 min)",
+        "atATime": "1",
+        "rushShare": 10,
         "startAfter": {
-          "value": 0.0,
+          "value": 0,
           "unit": "min"
         },
         "route": "shortestQueue"
@@ -83,12 +67,9 @@
       "settings": {
         "kind": "service",
         "order": "rushFirst",
-        "time": {
-          "from": "parameter",
-          "id": "pack-time"
-        },
+        "time": "packing_time",
         "setup": {
-          "value": 30.0,
+          "value": 30,
           "unit": "s"
         },
         "pool": "crew",
@@ -130,7 +111,7 @@
       "distance": {
         "mode": "typed",
         "length": {
-          "value": 60.0,
+          "value": 60,
           "unit": "ft"
         }
       },

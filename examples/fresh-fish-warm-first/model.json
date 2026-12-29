@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Fresh fish, warm boxes first",
   "run": {
     "start": "06:00",
@@ -24,17 +24,7 @@
               "to": "warm",
               "when": {
                 "kind": "after",
-                "time": {
-                  "from": "uniform",
-                  "min": {
-                    "value": 10,
-                    "unit": "min"
-                  },
-                  "max": {
-                    "value": 20,
-                    "unit": "min"
-                  }
-                }
+                "time": "uniform(10 min, 20 min)"
               }
             }
           ]
@@ -48,13 +38,7 @@
               "to": "spoiled",
               "when": {
                 "kind": "after",
-                "time": {
-                  "from": "constant",
-                  "value": {
-                    "value": 20,
-                    "unit": "min"
-                  }
-                }
+                "time": "20 min"
               }
             }
           ],
@@ -90,13 +74,7 @@
       "settings": {
         "kind": "source",
         "entityType": "fish",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 4.5,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(4.5 min)"
       }
     },
     "packing": {
@@ -104,13 +82,7 @@
       "settings": {
         "kind": "service",
         "workers": 1,
-        "time": {
-          "from": "exponential",
-          "mean": {
-            "value": 4,
-            "unit": "min"
-          }
-        },
+        "time": "exponential(4 min)",
         "order": "rushFirst"
       }
     },

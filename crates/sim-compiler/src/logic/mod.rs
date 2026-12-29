@@ -5,7 +5,7 @@ mod convert;
 mod functions;
 mod lower;
 mod states;
-mod words;
+pub(crate) mod words;
 
 pub use convert::{Description, describe, describe_function, describe_part};
 pub use functions::{Functions, functions};
@@ -15,6 +15,7 @@ use sim_core::engine::check_script;
 use sim_core::program;
 use sim_schema::diagnostics::Diagnostic;
 use sim_schema::model::{Block, Hook, Logic, ModelDocument, Settings};
+use sim_schema::names::{self, reference};
 use sim_schema::spec::spec_of;
 pub use states::{Part, Parts};
 pub(crate) use states::{compile_formula, compile_part};
@@ -134,47 +135,10 @@ pub const fn hook(hook: Hook) -> program::Hook {
     }
 }
 
-/// What formulas call each attribute, in the order of their IDs: "Number of
-/// lines" is `order.number_of_lines`. A name that cannot be written like that
-/// stands in brackets as it is. The studio does the same (`logic.ts`).
+/// What formulas call each attribute, in the order of their IDs.
 #[must_use]
 pub fn keys(model: &ModelDocument) -> Vec<String> {
-    let names = model.attributes.values().map(|it| it.name.trim());
-    let mut taken = ["rush", "age", "number", "type", "work_time", "state"]
-        .map(str::to_owned)
-        .to_vec();
-    let mut all = Vec::new();
-    for name in names {
-        let short = short(name).filter(|it| !taken.contains(it));
-        let mut key = short.unwrap_or_else(|| name.to_owned());
-        let mut count = 2;
-        while taken.contains(&key) {
-            key = format!("{name} {count}");
-            count += 1;
-        }
-        taken.push(key.clone());
-        all.push(key);
-    }
-    all
-}
-
-fn short(name: &str) -> Option<String> {
-    if !name.is_ascii() {
-        return None;
-    }
-    let words = name.split(|c: char| !c.is_ascii_alphanumeric());
-    let words: Vec<_> = (words.filter(|it| !it.is_empty()))
-        .map(str::to_ascii_lowercase)
-        .collect();
-    Some(words.join("_")).filter(|it| words::is_name(it))
-}
-
-fn reference(key: &str) -> String {
-    if words::is_name(key) {
-        format!("order.{key}")
-    } else {
-        format!("order[{}]", words::quote(key))
-    }
+    names::keys(model.attributes.values().map(|it| it.name.as_str()))
 }
 
 /// A block with logic that is ready to run, or what is wrong with it.

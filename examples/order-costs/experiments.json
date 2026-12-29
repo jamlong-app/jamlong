@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "replications": 50,
+  "seed": 42,
+  "factors": [
+    {
+      "id": "f1",
+      "block": "packing",
+      "key": "workers"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "s1",
+      "name": "One packer",
+      "values": {
+        "f1": 1
+      }
+    }
+  ]
+}

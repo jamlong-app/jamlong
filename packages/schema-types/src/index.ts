@@ -1,5 +1,12 @@
 // GENERATED from crates/sim-schema by `pnpm gen`. Do not edit.
 
+export type CostKey =
+  | "eachOrder"
+  | "orderHour"
+  /**
+   * Together with which hours are paid.
+   */
+  | "workerHour";
 /**
  * A moment at which the logic of a block runs.
  */
@@ -23,16 +30,12 @@ export type LiveValue =
    */
   | "inside"
   /**
-   * The number of a Schedule.
-   */
-  | "level"
-  /**
    * Whether a Downtime goes on.
    */
   | "down";
 export type SettingKind =
   /**
-   * A `ValueSource`.
+   * A `Varying`.
    */
   | {
       dimension: Dimension;
@@ -41,6 +44,10 @@ export type SettingKind =
        */
       empty?: string | null;
       type: "value";
+      /**
+       * Whether only whole numbers make sense.
+       */
+      whole: boolean;
     }
   /**
    * A plain `Quantity`.
@@ -109,12 +116,6 @@ export type SettingKind =
       type: "attributeValue";
     }
   /**
-   * Times of day, and a number from each on.
-   */
-  | {
-      type: "times";
-    }
-  /**
    * Which subsystem a block is a copy of.
    */
   | {
@@ -133,7 +134,11 @@ export type Dimension =
   /**
    * Without a unit.
    */
-  | "number";
+  | "number"
+  /**
+   * In the currency of the model. Amounts have no unit in a document.
+   */
+  | "money";
 export type Severity =
   | "warning"
   /**
@@ -178,6 +183,28 @@ export type Line =
    * The shortest way over the paths of the floor. Turning points do not count.
    */
   | "paths";
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+/**
+ * What a value is.
+ */
+export type Kind =
+  | "number"
+  | "time"
+  | "yesNo"
+  | "text"
+  /**
+   * One of a few texts.
+   */
+  | "choice";
+export type Paid =
+  /**
+   * Also while there is nothing to do. It follows the schedule.
+   */
+  | "allHours"
+  /**
+   * Only while they work.
+   */
+  | "atWork";
 /**
  * The form that the user applied last. The other one is made from it.
  */
@@ -299,9 +326,9 @@ export type LogicStep =
 export type Settings =
   | {
       /**
-       * Entities in each arrival.
+       * Entities in each arrival, rounded to a whole number.
        */
-      atATime?: number;
+      atATime?: string;
       /**
        * The type of the entities. Absent means none.
        */
@@ -309,7 +336,7 @@ export type Settings =
       /**
        * Time between arrivals.
        */
-      every?: ValueSource;
+      every?: string;
       kind: "source";
       route?: Route;
       /**
@@ -317,7 +344,7 @@ export type Settings =
        */
       rushShare?: number;
       /**
-       * The Schedule that says how many arrive in an hour, instead of `every`. Absent means the same all day.
+       * The arrival rate that says how many arrive in an hour, instead of `every`. Absent means the same all day.
        */
       schedule?: string | null;
       /**
@@ -328,6 +355,10 @@ export type Settings =
        * Total to create. Absent means no limit.
        */
       stopAfter?: number | null;
+      /**
+       * Each row of this table is one entity, instead of `every`, `at_a_time`, `start_after` and `schedule`. Absent means none.
+       */
+      table?: string | null;
     }
   | {
       /**
@@ -347,7 +378,7 @@ export type Settings =
       /**
        * Entities that have waited this long give up. Absent means never.
        */
-      patience?: ValueSource | null;
+      patience?: string | null;
       route?: Route;
     }
   | {
@@ -372,12 +403,12 @@ export type Settings =
       /**
        * Entities that have waited this long give up. Absent means never.
        */
-      patience?: ValueSource | null;
+      patience?: string | null;
       route?: Route;
       /**
        * How long each entity stays.
        */
-      time?: ValueSource;
+      time?: string;
     }
   | {
       /**
@@ -410,7 +441,7 @@ export type Settings =
       /**
        * Entities that have waited this long give up. Absent means never.
        */
-      patience?: ValueSource | null;
+      patience?: string | null;
       /**
        * Workers from the pool needed for each entity.
        */
@@ -432,7 +463,7 @@ export type Settings =
       /**
        * Time to work on one entity.
        */
-      time?: ValueSource;
+      time?: string;
       /**
        * Its own workers, each for one entity at a time. Not used with a pool.
        */
@@ -473,7 +504,7 @@ export type Settings =
        * How long a vehicle can drive with a full battery.
        */
       lasts?: Quantity;
-      load?: ValueSource;
+      load?: string;
       /**
        * Instead of the speed of the link.
        */
@@ -490,7 +521,7 @@ export type Settings =
        */
       size?: number;
       speed?: Quantity;
-      unload?: ValueSource;
+      unload?: string;
       whenFree?: WhenFree;
     }
   | {
@@ -555,7 +586,8 @@ export type Settings =
   | {
       kind: "exit";
       /**
-       * The Enter where they come out.
+       * The Enter where they come out. With a group of them, each entity goes to
+       * the one with the fewest.
        */
       to?: string | null;
     }
@@ -630,7 +662,7 @@ export type Settings =
       /**
        * Time to build one.
        */
-      time?: ValueSource;
+      time?: string;
       /**
        * Each worker builds one at a time.
        */
@@ -678,7 +710,7 @@ export type Settings =
       /**
        * Entities that have waited this long give up. Absent means never.
        */
-      patience?: ValueSource | null;
+      patience?: string | null;
       /**
        * Workers for each entity.
        */
@@ -756,7 +788,7 @@ export type Settings =
       /**
        * To pick up an entity, and again to put it down.
        */
-      handling?: ValueSource;
+      handling?: string;
       kind: "storage";
       /**
        * From the floor of one place to that of the next above it.
@@ -819,7 +851,7 @@ export type Settings =
       /**
        * Entities that have waited this long give up. Absent means never.
        */
-      patience?: ValueSource | null;
+      patience?: string | null;
       /**
        * The Storage where they are put.
        */
@@ -855,7 +887,7 @@ export type Settings =
       /**
        * Entities that have waited this long give up. Absent means never.
        */
-      patience?: ValueSource | null;
+      patience?: string | null;
       route?: Route;
       /**
        * The Storage to take from.
@@ -863,17 +895,6 @@ export type Settings =
       storage?: string | null;
       wants?: Wants;
       when?: TakesOut;
-    }
-  /**
-   * A number that changes during the day. Other blocks follow it.
-   */
-  | {
-      kind: "schedule";
-      /**
-       * In any order. Before the first time, the number of the last one holds,
-       * because every day is the same.
-       */
-      times?: ScheduleTime[];
     }
   /**
    * Takes the workers of a block away for a while, again and again.
@@ -887,16 +908,17 @@ export type Settings =
       /**
        * From the end of one stop to the start of the next.
        */
-      every?: ValueSource;
+      every?: string;
       kind: "downtime";
-      lasts?: ValueSource;
+      lasts?: string;
       /**
        * Take workers from this pool for the repair. Absent means that it needs
        * nobody.
        */
       pool?: string | null;
       /**
-       * The block that stops: a Service, Delay, Assemble or Resource pool.
+       * The block that stops: a Service, Delay, Assemble or Resource pool. With a
+       * group of them, all stop at the same time.
        */
       stops?: string | null;
       /**
@@ -937,56 +959,6 @@ export type Settings =
   | {
       kind: "wayOut";
       route?: Route;
-    };
-/**
- * Where a setting gets its value.
- */
-export type ValueSource =
-  /**
-   * Always the same.
-   */
-  | {
-      from: "constant";
-      value: Quantity;
-    }
-  /**
-   * Often short, with a few long ones. Random arrivals follow it.
-   */
-  | {
-      from: "exponential";
-      mean: Quantity;
-    }
-  /**
-   * Every value between the two is equally likely.
-   */
-  | {
-      from: "uniform";
-      max: Quantity;
-      min: Quantity;
-    }
-  /**
-   * Between the two, and mostly near `mode`.
-   */
-  | {
-      from: "triangular";
-      max: Quantity;
-      min: Quantity;
-      mode: Quantity;
-    }
-  /**
-   * The value of a model parameter.
-   */
-  | {
-      from: "parameter";
-      id: string;
-    }
-  /**
-   * What the entity has. A number is multiplied by the value of `each`.
-   */
-  | {
-      each?: Quantity | null;
-      from: "attribute";
-      id: string;
     };
 /**
  * Which link an entity takes when there are several.
@@ -1296,7 +1268,7 @@ export type When =
    */
   | {
       kind: "after";
-      time: ValueSource;
+      time: string;
     }
   /**
    * By chance, this many times an hour on average. The number is found again
@@ -1320,6 +1292,112 @@ export type When =
       text: string;
     };
 /**
+ * `at`, `from` and `to` are a block or a group. Without `at`, it is the whole
+ * model.
+ */
+export type Measures =
+  /**
+   * From creation to a Sink.
+   */
+  | {
+      kind: "timeInModel";
+    }
+  /**
+   * From the first time that an entity comes to `from` to the first time
+   * after that it comes to `to`.
+   */
+  | {
+      from?: string | null;
+      kind: "timeBetween";
+      to?: string | null;
+    }
+  | {
+      at?: string | null;
+      kind: "timeWaiting";
+    }
+  | {
+      at?: string | null;
+      kind: "timeAtWork";
+    }
+  /**
+   * How many are there, on average over time.
+   */
+  | {
+      at?: string | null;
+      kind: "ordersThere";
+    }
+  /**
+   * The share of the time that the workers work.
+   */
+  | {
+      at?: string | null;
+      kind: "workersBusy";
+    }
+  /**
+   * What it cost in the run.
+   */
+  | {
+      /**
+       * Also a link, or a copy of a subsystem.
+       */
+      at?: string | null;
+      kind: "cost";
+    }
+  /**
+   * What each entity that left at a Sink had cost.
+   */
+  | {
+      kind: "costOfOrder";
+    }
+  /**
+   * Calculates with others: `average("Time to finish") / 2`.
+   */
+  | {
+      formula: string;
+      kind: "formula";
+    };
+export type Fills =
+  /**
+   * When it arrives.
+   */
+  | "arrival"
+  /**
+   * The name of its type.
+   */
+  | "type"
+  /**
+   * This attribute, by its ID.
+   */
+  | {
+      attribute: string;
+    };
+/**
+ * How the texts in a column are written, and what formulas read from them.
+ */
+export type ColumnKind =
+  | "text"
+  | "number"
+  /**
+   * Without a fraction.
+   */
+  | "whole"
+  /**
+   * `40 s`. Formulas read seconds.
+   */
+  | "time"
+  /**
+   * `2026-01-05 08:12`. Formulas read the seconds since the run started.
+   */
+  | "dateTime"
+  /**
+   * `08:12`. Formulas read the seconds since midnight, like `time_of_day()`.
+   */
+  | "timeOfDay"
+  /**
+   * `yes` or `no`.
+   */
+  | "yesNo";
+/**
  * What a number is about.
  */
 export type What =
@@ -1332,6 +1410,10 @@ export type What =
   | "gaveUp"
   | "poolUtilisation"
   | "takenOut"
+  | "statisticTime"
+  | "statisticShare"
+  | "statisticMostTime"
+  | "statisticMostCost"
   /**
    * Seconds from creation to the Sink.
    */
@@ -1411,7 +1493,40 @@ export type What =
   /**
    * The average of what logic recorded under a name.
    */
-  | "recorded";
+  | "recorded"
+  /**
+   * Of a statistic of the model: its average or its result, as a number, in
+   * seconds, or as a share.
+   */
+  | "statistic"
+  /**
+   * 95% stay below this: a number, or in seconds.
+   */
+  | "statisticMost"
+  /**
+   * The share that stays within its target.
+   */
+  | "statisticWithin"
+  /**
+   * The same as [`Self::Statistic`] and [`Self::StatisticMost`], for money.
+   */
+  | "statisticCost"
+  /**
+   * All money of the run, in the currency of the model.
+   */
+  | "totalCost"
+  /**
+   * The same for each entity that left at a Sink.
+   */
+  | "costPerOrder"
+  /**
+   * Of that, what is paid for workers who have nothing to do.
+   */
+  | "idleCost"
+  /**
+   * Of a block, pool or link.
+   */
+  | "costAt";
 
 /**
  * Everything that the studio exchanges with the engine, in one schema, so
@@ -1426,6 +1541,10 @@ export interface Documents {
   tests: TestsDocument;
 }
 export interface BlockSpec {
+  /**
+   * What can cost money here.
+   */
+  costs: CostSpec[];
   /**
    * Settings of a new block.
    */
@@ -1469,6 +1588,29 @@ export interface BlockSpec {
    * Name of its drawing in the renderer.
    */
   symbol: string;
+}
+/**
+ * One amount that people can fill in.
+ */
+export interface CostSpec {
+  help: string;
+  /**
+   * The field in `Costs`.
+   */
+  key: CostKey;
+  label: string;
+  /**
+   * Show it only while other settings are empty, or filled in.
+   */
+  when: Condition[];
+}
+export interface Condition {
+  filled: boolean;
+  key: string;
+  /**
+   * If there are any, the other setting must have one of these.
+   */
+  values: string[];
 }
 /**
  * A step that belongs to the block, and the place below it.
@@ -1516,14 +1658,6 @@ export interface SettingSpec {
 export interface ChoiceOption {
   label: string;
   value: string;
-}
-export interface Condition {
-  filled: boolean;
-  key: string;
-  /**
-   * If there are any, the other setting must have one of these.
-   */
-  values: string[];
 }
 export interface Diagnostic {
   /**
@@ -1578,6 +1712,10 @@ export interface ExperimentsDocument {
  * One setting of one block.
  */
 export interface Factor {
+  /**
+   * An object, or something from the lists of the model: the `value` of an
+   * input, or the `hours` of a schedule or an arrival rate.
+   */
   block: string;
   id: string;
   /**
@@ -1799,6 +1937,12 @@ export interface SubsystemLayout {
  */
 export interface ModelDocument {
   /**
+   * How many entities come in an hour, which Sources can follow.
+   */
+  arrivalRates?: {
+    [k: string]: Schedule;
+  };
+  /**
    * What is known about every entity, such as its number of lines.
    */
   attributes?: {
@@ -1810,6 +1954,16 @@ export interface ModelDocument {
   connections?: {
     [k: string]: Connection;
   };
+  /**
+   * Those that amounts can be in, with the one of the model.
+   */
+  currencies?: {
+    [k: string]: Currency;
+  };
+  /**
+   * The currency of the model. All others are converted to it.
+   */
+  currency?: string | null;
   entityTypes?: {
     [k: string]: EntityType;
   };
@@ -1820,38 +1974,144 @@ export interface ModelDocument {
     [k: string]: SharedFunction;
   };
   /**
+   * Blocks that belong together, to measure, stop or choose as one.
+   */
+  groups?: {
+    [k: string]: ObjectGroup;
+  };
+  /**
+   * Who made it. For people.
+   */
+  madeBy?: string;
+  /**
    * Name shown to the user.
    */
   name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
   parameters?: {
     [k: string]: Parameter;
   };
   run?: RunPeriod;
   /**
+   * Working hours, which Services, Resource pools and Gates can follow.
+   */
+  schedules?: {
+    [k: string]: Schedule;
+  };
+  /**
    * Version of the document format. Older versions are migrated on load.
    */
   schemaVersion: number;
+  /**
+   * Results that the model asks for under a name of its own.
+   */
+  statistics?: {
+    [k: string]: Statistic;
+  };
   /**
    * Parts of a model that can be used many times.
    */
   subsystems?: {
     [k: string]: Subsystem;
   };
+  /**
+   * Data that formulas look up, and that Sources take their entities from.
+   */
+  tables?: {
+    [k: string]: Table;
+  };
+  /**
+   * Values of the whole model that logic changes during a run.
+   */
+  variables?: {
+    [k: string]: Variable;
+  };
+}
+/**
+ * A number that changes during the week. Each number holds until the next time,
+ * also past midnight. A day without hours is free: the number is 0 from the
+ * first time that the day before has.
+ */
+export interface Schedule {
+  /**
+   * A weekday is in one of them at most.
+   */
+  hours: WeekHours[];
+  name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
+  /**
+   * Holidays, and days with other hours. They come before the weekday.
+   */
+  singles?: SingleDays[];
+}
+/**
+ * Weekdays with the same hours.
+ */
+export interface WeekHours {
+  /**
+   * Absent means every day.
+   */
+  days?: Weekday[];
+  /**
+   * In any order.
+   */
+  times: ScheduleTime[];
+}
+export interface ScheduleTime {
+  /**
+   * Time of day.
+   */
+  from: string;
+  /**
+   * The number from then on.
+   */
+  level: number;
+}
+/**
+ * Dates that are not like other days of the week.
+ */
+export interface SingleDays {
+  /**
+   * Each as `yyyy-mm-dd`.
+   */
+  dates: string[];
+  /**
+   * Absent means that these days are free.
+   */
+  times?: ScheduleTime[];
 }
 /**
  * A value that each entity has.
  */
 export interface Attribute {
   /**
-   * What it measures: a number or a time.
+   * If it is a choice: what it can be.
    */
-  measures: Dimension;
+  choices?: string[];
+  /**
+   * The value of an entity when nothing else sets it. Absent means 0, no, the
+   * first choice or an empty text. A choice, a text, `yes` and `no` are
+   * written as they are.
+   */
+  default?: string | null;
+  measures: Kind;
   name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
 }
 /**
  * Something that entities pass through, or that serves those which do.
  */
 export interface Block {
+  costs?: Costs | null;
   /**
    * What the user added to what it does by itself.
    */
@@ -1867,15 +2127,46 @@ export interface Block {
   off?: boolean;
   settings: Settings;
 }
-export interface ScheduleTime {
+/**
+ * What one block or link costs. Costs never change what happens in a run, and a
+ * mistake in them never stops one.
+ */
+export interface Costs {
   /**
-   * Time of day.
+   * What all of it should cost in a whole run. Never changes a result.
    */
-  from: string;
+  budget?: Amount | null;
   /**
-   * The number from then on.
+   * Each entity, once. Of a Downtime: each stop.
    */
-  level: number;
+  eachOrder?: Amount | null;
+  /**
+   * One entity that is here for one hour.
+   */
+  orderHour?: Amount | null;
+  /**
+   * Which hours of the workers are paid.
+   */
+  paid?: Paid;
+  /**
+   * One worker, machine or vehicle, for one hour. It cannot depend on the
+   * entity.
+   */
+  workerHour?: Amount | null;
+}
+/**
+ * An amount of money.
+ */
+export interface Amount {
+  /**
+   * A number such as `12.50`, or a formula such as `wage * 1.5` or
+   * `order.lines * 0.2`. It never varies by chance.
+   */
+  amount: string;
+  /**
+   * Absent means the currency of the model.
+   */
+  currency?: string | null;
 }
 /**
  * A link from the OUT node of one block to the IN node of another.
@@ -1885,6 +2176,7 @@ export interface Connection {
    * It is a conveyor. Not together with `movedBy`.
    */
   belt?: Belt | null;
+  costs?: Costs | null;
   distance?: Distance;
   /**
    * The same for the links into an object.
@@ -1932,6 +2224,32 @@ export interface Belt {
   whenBlocked?: WhenBlocked;
 }
 /**
+ * Money that amounts can be in.
+ */
+export interface Currency {
+  /**
+   * Its code, such as `USD`.
+   */
+  name: string;
+  /**
+   * For people, such as where the rate is from. Never changes a result.
+   */
+  notes?: string;
+  /**
+   * Shown with amounts, such as `$`. Absent means the code.
+   */
+  sign?: string;
+  /**
+   * In words, such as `US dollar`.
+   */
+  title?: string;
+  /**
+   * What one of it is worth in the currency of the model. That one itself has
+   * none.
+   */
+  worth?: number | null;
+}
+/**
  * Entities of one type look the same, and get their attributes in the same way.
  */
 export interface EntityType {
@@ -1940,6 +2258,10 @@ export interface EntityType {
    */
   color: string;
   name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
   /**
    * The state in which they begin.
    */
@@ -1952,10 +2274,10 @@ export interface EntityType {
     [k: string]: State;
   };
   /**
-   * By the ID of the attribute. One that is not here is 0.
+   * By the ID of the attribute. One that is not here has its default.
    */
   values?: {
-    [k: string]: ValueSource;
+    [k: string]: string;
   };
 }
 /**
@@ -2034,24 +2356,70 @@ export interface SharedFunction {
   notes?: string;
 }
 /**
+ * Blocks of the model that belong together.
+ */
+export interface ObjectGroup {
+  items?: string[];
+  name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
+}
+/**
  * A named value that several settings can use.
  */
 export interface Parameter {
   name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
   value: Quantity;
 }
 /**
- * The simulated period, in time of day.
+ * The simulated period: times of day, on one day or several.
  */
 export interface RunPeriod {
+  /**
+   * The date of day 1, as `yyyy-mm-dd`. 2026-01-05, a Monday, if it is absent.
+   */
+  date?: string | null;
+  /**
+   * The day of the stop, where 1 is the day of the start. At most 366.
+   */
+  days?: number | null;
   /**
    * `hh:mm`, `hh:mm:ss` or `hh:mm:ss.mmm`.
    */
   start: string;
   /**
-   * A stop time at or before the start is on the next day.
+   * Without `days`, a stop time at or before the start is on the next day.
    */
   stop: string;
+}
+/**
+ * Something that every run measures. A mistake in it never stops a run.
+ */
+export interface Statistic {
+  measures: Measures;
+  /**
+   * What formulas of other statistics call it, in quotes.
+   */
+  name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
+  /**
+   * Measures only entities of this type.
+   */
+  of?: string | null;
+  /**
+   * Of a time, or of the cost of an entity in the currency of the model: the
+   * results say how many entities stay within it.
+   */
+  target?: Quantity | null;
 }
 /**
  * Blocks that belong together. Each block of the kind `subsystem` is a copy of
@@ -2084,6 +2452,77 @@ export interface ShownSetting {
    */
   key: string;
   name: string;
+}
+/**
+ * Rows of data that formulas and Sources read.
+ */
+export interface Table {
+  columns: Column[];
+  /**
+   * What formulas call it: letters, digits and `_`.
+   */
+  name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
+  /**
+   * Each has a text for every column. An empty one means that there is none.
+   */
+  rows?: string[][];
+}
+export interface Column {
+  /**
+   * The value of a new row.
+   */
+  default?: string;
+  /**
+   * What it gives an entity when a Source takes its entities from the table.
+   */
+  fills?: Fills | null;
+  holds: ColumnKind;
+  /**
+   * No two columns of a table have the same.
+   */
+  id: string;
+  /**
+   * Each row has its own value here, so formulas look a row up by it.
+   */
+  key?: boolean;
+  /**
+   * What formulas call it: letters, digits and `_`.
+   */
+  name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
+  /**
+   * No row may leave it empty.
+   */
+  required?: boolean;
+}
+/**
+ * A value of the whole model that logic changes during a run.
+ */
+export interface Variable {
+  /**
+   * If it is a choice: what it can be.
+   */
+  choices?: string[];
+  measures: Kind;
+  /**
+   * What formulas call it: letters, digits and `_`.
+   */
+  name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
+  /**
+   * The value when a run starts, written like the default of an attribute.
+   */
+  start: string;
 }
 /**
  * The contents of `tests.json`.

@@ -1,7 +1,7 @@
 // Following one order through a run, and the places where a run stops by itself.
 // Neither is part of the model.
 
-import { findState, periodOf, showClock } from "@jamlong/document";
+import { findState, periodOf, showTime } from "@jamlong/document";
 import {
   type Full,
   type Hit,
@@ -99,7 +99,6 @@ export function kindsFor(spec: BlockSpec): LogKind[] {
   const own: Record<string, LogKind[]> = {
     source: ["arrives"],
     sink: ["leaves"],
-    schedule: ["changes"],
     downtime: ["breaks", "repaired"],
     fleet: ["calls", "collected", "delivered", "charges"],
     storage: ["stored", "takenOut"],
@@ -126,7 +125,7 @@ export function sayStop({ element, kinds, number, step }: Stop): string {
 
 function sayHit(hit: Hit): string {
   const { root, stops } = get();
-  const time = showClock(periodOf(root.model.run).start + hit.time);
+  const time = showTime(periodOf(root.model.run), hit.time);
   const stop = stops[hit.stop];
   const isState = findState(root.model, hit.element) !== null;
   const who = hit.number ? (hit.load ? f.load : f.order)(hit.number) : "";

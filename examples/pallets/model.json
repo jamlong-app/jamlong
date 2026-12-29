@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Boxes on pallets",
   "run": {
     "start": "08:00",
@@ -10,13 +10,7 @@
       "name": "Boxes",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 2,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(2 min)"
       }
     },
     "pallet": {
@@ -30,21 +24,7 @@
       "name": "Forklift",
       "settings": {
         "kind": "service",
-        "time": {
-          "from": "triangular",
-          "min": {
-            "value": 3,
-            "unit": "min"
-          },
-          "mode": {
-            "value": 4,
-            "unit": "min"
-          },
-          "max": {
-            "value": 8,
-            "unit": "min"
-          }
-        },
+        "time": "triangular(3 min, 4 min, 8 min)",
         "workers": 1
       }
     },

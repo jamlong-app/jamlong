@@ -7,7 +7,7 @@ A result such as "20 minutes on average" does not say why. Three tools lead you 
 
 ## Follow one order
 
-1. Run the model, and press **Pause**.
+1. Run the model, and press the yellow button again to pause.
 2. Click an order on the floor. It gets a yellow mark, and Details shows what it is: its type, its attributes, how long it has been in the model and where it is now.
 3. Read **What happened to it**. Click a line to go back to that moment.
 

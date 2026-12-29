@@ -17,6 +17,16 @@
       "subsystem": "table",
       "block": "work",
       "key": "time"
+    },
+    {
+      "id": "f3",
+      "block": "orders",
+      "key": "atATime"
+    },
+    {
+      "id": "f4",
+      "block": "orders",
+      "key": "every"
     }
   ],
   "scenarios": [
@@ -25,6 +35,21 @@
       "name": "Two packers",
       "values": {
         "f1": 2
+      }
+    },
+    {
+      "id": "s2",
+      "name": "Busy",
+      "values": {
+        "f1": 3,
+        "f3": 4,
+        "f4": {
+          "from": "exponential",
+          "mean": {
+            "value": 2.5,
+            "unit": "min"
+          }
+        }
       }
     }
   ]

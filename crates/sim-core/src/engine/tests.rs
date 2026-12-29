@@ -1,8 +1,8 @@
 use super::*;
 use crate::program::{
-    self, AtStop, Battery, Belt, Binary, Downtime, EntityType, Field, Fleet, Flow, Lane, Link,
-    Machines, NextCall, NextJob, Op, Patience, Pool, PutAt, Retrieve, Ride, Roads, Sampler, Sends,
-    Source, Stops, Storage, TakeFirst, Waiting, Wants, Way,
+    self, AtStop, Battery, Belt, Binary, Downtime, EntityType, Field, Fleet, Flow, Function, Lane,
+    Link, Machines, NextCall, NextJob, Op, Patience, Pool, PutAt, Retrieve, Ride, Roads, Sampler,
+    Sends, Source, Stops, Storage, TakeFirst, Term, Waiting, Wants, Way,
 };
 use proptest::prelude::*;
 use sim_stats::{Interval, confidence_interval};
@@ -22,12 +22,13 @@ const KEY: RunKey = RunKey {
 fn source(every: Sampler) -> Kind {
     Kind::Source(Source {
         every,
-        at_a_time: 1,
+        at_a_time: Sampler::Constant(1.0),
         rush_share: 0.0,
         start_after: 0.0,
         stop_after: None,
         of: None,
         schedule: None,
+        list: None,
     })
 }
 
@@ -76,8 +77,15 @@ fn program(seconds: f64, kinds: Vec<Kind>, links: &[(u32, u32, f64)]) -> Program
         blocks[link.0 as usize].exits.push(i as u32);
     }
     Program {
+        formulas: Vec::new(),
         roads: Roads::default(),
         words: program::Words::default(),
+        defaults: Vec::new(),
+        statistics: Vec::new(),
+        also_stops: Vec::new(),
+        asked_names: Vec::new(),
+        costs: Vec::new(),
+        variables: Vec::new(),
         start: SimTime(0),
         length: duration(seconds),
         blocks,
@@ -423,12 +431,13 @@ fn queue_orders_and_routes() {
         };
         let mut source = Source {
             every: fixed(1.0),
-            at_a_time: 4,
+            at_a_time: Sampler::Constant(4.0),
             rush_share: 0.5,
             start_after: 0.0,
             stop_after: Some(4),
             of: None,
             schedule: None,
+            list: None,
         };
         source.start_after = 1.0;
         vec![Kind::Source(source), Kind::Queue(waiting)]
@@ -733,14 +742,15 @@ fn select_uses_the_exit_it_says() {
     let share = |choice, rush_share| {
         let mut first = Source {
             every: fixed(1.0),
-            at_a_time: 1,
+            at_a_time: Sampler::Constant(1.0),
             rush_share,
             start_after: 0.0,
             stop_after: None,
             of: None,
             schedule: None,
+            list: None,
         };
-        first.at_a_time = 5;
+        first.at_a_time = Sampler::Constant(5.0);
         let kinds = vec![
             Kind::Source(first),
             step(Step::Select(choice)),
@@ -767,12 +777,28 @@ fn select_uses_the_exit_it_says() {
 
 /// Mean of a result over 30 runs with random arrivals, one a second.
 fn theory(middle: Vec<Kind>, pools: Vec<Pool>, result: impl Fn(&Report) -> f64) -> Interval {
-    let mut kinds = vec![source(Sampler::Exponential { mean: 1.0 })];
+    theory_with(Sampler::Constant(1.0), middle, pools, vec![], result)
+}
+
+/// The same with several at a time, and with formulas.
+fn theory_with(
+    at_a_time: Sampler,
+    middle: Vec<Kind>,
+    pools: Vec<Pool>,
+    formulas: Vec<Vec<Term>>,
+    result: impl Fn(&Report) -> f64,
+) -> Interval {
+    let mut first = source(Sampler::Exponential { mean: 1.0 });
+    if let Kind::Source(it) = &mut first {
+        it.at_a_time = at_a_time;
+    }
+    let mut kinds = vec![first];
     kinds.extend(middle);
     kinds.push(Kind::Sink);
     let links: Vec<_> = (1..kinds.len() as u32).map(|i| (i - 1, i, 0.0)).collect();
     let mut program = program(10_000.0, kinds, &links);
     program.pools = pools;
+    program.formulas = formulas;
     let runs = (0..30).map(|replication| {
         let key = RunKey {
             seed: 42,
@@ -785,6 +811,86 @@ fn theory(middle: Vec<Kind>, pools: Vec<Pool>, result: impl Fn(&Report) -> f64) 
         result(&simulation.report())
     });
     confidence_interval(&runs.collect(), 0.95).unwrap()
+}
+
+/// M/G/1 by the formula of Pollaczek and Khinchine: how long an order waits
+/// follows from the average of the work and from how much it varies.
+#[test]
+fn varying_work_matches_theory() {
+    use Term::{Call, Number};
+    let number = Number;
+    let waits = |terms: Vec<Term>| {
+        let work = service(None, Workers::Own(1), Sampler::Formula(0), None);
+        let wait = |r: &Report| r.blocks[1].waiting_time.mean().unwrap();
+        theory_with(
+            Sampler::Constant(1.0),
+            vec![work],
+            vec![],
+            vec![terms],
+            wait,
+        )
+    };
+    let wanted = |mean: f64, variance: f64| (mean * mean + variance) / 2.0 / (1.0 - mean);
+    let two = |function| vec![number(0.6), number(0.3), Call(function, 2)];
+    for function in [Function::Gamma, Function::Lognormal] {
+        let found = waits(two(function));
+        assert!(found.contains(wanted(0.6, 0.09)), "{function:?} {found:?}");
+    }
+    // Three steps have a third of the variance of one.
+    let found = waits(vec![number(0.6), number(3.0), Call(Function::Erlang, 2)]);
+    assert!(found.contains(wanted(0.6, 0.12)), "{found:?}");
+    // 0.2 always, and 0.4 on average that varies.
+    let found = waits(vec![
+        number(0.2),
+        number(0.4),
+        Call(Function::Exponential, 1),
+        Term::Binary(Binary::Add),
+    ]);
+    assert!(found.contains(wanted(0.6, 0.16)), "{found:?}");
+}
+
+/// Each arrival brings 1 to 5. Orders wait for the arrivals before them, and
+/// for those of their own arrival.
+#[test]
+fn arrivals_of_any_size_match_theory() {
+    let size = vec![
+        Term::Number(1.0),
+        Term::Number(5.0),
+        Term::Call(Function::Random, 2),
+    ];
+    let work = service(None, Workers::Own(1), fixed(0.2), None);
+    let wait = |r: &Report| r.blocks[1].waiting_time.mean().unwrap();
+    let found = theory_with(Sampler::Formula(0), vec![work], vec![], vec![size], wait);
+    let (load, each) = (0.6, 0.2);
+    let before = load * each / 2.0 / (1.0 - load);
+    // The average of n(n - 1) is 8, and that of n is 3.
+    let own = 8.0 * each / 2.0 / 3.0 / (1.0 - load);
+    assert!(found.contains(before + own), "{found:?} {}", before + own);
+}
+
+/// The engine names the block whose value cannot be worked out.
+#[test]
+fn a_value_that_cannot_be_worked_out_stops_the_run() {
+    let kinds = vec![
+        source(fixed(1.0)),
+        service(None, Workers::Own(1), Sampler::Formula(0), None),
+        Kind::Sink,
+    ];
+    let mut program = program(100.0, kinds, &[(0, 1, 0.0), (1, 2, 0.0)]);
+    program.formulas = vec![vec![
+        Term::Number(1.0),
+        Term::Number(0.0),
+        Term::Binary(Binary::Divide),
+    ]];
+    let mut simulation = Simulation::new(
+        program,
+        RunKey {
+            seed: 1,
+            replication: 0,
+        },
+    );
+    let error = simulation.run_to_end().unwrap_err();
+    assert!(format!("{error:?}").contains('1'), "{error:?}");
 }
 
 /// Seize, stay and Release is the same as three servers at 80% load, and the
@@ -946,12 +1052,13 @@ fn with_types(mut program: Program) -> Program {
 fn four_of(of: u32) -> Kind {
     Kind::Source(Source {
         every: fixed(1.0),
-        at_a_time: 4,
+        at_a_time: Sampler::Constant(4.0),
         rush_share: 0.0,
         start_after: 0.0,
         stop_after: Some(4),
         of: Some(of),
         schedule: None,
+        list: None,
     })
 }
 
@@ -1107,6 +1214,7 @@ fn any_downtime() -> impl Strategy<Value = (prop::sample::Index, Downtime)> {
     )
         .prop_map(|(at, units, every, lasts, while_working, at_stop, crew)| {
             let downtime = Downtime {
+                also: (0, 0),
                 stops: Stops::Pool(0),
                 units,
                 every: Sampler::Exponential { mean: every.into() },
@@ -1398,12 +1506,13 @@ fn any_program() -> impl Strategy<Value = Program> {
                                 Sampler::Attribute { .. } => fixed(5.0),
                                 other => other,
                             },
-                            at_a_time,
+                            at_a_time: Sampler::Constant(f64::from(at_a_time)),
                             rush_share: 0.3,
                             start_after: 0.0,
                             stop_after: None,
                             of: None,
                             schedule: None,
+                            list: None,
                         })
                     })
                     .collect();
@@ -1930,7 +2039,7 @@ fn flood(at_a_time: u32) -> Program {
     let Kind::Source(it) = &mut arrivals else {
         unreachable!()
     };
-    it.at_a_time = at_a_time;
+    it.at_a_time = Sampler::Constant(f64::from(at_a_time));
     let work = service(None, Workers::Own(1), fixed(86_400.0), None);
     let kinds = vec![arrivals, work, Kind::Sink];
     program(1000.0, kinds, &[(0, 1, 0.0), (1, 2, 0.0)])

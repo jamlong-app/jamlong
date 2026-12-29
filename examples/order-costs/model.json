@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 3,
+  "name": "What an order costs",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "currency": "eur",
+  "currencies": {
+    "eur": {
+      "name": "EUR",
+      "sign": "€",
+      "title": "Euro"
+    },
+    "usd": {
+      "name": "USD",
+      "sign": "$",
+      "title": "US dollar",
+      "notes": "Boxes are bought in dollars. A made-up rate",
+      "worth": 0.9
+    }
+  },
+  "parameters": {
+    "wage": {
+      "name": "Wage",
+      "notes": "What one worker costs for an hour",
+      "value": {
+        "value": 18,
+        "unit": ""
+      }
+    }
+  },
+  "entityTypes": {
+    "standard": {
+      "name": "Standard",
+      "color": "#2b6cab"
+    },
+    "rush": {
+      "name": "Rush",
+      "color": "#c8582b",
+      "values": {
+        "postage": "9"
+      }
+    }
+  },
+  "attributes": {
+    "postage": {
+      "name": "Postage",
+      "notes": "What the courier asks for it",
+      "measures": "number",
+      "default": "4"
+    }
+  },
+  "groups": {
+    "desks": {
+      "name": "Desks",
+      "items": ["picking", "packing"]
+    }
+  },
+  "statistics": {
+    "each": {
+      "name": "Cost of an order",
+      "measures": {
+        "kind": "costOfOrder"
+      },
+      "target": {
+        "value": 12,
+        "unit": ""
+      }
+    },
+    "rushEach": {
+      "name": "Cost of a rush order",
+      "measures": {
+        "kind": "costOfOrder"
+      },
+      "of": "rush"
+    },
+    "work": {
+      "name": "Cost of both desks",
+      "measures": {
+        "kind": "cost",
+        "at": "desks"
+      }
+    }
+  },
+  "blocks": {
+    "standardOrders": {
+      "name": "Standard orders",
+      "settings": {
+        "kind": "source",
+        "every": "exponential(6 min)",
+        "entityType": "standard"
+      }
+    },
+    "rushOrders": {
+      "name": "Rush orders",
+      "settings": {
+        "kind": "source",
+        "every": "exponential(15 min)",
+        "entityType": "rush"
+      }
+    },
+    "picking": {
+      "name": "Picking",
+      "settings": {
+        "kind": "service",
+        "time": "exponential(5 min)",
+        "workers": 2
+      },
+      "costs": {
+        "workerHour": {
+          "amount": "wage"
+        },
+        "budget": {
+          "amount": "300"
+        }
+      }
+    },
+    "shelf": {
+      "name": "Cold shelf",
+      "settings": {
+        "kind": "queue"
+      },
+      "costs": {
+        "orderHour": {
+          "amount": "2.50"
+        },
+        "budget": {
+          "amount": "10"
+        }
+      }
+    },
+    "packing": {
+      "name": "Packing",
+      "settings": {
+        "kind": "service",
+        "time": "triangular(3 min, 5 min, 10 min)",
+        "workers": 2,
+        "maxWaiting": 0
+      },
+      "costs": {
+        "workerHour": {
+          "amount": "wage * 1.1"
+        },
+        "eachOrder": {
+          "amount": "0.80",
+          "currency": "usd"
+        },
+        "budget": {
+          "amount": "400"
+        }
+      }
+    },
+    "courier": {
+      "name": "Courier",
+      "settings": {
+        "kind": "sink"
+      },
+      "costs": {
+        "eachOrder": {
+          "amount": "order.postage"
+        }
+      }
+    }
+  },
+  "connections": {
+    "l1": {
+      "from": "standardOrders",
+      "to": "picking"
+    },
+    "l2": {
+      "from": "rushOrders",
+      "to": "picking"
+    },
+    "l3": {
+      "from": "picking",
+      "to": "shelf"
+    },
+    "l4": {
+      "from": "shelf",
+      "to": "packing"
+    },
+    "l5": {
+      "from": "packing",
+      "to": "courier"
+    }
+  }
+}

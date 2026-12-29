@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "blocks": {
     "parts": {
       "x": 0,
@@ -28,14 +28,6 @@
     "scrap": {
       "x": 66,
       "y": 8
-    },
-    "shifts": {
-      "x": 29,
-      "y": -8
-    },
-    "plan": {
-      "x": 1,
-      "y": -8
     }
   },
   "connections": {},

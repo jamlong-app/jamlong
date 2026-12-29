@@ -227,6 +227,35 @@ fn a_run_can_pass_midnight() {
     assert_eq!(problem.setting.as_deref(), Some("start"));
 }
 
+#[test]
+fn a_run_can_have_several_days() {
+    let run = |more: Value| {
+        let mut run = json!({ "start": "08:00", "stop": "16:00" });
+        run.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        compile_with(&[("/run", Some(run))], &[])
+    };
+    let hours = |more| program(run(more)).length.as_seconds() / 3600.0;
+    assert_eq!(hours(json!({ "days": 1 })), 8.0);
+    assert_eq!(hours(json!({ "days": 5 })), 4.0 * 24.0 + 8.0);
+    // The number of the last day, also if the stop is earlier in the day.
+    let night = json!({ "days": 2, "stop": "06:00", "date": "2028-02-29" });
+    assert_eq!(hours(night), 22.0);
+    let year = json!({ "days": 366, "start": "00:00", "stop": "24:00" });
+    assert_eq!(hours(year), 366.0 * 24.0);
+
+    for (more, setting) in [
+        (json!({ "days": 0 }), "days"),
+        (json!({ "days": 367 }), "days"),
+        (json!({ "days": 1, "stop": "06:00" }), "stop"),
+        (json!({ "date": "2026-02-29" }), "date"),
+    ] {
+        let problem = &run(more).diagnostics[0];
+        assert_eq!(problem.setting.as_deref(), Some(setting));
+    }
+}
+
 /// `blocks` as (id, kind, settings), and `links` as (from, to, number).
 fn made_of(blocks: &[(&str, &str, Value)], links: &[(&str, &str, u32)]) -> Compiled {
     let mut model: Value = serde_json::from_str(MODEL).unwrap();
@@ -450,9 +479,9 @@ fn wrong_types_and_attributes_name_their_element() {
         ("/entityTypes/big/values/gone", number(3.0), "big", "gone"),
         (
             "/attributes/lines/measures",
-            json!("length"),
+            json!("choice"),
             "lines",
-            "measures",
+            "choices",
         ),
         (
             "/blocks/orders/settings/entityType",

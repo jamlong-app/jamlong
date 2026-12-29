@@ -3,17 +3,24 @@
 use crate::diagnostics::Diagnostic;
 use crate::experiments::ExperimentsDocument;
 use crate::layout::LayoutDocument;
+use crate::migrate;
 use crate::model::{ModelDocument, SCHEMA_VERSION};
 use crate::tests::TestsDocument;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 /// Elements stored by ID, which are checked one by one.
-const COLLECTIONS: [&str; 7] = [
+const COLLECTIONS: [&str; 13] = [
     "parameters",
     "attributes",
     "entityTypes",
     "functions",
+    "schedules",
+    "arrivalRates",
+    "variables",
+    "tables",
+    "groups",
+    "statistics",
     "subsystems",
     "blocks",
     "connections",
@@ -23,6 +30,8 @@ const COLLECTIONS: [&str; 7] = [
 const MIGRATIONS: [fn(&mut Map<String, Value>); SCHEMA_VERSION as usize] = [
     // Version 0 had only a name. Everything new has a default.
     |_| {},
+    migrate::to_2,
+    migrate::to_3,
 ];
 
 pub fn load_model(text: &str) -> Result<ModelDocument, Vec<Diagnostic>> {
@@ -54,7 +63,7 @@ fn load<T: DeserializeOwned>(text: &str, file: &str) -> Result<T, Vec<Diagnostic
     let Value::Object(mut root) = value else {
         return Err(whole(format!("{file} does not hold a document")));
     };
-    migrate(&mut root, file).map_err(whole)?;
+    update(&mut root, file).map_err(whole)?;
 
     // One problem would otherwise hide all others, and its place is unknown.
     let mut problems = Vec::new();
@@ -83,7 +92,7 @@ fn load<T: DeserializeOwned>(text: &str, file: &str) -> Result<T, Vec<Diagnostic
     T::deserialize(Value::Object(root)).map_err(|e| whole(format!("{file}: {e}")))
 }
 
-fn migrate(root: &mut Map<String, Value>, file: &str) -> Result<(), String> {
+fn update(root: &mut Map<String, Value>, file: &str) -> Result<(), String> {
     let version = root
         .get("schemaVersion")
         .and_then(Value::as_u64)
@@ -112,15 +121,55 @@ mod tests {
         assert_eq!(model.run.start, "08:00");
     }
 
+    /// A file of an old version with the same in the newest one.
+    macro_rules! both {
+        ($old:literal, $name:literal) => {
+            (
+                include_str!(concat!("../fixtures/", $old, "/", $name)),
+                include_str!(concat!("../fixtures/v3/", $name)),
+            )
+        };
+    }
+
+    #[test]
+    fn old_versions_become_the_newest_one() {
+        for (old, new) in [
+            both!("v1", "model.json"),
+            both!("v2", "model.json"),
+            both!("v1", "values.json"),
+            both!("v2", "values.json"),
+            both!("v2", "hours.json"),
+        ] {
+            assert_eq!(save(&load_model(old).unwrap()), new);
+        }
+        for (old, new) in [both!("v1", "layout.json"), both!("v2", "layout.json")] {
+            assert_eq!(save(&load_layout(old).unwrap()), new);
+        }
+        for (old, new) in [
+            both!("v1", "experiments.json"),
+            both!("v2", "experiments.json"),
+        ] {
+            assert_eq!(save(&load_experiments(old).unwrap()), new);
+        }
+        for (old, new) in [both!("v1", "tests.json"), both!("v2", "tests.json")] {
+            assert_eq!(save(&load_tests(old).unwrap()), new);
+        }
+    }
+
     #[test]
     fn saving_and_loading_changes_nothing() {
-        let text = include_str!("../fixtures/v1/model.json");
-        assert_eq!(save(&load_model(text).unwrap()), text);
-        let text = include_str!("../fixtures/v1/layout.json");
+        for (_, text) in [
+            both!("v2", "model.json"),
+            both!("v2", "values.json"),
+            both!("v2", "hours.json"),
+        ] {
+            assert_eq!(save(&load_model(text).unwrap()), text);
+        }
+        let text = both!("v2", "layout.json").1;
         assert_eq!(save(&load_layout(text).unwrap()), text);
-        let text = include_str!("../fixtures/v1/experiments.json");
+        let text = both!("v2", "experiments.json").1;
         assert_eq!(save(&load_experiments(text).unwrap()), text);
-        let text = include_str!("../fixtures/v1/tests.json");
+        let text = both!("v2", "tests.json").1;
         assert_eq!(save(&load_tests(text).unwrap()), text);
     }
 

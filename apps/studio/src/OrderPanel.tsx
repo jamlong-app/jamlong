@@ -6,8 +6,8 @@ import {
   findState,
   periodOf,
   round,
-  showClock,
   showDuration,
+  showTime,
 } from "@jamlong/document";
 import { describe, type LogLine } from "@jamlong/engine-host";
 import type { EntityType } from "@jamlong/schema-types";
@@ -47,7 +47,7 @@ export function OrderPanel({ number }: { number: number }) {
       setJourney(lines);
     });
   }, [number, frame]);
-  const { start } = periodOf(root.model.run);
+  const period = periodOf(root.model.run);
   const { attributes = {}, entityTypes = {} } = root.model;
   const stop = { number, kinds: events };
   const isLoad = about?.load ?? journey.at(-1)?.load ?? false;
@@ -58,7 +58,7 @@ export function OrderPanel({ number }: { number: number }) {
     if (type) facts.push([f.type, entityTypes[type]?.name ?? type]);
     if (state) facts.push([f.state, stateIn(entityTypes[type ?? ""], state)]);
     if (rush) facts.push([f.rush, f.yes]);
-    facts.push([f.created, showClock(start + created)]);
+    facts.push([f.created, showTime(period, created)]);
     facts.push([f.age, showDuration(Math.max(0, frame.time - created))]);
     facts.push([
       f.where,
@@ -66,11 +66,14 @@ export function OrderPanel({ number }: { number: number }) {
     ]);
     for (const [id, value] of Object.entries(about.attributes)) {
       const { name = id, measures } = attributes[id] ?? {};
-      const say =
-        measures === "time"
-          ? showDuration(value)
-          : `${round(Number(value.toPrecision(4)))}`;
-      facts.push([name, say]);
+      const say = () => {
+        if (typeof value === "string") return value || "–";
+        if (typeof value === "boolean")
+          return value ? f.yes : text.definitions.no;
+        if (measures === "time") return showDuration(value);
+        return `${round(Number(value.toPrecision(4)))}`;
+      };
+      facts.push([name, say()]);
     }
   }
   return (
@@ -132,7 +135,7 @@ export function OrderPanel({ number }: { number: number }) {
                 goToLine(line);
               }}
             >
-              <span className="mute">{showClock(start + line.time)}</span>
+              <span className="mute">{showTime(period, line.time)}</span>
               <span>
                 <strong>{nameOf(line.element)}</strong>
                 <br />

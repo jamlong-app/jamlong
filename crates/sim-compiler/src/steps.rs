@@ -1,5 +1,6 @@
 //! Objects that take no time by themselves, and Assemble.
 
+use crate::hours::Follows;
 use crate::{At, Compiler, first_come};
 use sim_core::program::{self, Choice, Kind, Program, Rules, Step, Waiting, Workers};
 use sim_core::time::SimTime;
@@ -70,7 +71,7 @@ impl<'a> Compiler<'a> {
             Settings::Gate(s) => {
                 let every = self.span(id, "every", s.every);
                 let open = self.span(id, "open", s.open);
-                let step = match self.follows(id, s.schedule.as_deref(), false, blocks) {
+                let step = match self.follows(id, s.schedule.as_deref(), Follows::Hours, blocks) {
                     Some(schedule) => Step::OpenWhile { schedule },
                     None => Step::Gate { every, open },
                 };
@@ -246,21 +247,54 @@ impl<'a> Compiler<'a> {
             let Settings::Exit(exit) = &block.settings else {
                 continue;
             };
-            let to = self.named(id, "to", exit.to.as_deref(), "enter", at);
             let from = at[id.as_str()];
-            blocks[from as usize].exits.push(links.len() as u32);
-            links.push(program::Link {
-                id: format!("{id} jump"),
-                from,
-                to,
-                length: 0.0,
-                travel: SimTime(0),
-                max_moving: None,
-                entrance: 0,
-                ride: None,
-                belt: None,
-            });
+            let all = self.members(id, "to", exit.to.as_deref());
+            if all.len() > 1 {
+                blocks[from as usize].route = program::Route::ShortestQueue;
+            }
+            for (i, to) in all.into_iter().enumerate() {
+                let to = self.named(id, "to", to, "enter", at);
+                blocks[from as usize].exits.push(links.len() as u32);
+                links.push(program::Link {
+                    id: match i {
+                        0 => format!("{id} jump"),
+                        _ => format!("{id} jump {}", i + 1),
+                    },
+                    from,
+                    to,
+                    length: 0.0,
+                    travel: SimTime(0),
+                    max_moving: None,
+                    entrance: 0,
+                    ride: None,
+                    belt: None,
+                });
+            }
         }
+    }
+
+    /// The objects of a group, or the one object that a setting names.
+    pub(crate) fn members<'b>(
+        &mut self,
+        element: &str,
+        setting: &str,
+        named: Option<&'b str>,
+    ) -> Vec<Option<&'b str>>
+    where
+        'a: 'b,
+    {
+        let model = self.model;
+        let Some(group) = named.and_then(|id| model.groups.get(id)) else {
+            return vec![named];
+        };
+        if group.items.is_empty() {
+            self.wrong(
+                element,
+                setting,
+                format!("The group {} is empty", group.name),
+            );
+        }
+        group.items.iter().map(|it| Some(it.as_str())).collect()
     }
 
     /// Those that put two kinds of orders together need two links.

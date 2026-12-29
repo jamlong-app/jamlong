@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Manufacturing",
   "run": {
     "start": "08:00",
@@ -10,13 +10,7 @@
       "name": "Blanks",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 6,
-            "unit": "min"
-          }
-        }
+        "every": "exponential(6 min)"
       }
     },
     "cut": {
@@ -55,14 +49,8 @@
       "name": "Screws",
       "settings": {
         "kind": "source",
-        "every": {
-          "from": "exponential",
-          "mean": {
-            "value": 5,
-            "unit": "min"
-          }
-        },
-        "atATime": 4
+        "every": "exponential(5 min)",
+        "atATime": "4"
       }
     },
     "build": {
@@ -174,21 +162,7 @@
           "settings": {
             "kind": "service",
             "workers": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 2,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 3,
-                "unit": "min"
-              },
-              "max": {
-                "value": 5,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(2 min, 3 min, 5 min)",
             "setup": {
               "value": 10,
               "unit": "min"
@@ -203,30 +177,10 @@
           "settings": {
             "kind": "downtime",
             "stops": "machine",
-            "every": {
-              "from": "exponential",
-              "mean": {
-                "value": 6,
-                "unit": "h"
-              }
-            },
+            "every": "exponential(6 h)",
             "counts": "working",
             "work": "goOn",
-            "lasts": {
-              "from": "triangular",
-              "min": {
-                "value": 5,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 15,
-                "unit": "min"
-              },
-              "max": {
-                "value": 45,
-                "unit": "min"
-              }
-            }
+            "lasts": "triangular(5 min, 15 min, 45 min)"
           }
         },
         "out": {
@@ -311,13 +265,7 @@
             "kind": "service",
             "pool": "operators",
             "perOrder": 1,
-            "time": {
-              "from": "constant",
-              "value": {
-                "value": 1,
-                "unit": "min"
-              }
-            },
+            "time": "1 min",
             "maxFinished": null
           }
         },
@@ -325,13 +273,7 @@
           "name": "Machine runs",
           "settings": {
             "kind": "delay",
-            "time": {
-              "from": "constant",
-              "value": {
-                "value": 5,
-                "unit": "min"
-              }
-            }
+            "time": "5 min"
           }
         },
         "unload": {
@@ -340,13 +282,7 @@
             "kind": "service",
             "pool": "operators",
             "perOrder": 1,
-            "time": {
-              "from": "constant",
-              "value": {
-                "value": 0.5,
-                "unit": "min"
-              }
-            },
+            "time": "0.5 min",
             "maxFinished": null
           }
         },
@@ -490,21 +426,7 @@
             "kind": "service",
             "pool": "people",
             "perOrder": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 1,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 2,
-                "unit": "min"
-              },
-              "max": {
-                "value": 3,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(1 min, 2 min, 3 min)",
             "maxFinished": null
           }
         },
@@ -514,21 +436,7 @@
             "kind": "service",
             "pool": "people",
             "perOrder": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 2,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 3,
-                "unit": "min"
-              },
-              "max": {
-                "value": 4,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(2 min, 3 min, 4 min)",
             "maxFinished": null
           }
         },
@@ -538,21 +446,7 @@
             "kind": "service",
             "pool": "people",
             "perOrder": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 1,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 1.5,
-                "unit": "min"
-              },
-              "max": {
-                "value": 2,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(1 min, 1.5 min, 2 min)",
             "maxFinished": null
           }
         },
@@ -688,21 +582,7 @@
           "settings": {
             "kind": "service",
             "workers": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 0.5,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 1,
-                "unit": "min"
-              },
-              "max": {
-                "value": 2,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(0.5 min, 1 min, 2 min)",
             "maxFinished": null
           }
         },
@@ -719,21 +599,7 @@
           "settings": {
             "kind": "service",
             "workers": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 5,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 10,
-                "unit": "min"
-              },
-              "max": {
-                "value": 20,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(5 min, 10 min, 20 min)",
             "maxFinished": null
           }
         },
@@ -842,21 +708,7 @@
             "kind": "assemble",
             "parts": 4,
             "workers": 1,
-            "time": {
-              "from": "triangular",
-              "min": {
-                "value": 3,
-                "unit": "min"
-              },
-              "mode": {
-                "value": 4,
-                "unit": "min"
-              },
-              "max": {
-                "value": 6,
-                "unit": "min"
-              }
-            },
+            "time": "triangular(3 min, 4 min, 6 min)",
             "maxFinished": 4
           }
         },

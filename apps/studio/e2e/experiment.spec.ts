@@ -18,7 +18,9 @@ const read = (name: string, file: string) =>
 const open = (page: Page, name: string, minutes?: number) => {
   const model = read(name, "model");
   // More orders, for runs that take a while.
-  if (minutes) model.blocks.orders.settings.every.mean.value = minutes;
+  if (minutes) {
+    model.blocks.orders.settings.every = `exponential(${minutes} min)`;
+  }
   return page.goto(`/${toHash({ model, layout: read(name, "layout") })}`);
 };
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Experiment" });
