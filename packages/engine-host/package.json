@@ -5,16 +5,20 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./data": "./src/data-reader.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@jamlong/document": "workspace:*",
-    "@jamlong/schema-types": "workspace:*"
+    "@jamlong/schema-types": "workspace:*",
+    "sql.js": "1.17.0"
   },
   "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/sql.js": "1.16.1",
     "typescript": "7.1.2"
   }
 }

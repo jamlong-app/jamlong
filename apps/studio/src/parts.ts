@@ -16,12 +16,14 @@ const places = {
   stat: "statistics",
   table: "tables",
   currency: "currencies",
+  database: "databases",
 } as const satisfies Record<string, keyof ModelDocument>;
 
 export type Kind = keyof typeof places;
 /** What the list on the left chooses: the settings, the costs, or a kind of
  * definition. */
-export type Part = "props" | "cost" | Exclude<Kind, "table" | "currency">;
+export type Part =
+  "props" | "cost" | Exclude<Kind, "table" | "currency" | "database">;
 export type Heading = keyof typeof text.definitions.heads;
 
 export const parts: { part: Part; icon: string; head?: Heading }[] = [

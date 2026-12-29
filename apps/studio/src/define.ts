@@ -19,6 +19,7 @@ import {
 import type {
   Attribute,
   Currency,
+  Database,
   Dimension,
   EntityType,
   ObjectGroup,
@@ -57,6 +58,7 @@ export interface Definitions {
   stat: Statistic;
   table: Table;
   currency: Currency;
+  database: Database;
 }
 
 /** The line that is chosen: the one from before, or else the first. */
@@ -88,12 +90,13 @@ export function reveal(id: string, setting?: string) {
   const { root, picks } = get();
   const kind = kindOf(root, id);
   if (!kind) return false;
-  if (kind === "table") goPage("data");
+  if (kind === "table" || kind === "database") goPage("data");
   else if (kind === "currency") {
     goPage("defs", "cost");
     set({ costTab: "currencies", pageFind: "" });
   } else goPage("defs", kind);
   set({ picks: { ...picks, [kind]: id }, popup: null, column: null });
+  set({ far: kind === "database" ? { database: id, table: null } : null });
   if (setting) focusSetting(setting);
   return true;
 }
@@ -188,6 +191,7 @@ const fresh: { [K in Kind]: (count: number) => Omit<Definitions[K], "name"> } =
       rows: [[""]],
     }),
     currency: () => ({}),
+    database: () => ({ system: "csv" }),
   };
 
 /** Formulas write these as they are. */
@@ -200,10 +204,10 @@ export function define<K extends Kind>(
   like?: Definitions[K],
   /** In place of that of a copy. */
   called?: string,
+  id = newId(),
 ) {
   const { root } = get();
   const all = allOf(root, kind) as Record<string, { name: string }>;
-  const id = newId();
   const made = like ?? fresh[kind](Object.keys(all).length);
   // Without a space, a function can have a number behind it.
   const isWord = isWordFor(kind);

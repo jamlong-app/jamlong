@@ -14,6 +14,7 @@ import {
   viewOf,
 } from "@jamlong/document";
 import type { Floor } from "@jamlong/renderer";
+import type { DatabaseSystem } from "@jamlong/schema-types";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { loadAssets, saveAssets } from "./assets";
 import { dropUnused } from "./drawing";
@@ -219,16 +220,19 @@ export function download() {
   saveAs(doc.model.name, "jamlong", [pack(doc)]);
 }
 
-/** Asks for a file. Null if the person changes their mind. */
-async function pick(accept: string): Promise<File | null> {
+function pickAll(accept: string, multiple: boolean): Promise<File[]> {
   const input = document.createElement("input");
-  input.type = "file";
-  input.accept = accept;
-  const file = await new Promise<File | undefined>((resolve) => {
-    input.onchange = () => resolve(input.files?.[0]);
-    input.oncancel = () => resolve(undefined);
+  Object.assign(input, { type: "file", accept, multiple });
+  return new Promise((resolve) => {
+    input.onchange = () => resolve([...(input.files ?? [])]);
+    input.oncancel = () => resolve([]);
     input.click();
   });
+}
+
+/** Asks for a file. Null if the person changes their mind. */
+async function pick(accept: string): Promise<File | null> {
+  const [file] = await pickAll(accept, false);
   if (file && file.size > MAX_BYTES) throw new Error(text.files.tooLarge);
   return file ?? null;
 }
@@ -239,6 +243,49 @@ export async function pickTable(): Promise<{
 } | null> {
   const file = await pick(".csv,.txt,.tsv");
   return file && { name: file.name, rows: parseCsv(await file.text()) };
+}
+
+export interface Chosen {
+  files: File[];
+  /** Reads them as they are now. Only some browsers can. */
+  again: (() => Promise<File[]>) | null;
+}
+
+type Picker = (options: {
+  multiple: boolean;
+  types: { description: string; accept: Record<string, string[]> }[];
+}) => Promise<{ getFile: () => Promise<File> }[]>;
+
+const DATA = {
+  sqlite: [".db", ".sqlite", ".sqlite3", ".db3"],
+  csv: [".csv", ".txt", ".tsv"],
+} satisfies Record<DatabaseSystem, string[]>;
+
+/** The file of a database, or several files with a table each. */
+export async function chooseFiles(
+  system: DatabaseSystem,
+): Promise<Chosen | null> {
+  const multiple = system === "csv";
+  const picker = (window as { showOpenFilePicker?: Picker }).showOpenFilePicker;
+  if (picker) {
+    const accept = {
+      [multiple ? "text/csv" : "application/vnd.sqlite3"]: DATA[system],
+    };
+    const types = [{ description: text.outside.systems[system], accept }];
+    try {
+      const found = await picker({ multiple, types });
+      const again = () => Promise.all(found.map((it) => it.getFile()));
+      return { files: await again(), again };
+    } catch (error) {
+      // The person changed their mind.
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return null;
+      }
+      throw error;
+    }
+  }
+  const files = await pickAll(multiple ? DATA.csv.join(",") : "", multiple);
+  return files.length > 0 ? { files, again: null } : null;
 }
 
 /** More would only fill the storage of the browser. */

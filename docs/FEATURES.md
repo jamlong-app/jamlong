@@ -1,6 +1,6 @@
 # Feature coverage
 
-What "covers what simulation software does" means here, and when each part lands. Phases refer to `ROADMAP.md`. The studio's own features, one by one, are in `STUDIO_FEATURES.md`. **v1.0 is the end of Phase 5.** Phases 6 and 7 come after it.
+What "covers what simulation software does" means here, and when each part lands. Phases refer to `ROADMAP.md`. The studio's own features, one by one, are in `STUDIO_FEATURES.md`. **v1.0 is the end of Phase 5.** Phases 6 and 7 come after it. Phase 3b lies between 3 and 4.
 
 Engine column: **core** = general engine; **kernel** = native Rust module with its own algorithm; **pack** = data built from existing blocks; **app** = UI or host.
 
@@ -34,6 +34,7 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 | Process | Source, Sink, Queue, Delay, Service, Seize/Release, ResourcePool, Select, Split, Combine, Batch/Unbatch, Assemble, Match, Hold, Gate, Start/Stop timer, Enter/Exit, Pick up/Drop off, Zone start/end, Send, Attach/Detach, Prepare/Wrap up | 1-3 | core |
 | Reliability | Failures, repair, planned maintenance, setups and changeovers | 2 | core |
 | Transport | Path networks, free movement, vehicle fleets, dispatch rules, charging | 3 | kernel |
+| Fleets and cranes, second part | Shifts, breakdowns, acceleration, several orders in a trip, drivers | 3 | kernel |
 | Lifts | Vehicles and orders that change to another storey of a building | 5 | kernel |
 | Conveyor | Accumulating and non-accumulating, merges, diverts, stations | 3 | kernel |
 | Storage | Racks, slots, putaway and picking policies, cranes / AS-RS | 3 | kernel |
@@ -60,8 +61,9 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 | Choosing the best scenario with a stated certainty | 5 |
 | Optimisation: single objective, constraints, noisy objectives | 5 |
 | Multi-objective optimisation; calibration to data | 5 |
-| Scripted experiments through the CLI and Python | 5, 7 |
-| Reinforcement-learning environment | 7 |
+| Scripted experiments through the CLI and Python | 3b |
+| Optimisation from Python, with solvers such as HiGHS and OR-Tools | 5 |
+| Python that decides during a run; reinforcement-learning environment | 7 |
 
 ## Data and connectivity
 
@@ -69,8 +71,13 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 | :-- | :-: |
 | CSV export of results, CSV import into a schedule | 2 |
 | Tables inside the model, from CSV; arrivals from a table | 3 |
+| Tables copied from SQLite and CSV files, with a condition, and copied again on request | 3 |
+| The same from PostgreSQL, MySQL and SQL Server (desktop) | 5 |
+| Results as tables with fixed columns: CSV, Arrow, Parquet, from the CLI and Python | 3b |
+| Models built and changed from Python; data from and to pandas, Polars and SimPy | 3b |
+| Models built, run and explained by AI assistants (MCP) | 3b |
 | Excel import and export; distribution fitting from data | 5 |
-| Parquet export; SQL over results | 5 |
+| Parquet export in the studio; SQL over results | 5 |
 | Gantt view of workers, machines and orders | 5 |
 | Database and HTTP sources (desktop and CLI) | 7 |
 | Live data feeds for digital twins | 7 |
@@ -85,10 +92,13 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 | Default 2D and 3D model for every object | 1-3 |
 | Plan and 3D views of the same floor | 1 |
 | Path networks, nodes, areas; plan image underlay | 3 |
-| Own pictures and models (`.glb`), and a starter set; camera bookmarks | 3 |
+| Own pictures and models (`.glb`), and a starter set | 3 |
+| Riding along with an order or vehicle; walking through the building; camera bookmarks | 3b |
+| Realistic models for general use, with materials, supplied with the app | 3b |
 | Heatmaps: congestion, utilisation, travel | 3 |
 | DXF underlay | 5 |
 | Record a run and replay or scrub it; video export | 5 |
+| Films with shots, camera moves, titles and depth of field | 5 |
 | Map tiles, offline-capable | 5 |
 
 ## Building and trusting a model
@@ -107,6 +117,7 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 | Capability | Phase |
 | :-- | :-: |
 | Offline web app; CLI | 1 |
+| CLI as a signed download | 3b |
 | Self-contained HTML report | 2 |
 | Read-only model player for a stakeholder (static page) | 5 |
 | Desktop app, signed and auto-updating | 5 |

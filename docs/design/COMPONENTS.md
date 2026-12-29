@@ -29,7 +29,7 @@ ColumnsTable       or RowsTable
 On every tab:
 DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, PointField, FunctionField, CopySettings,
                    DayHours > TimesField, SingleDays > DaysCalendar, ChoiceItems, GroupMembers,
-                   FormulaText, UsedBy, CopyOfTable,
+                   FormulaText, UsedBy, CopyOfTable, UseInModel,
                    VariationField > VariationPicker, OwnValues,
                    NodeFields, TurningPointList, VisualizationSection > LookFields, LogicSection,
                    StopSection, StopList, DrawnDetails, PlanSection, or OrderPanel in place of all
@@ -761,8 +761,8 @@ Where a definition or a table is used. Code: `apps/studio`.
 Everything that holds data, from database to table to column. Code: `apps/studio`.
 
 - **On screen:** In this model, and the names of the databases.
-- **Contains:** Find; In this model, with the tables that are saved with it; each connected database with its tables; below a table its columns with their data types, and a key at the column that tells rows apart; Connect a database.
-- **States:** Open or closed at each level, searching, nothing found.
+- **Contains:** Find; In this model, with the tables that are saved with it; each connected database with its tables; below a table its columns with their data types, and a key at the column that tells rows apart; Connect a database. A copy says so, and a database that is not open says closed.
+- **States:** Open or closed at each level, a database that is not open, searching, nothing found.
 - **Behaviour:** The arrow opens and closes, a click on the name selects. Find looks at names of tables and columns.
 - **Data:** Tables of the model, and the tables that a database reports.
 
@@ -793,15 +793,25 @@ Says from which database a table was copied, and when. Code: `apps/studio`.
 - **On screen:** Copy of.
 - **Contains:** A condition for the rows to take, Copy again, Show the original.
 - **States:** Only for a table that is a copy.
-- **Behaviour:** Runs use the copy, so they give the same results every time, also without a connection. Copy again takes the rows anew and keeps what the columns fill. It is one undo step.
+- **Behaviour:** Runs use the copy, so they give the same results every time, also without a connection. The condition counts when the rows are copied. Copy again takes the rows anew and keeps what the columns fill. It is one undo step. If the database is closed, it asks for the file first.
 - **Data:** Database, table, condition, time of the last copy.
+
+### UseInModel
+
+Copies a table of a database into the model. Code: `apps/studio`.
+
+- **On screen:** Use in the model.
+- **Contains:** What a copy is for, or the copies that there are; Only rows; Copy into the model, Show the copy.
+- **States:** Not in the model yet, copied (the names of the copies).
+- **Behaviour:** Copies all rows, or those that fit the condition, and opens the copy. A table with more than 100,000 rows needs a condition.
+- **Data:** A table of a database that is open.
 
 ### ConnectWindow
 
 Connects to a database or a file with data. Code: `apps/studio`.
 
 - **On screen:** Connect a database.
-- **Contains:** The systems: PostgreSQL, MySQL or MariaDB, SQL Server, SQLite file, Excel or CSV files; name, server, port, database, user, password and Encrypted, or a button that chooses a file; Test, Cancel, Connect.
+- **Contains:** The systems: PostgreSQL, MySQL or MariaDB, SQL Server, SQLite file, CSV files (Excel from 5.3); name, server, port, database, user, password and Encrypted, or a button that chooses a file; Test, Cancel, Connect. The browser shows only the files, and a sentence says that servers need the desktop app.
 - **States:** A server, a file, a field missing (a sentence says which), tested.
 - **Behaviour:** Jamlong only reads. The password stays on this computer and is never saved in the model, and opening a model never connects by itself. A database on a server needs the desktop app; files work in the browser too.
 - **Data:** Address of the database. In the model without the password.

@@ -205,6 +205,7 @@ Nothing in Visualization changes a result.
 - Each is a table, in which cells are typed directly. The selected line has all of its settings in Details, with a formula that uses it and what uses it.
 - Something in use cannot be removed, and the message says who uses it. A new name is followed by formulas, logic and scripts.
 - A list that does not work yet is hidden, never shown as empty.
+- **Data from outside is copied, never linked.** Runs use the copy, so a model gives the same result without the database. Copy again is a choice of the person, and one undo step. Jamlong only reads, and opens nothing by itself: after a model was opened, its databases say "closed" until somebody chooses the file.
 
 ### Costs
 

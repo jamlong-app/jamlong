@@ -19,7 +19,7 @@ Times are in seconds and shares go from 0 to 1, so that you can calculate with t
 
 ## Bring in orders and products
 
-In the **Database** tab, **From CSV** makes a table of your file. A Source can take its entities from it, and formulas can look up a row. See [Run the model with your own order list](../orders-from-a-list/).
+In the **Database** tab, **From CSV** makes a table of your file. A Source can take its entities from it, and formulas can look up a row. See [Run the model with your own order list](../orders-from-a-list/). For data that changes, see [Take orders from a database](../orders-from-a-database/).
 
 ## Bring times into a schedule
 

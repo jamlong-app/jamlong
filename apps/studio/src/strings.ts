@@ -347,6 +347,7 @@ const english = {
       stat: "Statistic",
       table: "Table",
       currency: "Currency",
+      database: "Database",
     },
     add: {
       input: "Add a parameter",
@@ -360,6 +361,7 @@ const english = {
       stat: "Add a statistic",
       table: "Add a table",
       currency: "Add a currency",
+      database: "Connect a database",
     },
     /** The name of a new one. */
     fresh: {
@@ -374,6 +376,7 @@ const english = {
       stat: "Statistic",
       table: "table",
       currency: "OWN",
+      database: "Database",
     },
     empty: {
       input:
@@ -396,6 +399,7 @@ const english = {
         "Add a table for data such as products, or choose a CSV file from a spreadsheet.",
       currency:
         "Amounts are plain numbers now. Add the currency of the model, and then others with what they are worth.",
+      database: "Connect a file to copy tables from it.",
     },
     /** While nothing uses it yet: where it is chosen. */
     unused: {
@@ -412,6 +416,7 @@ const english = {
       table:
         "Nothing yet. Choose it under From a table in a Source, or look a row up in a formula.",
       currency: "No amount yet. Choose it beside an amount.",
+      database: "No table of the model comes from it yet.",
     },
     /** Headers of the tables, some with what they mean. */
     columns: {
@@ -766,7 +771,8 @@ const english = {
     refill: "Take rows from a CSV file",
     refillTip:
       "In place of the rows that are there. Columns with the same name stay as they are",
-    empty: "No tables yet. Make one by hand, or take one from a CSV file.",
+    empty:
+      "No tables yet. Make one by hand, take one from a CSV file, or copy one from a database.",
     noColumns: "No columns yet.",
     noRowsYet: "No rows yet.",
     fold: (name: string, isOpen: boolean) =>
@@ -789,6 +795,7 @@ const english = {
       required: "Required",
       default: "Default",
       fills: "Fills",
+      copied: "Copied from",
     },
     tips: {
       name: "The name for formulas and scripts, without spaces.",
@@ -823,6 +830,88 @@ const english = {
       dateTime: "Enter a date and a time, such as 05/01/2026 08:30.",
       timeOfDay: "Enter a time of day, such as 08:30.",
       yesNo: "Enter yes or no.",
+    },
+  },
+  outside: {
+    connect: "Connect a database",
+    system: "System",
+    systems: { sqlite: "SQLite file", csv: "CSV files" },
+    choose: { sqlite: "Choose a file", csv: "Choose files" },
+    about:
+      "Nothing leaves this computer, and Jamlong only reads. PostgreSQL, MySQL and SQL Server need the desktop app, which is still to come.",
+    first: "Choose a file first.",
+    chosen: (files: string[]) =>
+      `${files.length === 1 ? "File" : "Files"}: ${files.join(", ")}`,
+    works: (tables: number) =>
+      `This works. It has ${tables === 1 ? "1 table" : `${tables} tables`}.`,
+    test: "Test",
+    cancel: "Cancel",
+    ok: "Connect",
+    closed: "closed",
+    note: "copy",
+    notOpen:
+      "This database is not open. Choose its file to see the tables. Runs need only the copies in the model.",
+    open: (files: string) => `Open ${files || "a file"}`,
+    onlyRead: (database: string) => `${database}, only to read`,
+    copyFrom: (database: string) => `A copy from ${database}`,
+    from: (database: string, at: string) => `${database}, ${at}`,
+    madeHere: "Made here",
+    columns: { inModel: "In the model" },
+    inModelTip: "The data type that it gets in a copy",
+    as: (names: string) => `As ${names}`,
+    notYet: "No",
+    firstOf: (some: number, all: number) =>
+      `The first ${some.toLocaleString("en")} of ${all.toLocaleString("en")} rows`,
+    use: "Use in the model",
+    useAbout:
+      "Puts a copy of the rows into the model. Runs use the copy, so they give the same results every time, also without the file.",
+    already: (names: string) => `Already in the model as ${names}.`,
+    copyIn: "Copy into the model",
+    showCopy: "Show the copy",
+    copy: "Copy of",
+    copyAbout: (database: string, table: string, at: string) =>
+      `${database}, table ${table}. Copied ${at}. Runs use this copy, so their results stay the same until you copy again.`,
+    where: "Only rows",
+    whereTip:
+      "A condition in SQL, such as lines > 2. It counts when you copy. Empty means all rows.",
+    allRows: "All rows",
+    again: "Copy again",
+    againTip: "Takes the rows from the database again",
+    original: "Show the original",
+    becomes: (kind: string) => `In the model it becomes: ${kind}.`,
+    none: "None",
+    file: "File",
+    safety: "Safety",
+    safetyAbout:
+      "Jamlong only reads from a database. The model keeps the name of the file, not the file itself, and never opens it without you.",
+    copying: "Copying…",
+    copied: (rows: number) =>
+      `Copied ${rows === 1 ? "1 row" : `${rows.toLocaleString("en")} rows`}. Choose under Fills what the columns give an entity.`,
+    copiedAgain: (rows: number, lost: string[]) =>
+      `Copied ${rows === 1 ? "1 row" : `${rows.toLocaleString("en")} rows`} again.${lost.length > 0 ? ` No longer there: ${lost.join(", ")}.` : ""}`,
+    mayBeOld: (file: string) =>
+      `The latest changes may still be in ${file}-wal. Close the program that uses the database, and open the file again to have them.`,
+    problems: {
+      wrongFile: (file: string) =>
+        `${file} is not a SQLite database, or it is encrypted or damaged.`,
+      noRows: (file: string) =>
+        `No rows were found in ${file}. The first line needs the names of the columns.`,
+      notText: (file: string) =>
+        `${file} is not a CSV file. A spreadsheet can save one under Save as.`,
+      noTables: "There are no tables in it.",
+      noTable: (table: string) =>
+        `There is no table ${table} in it. Choose the file that has it.`,
+      condition: (says: string) =>
+        `The condition under Only rows does not work: ${says}.`,
+      tooMany: (rows: number) =>
+        `These are ${rows.toLocaleString("en")} rows, and a table can have 100,000. Take fewer with a condition under Only rows.`,
+      tooLarge: (file: string) =>
+        `${file} is larger than 512 MB, which is too much for a browser.`,
+      gone: "The file was changed or moved. Choose it again.",
+      tooSlow:
+        "This took longer than a minute and was ended. Open the database again, and try another condition.",
+      closed: "The database is closed. Open it again.",
+      failed: (says: string) => `This did not work: ${says}.`,
     },
   },
   statistics: {

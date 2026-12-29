@@ -1,5 +1,10 @@
 // Tables of data: what a cell can hold, and tables from the files of others.
-import type { Column, ColumnKind, Table } from "@jamlong/schema-types";
+import type {
+  Column,
+  ColumnKind,
+  ModelDocument,
+  Table,
+} from "@jamlong/schema-types";
 import { shortName } from "./logic";
 import { parseQuantity, showQuantity } from "./quantity";
 
@@ -81,8 +86,11 @@ const guesses = [
 /** What all of these are. Empty ones say nothing. */
 export function guessKind(values: string[]): ColumnKind {
   const some = values.map((it) => it.trim()).filter(Boolean);
-  // Numbers such as 00123 name something, and would lose their zeros.
-  const isCode = some.some((it) => /^0\d/.test(it) && !it.includes(":"));
+  // Numbers such as 00123 name something, and would lose their zeros. Those
+  // with 16 digits would lose the last ones.
+  const isCode = some.some(
+    (it) => (/^0\d/.test(it) && !it.includes(":")) || /^-?\d{16,}$/.test(it),
+  );
   if (some.length === 0) return "text";
   const fits = (kind: ColumnKind) =>
     some.every((it) => readCell(kind, it) !== null);
@@ -98,6 +106,21 @@ export function wordFrom(name: string, others: string[], usual: string) {
   let next = word;
   for (let n = 2; others.includes(next); n++) next = `${word}_${n}`;
   return next;
+}
+
+/** The model without where its tables are from, which never changes a result. */
+export function withoutOrigins<M extends ModelDocument>(
+  model: M,
+): Omit<M, "databases"> {
+  const { databases: _, ...rest } = model;
+  const tables = Object.entries(model.tables ?? {});
+  if (!tables.some(([, it]) => it.copy)) return rest;
+  return {
+    ...rest,
+    tables: Object.fromEntries(
+      tables.map(([id, { copy: _, ...it }]) => [id, it]),
+    ),
+  };
 }
 
 /** A table from the rows of a file, the first of which has the names. */

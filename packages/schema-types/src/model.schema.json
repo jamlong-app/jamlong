@@ -748,6 +748,33 @@
       },
       "additionalProperties": false
     },
+    "CopyOf": {
+      "description": "The origin of a table. For people, and to copy it again: never changes a result.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "When it was copied, such as `2026-01-05 08:12`.",
+          "type": "string"
+        },
+        "database": {
+          "type": "string"
+        },
+        "table": {
+          "description": "Its name there.",
+          "type": "string"
+        },
+        "where": {
+          "description": "Only these rows: a condition in SQL, such as `lines > 2`. Empty means all.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "database",
+        "table",
+        "at"
+      ]
+    },
     "CostKey": {
       "oneOf": [
         {
@@ -896,6 +923,48 @@
       "additionalProperties": false,
       "required": [
         "name"
+      ]
+    },
+    "Database": {
+      "description": "Data outside the model. It has no place for a password, and nothing opens it\nbefore somebody asks for it.",
+      "type": "object",
+      "properties": {
+        "files": {
+          "description": "Names of the files, without their folders.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
+          "type": "string"
+        },
+        "system": {
+          "$ref": "#/$defs/DatabaseSystem"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "system"
+      ]
+    },
+    "DatabaseSystem": {
+      "oneOf": [
+        {
+          "description": "One file with many tables.",
+          "type": "string",
+          "const": "sqlite"
+        },
+        {
+          "description": "Each file is one table.",
+          "type": "string",
+          "const": "csv"
+        }
       ]
     },
     "Diagnostic": {
@@ -2173,6 +2242,13 @@
             "string",
             "null"
           ]
+        },
+        "databases": {
+          "description": "Where tables were copied from. A run never needs them.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Database"
+          }
         },
         "entityTypes": {
           "type": "object",
@@ -4686,6 +4762,17 @@
           "items": {
             "$ref": "#/$defs/Column"
           }
+        },
+        "copy": {
+          "description": "Where the rows are from. Absent if they were typed or read from a file once.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CopyOf"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "name": {
           "description": "What formulas call it: letters, digits and `_`.",

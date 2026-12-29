@@ -139,7 +139,10 @@ export function usersOf(doc: Doc, id: string): User[] {
   for (const [other, it] of Object.entries(model.variables ?? {})) {
     if (it.start && hasFormula(it)) add(other, mentions(it.start));
   }
-  for (const [other, { columns = [] }] of Object.entries(model.tables ?? {})) {
+  for (const [other, { columns = [], copy }] of Object.entries(
+    model.tables ?? {},
+  )) {
+    if (copy?.database === id) users.push({ id: other, of: null });
     const fills = columns.some(
       ({ fills: it }) => it && typeof it === "object" && it.attribute === id,
     );

@@ -53,6 +53,9 @@ pub struct ModelDocument {
     /// Data that formulas look up, and that Sources take their entities from.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tables: BTreeMap<Id, Table>,
+    /// Where tables were copied from. A run never needs them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub databases: BTreeMap<Id, Database>,
     /// Blocks that belong together, to measure, stop or choose as one.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub groups: BTreeMap<Id, ObjectGroup>,
@@ -265,10 +268,51 @@ pub struct Table {
     /// For people. Never changes a result.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub notes: String,
+    /// Where the rows are from. Absent if they were typed or read from a file once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copy: Option<CopyOf>,
     pub columns: Vec<Column>,
     /// Each has a text for every column. An empty one means that there is none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rows: Vec<Vec<String>>,
+}
+
+/// The origin of a table. For people, and to copy it again: never changes a result.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CopyOf {
+    pub database: Id,
+    /// Its name there.
+    pub table: String,
+    /// Only these rows: a condition in SQL, such as `lines > 2`. Empty means all.
+    #[serde(default, rename = "where", skip_serializing_if = "String::is_empty")]
+    pub condition: String,
+    /// When it was copied, such as `2026-01-05 08:12`.
+    pub at: String,
+}
+
+/// Data outside the model. It has no place for a password, and nothing opens it
+/// before somebody asks for it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Database {
+    pub name: String,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    pub system: DatabaseSystem,
+    /// Names of the files, without their folders.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum DatabaseSystem {
+    /// One file with many tables.
+    Sqlite,
+    /// Each file is one table.
+    Csv,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 4,
+  "blocks": {
+    "orders-in": {
+      "x": 0,
+      "y": 6
+    },
+    "picking": {
+      "x": 14,
+      "y": 6
+    },
+    "packing": {
+      "x": 28,
+      "y": 6
+    },
+    "dock": {
+      "x": 42,
+      "y": 6
+    }
+  }
+}
