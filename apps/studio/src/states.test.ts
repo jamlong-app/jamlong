@@ -180,6 +180,14 @@ test("an arrow says when orders take it", () => {
     delete it.test;
   });
   expect(say()).toBe("“go”");
+  changeArrow(of, a, 0, (it) => {
+    Object.assign(it, { when: { kind: "chance", hourly: "2" }, stay: true });
+  });
+  expect(say()).toBe("2 per hour, and stays");
+  changeArrow(of, a, 0, (it) => {
+    it.when = { kind: "arrives" };
+  });
+  expect(say()).toBe("on arrival, and stays");
 });
 
 test("logic goes into its place in a state, and out of it", () => {

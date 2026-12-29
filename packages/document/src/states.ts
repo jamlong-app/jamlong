@@ -6,6 +6,7 @@ import type {
   EntityType,
   FunctionLogic,
   ModelDocument,
+  Settings,
   State,
 } from "@jamlong/schema-types";
 
@@ -18,6 +19,22 @@ export interface Found {
   id: string;
   state: State;
 }
+
+export type Population = Extract<Settings, { kind: "population" }>;
+
+/** The settings of each Population with agents of a type, or of any type. */
+export const populationsOf = (
+  { blocks = {}, subsystems = {} }: ModelDocument,
+  type?: string,
+): Population[] =>
+  [blocks, ...Object.values(subsystems).map((it) => it.blocks ?? {})]
+    .flatMap((it) => Object.values(it))
+    .flatMap(({ settings }) =>
+      settings.kind === "population" &&
+      (type === undefined || settings.entityType === type)
+        ? [settings]
+        : [],
+    );
 
 /** Those of all types. */
 export const allStates = (model: ModelDocument): Found[] =>

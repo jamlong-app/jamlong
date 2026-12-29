@@ -11,7 +11,7 @@ import {
   titleOf,
   viewOf,
 } from "@jamlong/document";
-import type { Frame, Results, Samples } from "@jamlong/engine-host";
+import type { Crowd, Frame, Results, Samples } from "@jamlong/engine-host";
 import type {
   Quantity,
   ScheduleTime,
@@ -42,6 +42,7 @@ export interface History {
   blocks: string[];
   links: string[];
   pools: string[];
+  crowds: Crowd[];
   rows: Uint32Array;
   count: number;
 }
@@ -123,16 +124,21 @@ export function replay(id: string) {
 }
 
 export function addSamples(old: History | null, s: Samples, run: string) {
-  const { from, blocks, links, pools, values } = s;
-  const size = blocks.length * 3 + links.length + pools.length;
+  const { from, blocks, links, pools, crowds, values } = s;
+  const size =
+    blocks.length * 3 + links.length + pools.length + statesIn(crowds);
   const count = from + values.length / size;
   const rows =
     old && from > 0 && old.rows.length >= count * size
       ? old.rows
       : new Uint32Array(size * SAMPLES);
   rows.set(values, from * size);
-  return { run, blocks, links, pools, rows, count };
+  return { run, blocks, links, pools, crowds, rows, count };
 }
+/** How many numbers they take in each sample. */
+export const statesIn = (crowds: Crowd[]) =>
+  crowds.reduce((sum, { states }) => sum + states.length, 0);
+
 /** As in `sim_experiments::Watched`, with the one at the start. */
 export const SAMPLES = 241;
 

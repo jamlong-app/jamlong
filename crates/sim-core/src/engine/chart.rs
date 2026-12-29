@@ -8,7 +8,7 @@
 use super::logic::Logic;
 use super::{Handle, RunKey, Simulation, What, duration, seconds_between};
 use crate::clock::Event;
-use crate::program::{Flow, Hook, Sampler, State, When};
+use crate::program::{Flow, Hook, Op, Sampler, State, When};
 use crate::queue::EventHandle;
 use crate::random::{Stream, StreamKey};
 use crate::time::SimTime;
@@ -34,13 +34,24 @@ pub(super) struct Charts {
     stats: Vec<StateStats>,
     /// For each type, what its states use.
     pub logic: Vec<Option<Box<Logic>>>,
-    /// Messages for the entity whose logic ran last.
-    told: VecDeque<u32>,
+    /// For each state, whether an arrow of it asks for something that can change
+    /// while nothing happens to the entity.
+    wakes: Vec<bool>,
+    /// What the entity whose logic ran last has heard, but not answered yet.
+    told: VecDeque<News>,
     /// Whether its logic changed something of it.
     pub changed: bool,
     /// Whether that was in the logic of a state, so it may stand in a line.
     moved: bool,
     in_state: bool,
+}
+
+/// What opens an arrow once.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum News {
+    Message(u32),
+    /// An agent is where it was going.
+    Arrived,
 }
 
 /// Where an entity is among the states of its type.
@@ -87,6 +98,8 @@ pub struct StateReport {
     pub ended: u64,
     /// Average and largest number.
     pub inside: (f64, u32),
+    /// How many are in it at the end.
+    pub last: u32,
     /// Seconds of each stay.
     pub time: Observations,
 }
@@ -160,6 +173,7 @@ impl Simulation {
                 })
                 .collect(),
             logic,
+            wakes: all.iter().map(wakes).collect(),
             told: VecDeque::new(),
             changed: false,
             moved: false,
@@ -177,13 +191,17 @@ impl Simulation {
     #[inline]
     pub(super) fn begin_chart(&mut self, entity: Handle) {
         if self.charts.is_some() {
-            self.enter_chart(entity);
+            let of = self.entities.get(entity).of;
+            let start = self.program.types.get(of as usize).and_then(|it| it.start);
+            self.begin_chart_in(entity, start);
         }
     }
 
-    fn enter_chart(&mut self, entity: Handle) {
-        let of = self.entities.get(entity).of;
-        let start = self.program.types.get(of as usize).and_then(|it| it.start);
+    /// The same for a state that somebody chose.
+    pub(super) fn begin_chart_in(&mut self, entity: Handle, start: Option<u32>) {
+        if self.charts.is_none() {
+            return;
+        }
         let charts = self.charts.as_mut().expect("the caller looked");
         let place = charts.place_mut(entity);
         debug_assert!(place.path.is_empty() && place.timers.is_empty());
@@ -260,6 +278,9 @@ impl Simulation {
         };
         while place.path.len() > keep {
             let (state, since) = place.path.pop().expect("it is long enough");
+            if let Some(agents) = &mut self.agents {
+                agents.count_state(entity, state, false);
+            }
             let stats = &mut charts.stats[state as usize];
             stats.inside.set(now.0, stats.inside.value() - 1);
             stats.time.add(seconds_between(since, now));
@@ -277,7 +298,30 @@ impl Simulation {
     /// Logic sends the entity a message, which counts once the logic is done.
     pub(super) fn tell(&mut self, message: u32) {
         if let Some(charts) = &mut self.charts {
-            charts.told.push_back(message);
+            charts.told.push_back(News::Message(message));
+        }
+    }
+
+    /// Somebody else sent the entity a message.
+    pub(super) fn hears(&mut self, entity: Handle, message: u32) {
+        self.tell(message);
+        self.after_logic(entity);
+    }
+
+    pub(super) fn hears_that_it_is_there(&mut self, entity: Handle) {
+        if let Some(charts) = &mut self.charts {
+            charts.told.push_back(News::Arrived);
+            self.after_logic(entity);
+        }
+    }
+
+    /// What an agent sees may be different now, so its arrows look again.
+    pub(super) fn look_again(&mut self, entity: Handle) {
+        if let Some(charts) = &mut self.charts
+            && charts.states(entity).any(|it| charts.wakes[it as usize])
+        {
+            charts.changed = true;
+            self.after_logic(entity);
         }
     }
 
@@ -343,10 +387,10 @@ impl Simulation {
             let mut open = self.open_arrow(all, entity, None);
             while open.is_none() {
                 let charts = self.charts.as_mut().expect("the caller looked");
-                let Some(message) = charts.told.pop_front() else {
+                let Some(news) = charts.told.pop_front() else {
                     break;
                 };
-                open = self.open_arrow(all, entity, Some(message));
+                open = self.open_arrow(all, entity, Some(news));
             }
             let Some((state, arrow)) = open else {
                 break;
@@ -373,21 +417,22 @@ impl Simulation {
         }
     }
 
-    /// The first arrow that a message opens, or without one a test alone. Those
+    /// The first arrow that some news open, or without any a test alone. Those
     /// of the innermost state come first.
     fn open_arrow(
         &mut self,
         all: &[State],
         entity: Handle,
-        message: Option<u32>,
+        news: Option<News>,
     ) -> Option<(u32, u32)> {
         let charts = self.charts.as_ref()?;
         let states: Vec<_> = charts.states(entity).rev().collect();
         for state in states {
             for (i, arrow) in (0..).zip(&all[state as usize].arrows) {
                 let is_meant = match arrow.when {
-                    When::Test => message.is_none(),
-                    When::Message(it) => message == Some(it),
+                    When::Test => news.is_none(),
+                    When::Message(it) => news == Some(News::Message(it)),
+                    When::Arrives => news == Some(News::Arrived),
                     When::After(_) | When::Chance(_) => false,
                 };
                 if is_meant && self.may_go(all, entity, state, i) {
@@ -401,7 +446,17 @@ impl Simulation {
     fn take_arrow(&mut self, all: &[State], entity: Handle, state: u32, arrow: u32) {
         let charts = self.charts.as_mut().expect("the caller looked");
         charts.stats[state as usize].taken[arrow as usize] += 1;
+        let number = arrow;
         let arrow = &all[state as usize].arrows[arrow as usize];
+        if arrow.stays {
+            if let Some(steps) = &arrow.steps {
+                self.run_in_state(state, steps, entity);
+            }
+            if matches!(arrow.when, When::After(_) | When::Chance(_)) && self.failed.is_none() {
+                self.start_timer(all, entity, state, number);
+            }
+            return;
+        }
         let path: Vec<_> = {
             let charts = self.charts.as_ref().expect("the caller looked");
             charts.states(entity).collect()
@@ -462,6 +517,9 @@ impl Simulation {
             let now = self.clock.now();
             let charts = self.charts.as_mut().expect("the caller looked");
             charts.place_mut(entity).path.push((state, now));
+            if let Some(agents) = &mut self.agents {
+                agents.count_state(entity, state, true);
+            }
             let stats = &mut charts.stats[state as usize];
             stats.entered += 1;
             stats.inside.set(now.0, stats.inside.value() + 1);
@@ -563,6 +621,9 @@ impl Simulation {
     /// Its states changed something of an entity that may stand in a line, where
     /// that can decide who goes first.
     fn find_new_places(&mut self, entity: Handle) {
+        if (self.agents.as_ref()).is_some_and(|it| it.has(entity)) {
+            return;
+        }
         for block in 0..self.blocks.len() {
             let state = &mut self.blocks[block];
             if state.waiting.find_new_place(entity, &self.entities) {
@@ -581,6 +642,7 @@ impl Simulation {
                 entered: stats.entered,
                 ended: stats.ended,
                 inside: (stats.inside.average(now), stats.inside.max()),
+                last: stats.inside.value(),
                 time: stats.time,
             })
             .collect()
@@ -608,4 +670,16 @@ impl Simulation {
         let charts = self.charts.as_ref();
         charts.is_some_and(|it| it.states(entity).any(|it| it == state))
     }
+}
+
+/// Whether what is around an agent decides about an arrow of this state.
+fn wakes(state: &State) -> bool {
+    state.arrows.iter().any(|arrow| match &arrow.when {
+        When::Test => true,
+        When::Chance(hourly) => {
+            let is_fixed = |op: &Op| matches!(op, Op::Number(_) | Op::SetLocal(_) | Op::End);
+            !hourly.code.iter().all(is_fixed)
+        }
+        When::After(_) | When::Message(_) | When::Arrives => false,
+    })
 }

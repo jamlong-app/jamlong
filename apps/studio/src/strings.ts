@@ -1,6 +1,7 @@
 // Every word on screen that does not come from a `BlockSpec` or the engine.
 // Another language is another object of the same type.
 import type { LogKind } from "@jamlong/engine-host";
+import type { Goal, Receiver } from "@jamlong/schema-types";
 
 const english = {
   app: "Jamlong",
@@ -103,6 +104,7 @@ const english = {
     resources: "Resources",
     timing: "Timing and limits",
     storage: "Storage",
+    agents: "Agents",
     subsystems: "Subsystems",
   },
   objects: {
@@ -125,6 +127,7 @@ const english = {
     out: "Out",
     work: "Work",
     stays: "Inside",
+    agents: "Agents",
     used: "In use",
     finished: "Finished",
     passed: "Passed",
@@ -291,14 +294,16 @@ const english = {
       "This link takes the shortest way over the paths, so it has no turning points.",
     nothing: "Select an object or a link on the floor.",
     types: "Types of orders",
+    typesToo: "Types",
     noTypes:
       "Orders are all alike. Add a type for each kind of order, and choose it in a Source.",
     newType: "Type",
+    newAgents: "Person",
     addType: "Add a type",
     removeType: (name: string) => `Remove ${name}`,
     attributes: "Attributes",
     noAttributes:
-      "An attribute is something to know about each order, such as its number of lines.",
+      "An attribute is something to know about each order or agent, such as its number of lines.",
     newAttribute: "Attribute",
     addAttribute: "Add an attribute",
     measures: "It is a",
@@ -481,6 +486,12 @@ const english = {
       `${average} on it, ${most} at most, first one waits ${share}%`,
     storage: (average: string, most: string, stay: string) =>
       `${average} places in use, ${most} at most, orders stay ${stay}`,
+    population: (average: string, most: string, end: string) =>
+      average === most && most === end
+        ? `${end} agents`
+        : `${average} agents, ${most} at most, ${end} at the end`,
+    agentsIn: (most: string, end: string) =>
+      most === end ? `${end} at the end` : `${most} at most, ${end} at the end`,
     outage: (times: string, share: string) => `${times} times, ${share}%`,
     time: "Average time to finish",
     most: "Longest line",
@@ -491,6 +502,7 @@ const english = {
     chartPool: (name: string) => `In use at ${name}`,
     chartZone: (name: string) => `Orders inside ${name}`,
     chartLink: (name: string) => `Orders on ${name}`,
+    chartAgents: (name: string) => `Agents of ${name}`,
     waiting: "Incoming",
     working: "Work",
     finished: "Outgoing",
@@ -512,6 +524,8 @@ const english = {
     average: "On average",
     delivered: "Delivered",
     takenOut: "Taken out",
+    agents: "Agents",
+    gone: "Left the model",
     now: "Now",
     down: "Stopped",
     up: "Not stopped",
@@ -519,6 +533,7 @@ const english = {
   follow: {
     order: (n: number) => `Order ${n}`,
     load: (n: number) => `Load ${n}`,
+    agent: (n: number) => `Agent ${n}`,
     following: "Followed",
     unfollow: "Stop following",
     type: "Type",
@@ -534,6 +549,7 @@ const english = {
       working: (name: string) => `In work at ${name}`,
       finished: (name: string) => `Finished at ${name}, waits to go on`,
       travelling: (name: string) => `On its way: ${name}`,
+      agent: (name: string) => `In ${name}`,
     },
     left: "It is not in the model any more. This is what happened to it.",
     notThere: "It is not there yet at this moment of the run.",
@@ -545,8 +561,10 @@ const english = {
     removeStop: (say: string) => `Do not stop at: ${say}`,
     stopHere: "Stop the run at this step",
     nextOf: (n: number) => `Each event of order ${n}`,
+    nextOfAgent: (n: number) => `Each event of agent ${n}`,
     atStep: (name: string, step: number) => `${name}: step ${step}`,
     inState: (name: string) => `An order comes into ${name}`,
+    agentIn: (name: string) => `An agent comes into ${name}`,
     step: (n: number) => `step ${n}`,
     kinds: {
       arrives: "an order arrives",
@@ -690,7 +708,12 @@ const english = {
       typeLeft: (of: string) => `${of}: finished`,
       stateShare: (of: string) => `${of}: share that finishes in it`,
       stateTime: (of: string) => `${of}: average stay`,
-      inState: (of: string) => `${of}: orders in it, on average`,
+      inState: (of: string) => `${of}: in it, on average`,
+      mostInState: (of: string) => `${of}: most in it at once`,
+      inStateAtEnd: (of: string) => `${of}: in it at the end`,
+      cameIntoState: (of: string) => `${of}: came into it`,
+      agents: (of: string) => `${of}: agents, on average`,
+      agentsAtEnd: (of: string) => `${of}: agents at the end`,
       waitingTime: (of: string) => `${of}: wait in`,
       averageWaiting: (of: string) => `${of}: orders waiting, on average`,
       blockUtilisation: (of: string) => `${of}: busy`,
@@ -847,10 +870,13 @@ const english = {
       call: "Use a function",
       give: "Give a value back",
       message: "Send a message",
+      move: "Move",
+      create: "Make another agent",
+      remove: "Leave the model",
     },
     about: {
       if: "Goes one way or the other",
-      set: "Changes something of the order",
+      set: "Changes something, such as an attribute",
       count: "How often this happens, in Results",
       record: "The average of a value, in Results",
       print: "Text in the Output tab",
@@ -860,7 +886,10 @@ const english = {
       release: "To a Resource pool",
       call: "Steps that the whole model shares",
       give: "Ends the function with this value",
-      message: "Tells the order something, for the arrows between its states",
+      message: "Tells something, for the arrows between states",
+      move: "The agent sets out to another place",
+      create: "One like it begins next to it",
+      remove: "The agent is gone",
     },
     when: {
       on_create: "Right after the order is created",
@@ -868,11 +897,31 @@ const english = {
       on_start: "Before work starts",
       on_finish: "After work is done",
       on_leave: "Before the order leaves",
+      on_act: "Each time that all agents act",
       function: "Inside the function",
       state: "Inside the state",
     },
+    whenAgents: {
+      on_create: "When an agent begins",
+      on_act: "Each time that all agents act",
+    },
     message: "Message",
     noMessage: "Choose one",
+    receiver: "To",
+    receivers: {
+      itself: "Itself",
+      contact: "One of its contacts",
+      contacts: "All its contacts",
+      anyone: "Anyone",
+      everyone: "Everyone else",
+    } satisfies Record<Receiver, string>,
+    goal: "To",
+    goals: {
+      anywhere: "Any place",
+      near: "A place near it",
+      nowhere: "Nowhere, it stays",
+    } satisfies Record<Goal, string>,
+    within: "Within, in metres",
     fields: {
       rush: "Rush order",
       type: "Type",
@@ -886,6 +935,10 @@ const english = {
       chance: "Chance",
       formula: "Formula",
       helper: "Your own value",
+      contacts: "Its contacts",
+      contactsIn: (name: string) => `Its contacts in ${name}`,
+      agents: "All agents",
+      agentsIn: (name: string) => `All agents in ${name}`,
     },
     signs: {
       ">": "more than",
@@ -932,7 +985,19 @@ const english = {
       seize: (n: number, pool: string) => `Take ${n} from ${pool}`,
       release: (pool: string) => `Give back to ${pool}`,
       give: (value: string) => `Give ${value} back`,
-      message: (say: string) => `Send “${say}”`,
+      tell: {
+        itself: (say) => `Send “${say}”`,
+        contact: (say) => `Tell a contact “${say}”`,
+        contacts: (say) => `Tell all contacts “${say}”`,
+        anyone: (say) => `Tell anyone “${say}”`,
+        everyone: (say) => `Tell everyone “${say}”`,
+      } satisfies Record<Receiver, (say: string) => string>,
+      move: {
+        anywhere: () => "Move to any place",
+        near: (within) =>
+          within ? `Move, within ${within} m` : "Move to a cell next to it",
+        nowhere: () => "Stay here",
+      } satisfies Record<Goal, (within: string | null) => string>,
     },
     words: "Words you can use",
     wordsAbout:
@@ -942,7 +1007,20 @@ const english = {
       functions: "Functions of this model",
       act: "What to do",
       ask: "What to ask",
+      others: "Agents and others",
       numbers: "Numbers",
+    },
+    helpAgents: {
+      'message(text, "contact")':
+        'Tells another one. Also "contacts", "anyone" and "everyone"',
+      'move_to("anywhere")': 'Sets out. Also "nowhere", to stay',
+      'move_to("near", metres)': "In a grid without metres",
+      "create()": "Makes another agent next to it",
+      "remove()": "Leaves the model",
+      "contacts()": "How many contacts it has",
+      "contacts_in(state)": "How many of them are in this state",
+      "agents()": "How many agents there are",
+      "agents_in(state)": "How many of all are in this state",
     },
     help: {
       "count(name)": "Counts how often this happens",
@@ -998,6 +1076,8 @@ const english = {
       "A state is what an order can be in, such as fresh or spoiled. An arrow says when it goes from one to another.",
     aboutOrders:
       "Every order of this type is in one state at a time, wherever it is on the floor, and has the colour of that state.",
+    aboutAgents:
+      "Every agent of this type is in one state at a time, and has the colour of that state on the floor.",
     how: "Drag from the dot of a state to another state, or to an empty place for a new one.",
     drag: "Drag to another state",
     add: "Add a state",
@@ -1036,6 +1116,7 @@ const english = {
     enters: (name: string) => `Comes into ${name}`,
     leaves: (name: string) => `Leaves ${name}`,
     isIn: (name: string) => `Is in ${name}`,
+    keepsTo: (name: string) => `Stays in ${name}`,
     isOut: (name: string) => `Is not in ${name} any more`,
     onTheWay: (from: string, to: string) => `From ${from} to ${to}`,
     arrows: "Arrows from here",
@@ -1054,7 +1135,11 @@ const english = {
       chance: "By chance",
       test: "When a condition is true",
       message: "When a message comes",
+      arrives: "When it is where it was going",
     },
+    stay: "Only do the steps, and stay in this state",
+    staysIn: ", and stays",
+    onArrival: "on arrival",
     time: "Time",
     perHour: "Times per hour",
     perHourAbout:
@@ -1157,6 +1242,8 @@ const english = {
       const which = stored === 0 ? "moving" : "moving and stored";
       return `Showing ${count(shown)} of ${count(moving + stored)} ${which} orders`;
     },
+    drawnAgents: (shown: number, all: number) =>
+      `Showing ${count(shown)} of ${count(all)} agents`,
     slow: "as many as this computer draws smoothly",
     zoomIn: "Zoom in to see all names",
   },
@@ -1181,10 +1268,18 @@ const english = {
     units: { time: "seconds", share: "share", metres: "m", count: "" },
     average: "average",
     howOften: "how often",
+    agents: {
+      average: "Agents, on average",
+      most: "Agents, at most",
+      atEnd: "Agents, at the end",
+      made: "Made by other agents",
+      left: "Left the model",
+    },
     state: {
       entered: "Came in",
       average: "In it, on average",
       most: "In it, at most",
+      atEnd: "In it, at the end",
       time: "Stay, on average",
       share: "Share that finishes in it",
     },

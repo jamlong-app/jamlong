@@ -2,7 +2,7 @@
 // that people watch, and the one that runs it again for older lines.
 import { allStates, namesOf, stateName, toDoc } from "@jamlong/document";
 import type { StudioRun } from "./generated/wasm/sim_wasm.js";
-import type { LogLine, LogQuery } from "./index";
+import type { Crowd, LogLine, LogQuery } from "./index";
 import { bitsOf, logKinds } from "./log-kinds";
 import { describe, sayState } from "./words";
 
@@ -11,6 +11,7 @@ export interface Ids {
   links: string[];
   /** Of all types. In lines, they come after the links. */
   states: string[];
+  crowds: Crowd[];
 }
 
 export const elementsOf = ({ blocks, links, states }: Ids) => [
@@ -52,6 +53,8 @@ export function search(
   { kinds, element, find, most, number = 0, before, after }: LogQuery,
 ): { lines: LogLine[]; isAll: boolean } {
   const elements = elementsOf(ids);
+  // Populations, and the states of the types that live there.
+  const ofAgents = new Set(ids.crowds.flatMap((it) => [it.id, ...it.states]));
   const only = element === null ? -1 : elements.indexOf(element);
   // A subsystem is not in the run itself, but what is inside it is.
   const inside = only < 0 && element !== null ? `${element}/` : "";
@@ -81,6 +84,7 @@ export function search(
         isOver = true;
         break;
       }
+      if (ofAgents.has(line.element)) line.agent = true;
       if (line.kind === "writes") line.text = run.written(line.line) ?? "";
       if (ids.states.includes(line.element)) {
         line.text = sayState(line, names[line.element] ?? "");

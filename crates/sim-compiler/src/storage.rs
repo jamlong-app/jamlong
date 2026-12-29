@@ -93,7 +93,13 @@ impl Compiler<'_> {
         })
     }
 
-    fn above_zero(&mut self, id: &str, setting: &str, value: Quantity, wanted: Dimension) -> f64 {
+    pub(crate) fn above_zero(
+        &mut self,
+        id: &str,
+        setting: &str,
+        value: Quantity,
+        wanted: Dimension,
+    ) -> f64 {
         let before = self.diagnostics.len();
         let value = self.quantity(id, setting, value, wanted);
         if value <= 0.0 && self.diagnostics.len() == before {

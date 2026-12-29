@@ -217,12 +217,16 @@ fn values(report: &Report) -> Vec<(Measure, f64)> {
         (What::MostWaiting, most.reduce(f64::max)),
         (What::Utilisation, busy_workers(report)),
     ];
-    for (what, value) in whole {
+    // In a model of agents alone, nothing is an order.
+    let has_orders = report.blocks.iter().any(|b| !b.is_aside);
+    for (what, value) in whole.into_iter().filter(|_| has_orders) {
         add(what, None, None, value);
     }
     for of in &report.types {
-        add(What::TypeTime, Some(&of.id), None, of.time_in_system.mean());
-        add(What::TypeLeft, Some(&of.id), None, Some(of.left as f64));
+        if has_orders {
+            add(What::TypeTime, Some(&of.id), None, of.time_in_system.mean());
+            add(What::TypeLeft, Some(&of.id), None, Some(of.left as f64));
+        }
         for tally in &of.tallies {
             let name = Some(&tally.name);
             add(What::Count, Some(&of.id), name, Some(tally.count as f64));
@@ -234,6 +238,9 @@ fn values(report: &Report) -> Vec<(Measure, f64)> {
         add(What::StateShare, id, None, share_that_ends(report, state));
         add(What::StateTime, id, None, state.time.mean());
         add(What::InState, id, None, Some(state.inside.0));
+        add(What::MostInState, id, None, Some(state.inside.1.into()));
+        add(What::InStateAtEnd, id, None, Some(state.last.into()));
+        add(What::CameIntoState, id, None, Some(state.entered as f64));
     }
     for block in &report.blocks {
         let id = Some(&block.id);
@@ -256,6 +263,15 @@ fn values(report: &Report) -> Vec<(Measure, f64)> {
                 add(What::MachinesBusy, id, None, Some(1.0 - idle));
             }
         }
+        if let Some((average, _, last)) = block.agents {
+            add(What::Agents, id, None, Some(average));
+            add(What::AgentsAtEnd, id, None, Some(last.into()));
+        }
+        for tally in &block.tallies {
+            let name = Some(&tally.name);
+            add(What::Count, id, name, Some(tally.count as f64));
+            add(What::Recorded, id, name, tally.values.mean());
+        }
         if block.is_aside {
             continue;
         }
@@ -267,11 +283,6 @@ fn values(report: &Report) -> Vec<(Measure, f64)> {
         add(What::BlockUtilisation, id, None, block.utilisation);
         add(What::GaveUp, id, None, Some(block.gave_up as f64));
         add(What::Timed, id, None, block.timed.mean());
-        for tally in &block.tallies {
-            let name = Some(&tally.name);
-            add(What::Count, id, name, Some(tally.count as f64));
-            add(What::Recorded, id, name, tally.values.mean());
-        }
     }
     for belt in &report.belts {
         add(What::OnBelt, Some(&belt.id), None, Some(belt.riding.0));

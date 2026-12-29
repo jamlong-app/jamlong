@@ -27,6 +27,7 @@ import {
   insertStep,
   moveStep,
   numbered,
+  populationsAt,
   removeStep,
   type Site,
   type Spot,
@@ -214,10 +215,13 @@ function ofPart(of: string, id: string, setting: string): Subject {
   const state = model.entityTypes?.[of]?.states?.[id];
   const own = name(id);
   const s = text.states;
-  const to = name(state?.arrows?.[arrow ?? -1]?.to ?? "");
+  const way = state?.arrows?.[arrow ?? -1];
+  const to = name(way?.to ?? "");
   const around: [string, string] =
     arrow !== null
-      ? [s.leaves(own), s.enters(to)]
+      ? way?.stay
+        ? [s.isIn(own), s.keepsTo(own)]
+        : [s.leaves(own), s.enters(to)]
       : setting === "leave"
         ? [s.leaves(own), s.isOut(own)]
         : [s.enters(own), s.isIn(own)];
@@ -227,8 +231,13 @@ function ofPart(of: string, id: string, setting: string): Subject {
       steps: "steps" in logic ? { state: logic.steps } : {},
       script: "script" in logic ? logic.script : "",
     }),
-    title: () => (arrow !== null ? s.onTheWay(own, to) : around[0]),
-    site: () => ({ doc: get().root, around }),
+    title: () =>
+      arrow !== null
+        ? way?.stay
+          ? s.keepsTo(own)
+          : s.onTheWay(own, to)
+        : around[0],
+    site: () => ({ doc: get().root, around, of }),
     describe: async (draft) => {
       const { model } = get().root;
       const it = await engine.describePart(model, id, setting, logicOf(draft));
@@ -494,7 +503,11 @@ function Editor(props: { subject: Subject; line?: number | undefined }) {
               {headForm}
               <Words
                 {...{ fields, functions }}
-                hasExits={subject.hasExits !== false}
+                hasExits={
+                  subject.hasExits !== false &&
+                  !("id" in site && site.kind === "population")
+                }
+                hasOthers={populationsAt(site).length > 0}
                 about={subject.about ?? (head ? f.wordsAbout : l.wordsAbout)}
                 insert={(word) => code.current?.insert(word)}
               />
@@ -681,6 +694,8 @@ function Words(props: {
   fields: string[];
   functions: [string, string][];
   hasExits: boolean;
+  /** Whether agents can do this, who know others. */
+  hasOthers: boolean;
   insert: (word: string) => void;
 }) {
   const g = l.wordGroups;
@@ -692,6 +707,9 @@ function Words(props: {
     [g.functions, props.functions],
     [g.act, all.slice(0, 5).filter(isHere)],
     [g.ask, all.slice(5, 9).filter(isHere)],
+    ...(props.hasOthers
+      ? ([[g.others, Object.entries(l.helpAgents)]] as typeof groups)
+      : []),
     [g.numbers, all.slice(9)],
   ];
   return (

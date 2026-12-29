@@ -3,11 +3,20 @@
 /**
  * A moment at which the logic of a block runs.
  */
-export type Hook = "on_create" | "on_arrive" | "on_start" | "on_finish" | "on_leave";
+export type Hook =
+  | "on_create"
+  | "on_arrive"
+  | "on_start"
+  | "on_finish"
+  | "on_leave"
+  /**
+   * Of a Population: each time its agents act.
+   */
+  | "on_act";
 /**
  * Decides the shape and colour of the tile.
  */
-export type Group = "flow" | "routing" | "grouping" | "resources" | "timing" | "storage" | "subsystems";
+export type Group = "flow" | "routing" | "grouping" | "resources" | "timing" | "storage" | "agents" | "subsystems";
 export type LiveValue =
   | "waiting"
   | "working"
@@ -22,6 +31,10 @@ export type LiveValue =
    * How many are in its area.
    */
   | "inside"
+  /**
+   * How many agents there are.
+   */
+  | "agents"
   /**
    * The number of a Schedule.
    */
@@ -187,11 +200,7 @@ export type Logic =
    */
   | {
       steps: {
-        on_arrive?: LogicStep[];
-        on_create?: LogicStep[];
-        on_finish?: LogicStep[];
-        on_leave?: LogicStep[];
-        on_start?: LogicStep[];
+        [k: string]: LogicStep[];
       };
     }
   /**
@@ -287,12 +296,77 @@ export type LogicStep =
       value: string;
     }
   /**
-   * Tells the entity something, for the arrows between its states.
+   * Tells the entity something, for the arrows between its states. An agent
+   * can also tell others.
    */
   | {
       do: "message";
       text: string;
+      to?: Receiver;
+    }
+  /**
+   * An agent sets out to another place.
+   */
+  | {
+      do: "move";
+      to: Goal;
+      /**
+       * Metres. Only if it stays near, and not in a grid.
+       */
+      within?: string | null;
+    }
+  /**
+   * An agent makes another one like it, which begins next to it.
+   */
+  | {
+      do: "create";
+    }
+  /**
+   * An agent leaves the model.
+   */
+  | {
+      do: "remove";
     };
+/**
+ * Who gets a message.
+ */
+export type Receiver =
+  /**
+   * The entity whose logic runs.
+   */
+  | "itself"
+  /**
+   * One of its contacts, by chance.
+   */
+  | "contact"
+  /**
+   * Each of its contacts.
+   */
+  | "contacts"
+  /**
+   * One of the others in the population, by chance.
+   */
+  | "anyone"
+  /**
+   * All others in the population.
+   */
+  | "everyone";
+/**
+ * Where an agent goes.
+ */
+export type Goal =
+  /**
+   * Any place in the area, or any free cell of a grid.
+   */
+  | "anywhere"
+  /**
+   * Not further than `within`, or to a free cell next to it.
+   */
+  | "near"
+  /**
+   * It stays where it is until the next step like this.
+   */
+  | "nowhere";
 /**
  * The kind of a block and its own settings.
  */
@@ -865,6 +939,71 @@ export type Settings =
       when?: TakesOut;
     }
   /**
+   * People, animals or things that decide for themselves. Each is an entity of
+   * one type, and is in the states of that type.
+   */
+  | {
+      /**
+       * Which cells are near, in a grid.
+       */
+      around?: Around;
+      /**
+       * From one cell of a grid to the next.
+       */
+      cell?: Quantity;
+      /**
+       * Of a grid.
+       */
+      columns?: number;
+      contacts?: Contacts;
+      /**
+       * How many there are when the run starts.
+       */
+      count?: number;
+      /**
+       * The type of its agents.
+       */
+      entityType?: string | null;
+      /**
+       * Time from one moment at which all agents act to the next. Absent means
+       * that there are none.
+       */
+      every?: ValueSource | null;
+      kind: "population";
+      length?: Quantity;
+      /**
+       * How many contacts each has on average, or each new one gets.
+       */
+      links?: number;
+      moves?: Moves;
+      otherState?: string | null;
+      /**
+       * So many of them begin in the state `other_state`.
+       */
+      others?: number | null;
+      placed?: Placed;
+      /**
+       * How far away a contact can be, in an area.
+       */
+      reach?: Quantity;
+      /**
+       * How long they stay at each place. Absent means not at all.
+       */
+      rest?: ValueSource | null;
+      /**
+       * Percentage of the links in a circle that lead anywhere.
+       */
+      rewired?: number;
+      rows?: number;
+      space?: Space;
+      speed?: Quantity;
+      turns?: Turns;
+      /**
+       * Of an area.
+       */
+      width?: Quantity;
+    }
+  /**
    * A number that changes during the day. Other blocks follow it.
    */
   | {
@@ -1240,6 +1379,83 @@ export type TakesOut =
    */
   | "byItself";
 /**
+ * The cells around one in a grid.
+ */
+export type Around =
+  | "eight"
+  /**
+   * Those that share a side with it.
+   */
+  | "four";
+/**
+ * Who knows whom among the agents.
+ */
+export type Contacts =
+  | "everyone"
+  /**
+   * Whoever is near at that moment.
+   */
+  | "near"
+  /**
+   * Fixed links between pairs that chance chooses.
+   */
+  | "random"
+  /**
+   * Links to the next ones in a circle.
+   */
+  | "ring"
+  /**
+   * As in a circle, but some links lead anywhere.
+   */
+  | "smallWorld"
+  /**
+   * Whoever has many links gets more of them.
+   */
+  | "hubs";
+/**
+ * What agents do as long as no step says where they go.
+ */
+export type Moves =
+  | "stay"
+  /**
+   * They walk to one place after the other.
+   */
+  | "wander";
+/**
+ * How agents are spread over an area at the start.
+ */
+export type Placed =
+  | "random"
+  | "circle"
+  /**
+   * In rows.
+   */
+  | "evenly";
+/**
+ * Where agents can be.
+ */
+export type Space =
+  /**
+   * Anywhere in an area.
+   */
+  | "area"
+  /**
+   * In the cells of a grid. Each has room for one.
+   */
+  | "grid";
+/**
+ * Who acts first, when all agents act at the same moment.
+ */
+export type Turns =
+  /**
+   * Whoever was there first.
+   */
+  | "byNumber"
+  /**
+   * Another order each time, by chance.
+   */
+  | "shuffled";
+/**
  * When the time to the next stop runs.
  */
 export type Counts =
@@ -1318,6 +1534,12 @@ export type When =
   | {
       kind: "message";
       text: string;
+    }
+  /**
+   * When an agent is where it was going.
+   */
+  | {
+      kind: "arrives";
     };
 /**
  * What a number is about.
@@ -1327,6 +1549,7 @@ export type What =
   | "lost"
   | "mostWaiting"
   | "typeLeft"
+  | "agentsAtEnd"
   | "averageWaiting"
   | "blockUtilisation"
   | "gaveUp"
@@ -1356,6 +1579,22 @@ export type What =
    * How many were in it, on average.
    */
   | "inState"
+  /**
+   * The most that were in it at once.
+   */
+  | "mostInState"
+  /**
+   * How many are in it at the end.
+   */
+  | "inStateAtEnd"
+  /**
+   * How many came into it, with those that began in it.
+   */
+  | "cameIntoState"
+  /**
+   * Of a Population: how many agents there were, on average.
+   */
+  | "agents"
   /**
    * Of a block, in seconds.
    */
@@ -2002,6 +2241,11 @@ export interface Arrow {
    * entity was last, and not with the first.
    */
   back?: boolean;
+  /**
+   * Only for an arrow back to its own state: the entity does the steps, but
+   * does not leave the state. The times of other arrows go on.
+   */
+  stay?: boolean;
   /**
    * Runs on the way, after `leave` and before `enter`.
    */

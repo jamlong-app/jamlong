@@ -1,5 +1,5 @@
 import { starterDoc } from "@jamlong/document";
-import type { LogicStep } from "@jamlong/schema-types";
+import type { LogicStep, Settings } from "@jamlong/schema-types";
 import { expect, test } from "vitest";
 import {
   changeStep,
@@ -8,6 +8,7 @@ import {
   fromFormula,
   insertStep,
   moveStep,
+  newStep,
   numbered,
   readCall,
   readSet,
@@ -22,6 +23,7 @@ import {
   writeSet,
   writeTest,
 } from "./logic";
+import { valuesFor as statesValues } from "./states";
 
 const count = (name: string): LogicStep => ({ do: "count", name });
 const steps: Steps = {
@@ -172,4 +174,51 @@ test("nothing comes after a function gave its value back", () => {
   expect(spots([ask([]), give])).toEqual(["main 0", "yes 0", "no 0", "main 1"]);
   // Both sides end it.
   expect(spots([ask([give])])).toEqual(["main 0", "yes 0", "no 0"]);
+});
+
+test("agents have steps and values of their own", () => {
+  const doc = starterDoc();
+  doc.model.entityTypes = {
+    person: {
+      name: "Person",
+      color: "#2b6cab",
+      states: { ill: { name: "Ill" } },
+    },
+  };
+  const site = { doc, around: ["", ""] as [string, string], of: "person" };
+  const formulas = (isLasting: boolean) =>
+    statesValues(doc, "person", isLasting).map(({ formula }) => formula);
+  // Nobody lives anywhere yet, so these are orders.
+  expect(newStep("if", site)).toMatchObject({ test: "order.rush" });
+  expect(formulas(false)).not.toContain("contacts()");
+
+  const settings = {
+    ...{ kind: "population", entityType: "person" },
+  } as Settings;
+  doc.model.blocks.town = { name: "Town", settings };
+  expect(newStep("if", site)).toMatchObject({ test: "contacts() > 0" });
+  expect(newStep("message", site)).toMatchObject({ to: "contact" });
+  expect(newStep("set", site)).toEqual({
+    do: "set",
+    what: "my_value",
+    to: "1",
+  });
+  expect(formulas(false)).toContain('contacts_in("Ill")');
+  expect(formulas(false)).not.toContain("order.rush");
+  // What others do sets nothing off, unless all of them look again.
+  expect(formulas(true)).not.toContain('contacts_in("Ill")');
+  Object.assign(settings, { every: { value: 1, unit: "min" } });
+  expect(formulas(true)).toContain('contacts_in("Ill")');
+
+  const values = statesValues(doc, "person", false);
+  const say = (step: LogicStep) => sayStep(step, values, doc);
+  expect(say({ do: "message", text: "hi" })).toBe("Send “hi”");
+  expect(say({ do: "message", text: "hi", to: "contacts" })).toBe(
+    "Tell all contacts “hi”",
+  );
+  expect(say({ do: "move", to: "near", within: "5" })).toBe("Move, within 5 m");
+  expect(say({ do: "move", to: "near" })).toBe("Move to a cell next to it");
+  expect(say({ do: "if", test: 'contacts_in("Ill") > 2' })).toBe(
+    "Its contacts in Ill more than 2?",
+  );
 });

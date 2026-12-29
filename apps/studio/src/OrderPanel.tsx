@@ -16,6 +16,7 @@ import { goToLine } from "./BottomPanel";
 import {
   events,
   hasStop,
+  isOfAgents,
   journeyOf,
   showInOutput,
   toggleStop,
@@ -51,7 +52,10 @@ export function OrderPanel({ number }: { number: number }) {
   const { attributes = {}, entityTypes = {} } = root.model;
   const stop = { number, kinds: events };
   const isLoad = about?.load ?? journey.at(-1)?.load ?? false;
-  const title = (isLoad ? f.load : f.order)(number);
+  const ofState = findState(root.model, journey.at(-1)?.element ?? "")?.of;
+  const type = about?.type ?? ofState;
+  const isAgent = !isLoad && type != null && isOfAgents(type);
+  const title = (isAgent ? f.agent : isLoad ? f.load : f.order)(number);
   const facts: [string, string][] = [];
   if (about) {
     const { type, state, rush, created, seen } = about;
@@ -62,7 +66,9 @@ export function OrderPanel({ number }: { number: number }) {
     facts.push([f.age, showDuration(Math.max(0, frame.time - created))]);
     facts.push([
       f.where,
-      seen ? f.places[seen.place](nameOf(seen.element)) : f.inLoad,
+      seen
+        ? f.places[isAgent ? "agent" : seen.place](nameOf(seen.element))
+        : f.inLoad,
     ]);
     for (const [id, value] of Object.entries(about.attributes)) {
       const { name = id, measures } = attributes[id] ?? {};

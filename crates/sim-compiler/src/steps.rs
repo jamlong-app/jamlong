@@ -159,6 +159,7 @@ impl<'a> Compiler<'a> {
             | Settings::ResourcePool(_)
             | Settings::Fleet(_)
             | Settings::Storage(_)
+            | Settings::Population(_)
             | Settings::Store(_)
             | Settings::Retrieve(_)
             | Settings::Schedule(_)

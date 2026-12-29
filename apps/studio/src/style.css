@@ -738,11 +738,13 @@ textarea.field {
 .totals dl div {
   display: flex;
   justify-content: space-between;
+  gap: 10px;
   padding: 1px 0 2px;
   border-bottom: 1px solid var(--line);
 }
 .totals dd {
   font-weight: 600;
+  text-align: right;
 }
 .chart {
   min-width: 0;
@@ -783,8 +785,11 @@ textarea.field {
 }
 .plot .highest {
   position: absolute;
-  left: 4px;
+  left: 0;
   top: 0;
+  padding: 0 4px;
+  /* Agents who never leave fill the chart up to here. */
+  background: var(--field);
 }
 .axis {
   display: flex;

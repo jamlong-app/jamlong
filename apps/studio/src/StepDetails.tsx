@@ -5,7 +5,12 @@ import {
   parseCount,
   titleOf,
 } from "@jamlong/document";
-import type { LogicStep, SharedFunction } from "@jamlong/schema-types";
+import type {
+  Goal,
+  LogicStep,
+  Receiver,
+  SharedFunction,
+} from "@jamlong/schema-types";
 import { useState } from "react";
 import { ChoiceField, TextField } from "./DetailsPanel";
 import { hasStop, toggleStop } from "./follow";
@@ -15,10 +20,12 @@ import {
   fromFormula,
   fromText,
   functionsIn,
+  isGrid,
   isNamed,
   isText,
   type Numbered,
   namesFor,
+  populationsAt,
   readCall,
   readChance,
   readSet,
@@ -153,7 +160,8 @@ interface FieldsProps<S> {
 type Of<K extends LogicStep["do"]> = Extract<LogicStep, { do: K }>;
 
 function Fields({ step, ...rest }: FieldsProps<LogicStep>) {
-  const { doc, change } = rest;
+  const { doc, site, change } = rest;
+  const populations = populationsAt(site);
   const name = (value: string, set: (name: string) => void) => (
     <TextField
       label={l.label}
@@ -220,15 +228,57 @@ function Fields({ step, ...rest }: FieldsProps<LogicStep>) {
     case "message": {
       const known = messagesIn(doc.model);
       const all = known.includes(step.text) ? known : [step.text, ...known];
+      const { to = "itself", ...plain } = step;
       return (
-        <ChoiceField
-          label={l.message}
-          value={step.text}
-          options={all.map((it) => [it, it || l.noMessage])}
-          change={(it) => change({ ...step, text: it })}
-        />
+        <>
+          <ChoiceField
+            label={l.message}
+            value={step.text}
+            options={all.map((it) => [it, it || l.noMessage])}
+            change={(it) => change({ ...step, text: it })}
+          />
+          {(populations.length > 0 || to !== "itself") && (
+            <ChoiceField
+              label={l.receiver}
+              value={to}
+              options={Object.entries(l.receivers)}
+              change={(it) =>
+                change(
+                  it === "itself" ? plain : { ...plain, to: it as Receiver },
+                )
+              }
+            />
+          )}
+        </>
       );
     }
+    case "move":
+      return (
+        <>
+          <ChoiceField
+            label={l.goal}
+            value={step.to}
+            options={Object.entries(l.goals)}
+            change={(it) => {
+              const isFar = it === "near" && !isGrid(populations);
+              change({
+                ...{ do: "move", to: it as Goal },
+                ...(isFar && { within: step.within ?? "5" }),
+              });
+            }}
+          />
+          {step.to === "near" && step.within != null && (
+            <FormulaField
+              label={l.within}
+              value={step.within}
+              change={(within) => change({ ...step, within })}
+            />
+          )}
+        </>
+      );
+    case "create":
+    case "remove":
+      return <p>{l.about[step.do]}.</p>;
     case "print":
       return <PrintFields {...rest} step={step} />;
     case "wait":

@@ -21,6 +21,7 @@ import {
 } from "@jamlong/document";
 import type { Evaluation, MeasureResults } from "@jamlong/engine-host";
 import {
+  CrowdPlan,
   distance,
   extent,
   type Floor,
@@ -130,19 +131,31 @@ function drawRacks(block: FloorBlock, fill: string): string {
     .join("");
 }
 
+/** The area where agents live, with the cells of a grid. */
+function drawCrowd(block: FloorBlock, edge: string): string {
+  if (!block.crowd) return "";
+  const plan = new CrowdPlan(block, block.crowd);
+  const { left, top, width, length } = plan;
+  const lines = plan
+    .lines()
+    .map(([a, b]) => `M${n(a.x)} ${n(a.y)}L${n(b.x)} ${n(b.y)}`);
+  return `<rect x="${n(left)}" y="${n(top)}" width="${n(width)}" height="${n(length)}" fill="#f3f3ef" stroke="${edge}" stroke-width="0.09"/><path d="${lines.join("")}" stroke="#d6d8cf" stroke-width="0.02"/>`;
+}
+
 function drawBlock(block: FloorBlock): string {
-  const { spec, place: p, color, off, rack } = block;
+  const { spec, place: p, color, off, rack, crowd } = block;
   const it = icon(spec.kind, spec.symbol, spec.group);
   const { incoming, model, outgoing, length } = spec.footprint;
   const [sx, sy] = [p.width / standardWidth(spec.footprint), p.length / length];
-  // As on the floor, long racks do not make their tile longer.
-  const wide = rack ? Math.min(sx, sy) : sx;
+  // As on the floor, long racks and wide areas do not make their tile larger.
+  const wide = rack || crowd ? Math.min(sx, sy) : sx;
+  const deep = crowd ? wide : sy;
   const fill = off ? "#9a9d93" : safe(color ?? groupColors[spec.group]);
   const zone = (at: number, wide: number, tape: string) =>
     wide > 0
       ? `<rect x="${n(at + 0.1)}" y="0.4" width="${n(wide - 0.2)}" height="${n(length - 0.8)}" fill="none" stroke="${tape}" stroke-width="0.09" stroke-dasharray="0.28"/>`
       : "";
-  return `<g transform="translate(${n(p.x)} ${n(p.y)}) scale(${n(wide)} ${n(sy)})">${zone(0, incoming, "#1f5a94")}${zone(incoming + model, outgoing, "#2c6b3b")}<g transform="translate(${n(incoming)} 0)"><path d="${it.outline}" fill="${fill}"/><path d="${it.strokes}" fill="none" stroke="#fff" stroke-width="${n(it.strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${it.fills}" fill="#fff"/></g></g>${drawRacks(block, fill)}`;
+  return `<g transform="translate(${n(p.x)} ${n(p.y)}) scale(${n(wide)} ${n(deep)})">${zone(0, incoming, "#1f5a94")}${zone(incoming + model, outgoing, "#2c6b3b")}<g transform="translate(${n(incoming)} 0)"><path d="${it.outline}" fill="${fill}"/><path d="${it.strokes}" fill="none" stroke="#fff" stroke-width="${n(it.strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${it.fills}" fill="#fff"/></g></g>${drawRacks(block, fill)}${drawCrowd(block, fill)}`;
 }
 
 /* The comparison */

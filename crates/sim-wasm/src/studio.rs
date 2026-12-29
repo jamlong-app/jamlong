@@ -119,6 +119,8 @@ pub struct StudioRun {
     run: Watched,
     seed: u64,
     drawn: [u32; 3],
+    /// How many agents to draw, and how many there are.
+    crowd: [u32; 2],
 }
 
 #[wasm_bindgen]
@@ -135,6 +137,7 @@ impl StudioRun {
             run: Watched::new(program, key),
             seed: key.seed,
             drawn: [0; 3],
+            crowd: [0; 2],
         })
     }
 
@@ -142,12 +145,28 @@ impl StudioRun {
     #[must_use]
     pub fn ids(&self) -> String {
         let program = self.run.simulation().program();
+        // The innermost states of the agents of each population, as at the end of
+        // each sample of `history`.
+        let mut crowds: Vec<(&String, Vec<&String>)> = Vec::new();
+        for (block, state, _) in self.run.simulation().live_agents() {
+            let block = &program.blocks[block as usize].id;
+            let state = &program.states[state as usize].id;
+            match crowds.last_mut() {
+                Some((last, states)) if *last == block => states.push(state),
+                _ => crowds.push((block, vec![state])),
+            }
+        }
+        let crowds: Vec<_> = crowds
+            .iter()
+            .map(|(id, states)| json!({ "id": id, "states": states }))
+            .collect();
         json!({
             "blocks": program.blocks.iter().map(|b| &b.id).collect::<Vec<_>>(),
             "links": program.links.iter().map(|l| &l.id).collect::<Vec<_>>(),
             "pools": program.pools.iter().map(|p| &p.id).collect::<Vec<_>>(),
             "types": program.types.iter().map(|t| &t.id).collect::<Vec<_>>(),
             "states": program.states.iter().map(|s| &s.id).collect::<Vec<_>>(),
+            "crowds": crowds,
             "arrows": program.states.iter().map(|s| s.arrows.len()).collect::<Vec<_>>(),
         })
         .to_string()
@@ -301,8 +320,25 @@ impl StudioRun {
     pub fn motion(&mut self, most: usize) -> Vec<f32> {
         let run = self.run.simulation();
         let now = run.now().as_seconds();
+        let blocks = &run.program().blocks;
+        let is_crowd = |element: u32| {
+            let block = blocks.get(element as usize);
+            block.is_some_and(|b| matches!(b.kind, Kind::Population(_)))
+        };
+        let flow = || (0..).zip(run.live_blocks()).filter(|it| !is_crowd(it.0));
+        let in_flow: u32 = flow().map(|(_, b)| b.waiting + b.working + b.stored).sum();
+        let others = in_flow + run.live_links().sum::<u32>();
+        let agents: u32 = (0..)
+            .zip(run.live_blocks())
+            .filter(|it| is_crowd(it.0))
+            .map(|(_, b)| b.working)
+            .sum();
+        // Agents leave half of the room to the others, if those need it.
+        let for_agents = (most / 2).max(most.saturating_sub(others as usize));
+        self.crowd = [(for_agents as u32).min(agents), agents];
+        let most = most - self.crowd[0] as usize;
         let in_lines = |cut: u32| -> usize {
-            let counts = run.live_blocks().map(|b| {
+            let counts = flow().map(|(_, b)| {
                 let all = [b.waiting, b.working + b.blocked, b.finished];
                 all.map(|count| count.min(cut) as usize)
                     .iter()
@@ -314,23 +350,12 @@ impl StudioRun {
         while cut > 1 && in_lines(cut) > most / 2 {
             cut /= 2;
         }
-        // The highest bits of a mixed slot number are zero: for all, for half of
-        // them, for a quarter and so on.
-        let halvings = |count: usize, room: usize| {
-            let fits = (0..31).find(|&n| count >> n <= room.max(1));
-            fits.unwrap_or(31)
-        };
-        let is_shown = |slot: u32, halvings: u32| {
-            let mixed = slot.wrapping_mul(0x9E37_79B1);
-            u64::from(mixed) < 1 << (32 - halvings)
-        };
         // Those that lie still leave half of the rest to those that move.
         let room = most.saturating_sub(in_lines(cut));
         let stored: usize = run.live_blocks().map(|b| b.stored as usize).sum();
         let moving: usize = run.live_links().map(|count| count as usize).sum();
         let of_stored = halvings(stored, (room / 2).max(room.saturating_sub(moving)));
         let of_moving = halvings(moving, room.saturating_sub(stored >> of_stored));
-        let blocks = &run.program().blocks;
         let is_storage = |element: u32| {
             let block = blocks.get(element as usize);
             block.is_some_and(|b| matches!(b.kind, Kind::Storage(_)))
@@ -338,6 +363,9 @@ impl StudioRun {
         let mut drawn = 0;
         let mut all = Vec::new();
         run.seen(cut as usize, |e| {
+            if is_crowd(e.element) {
+                return;
+            }
             if e.place == Where::Travelling {
                 if !is_shown(e.slot, of_moving) {
                     return;
@@ -418,10 +446,67 @@ impl StudioRun {
     }
 
     /// How many entities on links and in storages were in the last
-    /// [`Self::motion`], and how many there are on links and in storages.
+    /// [`Self::motion`], and how many there are on links and in storages. Then
+    /// how many agents were in the last [`Self::agents`], and how many there are.
     #[must_use]
     pub fn drawn(&self) -> Vec<u32> {
-        self.drawn.to_vec()
+        [&self.drawn[..], &self.crowd].concat()
+    }
+
+    /// Agents to draw, as many as [`Self::motion`] left room for, 10 numbers each:
+    /// slot, generation, the block of the population, the position in the types and
+    /// then in the states of all types, from 1, from where and to where in metres
+    /// from the back left corner of their area, and the start and end of the walk
+    /// in seconds from now.
+    #[must_use]
+    pub fn agents(&mut self) -> Vec<f32> {
+        let run = self.run.simulation();
+        let now = run.now().as_seconds();
+        let [room, count] = self.crowd.map(|it| it as usize);
+        let part = halvings(count, room);
+        let types = run.program().types.len() as u32;
+        let shown = run.agents().filter(|it| is_shown(it.slot, part));
+        let all: Vec<f32> = shown
+            .flat_map(|it| {
+                let kind = it.state.map_or(it.of, |state| types + state) + 1;
+                [
+                    it.slot as f32,
+                    (it.generation & 0xff_ffff) as f32,
+                    it.element as f32,
+                    kind as f32,
+                    it.from.0 as f32,
+                    it.from.1 as f32,
+                    it.to.0 as f32,
+                    it.to.1 as f32,
+                    (it.start.as_seconds() - now) as f32,
+                    (it.end.as_seconds() - now) as f32,
+                ]
+            })
+            .collect();
+        self.crowd[0] = (all.len() / 10) as u32;
+        all
+    }
+
+    /// Goes up when [`Self::contacts`] changes.
+    #[wasm_bindgen(js_name = contactsVersion)]
+    #[must_use]
+    pub fn contacts_version(&self) -> f64 {
+        self.run.simulation().known_version() as f64
+    }
+
+    /// At most this many of the fixed links between agents who stand, 5 numbers
+    /// each: the block of the population, and both ends in metres. More than that
+    /// would only be a blot, so then there are none.
+    #[must_use]
+    pub fn contacts(&self, most: usize) -> Vec<f32> {
+        let all: Vec<_> = self.run.simulation().known().take(most + 1).collect();
+        if all.len() > most {
+            return Vec::new();
+        }
+        let numbers = all
+            .into_iter()
+            .flat_map(|(block, a, b)| [f64::from(block), a.0, a.1, b.0, b.1].map(|it| it as f32));
+        numbers.collect()
     }
 
     /// Where runs stop by themselves: a JSON list of `StopAt`. Elements that are
@@ -568,6 +653,19 @@ impl StudioRun {
     pub fn report(&self) -> String {
         to_json(&summarise(self.seed, &[self.run.simulation().report()]))
     }
+}
+
+/// How often to halve this many until they fit.
+fn halvings(count: usize, room: usize) -> u32 {
+    let fits = (0..31).find(|&n| count >> n <= room.max(1));
+    fits.unwrap_or(31)
+}
+
+/// The highest bits of a mixed slot number are zero: for all, for half of them,
+/// for a quarter and so on.
+fn is_shown(slot: u32, halvings: u32) -> bool {
+    let mixed = slot.wrapping_mul(0x9E37_79B1);
+    u64::from(mixed) < 1 << (32 - halvings)
 }
 
 /// As in `sim_core::engine::Stop`, with the ID of the element.

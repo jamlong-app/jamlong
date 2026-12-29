@@ -668,6 +668,7 @@ function NamePlate(props: {
       }
       if (value === "finished")
         counts.push(["--out", t.out, of(live.finished, "maxFinished")]);
+      if (value === "agents") counts.push(["--ink", t.agents, `${busy}`]);
       if (value === "inside")
         counts.push(["--ink", t.stays, of(pool?.used ?? 0, "most")]);
       if (value === "inUse")
@@ -1253,11 +1254,12 @@ function EmptyFloor() {
 function ShownNote({ isCut }: { isCut: boolean }) {
   const { frame, pace, preferences } = useStudio();
   const t = text.limits;
-  const { drawn } = frame;
+  const { drawn, drawnAgents } = frame;
   const isSlow = pace !== null && pace < limitOf(preferences.limits, "shown");
   const says = [
     drawn && t.drawn(drawn.shown, drawn.moving, drawn.stored),
-    drawn && isSlow && t.slow,
+    drawnAgents && t.drawnAgents(drawnAgents.shown, drawnAgents.all),
+    (drawn || drawnAgents) && isSlow && t.slow,
   ].filter(Boolean);
   if (says.length === 0 && !isCut) return null;
   return (

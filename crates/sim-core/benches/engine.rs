@@ -3,7 +3,8 @@ use sim_core::clock::{Clock, Event};
 use sim_core::determinism;
 use sim_core::engine::{RunKey, Simulation};
 use sim_core::program::{
-    Block, Kind, Link, Program, Route, Rules, Sampler, Source, Waiting, Workers,
+    Arrow, Binary, Block, Contacts, EntityType, Flow, Kind, Link, Op, Placed, Population, Program,
+    Route, Rules, Sampler, Source, Space, State, Waiting, When, Words, Workers,
 };
 use sim_core::throughput;
 use sim_core::time::SimTime;
@@ -149,8 +150,112 @@ fn block_engine(c: &mut Criterion) {
     group.finish();
 }
 
+/// The budget row "agents with a simple statechart and neighbour query": 10,000
+/// who walk around, and who look 10 times a second how many within 2 m are ill.
+/// At 10 times real time, a second may take 100 ms.
+fn agents(c: &mut Criterion) {
+    let arrow = |to, when| Arrow {
+        to,
+        when,
+        stays: false,
+        test: None,
+        back: false,
+        steps: None,
+    };
+    let after = |mean| When::After(Sampler::Exponential { mean });
+    let code = vec![
+        Op::HowMany {
+            contacts: true,
+            state: Some(1),
+        },
+        Op::Number(6.0),
+        Op::Binary(Binary::Multiply),
+        Op::SetLocal(0),
+        Op::End,
+    ];
+    let catches = When::Chance(Flow {
+        steps: vec![1; code.len()],
+        code,
+        locals: 1,
+        ..Flow::default()
+    });
+    let names = ["Well", "Ill", "Over it"].map(str::to_owned);
+    let arrows = [
+        arrow(1, catches),
+        arrow(2, after(300.0)),
+        arrow(0, after(600.0)),
+    ];
+    let states = (0..).zip(&names).zip(arrows);
+    let people = Population {
+        of: 0,
+        count: 10_000,
+        others: Some((1000, 1)),
+        space: Space::Area {
+            width: 200.0,
+            length: 125.0,
+            placed: Placed::Random,
+        },
+        contacts: Contacts::Near {
+            reach: 2.0,
+            corners: true,
+        },
+        speed: 1.2,
+        wander: Some(Sampler::Constant(0.0)),
+        every: Some(Sampler::Constant(0.1)),
+        shuffled: false,
+    };
+    let program = Program {
+        length: SimTime(u64::MAX),
+        blocks: vec![Block {
+            id: "people".into(),
+            kind: Kind::Population(people),
+            exits: vec![],
+            route: Route::default(),
+            logic: None,
+        }],
+        types: vec![EntityType {
+            id: "person".into(),
+            values: vec![],
+            start: Some(0),
+        }],
+        states: states
+            .map(|((i, id), arrow)| State {
+                id: id.clone(),
+                of: 0,
+                name: i,
+                inside: None,
+                start: None,
+                enter: None,
+                leave: None,
+                arrows: vec![arrow],
+            })
+            .collect(),
+        words: Words {
+            types: vec!["Person".into()],
+            states: names.to_vec(),
+            ..Words::default()
+        },
+        ..Program::default()
+    };
+    let key = RunKey {
+        seed: 42,
+        replication: 0,
+    };
+    let mut simulation = Simulation::new(program, key);
+    let mut second = |seconds: u64| {
+        let end = SimTime(simulation.now().0 + seconds * 1_000_000_000);
+        simulation.run_until(end).unwrap();
+    };
+    second(60);
+    let mut group = c.benchmark_group("10,000 agents");
+    group.sample_size(20);
+    group.bench_function("second", |b| b.iter(|| second(1)));
+    group.finish();
+}
+
 criterion_group!(
     benches,
+    agents,
     block_engine,
     trace_hash,
     clock,

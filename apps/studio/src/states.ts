@@ -6,6 +6,7 @@ import {
   findState,
   inside,
   moveInto,
+  populationsOf,
   type States,
   showQuantity,
   titleOf,
@@ -21,7 +22,13 @@ import type {
 } from "@jamlong/schema-types";
 import type { Draft } from "immer";
 import { forgetAll, newId } from "./commands";
-import { fromFormula, sayTest, valuesAt } from "./logic";
+import {
+  changesByItself,
+  fromFormula,
+  looksAgain,
+  sayTest,
+  valuesAt,
+} from "./logic";
 import { boxesOf, freeSpot, placesOf, snap } from "./stateChart";
 import { editAll, get, set } from "./store";
 import { text } from "./strings";
@@ -97,6 +104,13 @@ const freeName = (states: States, wanted: string) => {
   return name;
 };
 
+/** For the states of agents. Those who see no difference between red and green
+ * can still tell the first four apart. */
+const stateColors = [
+  ...["#2b6cab", "#c8582b", "#e0ad1a", "#93406a"],
+  ...["#1f7a76", "#38804a", "#8b9296"],
+];
+
 /** Adds a state, at a point if there is one, and with an arrow from another. */
 export function addState(of: string, near?: Point, from?: string) {
   const type = typeOf(of);
@@ -113,7 +127,14 @@ export function addState(of: string, near?: Point, from?: string) {
     const it = model.entityTypes?.[of];
     if (!it) return;
     it.states ??= {};
-    it.states[id] = { name: freeName(states, s.newState) };
+    // Agents show their state by its colour, so each one gets its own.
+    const used = Object.values(states).map((state) => state.color);
+    const free = stateColors.find((color) => !used.includes(color));
+    const isAgents = populationsOf(model as Doc["model"], of).length > 0;
+    it.states[id] = {
+      name: freeName(states, s.newState),
+      ...(isAgents && free && { color: free }),
+    };
     // The first one is where orders begin.
     it.start ??= id;
     if (from && it.states[from]) {
@@ -142,6 +163,7 @@ export const startWhen = (kind: WhenKind): When => {
     case "message":
       return { kind, text: s.newMessage };
     case "test":
+    case "arrives":
       return { kind };
   }
 };
@@ -315,13 +337,14 @@ export const isEmpty = (logic: FunctionLogic | undefined) =>
   ("steps" in logic ? logic.steps.length === 0 : logic.script.trim() === "");
 
 /** When orders take an arrow, on the arrow itself. */
-export function sayArrow({ when, test }: Arrow, doc: Doc): string {
-  const said = test ? sayTest(test, valuesFor(doc, false)) : "";
+export function sayArrow({ when, test, stay }: Arrow, doc: Doc): string {
+  const said = test ? sayTest(test, valuesFor(doc, undefined, false)) : "";
   // It goes on in the middle of a sentence, unless it begins with a short name.
   const condition = /^[A-Z][^A-Z]/.test(said)
     ? said.charAt(0).toLowerCase() + said.slice(1)
     : said;
-  const only = condition && s.onlyIf(condition);
+  const stays = stay ? s.staysIn : "";
+  const only = (condition && s.onlyIf(condition)) + stays;
   switch (when.kind) {
     case "after":
       return s.after(sayTime(when.time, doc)) + only;
@@ -330,17 +353,25 @@ export function sayArrow({ when, test }: Arrow, doc: Doc): string {
     case "message":
       return `“${when.text || "?"}”${only}`;
     case "test":
-      return condition ? s.if(condition) : "?";
+      return condition ? s.if(condition) + stays : "?";
+    case "arrives":
+      return s.onArrival + only;
   }
 }
 
-/** What a condition can ask about. If it has to hold by itself, nothing that
- * changes all the time. */
-export const valuesFor = (doc: Doc, isLasting: boolean) =>
-  valuesAt({ doc, around: ["", ""] }, "state").filter(
-    ({ formula }) =>
-      !isLasting || !["order.age", "time_of_day()"].includes(formula),
-  );
+/** What a condition of a type can ask about. If it has to hold by itself, only
+ * agents who act now and then can ask for what changes all the time. */
+export function valuesFor(
+  doc: Doc,
+  of: string | undefined,
+  isLasting: boolean,
+) {
+  const site = { doc, around: ["", ""] as [string, string], ...(of && { of }) };
+  const all = valuesAt(site, "state");
+  return isLasting && !looksAgain(populationsOf(doc.model, of))
+    ? all.filter((it) => !changesByItself(it))
+    : all;
+}
 
 type Time = Extract<When, { kind: "after" }>["time"];
 function sayTime(time: Time, doc: Doc): string {

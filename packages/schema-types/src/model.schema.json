@@ -78,12 +78,32 @@
         "length"
       ]
     },
+    "Around": {
+      "description": "The cells around one in a grid.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "eight"
+          ]
+        },
+        {
+          "description": "Those that share a side with it.",
+          "type": "string",
+          "const": "four"
+        }
+      ]
+    },
     "Arrow": {
       "description": "How an entity goes from one state to another.",
       "type": "object",
       "properties": {
         "back": {
           "description": "If there are states inside of where it goes: on with the one in which the\nentity was last, and not with the first.",
+          "type": "boolean"
+        },
+        "stay": {
+          "description": "Only for an arrow back to its own state: the entity does the steps, but\ndoes not leave the state. The times of other arrows go on.",
           "type": "boolean"
         },
         "steps": {
@@ -596,6 +616,42 @@
       },
       "additionalProperties": false
     },
+    "Contacts": {
+      "description": "Who knows whom among the agents.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "everyone"
+          ]
+        },
+        {
+          "description": "Whoever is near at that moment.",
+          "type": "string",
+          "const": "near"
+        },
+        {
+          "description": "Fixed links between pairs that chance chooses.",
+          "type": "string",
+          "const": "random"
+        },
+        {
+          "description": "Links to the next ones in a circle.",
+          "type": "string",
+          "const": "ring"
+        },
+        {
+          "description": "As in a circle, but some links lead anywhere.",
+          "type": "string",
+          "const": "smallWorld"
+        },
+        {
+          "description": "Whoever has many links gets more of them.",
+          "type": "string",
+          "const": "hubs"
+        }
+      ]
+    },
     "Counts": {
       "description": "When the time to the next stop runs.",
       "oneOf": [
@@ -1007,6 +1063,26 @@
         }
       ]
     },
+    "Goal": {
+      "description": "Where an agent goes.",
+      "oneOf": [
+        {
+          "description": "Any place in the area, or any free cell of a grid.",
+          "type": "string",
+          "const": "anywhere"
+        },
+        {
+          "description": "Not further than `within`, or to a free cell next to it.",
+          "type": "string",
+          "const": "near"
+        },
+        {
+          "description": "It stays where it is until the next step like this.",
+          "type": "string",
+          "const": "nowhere"
+        }
+      ]
+    },
     "GoesOn": {
       "description": "What leaves a Retrieve. The other one is used up.",
       "oneOf": [
@@ -1032,18 +1108,28 @@
         "resources",
         "timing",
         "storage",
+        "agents",
         "subsystems"
       ]
     },
     "Hook": {
       "description": "A moment at which the logic of a block runs.",
-      "type": "string",
-      "enum": [
-        "on_create",
-        "on_arrive",
-        "on_start",
-        "on_finish",
-        "on_leave"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "on_create",
+            "on_arrive",
+            "on_start",
+            "on_finish",
+            "on_leave"
+          ]
+        },
+        {
+          "description": "Of a Population: each time its agents act.",
+          "type": "string",
+          "const": "on_act"
+        }
       ]
     },
     "Interrupts": {
@@ -1175,6 +1261,11 @@
           "const": "inside"
         },
         {
+          "description": "How many agents there are.",
+          "type": "string",
+          "const": "agents"
+        },
+        {
           "description": "The number of a Schedule.",
           "type": "string",
           "const": "level"
@@ -1195,39 +1286,12 @@
           "properties": {
             "steps": {
               "type": "object",
-              "properties": {
-                "on_arrive": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/LogicStep"
-                  }
-                },
-                "on_create": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/LogicStep"
-                  }
-                },
-                "on_finish": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/LogicStep"
-                  }
-                },
-                "on_leave": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/LogicStep"
-                  }
-                },
-                "on_start": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/LogicStep"
-                  }
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/LogicStep"
                 }
-              },
-              "additionalProperties": false
+              }
             }
           },
           "additionalProperties": false,
@@ -1486,7 +1550,7 @@
           ]
         },
         {
-          "description": "Tells the entity something, for the arrows between its states.",
+          "description": "Tells the entity something, for the arrows between its states. An agent\ncan also tell others.",
           "type": "object",
           "properties": {
             "do": {
@@ -1495,12 +1559,68 @@
             },
             "text": {
               "type": "string"
+            },
+            "to": {
+              "$ref": "#/$defs/Receiver"
             }
           },
           "additionalProperties": false,
           "required": [
             "do",
             "text"
+          ]
+        },
+        {
+          "description": "An agent sets out to another place.",
+          "type": "object",
+          "properties": {
+            "do": {
+              "type": "string",
+              "const": "move"
+            },
+            "to": {
+              "$ref": "#/$defs/Goal"
+            },
+            "within": {
+              "description": "Metres. Only if it stays near, and not in a grid.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "to"
+          ]
+        },
+        {
+          "description": "An agent makes another one like it, which begins next to it.",
+          "type": "object",
+          "properties": {
+            "do": {
+              "type": "string",
+              "const": "create"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "do"
+          ]
+        },
+        {
+          "description": "An agent leaves the model.",
+          "type": "object",
+          "properties": {
+            "do": {
+              "type": "string",
+              "const": "remove"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "do"
           ]
         }
       ]
@@ -1730,6 +1850,22 @@
         "measure"
       ]
     },
+    "Moves": {
+      "description": "What agents do as long as no step says where they go.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "stay"
+          ]
+        },
+        {
+          "description": "They walk to one place after the other.",
+          "type": "string",
+          "const": "wander"
+        }
+      ]
+    },
     "NextCall": {
       "description": "The call that a vehicle takes when it is free.",
       "oneOf": [
@@ -1846,6 +1982,23 @@
         "y"
       ]
     },
+    "Placed": {
+      "description": "How agents are spread over an area at the start.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "random",
+            "circle"
+          ]
+        },
+        {
+          "description": "In rows.",
+          "type": "string",
+          "const": "evenly"
+        }
+      ]
+    },
     "Point": {
       "type": "object",
       "properties": {
@@ -1914,6 +2067,36 @@
           "description": "The most of the attribute in `orderBy`.",
           "type": "string",
           "const": "highestFirst"
+        }
+      ]
+    },
+    "Receiver": {
+      "description": "Who gets a message.",
+      "oneOf": [
+        {
+          "description": "The entity whose logic runs.",
+          "type": "string",
+          "const": "itself"
+        },
+        {
+          "description": "One of its contacts, by chance.",
+          "type": "string",
+          "const": "contact"
+        },
+        {
+          "description": "Each of its contacts.",
+          "type": "string",
+          "const": "contacts"
+        },
+        {
+          "description": "One of the others in the population, by chance.",
+          "type": "string",
+          "const": "anyone"
+        },
+        {
+          "description": "All others in the population.",
+          "type": "string",
+          "const": "everyone"
         }
       ]
     },
@@ -3663,6 +3846,160 @@
           ]
         },
         {
+          "description": "People, animals or things that decide for themselves. Each is an entity of\none type, and is in the states of that type.",
+          "type": "object",
+          "properties": {
+            "around": {
+              "description": "Which cells are near, in a grid.",
+              "$ref": "#/$defs/Around",
+              "default": "eight"
+            },
+            "cell": {
+              "description": "From one cell of a grid to the next.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "m",
+                "value": 1
+              }
+            },
+            "columns": {
+              "description": "Of a grid.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 25,
+              "minimum": 0
+            },
+            "contacts": {
+              "$ref": "#/$defs/Contacts",
+              "default": "near"
+            },
+            "count": {
+              "description": "How many there are when the run starts.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 100,
+              "minimum": 0
+            },
+            "entityType": {
+              "description": "The type of its agents.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "every": {
+              "description": "Time from one moment at which all agents act to the next. Absent means\nthat there are none.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ValueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "population"
+            },
+            "length": {
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "m",
+                "value": 30
+              }
+            },
+            "links": {
+              "description": "How many contacts each has on average, or each new one gets.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 4,
+              "minimum": 0
+            },
+            "moves": {
+              "$ref": "#/$defs/Moves",
+              "default": "stay"
+            },
+            "otherState": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "others": {
+              "description": "So many of them begin in the state `other_state`.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "placed": {
+              "$ref": "#/$defs/Placed",
+              "default": "random"
+            },
+            "reach": {
+              "description": "How far away a contact can be, in an area.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "m",
+                "value": 2
+              }
+            },
+            "rest": {
+              "description": "How long they stay at each place. Absent means not at all.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ValueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "rewired": {
+              "description": "Percentage of the links in a circle that lead anywhere.",
+              "type": "number",
+              "format": "double",
+              "default": 10
+            },
+            "rows": {
+              "type": "integer",
+              "format": "uint32",
+              "default": 15,
+              "minimum": 0
+            },
+            "space": {
+              "$ref": "#/$defs/Space",
+              "default": "area"
+            },
+            "speed": {
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "m/s",
+                "value": 1
+              }
+            },
+            "turns": {
+              "$ref": "#/$defs/Turns",
+              "default": "byNumber"
+            },
+            "width": {
+              "description": "Of an area.",
+              "$ref": "#/$defs/Quantity",
+              "default": {
+                "unit": "m",
+                "value": 50
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
           "description": "A number that changes during the day. Other blocks follow it.",
           "type": "object",
           "properties": {
@@ -3932,6 +4269,21 @@
         }
       ]
     },
+    "Space": {
+      "description": "Where agents can be.",
+      "oneOf": [
+        {
+          "description": "Anywhere in an area.",
+          "type": "string",
+          "const": "area"
+        },
+        {
+          "description": "In the cells of a grid. Each has room for one.",
+          "type": "string",
+          "const": "grid"
+        }
+      ]
+    },
     "State": {
       "description": "An entity is in one state at a time, and in all those around it.",
       "type": "object",
@@ -4117,6 +4469,21 @@
         "schemaVersion"
       ]
     },
+    "Turns": {
+      "description": "Who acts first, when all agents act at the same moment.",
+      "oneOf": [
+        {
+          "description": "Whoever was there first.",
+          "type": "string",
+          "const": "byNumber"
+        },
+        {
+          "description": "Another order each time, by chance.",
+          "type": "string",
+          "const": "shuffled"
+        }
+      ]
+    },
     "Unit": {
       "type": "string",
       "enum": [
@@ -4300,6 +4667,7 @@
             "lost",
             "mostWaiting",
             "typeLeft",
+            "agentsAtEnd",
             "averageWaiting",
             "blockUtilisation",
             "gaveUp",
@@ -4336,6 +4704,26 @@
           "description": "How many were in it, on average.",
           "type": "string",
           "const": "inState"
+        },
+        {
+          "description": "The most that were in it at once.",
+          "type": "string",
+          "const": "mostInState"
+        },
+        {
+          "description": "How many are in it at the end.",
+          "type": "string",
+          "const": "inStateAtEnd"
+        },
+        {
+          "description": "How many came into it, with those that began in it.",
+          "type": "string",
+          "const": "cameIntoState"
+        },
+        {
+          "description": "Of a Population: how many agents there were, on average.",
+          "type": "string",
+          "const": "agents"
         },
         {
           "description": "Of a block, in seconds.",
@@ -4478,6 +4866,20 @@
           "required": [
             "kind",
             "text"
+          ]
+        },
+        {
+          "description": "When an agent is where it was going.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "arrives"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
           ]
         }
       ]

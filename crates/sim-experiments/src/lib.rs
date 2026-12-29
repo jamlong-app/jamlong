@@ -56,6 +56,9 @@ pub struct Summary {
     /// Each Storage. Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub storages: Vec<StorageSummary>,
+    /// Each Population. Absent without any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub populations: Vec<PopulationSummary>,
     /// Each conveyor. Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub belts: Vec<BeltSummary>,
@@ -81,6 +84,8 @@ pub struct StateSummary {
     /// Average and largest number in it.
     pub average: Kpi,
     pub most: Kpi,
+    /// How many are in it at the end.
+    pub at_end: Kpi,
     /// Seconds of each stay.
     pub time: Kpi,
     /// Of those that left at a Sink, the share that was in it, from 0 to 1.
@@ -168,6 +173,20 @@ pub struct MachineSummary {
     /// They pick up or put down.
     pub handling: Kpi,
     pub loaded: Kpi,
+}
+
+/// Results of one Population.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PopulationSummary {
+    pub id: String,
+    /// How many agents there were, on average and at most.
+    pub average: Kpi,
+    pub most: Kpi,
+    pub at_end: Kpi,
+    /// Agents that others made, and that left the model.
+    pub made: Kpi,
+    pub left: Kpi,
 }
 
 /// Results of one conveyor.
@@ -404,6 +423,22 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                 }
             })
             .collect(),
+        populations: (blocks.iter().enumerate())
+            .filter(|(_, block)| block.agents.is_some())
+            .map(|(i, block)| {
+                let agents = |value: &dyn Fn((f64, u32, u32)) -> f64| {
+                    all(&|r| r.blocks[i].agents.map(value))
+                };
+                PopulationSummary {
+                    id: block.id.clone(),
+                    average: agents(&|it| it.0),
+                    most: agents(&|it| it.1.into()),
+                    at_end: agents(&|it| it.2.into()),
+                    made: all(&|r| Some(r.blocks[i].entered as f64)),
+                    left: all(&|r| Some(r.blocks[i].left as f64)),
+                }
+            })
+            .collect(),
         belts: (reports[0].belts.iter().enumerate())
             .map(|(i, belt)| {
                 let of = |value: &dyn Fn(&BeltReport) -> f64| all(&|r| Some(value(&r.belts[i])));
@@ -440,6 +475,7 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
                     entered: of(&|s| Some(s.entered as f64)),
                     average: of(&|s| Some(s.inside.0)),
                     most: of(&|s| Some(s.inside.1.into())),
+                    at_end: of(&|s| Some(s.last.into())),
                     time: of(&|s| s.time.mean()),
                     share: all(&|r: &Report| share_that_ends(r, &r.states[i])),
                 }

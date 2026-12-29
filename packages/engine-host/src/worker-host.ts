@@ -111,7 +111,10 @@ export class WorkerHost implements EngineHost {
       this.#isReady = true;
       this.#ready(data.hash);
     } else if (data.type === "motion") {
-      this.#show(data.motion);
+      const { motion } = data;
+      const contacts = motion?.contacts ?? this.#motion?.contacts;
+      const known = contacts ?? new Float32Array(0);
+      this.#show(motion && { ...motion, contacts: known });
     } else if (data.type === "pong") {
       this.#asked = null;
       this.#setSilent(false);

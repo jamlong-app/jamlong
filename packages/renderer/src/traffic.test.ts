@@ -28,6 +28,7 @@ const floor = {
 const motion = (places: number[], run = 1): Motion => ({
   ...{ rate: 60, elements: ["racks"], types: ["goods"], run },
   ...{ inUse: {}, staff: {}, down: [], vehicles: new Float64Array(0) },
+  ...{ agents: new Float32Array(0), contacts: new Float32Array(0) },
   values: new Float32Array(places.flatMap((at) => [at, 1, 0, 8, at, 0, 0])),
 });
 const meshes = (traffic: Traffic) => {

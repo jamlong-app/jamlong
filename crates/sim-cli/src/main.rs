@@ -318,6 +318,11 @@ fn say_measure(measure: &Measure) -> (String, f64) {
         What::StateShare => ("Left (%) in state", 100.0),
         What::StateTime => ("Time (s) in state", 1.0),
         What::InState => ("Orders in state", 1.0),
+        What::MostInState => ("Most at once in state", 1.0),
+        What::InStateAtEnd => ("At the end in state", 1.0),
+        What::CameIntoState => ("Came into state", 1.0),
+        What::Agents => ("Agents of", 1.0),
+        What::AgentsAtEnd => ("Agents at the end of", 1.0),
         What::WaitingTime => ("Waiting time (s) at", 1.0),
         What::AverageWaiting => ("Average waiting at", 1.0),
         What::BlockUtilisation => ("Busy (%) at", 100.0),
@@ -501,6 +506,18 @@ fn table(summary: &Summary) -> String {
             );
         }
     }
+    for population in &summary.populations {
+        let _ = writeln!(
+            text,
+            "\nPopulation {}: {} agents on average, {} at most, {} at the end, {} made by others and {} gone",
+            population.id,
+            value(population.average),
+            value(population.most),
+            value(population.at_end),
+            value(population.made),
+            value(population.left)
+        );
+    }
     for (i, belt) in summary.belts.iter().enumerate() {
         let before = if i == 0 { "\n" } else { "" };
         let _ = writeln!(
@@ -540,13 +557,14 @@ fn table(summary: &Summary) -> String {
         let before = if i == 0 { "\n" } else { "" };
         let _ = writeln!(
             text,
-            "{before}State {} of {}: {} came in and stayed {} s, {} in it on average, {} at most, {} % left in it",
+            "{before}State {} of {}: {} came in and stayed {} s, {} in it on average, {} at most, {} at the end, {} % left in it",
             state.id,
             state.of,
             value(state.entered),
             value(state.time),
             value(state.average),
             value(state.most),
+            value(state.at_end),
             percent(state.share)
         );
     }

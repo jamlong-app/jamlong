@@ -320,6 +320,9 @@ export function addObject(
         Object.assign(settings, { [key]: fits[0]?.[0] });
       }
     }
+    if (settings.kind === "population") {
+      settings.entityType = typeForAgents(doc, model);
+    }
     // Others may have waited for the first one of its kind.
     const isFirst = Object.values(doc.model.blocks).every(
       (it) => it.settings.kind !== kind,
@@ -872,6 +875,19 @@ export const rename = (id: string, name: string) => {
 };
 
 const typeColors = ["#2b6cab", "#38804a", "#c8582b", "#1f7a76", "#e0ad1a"];
+
+/** The only type of the model, or a new one if there is none. */
+function typeForAgents(
+  { model: { entityTypes = {} } }: Doc,
+  to: ModelDocument,
+) {
+  const [first, second] = Object.keys(entityTypes);
+  if (first) return second ? null : first;
+  const id = newId();
+  const name = text.details.newAgents;
+  to.entityTypes = { [id]: { name, color: typeColors[0] as string } };
+  return id;
+}
 
 /** Adds a type of orders, or something to know about each order. */
 export function addType() {

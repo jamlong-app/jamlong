@@ -1,7 +1,14 @@
 // Following one order through a run, and the places where a run stops by itself.
 // Neither is part of the model.
 
-import { findState, periodOf, showClock } from "@jamlong/document";
+import {
+  findIn,
+  findState,
+  periodOf,
+  populationsOf,
+  showClock,
+  viewOf,
+} from "@jamlong/document";
 import {
   type Full,
   type Hit,
@@ -116,10 +123,29 @@ export const stopAt = (id: string, kind: LogKind): Stop => ({
   ...{ element: fullId(id), kinds: [kind] },
 });
 
+/** Whether agents have this type. */
+export const isOfAgents = (type: string) =>
+  populationsOf(get().root.model, type).length > 0;
+
+/** Whether an element is a Population, or a state of the agents of one. */
+function hasAgents(element: string): boolean {
+  const { root } = get();
+  const state = findState(root.model, element);
+  if (state) return isOfAgents(state.of);
+  const { path, id } = findIn(root, element);
+  const block = viewOf(root, path).model.blocks[id];
+  return block?.settings.kind === "population";
+}
+
 export function sayStop({ element, kinds, number, step }: Stop): string {
-  if (number) return f.nextOf(number);
+  if (number) {
+    // Only what is followed has such a stop.
+    const isAgent = isOfAgents(get().about?.type ?? "");
+    return (isAgent ? f.nextOfAgent : f.nextOf)(number);
+  }
   const name = element ? nameOf(element) : "";
-  if (element && findState(get().root.model, element)) return f.inState(name);
+  const state = element && findState(get().root.model, element);
+  if (state) return (isOfAgents(state.of) ? f.agentIn : f.inState)(name);
   if (step !== undefined) return f.atStep(name, step);
   return `${name}: ${kinds.map((kind) => f.kinds[kind] ?? kind).join(", ")}`;
 }
@@ -129,7 +155,8 @@ function sayHit(hit: Hit): string {
   const time = showClock(periodOf(root.model.run).start + hit.time);
   const stop = stops[hit.stop];
   const isState = findState(root.model, hit.element) !== null;
-  const who = hit.number ? (hit.load ? f.load : f.order)(hit.number) : "";
+  const one = hasAgents(hit.element) ? f.agent : hit.load ? f.load : f.order;
+  const who = hit.number ? one(hit.number) : "";
   const what = isState
     ? (f.kinds.state ?? "")
     : stop?.step !== undefined

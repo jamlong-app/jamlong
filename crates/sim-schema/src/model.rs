@@ -138,6 +138,10 @@ pub struct State {
 pub struct Arrow {
     pub to: Id,
     pub when: When,
+    /// Only for an arrow back to its own state: the entity does the steps, but
+    /// does not leave the state. The times of other arrows go on.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub stay: bool,
     /// It goes only if this is true. Otherwise the time starts again, and a
     /// message is lost.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -164,6 +168,8 @@ pub enum When {
     Test,
     /// When a step sends it this message.
     Message { text: String },
+    /// When an agent is where it was going.
+    Arrives,
 }
 
 /// Blocks that belong together. Each block of the kind `subsystem` is a copy of
@@ -312,6 +318,8 @@ impl FunctionLogic {
 #[serde(rename_all = "snake_case")]
 pub enum Hook {
     OnCreate,
+    /// Of a Population: each time its agents act.
+    OnAct,
     OnArrive,
     OnStart,
     OnFinish,
@@ -363,8 +371,54 @@ pub enum LogicStep {
     },
     /// Ends a function. The formula that uses the function gets this value.
     Give { value: Formula },
-    /// Tells the entity something, for the arrows between its states.
-    Message { text: String },
+    /// Tells the entity something, for the arrows between its states. An agent
+    /// can also tell others.
+    Message {
+        text: String,
+        #[serde(default, skip_serializing_if = "is_itself")]
+        to: Receiver,
+    },
+    /// An agent sets out to another place.
+    Move {
+        to: Goal,
+        /// Metres. Only if it stays near, and not in a grid.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        within: Option<Formula>,
+    },
+    /// An agent makes another one like it, which begins next to it.
+    Create {},
+    /// An agent leaves the model.
+    Remove {},
+}
+
+/// Who gets a message.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Receiver {
+    /// The entity whose logic runs.
+    #[default]
+    Itself,
+    /// One of its contacts, by chance.
+    Contact,
+    /// Each of its contacts.
+    Contacts,
+    /// One of the others in the population, by chance.
+    Anyone,
+    /// All others in the population.
+    Everyone,
+}
+
+/// Where an agent goes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Goal {
+    /// Any place in the area, or any free cell of a grid.
+    #[default]
+    Anywhere,
+    /// Not further than `within`, or to a free cell next to it.
+    Near,
+    /// It stays where it is until the next step like this.
+    Nowhere,
 }
 
 const fn one() -> u32 {
@@ -377,6 +431,14 @@ const fn one() -> u32 {
 )]
 const fn is_one(count: &u32) -> bool {
     *count == 1
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_itself(to: &Receiver) -> bool {
+    *to == Receiver::Itself
 }
 
 #[allow(
@@ -420,6 +482,7 @@ pub enum Settings {
     Storage(Storage),
     Store(Store),
     Retrieve(Retrieve),
+    Population(Population),
     Schedule(Schedule),
     Downtime(Downtime),
     Subsystem(SubsystemCopy),
@@ -1553,4 +1616,149 @@ pub enum Distance {
     Typed {
         length: Quantity,
     },
+}
+
+/// Where agents can be.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Space {
+    /// Anywhere in an area.
+    #[default]
+    Area,
+    /// In the cells of a grid. Each has room for one.
+    Grid,
+}
+
+/// How agents are spread over an area at the start.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Placed {
+    #[default]
+    Random,
+    /// In rows.
+    Evenly,
+    Circle,
+}
+
+/// Who knows whom among the agents.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Contacts {
+    /// Whoever is near at that moment.
+    #[default]
+    Near,
+    Everyone,
+    /// Fixed links between pairs that chance chooses.
+    Random,
+    /// Links to the next ones in a circle.
+    Ring,
+    /// As in a circle, but some links lead anywhere.
+    SmallWorld,
+    /// Whoever has many links gets more of them.
+    Hubs,
+}
+
+/// The cells around one in a grid.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Around {
+    /// Those that share a side with it.
+    Four,
+    #[default]
+    Eight,
+}
+
+/// What agents do as long as no step says where they go.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Moves {
+    #[default]
+    Stay,
+    /// They walk to one place after the other.
+    Wander,
+}
+
+/// Who acts first, when all agents act at the same moment.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Turns {
+    /// Whoever was there first.
+    #[default]
+    ByNumber,
+    /// Another order each time, by chance.
+    Shuffled,
+}
+
+/// People, animals or things that decide for themselves. Each is an entity of
+/// one type, and is in the states of that type.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Population {
+    /// The type of its agents.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entity_type: Option<Id>,
+    /// How many there are when the run starts.
+    pub count: u32,
+    /// So many of them begin in the state `other_state`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub others: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other_state: Option<Id>,
+    pub space: Space,
+    /// Of an area.
+    pub width: Quantity,
+    pub length: Quantity,
+    pub placed: Placed,
+    /// Of a grid.
+    pub columns: u32,
+    pub rows: u32,
+    /// From one cell of a grid to the next.
+    pub cell: Quantity,
+    pub contacts: Contacts,
+    /// How far away a contact can be, in an area.
+    pub reach: Quantity,
+    /// Which cells are near, in a grid.
+    pub around: Around,
+    /// How many contacts each has on average, or each new one gets.
+    pub links: u32,
+    /// Percentage of the links in a circle that lead anywhere.
+    pub rewired: f64,
+    pub moves: Moves,
+    pub speed: Quantity,
+    /// How long they stay at each place. Absent means not at all.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rest: Option<ValueSource>,
+    /// Time from one moment at which all agents act to the next. Absent means
+    /// that there are none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub every: Option<ValueSource>,
+    pub turns: Turns,
+}
+
+impl Default for Population {
+    fn default() -> Self {
+        Self {
+            entity_type: None,
+            count: 100,
+            others: None,
+            other_state: None,
+            space: Space::default(),
+            width: Quantity::new(50.0, Unit::Metre),
+            length: Quantity::new(30.0, Unit::Metre),
+            placed: Placed::default(),
+            columns: 25,
+            rows: 15,
+            cell: Quantity::new(1.0, Unit::Metre),
+            contacts: Contacts::default(),
+            reach: Quantity::new(2.0, Unit::Metre),
+            around: Around::default(),
+            links: 4,
+            rewired: 10.0,
+            moves: Moves::default(),
+            speed: Quantity::new(1.0, Unit::MetrePerSecond),
+            rest: None,
+            every: None,
+            turns: Turns::default(),
+        }
+    }
 }

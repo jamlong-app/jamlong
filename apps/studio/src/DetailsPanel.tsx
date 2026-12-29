@@ -10,6 +10,7 @@ import {
   dimensionOf,
   examples,
   floorItem,
+  inTree,
   isShown,
   linkLength,
   linksAt,
@@ -22,6 +23,7 @@ import {
   parseQuantity,
   placeOf,
   placesOn,
+  populationsOf,
   round,
   STANDARD_ROOM,
   STANDARD_SPEED,
@@ -40,6 +42,7 @@ import {
   usualOf,
   waysOf,
 } from "@jamlong/document";
+import type { Frame } from "@jamlong/engine-host";
 import { groupColors, standardWidth } from "@jamlong/renderer";
 import type {
   Block,
@@ -195,6 +198,24 @@ export function DetailsPanel() {
   );
 }
 
+/** How many agents there are, and how many in each state. */
+function agentsIn(doc: Doc, id: string, frame: Frame): [string, string][] {
+  const settings = doc.model.blocks[id]?.settings;
+  const of = settings?.kind === "population" ? settings.entityType : null;
+  const f = text.facts;
+  const { working = 0, passed = 0 } = frame.blocks[id] ?? {};
+  // Counts are of all agents of a type, wherever they live.
+  const isOnly = of != null && populationsOf(doc.model, of).length === 1;
+  const states = doc.model.entityTypes?.[of ?? ""]?.states ?? {};
+  return [
+    [f.agents, `${working}`],
+    ...(passed > 0 ? [[f.gone, `${passed}`] as [string, string]] : []),
+    ...(isOnly ? inTree(states) : []).map(([it]): [string, string] => [
+      ...([states[it]?.name ?? "", `${frame.states?.[it]?.now ?? 0}`] as const),
+    ]),
+  ];
+}
+
 /** The numbers of the selection at this moment. */
 function LiveFacts({ id }: { id: string }) {
   const { doc } = useStudio();
@@ -217,7 +238,8 @@ function LiveFacts({ id }: { id: string }) {
     if (timed !== null) list.push([f.timed, showDuration(timed)]);
     if (busyShare !== null) list.push([f.busy, percent(busyShare)]);
     if (blockedShare !== null) list.push([f.blocked, percent(blockedShare)]);
-    if (kind === "schedule") list.push([f.now, `${live.level}`]);
+    if (kind === "population") list.push(...agentsIn(doc, id, frame));
+    else if (kind === "schedule") list.push([f.now, `${live.level}`]);
     else if (kind === "downtime")
       list.push([f.now, live.level ? f.down : f.up]);
     else if (kind === "source") list.push([f.created, `${live.passed}`]);
@@ -494,6 +516,23 @@ function QuantityField(props: {
   );
 }
 
+/** The way to the states of a type. */
+function StatesRow({ of, type }: { of: string; type: EntityType }) {
+  const count = Object.keys(type.states ?? {}).length;
+  return (
+    <div className="row">
+      <span className="label">{text.states.section}</span>
+      <button
+        type="button"
+        className="button soft"
+        onClick={() => set({ popup: { type: "states", of } })}
+      >
+        {count > 0 ? text.states.count(count) : text.states.first}
+      </button>
+    </div>
+  );
+}
+
 /** Metres on the floor. Empty puts the standard back, if there is one. */
 export function MetresField(props: {
   label: string;
@@ -676,34 +715,50 @@ export function BlockSetting(props: {
         />
       );
     }
-    case "entityType":
+    case "entityType": {
+      const types = doc.model.entityTypes ?? {};
+      const of = (value as string | null) ?? "";
+      const chosen = types[of];
       return (
-        <ChoiceField
-          {...common}
-          value={(value as string | null) ?? ""}
-          options={[
-            ["", type.empty ?? t.choose],
-            ...Object.entries(doc.model.entityTypes ?? {}).map(
-              ([key, it]): [string, string] => [key, it.name],
-            ),
-          ]}
-          change={(next) => change(next || null)}
-        />
+        <>
+          <ChoiceField
+            {...common}
+            value={of}
+            options={[
+              ["", type.empty ?? t.choose],
+              ...Object.entries(types).map(([key, it]): [string, string] => [
+                ...([key, it.name] as const),
+              ]),
+            ]}
+            change={(next) => change(next || null)}
+          />
+          {/* What agents do is mostly in their states. */}
+          {settings.kind === "population" && chosen && (
+            <StatesRow {...{ of }} type={chosen} />
+          )}
+        </>
       );
-    case "state":
+    }
+    case "state": {
+      // Agents begin in a state of their own type.
+      const states = allStates(doc.model).filter(
+        ({ of }) =>
+          settings.kind !== "population" || of === settings.entityType,
+      );
       return (
         <ChoiceField
           {...common}
           value={(value as string | null) ?? ""}
           options={[
-            ["", allStates(doc.model).length > 0 ? t.choose : t.noStates],
-            ...allStates(doc.model).map((it): [string, string] => [
+            ["", states.length > 0 ? t.choose : t.noStates],
+            ...states.map((it): [string, string] => [
               ...([it.id, stateName(doc.model, it.id) ?? ""] as const),
             ]),
           ]}
           change={(next) => change(next || null)}
         />
       );
+    }
     // Rows of their own, see `CopySettings`.
     case "subsystem":
     case "shown":
@@ -1143,7 +1198,10 @@ function OrderDetails({ doc }: { doc: Doc }) {
     }, `${id}.${key}`);
   return (
     <>
-      <Section name={t.types} color="var(--in)">
+      <Section
+        name={populationsOf(doc.model).length > 0 ? t.typesToo : t.types}
+        color="var(--in)"
+      >
         {Object.keys(entityTypes).length === 0 && (
           <p className="mute">{t.noTypes}</p>
         )}
@@ -1197,18 +1255,7 @@ function OrderDetails({ doc }: { doc: Doc }) {
                 }
               />
             ))}
-            <div className="row">
-              <span className="label">{text.states.section}</span>
-              <button
-                type="button"
-                className="button soft"
-                onClick={() => set({ popup: { type: "states", of: id } })}
-              >
-                {Object.keys(type.states ?? {}).length > 0
-                  ? text.states.count(Object.keys(type.states ?? {}).length)
-                  : text.states.first}
-              </button>
-            </div>
+            <StatesRow of={id} type={type} />
             <button
               type="button"
               className="button"

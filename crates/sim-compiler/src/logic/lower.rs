@@ -2,9 +2,9 @@
 
 use super::functions::Known;
 use super::words::{self, Expr, What, is_name, quote};
-use super::{Context, reference, short_list};
+use super::{Agents, Context, reference, short_list};
 use sim_core::engine::is_taken;
-use sim_core::program::{Binary, Field, Flow, Function, Hook, Op, Print};
+use sim_core::program::{Binary, Field, Flow, Function, Goal, Hook, Op, Print, Receiver};
 use sim_schema::model::{self, LogicStep};
 use std::collections::BTreeMap;
 
@@ -355,13 +355,23 @@ impl<'a> Lower<'a> {
                 Ok(())
             }
             LogicStep::Send { to } => self.send(to),
-            LogicStep::Message { text } => {
+            LogicStep::Message { text, to } => {
+                if *to != model::Receiver::Itself {
+                    self.is_agent()?;
+                }
                 if text.trim().is_empty() {
                     return fault("Enter the text of the message");
                 }
                 let messages = &self.context.functions.words().messages;
                 if let Some(at) = messages.iter().position(|it| it == text) {
-                    self.emit(Op::Message(at as u32));
+                    let to = match to {
+                        model::Receiver::Itself => Receiver::Itself,
+                        model::Receiver::Contact => Receiver::Contact,
+                        model::Receiver::Contacts => Receiver::Contacts,
+                        model::Receiver::Anyone => Receiver::Anyone,
+                        model::Receiver::Everyone => Receiver::Everyone,
+                    };
+                    self.emit(Op::Message(at as u32, to));
                 } else {
                     self.wrong.push(Wrong {
                         step: self.step,
@@ -370,6 +380,35 @@ impl<'a> Lower<'a> {
                         is_warning: true,
                     });
                 }
+                Ok(())
+            }
+            LogicStep::Move { to, within } => {
+                let agents = self.is_agent()?;
+                let goal = match to {
+                    model::Goal::Anywhere => Goal::Anywhere,
+                    model::Goal::Nowhere => Goal::Nowhere,
+                    model::Goal::Near => {
+                        match within {
+                            Some(within) => self.formula(within, Type::Number)?,
+                            None if agents.in_area => {
+                                return fault("Say how many metres away it may be at most");
+                            }
+                            None => self.emit(Op::Number(0.0)),
+                        }
+                        Goal::Near
+                    }
+                };
+                self.emit(Op::Move(goal));
+                Ok(())
+            }
+            LogicStep::Create {} => {
+                self.is_agent()?;
+                self.emit(Op::Create);
+                Ok(())
+            }
+            LogicStep::Remove {} => {
+                self.is_agent()?;
+                self.emit(Op::Remove);
                 Ok(())
             }
             LogicStep::Wait { time } => {
@@ -399,6 +438,15 @@ impl<'a> Lower<'a> {
                 Ok(())
             }
         }
+    }
+
+    fn is_agent(&self) -> Result<Agents, Fault> {
+        (self.context.agents).ok_or(("Only agents of a Population can do this".into(), false))
+    }
+
+    /// Whether something looks here again as time goes by.
+    fn looks_again(&self) -> bool {
+        !self.lasting || self.context.agents.is_some_and(|it| it.act)
     }
 
     fn takes_time(&self) -> Result<(), Fault> {
@@ -478,6 +526,9 @@ impl<'a> Lower<'a> {
         if self.context.in_state {
             return fault("A state has no exits. Choose the exit in an object");
         }
+        if self.context.with_agents() && !self.context.has_out {
+            return fault("Agents of a Population do not go to exits");
+        }
         if !self.context.has_out {
             return fault("Orders leave the model here, so there is no exit");
         }
@@ -533,7 +584,7 @@ impl<'a> Lower<'a> {
         let at = self.context.keys.iter().position(|it| it == key);
         Ok(match key {
             "rush" => (Field::Rush, Type::YesNo),
-            "age" if self.lasting => {
+            "age" if !self.looks_again() => {
                 return fault(
                     "Nothing looks at order.age again as time goes by. Use an arrow that goes \
                      after a time",
@@ -630,6 +681,9 @@ impl<'a> Lower<'a> {
                 self.emit(Op::IsIn(at));
                 return Ok(Type::YesNo);
             }
+            What::Call(name, values) if is_about_others(name) => {
+                self.others(name, values)?;
+            }
             What::Call(name, values) => {
                 let Some(known) = self.context.functions.find(name) else {
                     self.call(name, values)?;
@@ -646,6 +700,42 @@ impl<'a> Lower<'a> {
             }
         }
         Ok(Type::Number)
+    }
+
+    /// Asks about the others in a population.
+    fn others(&mut self, name: &str, values: &[Expr]) -> Result<(), Fault> {
+        if self.context.agents.is_none() {
+            return fault(format!(
+                "Only agents of a Population have others around them, so {name} means nothing here"
+            ));
+        }
+        if !self.looks_again() {
+            return fault(format!(
+                "{name} changes, but nothing looks at it again as time goes by. Choose in the \
+                 Population how often all act"
+            ));
+        }
+        let state = match (name.ends_with("_in"), values) {
+            (false, []) => None,
+            (false, _) => return fault(format!("{name} takes no values. Write {name}()")),
+            (
+                true,
+                [
+                    Expr {
+                        what: What::Text(state),
+                        ..
+                    },
+                ],
+            ) => Some(self.name_of_state(state)?),
+            (true, _) => {
+                return fault(format!(
+                    "{name} needs the name of a state, such as {name}(\"Ready\")"
+                ));
+            }
+        };
+        let contacts = name.starts_with("contacts");
+        self.emit(Op::HowMany { contacts, state });
+        Ok(())
     }
 
     /// The values for a function, on the stack.
@@ -783,7 +873,10 @@ impl<'a> Lower<'a> {
     fn call(&mut self, name: &str, values: &[Expr]) -> Result<(), Fault> {
         let known = Function::ALL.iter().find(|(_, it, ..)| *it == name);
         let Some(&(function, _, least, most)) = known else {
-            let is_step = ["count", "record", "print", "send_to", "message"].contains(&name);
+            const STEPS: [&str; 8] = [
+                "count", "record", "print", "send_to", "message", "move_to", "create", "remove",
+            ];
+            let is_step = STEPS.contains(&name);
             if is_step {
                 return fault(format!("{name} is a step of its own, and gives no value"));
             }
@@ -807,7 +900,7 @@ impl<'a> Lower<'a> {
                 | Function::Triangular
                 | Function::TimeOfDay
         );
-        if self.lasting && changes_by_itself {
+        if !self.looks_again() && changes_by_itself {
             return fault(format!(
                 "{name} changes, but nothing looks at it again before a value of the order \
                  does. Use an arrow that goes after a time or by chance"
@@ -832,6 +925,10 @@ impl<'a> Lower<'a> {
         self.emit(Op::Call(function, count));
         Ok(())
     }
+}
+
+fn is_about_others(name: &str) -> bool {
+    ["contacts", "contacts_in", "agents", "agents_in"].contains(&name)
 }
 
 fn read(formula: &str) -> Result<Expr, Fault> {

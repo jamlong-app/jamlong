@@ -252,7 +252,7 @@ fn what_looks_wrong_brings_a_warning() {
             (
                 Severity::Warning,
                 "lost",
-                "No arrow leads to Lost, so no order comes into it"
+                "No arrow leads to Lost, so nothing comes into it"
             ),
         ]
     );

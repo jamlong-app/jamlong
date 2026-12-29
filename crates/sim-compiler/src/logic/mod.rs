@@ -14,7 +14,7 @@ use lower::{lower, lower_function};
 use sim_core::engine::check_script;
 use sim_core::program;
 use sim_schema::diagnostics::Diagnostic;
-use sim_schema::model::{Block, Hook, Logic, ModelDocument, Settings};
+use sim_schema::model::{Block, Hook, Logic, ModelDocument, Population, Settings, Space};
 use sim_schema::spec::spec_of;
 pub use states::{Part, Parts};
 pub(crate) use states::{compile_formula, compile_part};
@@ -34,9 +34,35 @@ pub struct Context<'a> {
     has_line: bool,
     /// Not at a block, but in a state of a type.
     in_state: bool,
+    /// Of the entities here, if some of them can be agents.
+    agents: Option<Agents>,
     functions: &'a Functions,
     /// The position of a pool, and the most that it ever has.
     pools: &'a dyn Fn(&str) -> Option<(u32, u32)>,
+}
+
+/// What the populations have in common whose agents can be here.
+#[derive(Clone, Copy)]
+struct Agents {
+    /// They all act now and then, and look around again.
+    act: bool,
+    /// Some live in an area, where "near" needs a distance.
+    in_area: bool,
+}
+
+impl Agents {
+    fn of<'a>(mut populations: impl Iterator<Item = &'a Population>) -> Option<Self> {
+        let first = populations.next()?;
+        let mut found = Self {
+            act: first.every.is_some(),
+            in_area: first.space == Space::Area,
+        };
+        for it in populations {
+            found.act &= it.every.is_some();
+            found.in_area |= it.space == Space::Area;
+        }
+        Some(found)
+    }
 }
 
 impl<'a> Context<'a> {
@@ -62,6 +88,10 @@ impl<'a> Context<'a> {
             has_line: spec.second_in.is_none()
                 && spec.settings.iter().any(|s| s.key == "maxWaiting"),
             in_state: false,
+            agents: match &block.settings {
+                Settings::Population(it) => Agents::of(std::iter::once(it)),
+                _ => None,
+            },
             functions,
             pools,
         }
@@ -79,9 +109,18 @@ impl<'a> Context<'a> {
             chooses_later: false,
             has_line: false,
             in_state: false,
+            agents: Some(Agents {
+                act: true,
+                in_area: false,
+            }),
             functions,
             pools: &|_| None,
         }
+    }
+
+    /// Whether entities here can be agents of a population.
+    pub(crate) const fn with_agents(&self) -> bool {
+        self.agents.is_some()
     }
 
     /// What scripts know here.
@@ -90,9 +129,19 @@ impl<'a> Context<'a> {
         self.functions.words()
     }
 
-    /// For the states of all types.
-    pub(crate) fn in_state(model: &ModelDocument, functions: &'a Functions) -> Self {
+    /// For the states of the type `of`.
+    pub(crate) fn in_state(model: &ModelDocument, functions: &'a Functions, of: &str) -> Self {
+        // Until a population has a type, it can be this one.
+        let is_its = |it: &Population| match &it.entity_type {
+            Some(it) if model.entity_types.contains_key(it) => it == of,
+            _ => true,
+        };
+        let populations = (model.blocks.values()).filter_map(|block| match &block.settings {
+            Settings::Population(it) if is_its(it) => Some(it),
+            _ => None,
+        });
         Self {
+            agents: Agents::of(populations),
             exits: 0,
             has_out: false,
             in_state: true,
@@ -131,6 +180,7 @@ pub const fn hook(hook: Hook) -> program::Hook {
         Hook::OnStart => program::Hook::Start,
         Hook::OnFinish => program::Hook::Finish,
         Hook::OnLeave => program::Hook::Leave,
+        Hook::OnAct => program::Hook::Act,
     }
 }
 

@@ -10,7 +10,8 @@ pub const SAMPLES: usize = 240;
 pub struct Watched {
     simulation: Simulation,
     /// For each sample: waiting, with a worker and finished of each block, then
-    /// the number on each link, then the workers in use of each pool.
+    /// the number on each link, then the workers in use of each pool, and then the
+    /// agents in each state of each population, as in `Simulation::live_agents`.
     history: Vec<u32>,
     row: Vec<u32>,
 }
@@ -107,6 +108,7 @@ fn row_of(simulation: &Simulation) -> Vec<u32> {
         .flat_map(|b| [b.waiting, b.working + b.blocked, b.finished])
         .chain(simulation.live_links())
         .chain(simulation.live_pools())
+        .chain(simulation.live_agents().map(|it| it.2))
         .collect()
 }
 

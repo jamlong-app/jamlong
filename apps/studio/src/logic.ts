@@ -13,9 +13,12 @@ import {
   logicField,
   logicOf,
   messagesIn,
+  type Population,
   parsePercent,
   parseQuantity,
+  populationsOf,
   round,
+  settingOf,
   signature,
   specOf,
   stepsOf,
@@ -35,8 +38,27 @@ export type Side = "yes" | "no";
 export type Site =
   | { doc: Doc; id: string; kind: string }
   | { doc: Doc; inputs: string[] }
-  /** `around` says what happens before these steps, and after them. */
-  | { doc: Doc; around: [string, string] };
+  /** `around` says what happens before these steps, and after them. `of` is the
+   * type that has the state. */
+  | { doc: Doc; around: [string, string]; of?: string };
+
+/** The Populations whose agents can come to these steps. */
+export function populationsAt(site: Site): Population[] {
+  if (!("id" in site)) {
+    return populationsOf(site.doc.model, "of" in site ? site.of : undefined);
+  }
+  const settings = site.doc.model.blocks[site.id]?.settings;
+  return settings?.kind === "population" ? [settings] : [];
+}
+
+/** Whether what other agents do can be asked at any time, because all of them
+ * act now and then. */
+export const looksAgain = (all: Population[]) =>
+  all.length > 0 && all.every((it) => settingOf(it, "every") != null);
+
+/** Whether places are cells, so that there are no metres. */
+export const isGrid = (all: Population[]) =>
+  all.length > 0 && all.every((it) => settingOf(it, "space") === "grid");
 
 /** A step that is always there. Those of the user come after its moment. */
 export type Fixed = Omit<BuiltIn, "hook"> & { hook?: Moment | null };
@@ -57,7 +79,11 @@ export function flowOf(site: Site): Fixed[] {
 
 /** The moment of a place, in words. */
 export const sayMoment = (site: Site, hook: Moment) =>
-  "around" in site ? site.around[0] : text.logic.when[hook];
+  "around" in site
+    ? site.around[0]
+    : "id" in site && site.kind === "population"
+      ? text.logic.whenAgents[hook === "on_act" ? hook : "on_create"]
+      : text.logic.when[hook];
 
 /** In the order that the engine numbers their steps. */
 export const hooks: Moment[] = [
@@ -66,6 +92,7 @@ export const hooks: Moment[] = [
   "on_start",
   "on_finish",
   "on_leave",
+  "on_act",
   "function",
   "state",
 ];
@@ -154,17 +181,28 @@ export const moveStep = (steps: Steps, n: number, by: -1 | 1) =>
     return numberOf(copy, it.step) ?? n;
   });
 
-export const newStep = (kind: StepKind, doc: Doc): LogicStep => {
+export const newStep = (kind: StepKind, site: Site): LogicStep => {
   const l = text.logic;
+  const { doc } = site;
+  const isAgent = populationsAt(site).length > 0;
   const pools = Object.entries(doc.model.blocks).filter(
     ([, block]) => block.settings.kind === "resourcePool",
   );
   const pool = pools[0]?.[0] ?? null;
   switch (kind) {
-    case "if":
-      return { do: "if", test: "order.rush", yes: [], no: [] };
-    case "set":
-      return { do: "set", what: "order.rush", to: "true" };
+    case "if": {
+      const test = isAgent ? "contacts() > 0" : "order.rush";
+      return { do: "if", test, yes: [], no: [] };
+    }
+    case "set": {
+      const [first] = Object.values(attributeKeys(doc.model));
+      if (!isAgent) return { do: "set", what: "order.rush", to: "true" };
+      return {
+        do: "set",
+        what: first ? logicField(first) : "my_value",
+        to: "1",
+      };
+    }
     case "count":
       return { do: "count", name: l.newCount };
     case "record":
@@ -187,7 +225,15 @@ export const newStep = (kind: StepKind, doc: Doc): LogicStep => {
     case "give":
       return { do: "give", value: "1" };
     case "message":
-      return { do: "message", text: messagesIn(doc.model)[0] ?? "" };
+      return {
+        ...{ do: "message", text: messagesIn(doc.model)[0] ?? "" },
+        ...(isAgent && { to: "contact" as const }),
+      };
+    case "move":
+      return { do: "move", to: "anywhere" };
+    case "create":
+    case "remove":
+      return { do: kind };
   }
 };
 
@@ -229,16 +275,20 @@ export function valuesAt(site: Site, hook: Moment): Value[] {
     }),
   );
   const inputs = "inputs" in site ? site.inputs : [];
+  const isAgent = populationsAt(site).length > 0;
   const list: Value[] = [
     ...inputs.map(
       (name): Value => ({ formula: name, label: name, is: "number" }),
     ),
-    { formula: "order.rush", label: f.rush, is: "yesNo" },
+    ...(isAgent
+      ? []
+      : [{ formula: "order.rush", label: f.rush, is: "yesNo" } as const]),
     { formula: "order.type", label: f.type, is: "type", readOnly: true },
     ...statesAt(doc),
     ...attributes,
     { formula: "order.age", label: f.age, is: "time", readOnly: true },
     { formula: "order.number", label: f.number, is: "number", readOnly: true },
+    ...(isAgent ? othersAt(doc) : []),
   ];
   if (hook === "on_start") {
     list.push({ formula: "order.work_time", label: f.workTime, is: "time" });
@@ -257,6 +307,25 @@ export function valuesAt(site: Site, hook: Moment): Value[] {
   });
   return list;
 }
+
+/** What an agent can ask about the others. */
+function othersAt({ model }: Doc): Value[] {
+  const f = text.logic.fields;
+  const names = [...new Set(allStates(model).map(({ state }) => state.name))];
+  const count = (formula: string, label: string): Value => ({
+    ...{ formula, label, is: "number", readOnly: true },
+  });
+  return [
+    count("contacts()", f.contacts),
+    ...names.map((it) => count(`contacts_in(${toText(it)})`, f.contactsIn(it))),
+    count("agents()", f.agents),
+    ...names.map((it) => count(`agents_in(${toText(it)})`, f.agentsIn(it))),
+  ];
+}
+
+/** Those that say something else at every moment, about agents or the time. */
+export const changesByItself = ({ formula }: Value) =>
+  /^(order\.age|time_of_day\(|contacts|agents)/.test(formula);
 
 /** The state itself, and whether an order is in one with others inside. */
 function statesAt({ model }: Doc): Value[] {
@@ -488,7 +557,12 @@ export function sayStep(step: LogicStep, values: Value[], doc: Doc): string {
     case "give":
       return l.say.give(show(step.value));
     case "message":
-      return l.say.message(step.text || "?");
+      return l.say.tell[step.to ?? "itself"](step.text || "?");
+    case "move":
+      return l.say.move[step.to](step.within ? show(step.within) : null);
+    case "create":
+    case "remove":
+      return l.kinds[step.do];
   }
 }
 

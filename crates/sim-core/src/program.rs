@@ -89,6 +89,8 @@ pub struct State {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Arrow {
     pub to: u32,
+    /// The entity does the steps, but does not leave its state, which is `to`.
+    pub stays: bool,
     pub when: When,
     /// It goes only if this is not 0.
     pub test: Option<Flow>,
@@ -109,6 +111,8 @@ pub enum When {
     Test,
     /// When it gets this one of the messages in the words.
     Message(u32),
+    /// When an agent is where it was going.
+    Arrives,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -156,6 +160,7 @@ pub enum Kind {
     Downtime(Downtime),
     Fleet(Fleet),
     Storage(Storage),
+    Population(Population),
     /// A block that is turned off. Entities pass straight through.
     PassThrough,
 }
@@ -411,6 +416,109 @@ pub struct Ride {
     pub put_down: u32,
     /// Whether vehicles that keep apart do so here, too.
     pub on_paths: bool,
+}
+
+/// Agents: entities that live here from the start, and in no line. No entity
+/// enters it by a link.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Population {
+    /// The type of its agents.
+    pub of: u32,
+    pub count: u32,
+    /// How many of them begin in this other state, chosen by chance.
+    pub others: Option<(u32, u32)>,
+    pub space: Space,
+    pub contacts: Contacts,
+    /// In metres per second.
+    pub speed: f64,
+    /// They walk to one place after the other, and rest at each.
+    pub wander: Option<Sampler>,
+    /// Seconds from one moment at which all of them act to the next.
+    pub every: Option<Sampler>,
+    /// They act in another order each time.
+    pub shuffled: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Space {
+    /// In metres.
+    Area {
+        width: f64,
+        length: f64,
+        placed: Placed,
+    },
+    /// Each cell has room for one. The size of a cell is in metres.
+    Grid { columns: u32, rows: u32, cell: f64 },
+}
+
+impl Space {
+    /// In metres.
+    #[must_use]
+    pub fn size(self) -> (f64, f64) {
+        match self {
+            Self::Area { width, length, .. } => (width, length),
+            Self::Grid {
+                columns,
+                rows,
+                cell,
+            } => (f64::from(columns) * cell, f64::from(rows) * cell),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Placed {
+    Random,
+    Evenly,
+    Circle,
+}
+
+/// Who knows whom.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Contacts {
+    /// Whoever is not further away than these metres. In a grid, whoever is in
+    /// one of the cells around, with or without those at the corners.
+    Near {
+        reach: f64,
+        corners: bool,
+    },
+    Everyone,
+    /// So many links for each agent on average, between any two.
+    Random {
+        links: u32,
+    },
+    /// Each to so many of the next ones in a circle. A share of the links, from
+    /// 0 to 1, leads anywhere instead.
+    Ring {
+        links: u32,
+        rewired: f64,
+    },
+    /// Each new one gets so many links, mostly to those that have many.
+    Hubs {
+        links: u32,
+    },
+}
+
+/// Who gets a message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Receiver {
+    Itself,
+    /// One or all of its contacts.
+    Contact,
+    Contacts,
+    /// One or all of the others in its population.
+    Anyone,
+    Everyone,
+}
+
+/// Where an agent goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Goal {
+    Anywhere,
+    /// In a grid, to a cell next to it.
+    Near,
+    /// It stops, and does not walk on by itself.
+    Nowhere,
 }
 
 /// Racks along one aisle, and machines that fill and empty them. No entity
@@ -700,15 +808,18 @@ pub enum Hook {
     Start,
     Finish,
     Leave,
+    /// All agents of a population act.
+    Act,
 }
 
 impl Hook {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Create,
         Self::Arrive,
         Self::Start,
         Self::Finish,
         Self::Leave,
+        Self::Act,
     ];
 
     /// The name of its function in a script.
@@ -720,6 +831,7 @@ impl Hook {
             Self::Start => "on_start",
             Self::Finish => "on_finish",
             Self::Leave => "on_leave",
+            Self::Act => "on_act",
         }
     }
 }
@@ -736,7 +848,7 @@ pub enum Logic {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Flow {
     /// Where each hook starts, in the order of [`Hook::ALL`].
-    pub starts: [Option<u32>; 5],
+    pub starts: [Option<u32>; 6],
     pub code: Vec<Op>,
     /// The step that each instruction belongs to, numbered from 1.
     pub steps: Vec<u32>,
@@ -787,8 +899,18 @@ pub enum Op {
     Count(u32),
     Record(u32),
     Print(Print),
-    /// Tells the entity this one of the messages in the words.
-    Message(u32),
+    /// Tells somebody this one of the messages in the words.
+    Message(u32, Receiver),
+    /// Sends an agent somewhere. To stay near, the metres are on the stack.
+    Move(Goal),
+    Create,
+    Remove,
+    /// How many contacts an agent has, or how many agents there are, and how
+    /// many of those are in a state with this name.
+    HowMany {
+        contacts: bool,
+        state: Option<u32>,
+    },
     Wait,
     Seize {
         pool: u32,

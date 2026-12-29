@@ -2,10 +2,11 @@
 //! script. Both use the same functions here, so the same logic gives the same
 //! run (`docs/ARCHITECTURE.md` section 3).
 
+use super::agents::{BORN, GOES, Others};
 use super::{ANY_EXIT, GOES_ON, Handle, NEAREST, NO_TYPE, Role, RunError, RunKey, SHORTEST};
 use super::{Simulation, What, duration, seconds_between};
-use crate::program::{self, Binary, Field, Flow, Function, Hook, Op, Print};
-use crate::program::{SharedFunction, Words};
+use crate::program::{self, Binary, Field, Flow, Function, Goal, Hook, Op, Print};
+use crate::program::{Receiver, SharedFunction, Words};
 use crate::random::{Stream, StreamKey};
 use crate::time::SimTime;
 use sim_script::{HostFunction, Limits, Record, ScriptError, ScriptHost, Value, random_number};
@@ -28,6 +29,7 @@ const MOST_LETTERS: usize = 200;
 /// Of an entity that scripts know besides its attributes.
 const FIELDS: [&str; 6] = ["rush", "age", "number", "type", "work_time", "state"];
 const OWN: usize = FIELDS.len();
+const ONLY_AGENTS: &str = "Only agents of a Population have others around them";
 
 /// What logic counted or recorded under one name.
 #[derive(Clone, Debug, PartialEq)]
@@ -53,7 +55,7 @@ pub struct LogicTime {
 pub(super) struct Timer {
     clock: Box<dyn Fn() -> f64>,
     /// For each block, and then for each hook.
-    spent: Vec<[(u64, f64); 5]>,
+    spent: Vec<[(u64, f64); 6]>,
 }
 
 pub(super) struct Logic {
@@ -75,7 +77,14 @@ enum Runs {
 struct Compiled {
     host: Rc<Host>,
     hooks: Vec<Option<sim_script::Script>>,
-    asks_exits: bool,
+    asks: Asks,
+}
+
+/// What a script wants to know that takes a while to find out.
+#[derive(Clone, Copy, Default)]
+struct Asks {
+    exits: bool,
+    others: bool,
 }
 
 /// An entity between two steps.
@@ -161,6 +170,8 @@ struct Context {
     exits: Vec<(f64, f64)>,
     /// The names of the states that the entity is in, by position.
     states: Vec<u32>,
+    /// Around an agent.
+    others: Option<Others>,
     done: Vec<Effect>,
 }
 
@@ -168,7 +179,10 @@ enum Effect {
     Send(u32),
     Tally(String, Option<f64>),
     Print(String),
-    Message(String),
+    Message(String, Receiver),
+    Move(Goal, f64),
+    Create,
+    Remove,
 }
 
 struct Host {
@@ -178,17 +192,40 @@ struct Host {
     types: Vec<String>,
     states: Rc<[String]>,
     shared: Vec<sim_script::Script>,
-    /// Whether a shared function asks for an exit.
-    asks_exits: bool,
+    /// What the shared functions ask for.
+    asks: Asks,
 }
+
+const RECEIVERS: [(&str, Receiver); 5] = [
+    ("itself", Receiver::Itself),
+    ("contact", Receiver::Contact),
+    ("contacts", Receiver::Contacts),
+    ("anyone", Receiver::Anyone),
+    ("everyone", Receiver::Everyone),
+];
+
+/// Counts of agents by the name of their state.
+type OfState = Option<fn(&Others) -> &Vec<f64>>;
 
 /// What is wrong with a script, and in which line.
 type Wrong = (Option<u32>, String);
 
-fn asks_exits(source: &str) -> bool {
-    ["waiting_at", "distance_to"]
-        .iter()
-        .any(|name| source.contains(name))
+impl Asks {
+    fn of(source: &str) -> Self {
+        let has = |name| source.contains(name);
+        Self {
+            exits: has("waiting_at") || has("distance_to"),
+            // Also contacts_in and agents_in.
+            others: has("contacts") || has("agents"),
+        }
+    }
+
+    fn or(self, other: Self) -> Self {
+        Self {
+            exits: self.exits || other.exits,
+            others: self.others || other.others,
+        }
+    }
 }
 
 impl Host {
@@ -251,9 +288,36 @@ impl Host {
             }
             _ => Err("record needs a name in quotes and a number".into()),
         });
-        act("message", |args| match args {
-            [Value::Text(text)] => Ok(Effect::Message(text.clone())),
-            _ => Err("message needs a text in quotes".into()),
+        act("message", |args| {
+            let (text, to) = match args {
+                [Value::Text(text)] => (text, Receiver::Itself),
+                [Value::Text(text), Value::Text(to)] => {
+                    let to = RECEIVERS.iter().find(|it| it.0 == to);
+                    let to = to.ok_or(
+                        "message goes to \"contact\", \"contacts\", \"anyone\" or \"everyone\"",
+                    )?;
+                    (text, to.1)
+                }
+                _ => return Err("message needs a text in quotes".into()),
+            };
+            Ok(Effect::Message(text.clone(), to))
+        });
+        act("move_to", |args| match args {
+            [Value::Text(goal)] if goal == "anywhere" => Ok(Effect::Move(Goal::Anywhere, 0.0)),
+            [Value::Text(goal)] if goal == "nowhere" => Ok(Effect::Move(Goal::Nowhere, 0.0)),
+            [Value::Text(goal)] if goal == "near" => Ok(Effect::Move(Goal::Near, 0.0)),
+            [Value::Text(goal), Value::Number(within)] if goal == "near" => {
+                Ok(Effect::Move(Goal::Near, *within))
+            }
+            _ => Err("move_to needs \"anywhere\", \"nowhere\", or \"near\" and metres".into()),
+        });
+        act("create", |args| match args {
+            [] => Ok(Effect::Create),
+            _ => Err("create() makes one more like it, and takes nothing".into()),
+        });
+        act("remove", |args| match args {
+            [] => Ok(Effect::Remove),
+            _ => Err("remove() takes the agent out, and takes nothing".into()),
         });
         act("print", |args| {
             let words: Vec<_> = args.iter().map(show).collect();
@@ -270,6 +334,27 @@ impl Host {
             };
             Ok(Value::Bool(source.borrow().states.contains(&(at as u32))))
         }));
+        let mut ask = |name: &'static str, all: fn(&Others) -> f64, one: OfState| {
+            let (names, source) = (Rc::clone(&states), Rc::clone(&context));
+            functions.push(HostFunction::new(name, move |args| {
+                let context = source.borrow();
+                let others = context.others.as_ref().ok_or(ONLY_AGENTS)?;
+                let count = match (args, one) {
+                    ([], None) => all(others),
+                    ([Value::Text(state)], Some(one)) => {
+                        let at = names.iter().position(|it| it == state);
+                        one(others)[at.ok_or_else(|| format!("There is no state \"{state}\""))?]
+                    }
+                    (_, None) => return Err(format!("{name}() takes nothing")),
+                    (_, Some(_)) => return Err(format!("{name} needs a state in quotes")),
+                };
+                Ok(Value::Number(count))
+            }));
+        };
+        ask("contacts", |it| it.contacts, None);
+        ask("contacts_in", |_| 0.0, Some(|it| &it.contacts_in));
+        ask("agents", |it| it.agents, None);
+        ask("agents_in", |_| 0.0, Some(|it| &it.agents_in));
         let scripts = ScriptHost::new(LIMITS, &functions).expect("our own functions are right");
         let source = Rc::clone(&context);
         scripts.set_random(Box::new(move || {
@@ -296,7 +381,8 @@ impl Host {
             types: words.types.clone(),
             states,
             shared,
-            asks_exits: words.functions.iter().any(|it| asks_exits(&it.body)),
+            asks: (words.functions.iter())
+                .fold(Asks::default(), |asks, it| asks.or(Asks::of(&it.body))),
         })
     }
 }
@@ -321,7 +407,20 @@ pub fn check_function(function: &SharedFunction) -> Result<(), Wrong> {
 #[must_use]
 pub fn is_taken(name: &str) -> bool {
     [
-        "order", "count", "record", "print", "send_to", "message", "is_in",
+        "order",
+        "count",
+        "record",
+        "print",
+        "send_to",
+        "message",
+        "is_in",
+        "move_to",
+        "create",
+        "remove",
+        "contacts",
+        "contacts_in",
+        "agents",
+        "agents_in",
     ]
     .contains(&name)
         || Function::ALL.iter().any(|(_, it, ..)| *it == name)
@@ -487,7 +586,7 @@ impl Simulation {
 
     /// Measures the logic from now on. The clock can count in any unit.
     pub fn measure_logic(&mut self, clock: Box<dyn Fn() -> f64>) {
-        let spent = vec![[(0, 0.0); 5]; self.blocks.len()];
+        let spent = vec![[(0, 0.0); 6]; self.blocks.len()];
         self.timer = Some(Box::new(Timer { clock, spent }));
     }
 
@@ -735,7 +834,17 @@ impl Simulation {
                     };
                     self.perform(block, hook, entity, Effect::Print(text))?;
                 }
-                Op::Message(message) => self.tell(message),
+                Op::HowMany { contacts, state } => {
+                    stack.push(self.how_many(entity, contacts, state)?);
+                }
+                Op::Message(message, Receiver::Itself) => self.tell(message),
+                Op::Message(message, to) => self.tell_others(entity, message, to)?,
+                Op::Move(goal) => {
+                    let within = if goal == Goal::Near { pop() } else { 0.0 };
+                    self.send_agent(entity, goal, within)?;
+                }
+                Op::Create => self.plan_for(entity, BORN)?,
+                Op::Remove => self.plan_for(entity, GOES)?,
                 Op::Wait => {
                     let seconds = time(pop())?;
                     if seconds > 0.0 {
@@ -844,7 +953,7 @@ impl Simulation {
         };
         let host = &script.host;
         let moment = (block, hook, entity);
-        let asks = script.asks_exits;
+        let asks = script.asks;
         self.with_scripts(host, moment, asks, &mut work_time, |values| {
             (host.scripts).call_with_record(function, &host.order, values)
         })?;
@@ -869,7 +978,7 @@ impl Simulation {
         let inputs: Vec<_> = values.iter().map(|&it| Value::Number(it)).collect();
         let script = &host.shared[function as usize];
         let moment = (block, hook, entity);
-        let result = self.with_scripts(&host, moment, host.asks_exits, work_time, |values| {
+        let result = self.with_scripts(&host, moment, host.asks, work_time, |values| {
             (host.scripts).call_defined(script, &inputs, &host.order, values)
         });
         match result.map_err(|(_, message)| message)? {
@@ -887,17 +996,19 @@ impl Simulation {
         &mut self,
         host: &Host,
         (block, hook, entity): (u32, Hook, Handle),
-        asks_exits: bool,
+        asks: Asks,
         work_time: &mut f64,
         run: impl FnOnce(&mut [Value]) -> Result<T, ScriptError>,
     ) -> Result<T, Wrong> {
         let stream = Rc::clone(&self.logic(block).stream);
+        let others = asks.others.then(|| self.others(entity)).flatten();
         {
             let mut context = host.context.borrow_mut();
             context.stream = Some(stream);
             context.time_of_day = self.time_of_day();
+            context.others = others;
             context.exits.clear();
-            if asks_exits {
+            if asks.exits {
                 let block_here = self.program.blocks.get(block as usize);
                 let count = block_here.map_or(0, |it| it.exits.len());
                 context
@@ -1030,12 +1141,17 @@ impl Simulation {
         effect: Effect,
     ) -> Result<(), String> {
         match effect {
-            Effect::Message(text) => {
+            Effect::Message(text, to) => {
                 let mut all = (0..).zip(&self.program.words.messages);
-                if let Some((message, _)) = all.find(|it| *it.1 == text) {
-                    self.tell(message);
+                match all.find(|it| *it.1 == text) {
+                    Some((message, _)) if to == Receiver::Itself => self.tell(message),
+                    Some((message, _)) => self.tell_others(entity, message, to)?,
+                    None => {}
                 }
             }
+            Effect::Move(goal, within) => self.send_agent(entity, goal, within)?,
+            Effect::Create => self.plan_for(entity, BORN)?,
+            Effect::Remove => self.plan_for(entity, GOES)?,
             Effect::Send(_) if block as usize >= self.blocks.len() => {
                 return Err("A state has no exits. Do this in an object".into());
             }
@@ -1043,6 +1159,9 @@ impl Simulation {
                 let exits = self.program.blocks[block as usize].exits.len() as u32;
                 let role = self.blocks[block as usize].role;
                 let chooses_later = matches!(role, Role::Step(_)) && hook == Hook::Arrive;
+                if role == Role::Aside {
+                    return Err("Agents of a Population do not go to exits".into());
+                }
                 if role == Role::Sink || chooses_later {
                     return Err("Orders cannot be sent to an exit at this moment".into());
                 }
@@ -1103,7 +1222,7 @@ fn compile(host: &Rc<Host>, source: &str) -> Result<Compiled, Wrong> {
     Ok(Compiled {
         host: Rc::clone(host),
         hooks: functions(host, source)?,
-        asks_exits: host.asks_exits || asks_exits(source),
+        asks: host.asks.or(Asks::of(source)),
     })
 }
 

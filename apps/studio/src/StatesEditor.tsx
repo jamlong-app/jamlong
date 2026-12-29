@@ -6,6 +6,7 @@ import {
   type Doc,
   inTree,
   periodOf,
+  populationsOf,
   type States,
   showClock,
   stateColor,
@@ -36,7 +37,7 @@ import {
   ValueSetting,
 } from "./DetailsPanel";
 import { hasStop, toggleStop } from "./follow";
-import { startTest } from "./logic";
+import { looksAgain, startTest } from "./logic";
 import { FormulaField, TestFields } from "./StepDetails";
 import {
   arrowsOf,
@@ -571,7 +572,11 @@ function Side({ picked, ...rest }: SideProps & { picked: Picked }) {
   return (
     <>
       {Object.keys(states).length > 0 && <p>{s.about}</p>}
-      <p className="mute">{s.aboutOrders}</p>
+      <p className="mute">
+        {populationsOf(rest.doc.model, of).length > 0
+          ? s.aboutAgents
+          : s.aboutOrders}
+      </p>
       {Object.keys(states).length > 0 && (
         <section aria-label={s.section}>
           <h3>{s.section}</h3>
@@ -824,7 +829,12 @@ function ArrowForm(
       it.when = next;
     }, step);
   const isLasting = when.kind === "test";
-  const values = valuesFor(doc, isLasting);
+  const values = valuesFor(doc, of, isLasting);
+  const populations = populationsOf(doc.model, of);
+  const whens = Object.entries(s.whens).filter(
+    ([kind]) =>
+      kind !== "arrives" || populations.length > 0 || when.kind === kind,
+  );
   const [first] = values;
   const condition = (it: string) =>
     change((arrow) => {
@@ -843,15 +853,28 @@ function ArrowForm(
         change={(to) =>
           change((it) => {
             it.to = to;
+            if (to !== id) delete it.stay;
           })
         }
       />
+      {arrow.to === id && (
+        <CheckField
+          label={s.stay}
+          value={arrow.stay ?? false}
+          change={(on) =>
+            change((it) => {
+              if (on) it.stay = true;
+              else delete it.stay;
+            })
+          }
+        />
+      )}
       <Wrong {...{ id }} settings={[`${at}.to`]} />
       <ChoiceField
         label={s.when}
         field={`${id}-${at}.when`}
         value={when.kind}
-        options={Object.entries(s.whens)}
+        options={whens}
         change={(kind) =>
           change((it) => {
             it.when = startWhen(kind as WhenKind);
@@ -913,7 +936,7 @@ function ArrowForm(
       {test != null && (
         <TestFields
           {...{ doc, values, test }}
-          noChance={isLasting}
+          noChance={isLasting && !looksAgain(populations)}
           change={condition}
         />
       )}

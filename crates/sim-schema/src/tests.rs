@@ -75,6 +75,15 @@ pub enum What {
     StateTime,
     /// How many were in it, on average.
     InState,
+    /// The most that were in it at once.
+    MostInState,
+    /// How many are in it at the end.
+    InStateAtEnd,
+    /// How many came into it, with those that began in it.
+    CameIntoState,
+    /// Of a Population: how many agents there were, on average.
+    Agents,
+    AgentsAtEnd,
     /// Of a block, in seconds.
     WaitingTime,
     AverageWaiting,

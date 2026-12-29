@@ -18,15 +18,20 @@ use sim_stats::{Level, Observations};
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt;
 
+mod agents;
 mod belt;
 mod chart;
 mod fleet;
 mod hours;
 mod logic;
+mod network;
+mod space;
 mod steps;
 mod storage;
 mod traffic;
 mod watch;
+pub use agents::SeenAgent;
+use agents::{ACTS, Agents, BORN, GOES, MOST_AT_ONCE, RESTED, WALKED};
 pub use belt::BeltReport;
 use belt::{BELT_ENDS, BELT_OPENS, BeltState, ON_BELT};
 pub use chart::StateReport;
@@ -560,6 +565,9 @@ pub struct BlockReport {
     pub utilisation: Option<f64>,
     pub fleet: Option<FleetReport>,
     pub storage: Option<StorageReport>,
+    /// Of a Population: how many agents there were on average and at most, and
+    /// how many there are at the end.
+    pub agents: Option<(f64, u32, u32)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -625,6 +633,8 @@ pub struct Simulation {
     timer: Option<Box<logic::Timer>>,
     /// If a type has states.
     charts: Option<Box<Charts>>,
+    /// If there are populations.
+    agents: Option<Box<Agents>>,
     /// An error in logic, which ends the run after this event.
     failed: Option<RunError>,
     most: Limits,
@@ -658,8 +668,14 @@ impl Simulation {
             .map(|(b, i)| State::new(i, b, key, &program, &downtimes))
             .collect();
         let traffic = fleet::traffic(&program, &mut blocks);
+        let is_crowd = |it: &Block| matches!(it.kind, Kind::Population(_));
+        let has_agents = program.blocks.iter().any(is_crowd);
         let mut simulation = Self {
-            clock: Clock::default(),
+            clock: if has_agents {
+                Clock::new(MOST_AT_ONCE)
+            } else {
+                Clock::default()
+            },
             entities: Entities {
                 attributes: program.attributes.len(),
                 ..Entities::default()
@@ -694,6 +710,7 @@ impl Simulation {
             watch,
             timer: None,
             charts: None,
+            agents: None,
             failed: None,
             most: Limits::MOST,
             pause_at: Limits::NONE,
@@ -711,6 +728,7 @@ impl Simulation {
         simulation.set_up_hours();
         simulation.set_up_logic(key);
         simulation.set_up_storages(key);
+        simulation.set_up_agents(key);
         simulation
     }
 
@@ -864,7 +882,8 @@ impl Simulation {
         let next = self.clock.advance_before(end);
         let Some(event) = next.map_err(|e| self.stands_still(e.elements.into_iter(), e.events))?
         else {
-            return Ok(false);
+            // Something may be wrong from the start.
+            return self.failed.take().map_or(Ok(false), Err);
         };
         match event.kind {
             ARRIVAL => self.arrive(event.element),
@@ -888,9 +907,17 @@ impl Simulation {
             BELT_ENDS => self.comes_to_end(event.element - self.blocks.len() as u32),
             BELT_OPENS => self.room_again(event.element - self.blocks.len() as u32),
             ARROWS.. => {
-                let state = event.element - self.first_state();
-                self.arrow_due(state, event.kind - ARROWS, event.entity);
+                let what = event.kind - ARROWS;
+                match event.element.checked_sub(self.first_state()) {
+                    Some(state) => self.arrow_due(state, what, event.entity),
+                    None => self.gets_message(event.entity, what),
+                }
             }
+            WALKED => self.agent_arrives(event.entity),
+            RESTED => self.agent_rested(event.entity),
+            ACTS => self.act(event.element),
+            BORN => self.agent_born(event.element, event.entity),
+            GOES => self.agent_goes(event.element, event.entity),
             GATE_OPENS | GATE_CLOSES => self.turn_gate(event.element, event.kind == GATE_OPENS),
             _ => {
                 let link = event.element - self.blocks.len() as u32;
@@ -1059,6 +1086,9 @@ impl Simulation {
             for (i, entity) in (state.storage.iter()).flat_map(|it| it.contents()) {
                 show(seen(element, Where::Waiting, i, entity, none, none));
             }
+            for (i, entity) in (0..).zip(self.members(element)).take(most) {
+                show(seen(element, Where::Waiting, i, entity, none, none));
+            }
         }
         for link in 0..self.links.len() as u32 {
             let element = self.blocks.len() as u32 + link;
@@ -1158,6 +1188,10 @@ impl Simulation {
                             .and_then(|count| state.hours.share(&stats.working, count, now)),
                         fleet: state.fleet.as_ref().map(|fleet| fleet.report(now)),
                         storage: self.storage_report(block, state),
+                        agents: matches!(block.kind, Kind::Population(_)).then(|| {
+                            let (average, most) = summary(&stats.working);
+                            (average, most, state.working)
+                        }),
                     }
                 })
                 .collect(),
@@ -1263,11 +1297,20 @@ impl Simulation {
 
     /// `elements` count blocks first and then links, as in events.
     fn stands_still(&self, elements: impl Iterator<Item = u32>, moves: u32) -> RunError {
+        let elements: Vec<_> = elements.collect();
+        let is_agents = |it: &u32| {
+            let block = self.program.blocks.get(*it as usize);
+            block.is_some_and(|it| matches!(it.kind, Kind::Population(_)))
+        };
+        let look = if elements.iter().any(is_agents) {
+            "Look for agents that answer each other without taking any time"
+        } else {
+            "Look for orders that go round without taking any time"
+        };
         RunError {
-            elements: elements.map(|element| self.id_of(element)).collect(),
+            elements: elements.iter().map(|&it| self.id_of(it)).collect(),
             message: format!(
-                "Time stands still: {moves} things happened at the same moment. \
-                 Look for orders that go round without taking any time"
+                "Time stands still: {moves} things happened at the same moment. {look}"
             ),
             line: None,
         }
@@ -2034,9 +2077,11 @@ impl State {
             Kind::Step { step, .. } => Role::Step(*step),
             Kind::Sink => Role::Sink,
             Kind::PassThrough => Role::PassThrough,
-            Kind::Schedule(_) | Kind::Downtime(_) | Kind::Fleet(_) | Kind::Storage(_) => {
-                Role::Aside
-            }
+            Kind::Schedule(_)
+            | Kind::Downtime(_)
+            | Kind::Fleet(_)
+            | Kind::Storage(_)
+            | Kind::Population(_) => Role::Aside,
         };
         let can_stop = hours::can_stop(index, block, downtimes);
         let is_downtime = matches!(block.kind, Kind::Downtime(_));

@@ -4,10 +4,13 @@ import {
   findIn,
   findState,
   periodOf,
+  populationsOf,
   prefixOf,
   round,
   showClock,
   showDuration,
+  stateColor,
+  stateName,
   titleOf,
   viewOf,
 } from "@jamlong/document";
@@ -17,6 +20,7 @@ import {
   type LogLine,
   type LogQuery,
   logKinds,
+  type Results,
 } from "@jamlong/engine-host";
 import type { Diagnostic } from "@jamlong/schema-types";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -33,6 +37,7 @@ import {
   replay,
   SAMPLES,
   scenarioOf,
+  statesIn,
 } from "./runs";
 import { fullId, goTo, nameOf } from "./scope";
 import {
@@ -153,17 +158,31 @@ function ResultsTab() {
   const doc = run?.doc ?? state.root;
   const results = run?.results;
   const number = (value: number | null) => `${Math.round(value ?? 0)}`;
+  const isOfAgents = (type: string) =>
+    populationsOf((run?.doc ?? doc).model, type).length > 0;
+  const flow = (it: Results): [string, string][] => [
+    [r.time, showDuration(it.timeInSystem.mean)],
+    [r.most, r.orders(number(it.mostWaiting.mean))],
+    [
+      r.busy,
+      it.utilisation?.mean == null
+        ? "–"
+        : `${Math.round(it.utilisation.mean * 100)}%`,
+    ],
+    [r.left, number(it.left.mean)],
+  ];
   const totals: [string, ReactNode][] = results
     ? [
-        [r.time, showDuration(results.timeInSystem.mean)],
-        [r.most, r.orders(number(results.mostWaiting.mean))],
-        [
-          r.busy,
-          results.utilisation?.mean == null
-            ? "–"
-            : `${Math.round(results.utilisation.mean * 100)}%`,
-        ],
-        [r.left, number(results.left.mean)],
+        // A model of agents alone has no orders.
+        ...(results.blocks.length > 0 ? flow(results) : []),
+        ...(results.populations ?? []).map((it): [string, string] => [
+          titleOf(run?.doc ?? doc, it.id),
+          r.population(
+            number(it.average.mean),
+            number(it.most.mean),
+            number(it.atEnd.mean),
+          ),
+        ]),
         ...(results.used
           ? [[r.used, number(results.used.mean)] as [string, string]]
           : []),
@@ -212,17 +231,21 @@ function ResultsTab() {
             : `${round(Number((value.mean ?? 0).toPrecision(3)))}`;
           return [title, r.tally(number(count.mean), average)];
         }),
-        ...(results.types ?? []).map((it): [string, string] => [
-          titleOf(run?.doc ?? doc, it.id),
-          r.typed(number(it.left.mean), showDuration(it.timeInSystem.mean)),
-        ]),
+        ...(results.types ?? [])
+          .filter(({ id }) => !isOfAgents(id))
+          .map((it): [string, string] => [
+            titleOf(run?.doc ?? doc, it.id),
+            r.typed(number(it.left.mean), showDuration(it.timeInSystem.mean)),
+          ]),
         ...asDrawn((run?.doc ?? doc).model, results.states ?? []).map(
           (it): [string, string] => [
             titleOf(run?.doc ?? doc, it.id),
-            r.state(
-              showDuration(it.time.mean),
-              it.share.mean === null ? null : number(it.share.mean * 100),
-            ),
+            isOfAgents(it.of)
+              ? r.agentsIn(number(it.most.mean), number(it.atEnd.mean))
+              : r.state(
+                  showDuration(it.time.mean),
+                  it.share.mean === null ? null : number(it.share.mean * 100),
+                ),
           ],
         ),
       ]
@@ -277,8 +300,9 @@ function Chart(props: {
   const { history, doc, selected } = props;
   const { frame, path } = useStudio();
   const r = text.results;
-  const { blocks, links, pools, rows, count } = history;
-  const size = blocks.length * 3 + links.length + pools.length;
+  const { blocks, links, pools, crowds, rows, count } = history;
+  const beforeCrowds = blocks.length * 3 + links.length + pools.length;
+  const size = beforeCrowds + statesIn(crowds);
   // Nothing ever stays in these, so show the whole model there.
   const floor = viewOf(doc, path);
   const settings = floor.model.blocks[selected ?? ""]?.settings;
@@ -301,14 +325,21 @@ function Chart(props: {
     inside !== null ? -1 : ids.indexOf(full),
   ) as [number, number, number];
   const name = titleOf(doc, inside ? inside.slice(0, -1) : full);
+  // Without a selection, a model with nothing but agents shows the first ones.
+  const isAll = selected === null && path.length === 0;
+  const isCrowd = blocks.every((id) => crowds.some((it) => it.id === id));
+  const crowd =
+    crowds.find(({ id }) => id === full) ??
+    (isAll && isCrowd ? crowds[0] : undefined);
   const single =
     link >= 0
       ? blocks.length * 3 + link
       : pool >= 0
         ? blocks.length * 3 + links.length + pool
         : -1;
-  const title =
-    link >= 0
+  const title = crowd
+    ? r.chartAgents(titleOf(doc, crowd.id))
+    : link >= 0
       ? r.chartLink(name)
       : pool >= 0
         ? (settings?.kind === "zoneStart" ? r.chartZone : r.chartPool)(name)
@@ -317,7 +348,8 @@ function Chart(props: {
           : r.chart;
 
   // Three lines on top of each other: work, then waiting, then outgoing.
-  const layers: { name: string; color: string; top: number[] }[] = [];
+  const layers: { id: string; name: string; color: string; top: number[] }[] =
+    [];
   const at = (sample: number, column: number) =>
     rows[sample * size + column] ?? 0;
   const sum = (sample: number, part: number) => {
@@ -327,14 +359,26 @@ function Chart(props: {
     return all;
   };
   const samples = Array.from({ length: count }, (_, i) => i);
-  if (single >= 0) {
+  if (crowd) {
+    const before = crowds.slice(0, crowds.indexOf(crowd));
+    const first = beforeCrowds + statesIn(before);
+    let below = samples.map(() => 0);
+    const list = crowd.states.map((id, i) => ({ id, i }));
+    for (const { id, i } of asDrawn(doc.model, list)) {
+      below = below.map((value, sample) => value + at(sample, first + i));
+      const found = findState(doc.model, id);
+      const color = found ? stateColor(found.type, id) : "var(--work)";
+      const name = stateName(doc.model, id) ?? "";
+      layers.push({ id, name, color, top: below });
+    }
+  } else if (single >= 0) {
     const top = samples.map((i) => at(i, single));
-    layers.push({ name: "", color: "--work", top });
+    layers.push({ id: "", name: "", color: "var(--work)", top });
   } else {
     const parts = [
-      { name: r.working, color: "--work", part: 1 },
-      { name: r.waiting, color: "--in", part: 0 },
-      { name: r.finished, color: "--out", part: 2 },
+      { id: "work", name: r.working, color: "var(--work)", part: 1 },
+      { id: "in", name: r.waiting, color: "var(--in)", part: 0 },
+      { id: "out", name: r.finished, color: "var(--out)", part: 2 },
     ];
     let below = samples.map(() => 0);
     for (const { part, ...layer } of parts) {
@@ -359,11 +403,8 @@ function Chart(props: {
         <strong className="cut">{title}</strong>
         {single < 0 &&
           layers.map((layer) => (
-            <span key={layer.name} className="legend">
-              <span
-                className="swatch"
-                style={{ background: `var(${layer.color})` }}
-              />
+            <span key={layer.id} className="legend">
+              <span className="swatch" style={{ background: layer.color }} />
               {layer.name}
             </span>
           ))}
@@ -378,9 +419,9 @@ function Chart(props: {
         >
           {layers.map((layer, i) => (
             <path
-              key={layer.color}
+              key={layer.id}
               d={area(layer.top, layers[i - 1]?.top ?? samples.map(() => 0))}
-              fill={`var(${layer.color})`}
+              fill={layer.color}
             />
           ))}
           {props.time && (

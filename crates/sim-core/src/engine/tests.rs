@@ -8,6 +8,7 @@ use proptest::prelude::*;
 use sim_stats::{Interval, confidence_interval};
 use std::collections::BTreeMap;
 
+mod agents;
 mod belt;
 mod chart;
 mod fleet;
@@ -1338,7 +1339,7 @@ fn any_flow() -> impl Strategy<Value = Option<Flow>> {
         let all = timed.into_iter().chain(halves).chain(sends);
         let (code, steps) = all.chain([(Op::End, 6)]).unzip();
         Some(Flow {
-            starts: [None, Some(0), Some(7), Some(12), Some(12)],
+            starts: [None, Some(0), Some(7), Some(12), Some(12), None],
             code,
             steps,
             ..Flow::default()

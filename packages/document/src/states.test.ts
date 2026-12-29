@@ -124,7 +124,7 @@ test("logic knows the new name of a state", () => {
         ...{ name: "A", settings: { kind: "sink" } },
         logic: {
           script:
-            'if is_in("Warm") or order.state == "Bad" then print("Warm") end',
+            'if is_in("Warm") or contacts_in( "Warm") + agents_in("Bad") > 1 or order.state == "Bad" then print("Warm") end',
         },
       },
     },
@@ -137,7 +137,8 @@ test("logic knows the new name of a state", () => {
   };
   const next = change("warm", "Hot");
   expect(next?.blocks?.a?.logic).toEqual({
-    script: 'if is_in("Hot") or order.state == "Bad" then print("Warm") end',
+    script:
+      'if is_in("Hot") or contacts_in("Hot") + agents_in("Bad") > 1 or order.state == "Bad" then print("Warm") end',
   });
   const arrows = next?.entityTypes?.fish?.states?.cold?.arrows;
   expect(arrows?.[1]?.test).toBe('is_in("Hot")');

@@ -110,7 +110,7 @@ const parts = new RegExp(
     `(?<comment>--[^\\n]*)`,
     `\\border\\s*\\.\\s*(?<what>type|state)\\s*(?<sign>==|~=)\\s*(?<right>${TEXT})`,
     `(?<left>${TEXT})\\s*(?<mark>==|~=)\\s*order\\s*\\.\\s*(?<of>type|state)\\b`,
-    `(?<![\\w.:])is_in\\s*\\(\\s*(?<state>${TEXT})`,
+    `(?<![\\w.:])(?<asks>is_in|contacts_in|agents_in)\\s*\\(\\s*(?<state>${TEXT})`,
     `\\border\\s*(?:\\.\\s*(?<plain>\\w+)|\\[\\s*(?<named>${TEXT})\\s*\\])`,
     `(?<text>${TEXT})`,
     `(?<![\\w.:])(?<call>[A-Za-z_]\\w*)(?=\\s*\\()`,
@@ -138,7 +138,7 @@ function rewrite(source: string, names: NewNames): string {
     const { what, sign, right, left, mark, of, state } = found;
     if (right) return `order.${what} ${sign} ${other(right, what)}`;
     if (left) return `${other(left, of)} ${mark} order.${of}`;
-    if (state) return `is_in(${other(state)}`;
+    if (state) return `${found.asks}(${other(state)}`;
     if (found.call) return functions[found.call] ?? whole;
     const key = found.plain ?? (found.named && unquote(found.named));
     const next = key === undefined ? undefined : fields[key];
@@ -198,6 +198,7 @@ function reword(logic: Logic | FunctionLogic, names: NewNames): boolean {
       step.value = say(step.value);
     }
     if (step.do === "wait") step.time = say(step.time);
+    if (step.do === "move" && step.within) step.within = say(step.within);
     if (step.do === "call") {
       step.function = names.functions[step.function] ?? step.function;
       if (step.values) step.values = step.values.map(say);

@@ -270,17 +270,25 @@ export interface LiveState {
   taken: number[];
 }
 
+/** The states of the agents of a Population, without those around others. */
+export interface Crowd {
+  id: string;
+  states: string[];
+}
+
 /** How full everything was, in even steps over the run. */
 export interface Samples {
   /** Number of the first sample here. At 0, a new run begins. */
   from: number;
   /**
    * What the numbers of a sample are: waiting, with a worker and finished for
-   * each block, then the number on each link and in use in each pool.
+   * each block, then the number on each link and in use in each pool, and then
+   * the agents in each state of each Population.
    */
   blocks: string[];
   links: string[];
   pools: string[];
+  crowds: Crowd[];
   values: Uint32Array;
 }
 
@@ -296,6 +304,8 @@ export interface Motion {
   down: string[];
   values: Float32Array;
   vehicles: Float64Array;
+  agents: Float32Array;
+  contacts: Float32Array;
 }
 
 export interface LogQuery {
@@ -327,6 +337,8 @@ export interface LogLine {
   seconds: number;
   /** Whether it is about a load of orders. */
   load: boolean;
+  /** Whether it is about an agent of a Population. */
+  agent?: true;
   /** What logic wrote, or the state that the order came to. */
   text?: string;
 }
@@ -362,6 +374,8 @@ export interface Frame {
    * how many of them show, and how many there are.
    */
   drawn?: { shown: number; moving: number; stored: number };
+  /** The same with agents, if there are too many. */
+  drawnAgents?: { shown: number; all: number };
   log?: {
     /** Number of the oldest line that the engine still has. */
     first: number;
@@ -390,8 +404,11 @@ export interface Results {
   outages?: OutageResults[];
   /** Each Fleet. Absent without any. */
   fleets?: FleetResults[];
-  /** Each conveyor. Absent without any. */
+  /** Each Storage. Absent without any. */
   storages?: StorageResults[];
+  /** Each Population. Absent without any. */
+  populations?: PopulationResults[];
+  /** Each conveyor. Absent without any. */
   belts?: BeltResults[];
   /** Absent without any. */
   types?: TypeResults[];
@@ -456,6 +473,17 @@ export interface StorageResults {
   };
 }
 
+export interface PopulationResults {
+  id: string;
+  /** How many agents there were, on average, at most and at the end. */
+  average: Kpi;
+  most: Kpi;
+  atEnd: Kpi;
+  /** Agents that others made, and that left the model. */
+  made: Kpi;
+  left: Kpi;
+}
+
 export interface BeltResults {
   /** Of the link. */
   id: string;
@@ -479,9 +507,10 @@ export interface StateResults {
   /** The type that has it. */
   of: string;
   entered: Kpi;
-  /** How many were in it, on average and at most. */
+  /** How many were in it, on average, at most and at the end. */
   average: Kpi;
   most: Kpi;
+  atEnd: Kpi;
   /** Seconds of each stay. */
   time: Kpi;
   /** Of those that left at a Sink, the share that was in it, from 0 to 1. */
@@ -552,7 +581,11 @@ export type FromWorker =
   | { type: "ready"; hash: string }
   /** To a question with this ID. */
   | { type: "answer"; id: number; answer: unknown }
-  | { type: "motion"; motion: Motion | null }
+  | {
+      type: "motion";
+      /** Without contacts, they are still those of the last one. */
+      motion: (Omit<Motion, "contacts"> & Partial<Motion>) | null;
+    }
   | { type: "frame"; frame: Frame }
   | { type: "pong" }
   /** Nothing works any more. `bytes` is the memory that it had. */

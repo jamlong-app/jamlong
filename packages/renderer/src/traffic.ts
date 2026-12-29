@@ -2,6 +2,7 @@
 // everybody is now and then; this works out where they are at each frame.
 import type { Point } from "@jamlong/schema-types";
 import { Group } from "three/webgpu";
+import { AGENT_FIELDS, Agents } from "./agents";
 import { BELT_TOP } from "./belt";
 import { Cranes } from "./cranes";
 import type { Floor, FloorBlock } from "./floor";
@@ -48,6 +49,18 @@ export interface Motion {
    * machine of a Storage, a place is metres along the aisle and up.
    */
   vehicles: Float64Array;
+  /**
+   * 10 numbers for each agent: slot, generation, index of its Population in the
+   * elements, its type or state (its position in the types, from 1), from where
+   * and to where in metres from the back left corner of its area, and the start
+   * and end of its walk in seconds from now.
+   */
+  agents: Float32Array;
+  /**
+   * 5 numbers for each fixed link between agents: index of the Population, and
+   * both ends. Another list only when they have changed.
+   */
+  contacts: Float32Array;
 }
 /** One entity in a `Motion`. */
 export interface Mover {
@@ -169,6 +182,7 @@ export class Traffic {
   ];
   readonly #vehicles = new Vehicles();
   readonly #cranes = new Cranes();
+  readonly #agents = new Agents();
   /** How many entities may glide. */
   gliding = Number.POSITIVE_INFINITY;
   /** When the slow ones were drawn last, and how they were chosen. */
@@ -192,7 +206,9 @@ export class Traffic {
     for (const swarm of [...this.#others, ...this.#crowds]) {
       this.group.add(swarm.group);
     }
-    this.group.add(this.#vehicles.group, this.#cranes.group);
+    this.group.add(
+      ...[this.#vehicles.group, this.#cranes.group, this.#agents.group],
+    );
   }
 
   get #crowds() {
@@ -213,12 +229,15 @@ export class Traffic {
     ]);
     this.#vehicles.setFloor(floor);
     this.#cranes.setFloor(floor);
+    this.#agents.setFloor(floor);
     this.#storedLength = -1;
     this.#findPlaces();
   }
 
   setMotion(motion: Motion | null) {
-    if (motion?.run !== this.#motion?.run) {
+    const isOther = motion?.run !== this.#motion?.run;
+    this.#agents.setMotion(isOther);
+    if (isOther) {
       this.#last.fill(-1);
       this.#storedLength = -1;
       this.#vehicles.forget();
@@ -238,6 +257,7 @@ export class Traffic {
     // The one that is followed always glides, so somebody changes sides.
     if (mover?.slot !== this.#followed?.slot) this.#slowDrawn = 0;
     this.#followed = mover;
+    this.#agents.follow(mover);
     this.#isNew = true;
   }
 
@@ -245,7 +265,7 @@ export class Traffic {
   find(far: (x: number, y: number, z: number) => number): Mover | null {
     let best = 1;
     let found: Mover | null = null;
-    const crowds = [this.#stored, this.#slow, this.#quick];
+    const crowds = [this.#stored, this.#slow, this.#quick, this.#agents];
     for (const slot of crowds.flatMap(({ shown }) => shown)) {
       const [generation = 0, x = 0, y = 0, z = 0] = this.#last.subarray(
         slot * 4,
@@ -265,9 +285,11 @@ export class Traffic {
     return (this.#motion?.values.length ?? 0) / FIELDS;
   }
 
-  /** The same with vehicles. */
+  /** The same with vehicles and agents. */
   get all() {
-    return this.count + (this.#motion?.vehicles.length ?? 0) / VEHICLE_FIELDS;
+    const { vehicles, agents } = this.#motion ?? {};
+    const others = (vehicles?.length ?? 0) / VEHICLE_FIELDS;
+    return this.count + others + (agents?.length ?? 0) / AGENT_FIELDS;
   }
 
   /** Whether another frame would look different. */
@@ -291,6 +313,10 @@ export class Traffic {
     this.#vehicles.draw(this.#motion, ahead, glide);
     const { loads } = this.#vehicles;
     this.#cranes.draw(this.#motion, ahead, loads);
+    const place = this.#remember.bind(this);
+    this.#agents.draw(this.#motion, colors, ahead, this.gliding, place);
+    const { halo } = this.#agents;
+    if (halo) this.#halo.add(halo.x, halo.y, 0, YELLOW, 2 * halo.size);
     const busy = new Map<Station, "working" | "blocked">();
     this.#atWork.clear();
     if (this.#isNew) this.#tellApart(values, colors, loads);
@@ -532,15 +558,20 @@ export class Traffic {
     y: number,
     z: number,
   ) {
+    this.#remember(slot, generation, x, y, z);
+    crowd.shown.push(slot);
+    const { slot: own, generation: age } = this.#followed ?? {};
+    if (own === slot && age === generation) this.#halo.add(x, y, z, YELLOW);
+  }
+
+  /** Where somebody was drawn. */
+  #remember(slot: number, generation: number, x: number, y: number, z: number) {
     if (this.#last.length <= slot * 4) {
       const more = new Float32Array((slot + 256) * 8).fill(-1);
       more.set(this.#last);
       this.#last = more;
     }
     this.#last.set([generation, x, y, z], slot * 4);
-    crowd.shown.push(slot);
-    const { slot: own, generation: age } = this.#followed ?? {};
-    if (own === slot && age === generation) this.#halo.add(x, y, z, YELLOW);
   }
 
   /** Goes part of the way from where it was drawn last. */
@@ -566,6 +597,7 @@ export class Traffic {
     for (const swarm of [...this.#others, ...this.#crowds]) swarm.dispose();
     this.#vehicles.dispose();
     this.#cranes.dispose();
+    this.#agents.dispose();
   }
 }
 

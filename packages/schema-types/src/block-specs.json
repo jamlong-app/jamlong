@@ -3808,6 +3808,519 @@
     ]
   },
   {
+    "kind": "population",
+    "name": "Population",
+    "description": "Agents that decide for themselves: they change, meet, talk and move.",
+    "search": [
+      "agent",
+      "people",
+      "person",
+      "crowd",
+      "network",
+      "epidemic",
+      "spread",
+      "customer",
+      "animal",
+      "grid",
+      "abm"
+    ],
+    "group": "agents",
+    "symbol": "population",
+    "footprint": {
+      "incoming": 0,
+      "model": 14,
+      "outgoing": 0,
+      "length": 8
+    },
+    "hasIn": false,
+    "hasOut": false,
+    "secondIn": null,
+    "numberedOut": false,
+    "settings": [
+      {
+        "key": "entityType",
+        "section": "Agents",
+        "label": "Of type",
+        "help": "Their type says what each one is like, and which states it can be in.",
+        "type": {
+          "type": "entityType",
+          "empty": null
+        },
+        "when": []
+      },
+      {
+        "key": "count",
+        "section": "Agents",
+        "label": "How many",
+        "help": "Agents that are there when the run starts.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": []
+      },
+      {
+        "key": "others",
+        "section": "Agents",
+        "label": "Begin elsewhere",
+        "help": "So many of them, chosen by chance, begin in another state than the first.",
+        "type": {
+          "type": "limit",
+          "min": 1,
+          "empty": "Nobody"
+        },
+        "when": []
+      },
+      {
+        "key": "otherState",
+        "section": "Agents",
+        "label": "In the state",
+        "help": "The state in which those begin.",
+        "type": {
+          "type": "state"
+        },
+        "when": [
+          {
+            "key": "others",
+            "filled": true,
+            "values": []
+          }
+        ]
+      },
+      {
+        "key": "space",
+        "section": "Space",
+        "label": "They live",
+        "help": "In a grid, each cell has room for one agent.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "area",
+              "label": "Anywhere in an area"
+            },
+            {
+              "value": "grid",
+              "label": "Cells of a grid"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "width",
+        "section": "Space",
+        "label": "Width",
+        "help": "Of the area. The size on the floor changes nothing.",
+        "type": {
+          "type": "quantity",
+          "dimension": "length"
+        },
+        "when": [
+          {
+            "key": "space",
+            "filled": true,
+            "values": [
+              "area"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "length",
+        "section": "Space",
+        "label": "Length",
+        "help": "Of the area.",
+        "type": {
+          "type": "quantity",
+          "dimension": "length"
+        },
+        "when": [
+          {
+            "key": "space",
+            "filled": true,
+            "values": [
+              "area"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "placed",
+        "section": "Space",
+        "label": "They begin",
+        "help": "Where they are when the run starts.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "random",
+              "label": "At random"
+            },
+            {
+              "value": "evenly",
+              "label": "In rows"
+            },
+            {
+              "value": "circle",
+              "label": "In a circle"
+            }
+          ]
+        },
+        "when": [
+          {
+            "key": "space",
+            "filled": true,
+            "values": [
+              "area"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "columns",
+        "section": "Space",
+        "label": "Columns",
+        "help": "Cells next to each other.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": [
+          {
+            "key": "space",
+            "filled": true,
+            "values": [
+              "grid"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "rows",
+        "section": "Space",
+        "label": "Rows",
+        "help": "Cells above each other.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": [
+          {
+            "key": "space",
+            "filled": true,
+            "values": [
+              "grid"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "cell",
+        "section": "Space",
+        "label": "Cell size",
+        "help": "From one cell to the next.",
+        "type": {
+          "type": "quantity",
+          "dimension": "length"
+        },
+        "when": [
+          {
+            "key": "space",
+            "filled": true,
+            "values": [
+              "grid"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "contacts",
+        "section": "Contacts",
+        "label": "Contacts are",
+        "help": "Whom an agent can tell something, and whom it sees.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "near",
+              "label": "Whoever is near"
+            },
+            {
+              "value": "everyone",
+              "label": "Everyone"
+            },
+            {
+              "value": "random",
+              "label": "Random links"
+            },
+            {
+              "value": "ring",
+              "label": "The next in a circle"
+            },
+            {
+              "value": "smallWorld",
+              "label": "A small world"
+            },
+            {
+              "value": "hubs",
+              "label": "Links with hubs"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "reach",
+        "section": "Contacts",
+        "label": "Within",
+        "help": "Who is not further away than this is a contact.",
+        "type": {
+          "type": "quantity",
+          "dimension": "length"
+        },
+        "when": [
+          {
+            "key": "contacts",
+            "filled": true,
+            "values": [
+              "near"
+            ]
+          },
+          {
+            "key": "space",
+            "filled": true,
+            "values": [
+              "area"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "around",
+        "section": "Contacts",
+        "label": "Cells",
+        "help": "Which cells count as near.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "four",
+              "label": "The 4 at its sides"
+            },
+            {
+              "value": "eight",
+              "label": "All 8 around it"
+            }
+          ]
+        },
+        "when": [
+          {
+            "key": "contacts",
+            "filled": true,
+            "values": [
+              "near"
+            ]
+          },
+          {
+            "key": "space",
+            "filled": true,
+            "values": [
+              "grid"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "links",
+        "section": "Contacts",
+        "label": "Links each",
+        "help": "How many contacts an agent has on average. With hubs, how many links each new one brings.",
+        "type": {
+          "type": "count",
+          "min": 1
+        },
+        "when": [
+          {
+            "key": "contacts",
+            "filled": true,
+            "values": [
+              "random",
+              "ring",
+              "smallWorld",
+              "hubs"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "rewired",
+        "section": "Contacts",
+        "label": "Lead anywhere",
+        "help": "Share of the links that lead to anybody, and not to the next ones in the circle.",
+        "type": {
+          "type": "percent"
+        },
+        "when": [
+          {
+            "key": "contacts",
+            "filled": true,
+            "values": [
+              "smallWorld"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "moves",
+        "section": "Movement",
+        "label": "They",
+        "help": "Who walks around goes to one place after the other. In a grid, to a free cell next to it.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "stay",
+              "label": "Stay where they are"
+            },
+            {
+              "value": "wander",
+              "label": "Walk around"
+            }
+          ]
+        },
+        "when": []
+      },
+      {
+        "key": "speed",
+        "section": "Movement",
+        "label": "Speed",
+        "help": "Also for steps that say where an agent goes.",
+        "type": {
+          "type": "quantity",
+          "dimension": "speed"
+        },
+        "when": []
+      },
+      {
+        "key": "rest",
+        "section": "Rest",
+        "label": "At each place",
+        "help": "How long they stay before they walk on.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": "Not at all"
+        },
+        "when": [
+          {
+            "key": "moves",
+            "filled": true,
+            "values": [
+              "wander"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "every",
+        "section": "Acting",
+        "label": "All act every",
+        "help": "Then each agent runs its steps and looks around again: how many of its contacts are ill, for example.",
+        "type": {
+          "type": "value",
+          "dimension": "time",
+          "empty": "Never"
+        },
+        "when": []
+      },
+      {
+        "key": "turns",
+        "section": "Acting",
+        "label": "Who first",
+        "help": "They act one after the other. Each one sees what those before it did.",
+        "type": {
+          "type": "choice",
+          "options": [
+            {
+              "value": "byNumber",
+              "label": "By their numbers"
+            },
+            {
+              "value": "shuffled",
+              "label": "In a new order"
+            }
+          ]
+        },
+        "when": [
+          {
+            "key": "every",
+            "filled": true,
+            "values": []
+          }
+        ]
+      }
+    ],
+    "defaults": {
+      "around": "eight",
+      "cell": {
+        "unit": "m",
+        "value": 1
+      },
+      "columns": 25,
+      "contacts": "near",
+      "count": 100,
+      "kind": "population",
+      "length": {
+        "unit": "m",
+        "value": 30
+      },
+      "links": 4,
+      "moves": "stay",
+      "placed": "random",
+      "reach": {
+        "unit": "m",
+        "value": 2
+      },
+      "rewired": 10,
+      "rows": 15,
+      "space": "area",
+      "speed": {
+        "unit": "m/s",
+        "value": 1
+      },
+      "turns": "byNumber",
+      "width": {
+        "unit": "m",
+        "value": 50
+      }
+    },
+    "live": [
+      "agents"
+    ],
+    "hooks": [
+      "on_create",
+      "on_act"
+    ],
+    "flow": [
+      {
+        "name": "An agent begins",
+        "settings": [
+          "count"
+        ],
+        "hook": "on_create"
+      },
+      {
+        "name": "All agents act",
+        "settings": [
+          "every",
+          "turns"
+        ],
+        "hook": "on_act"
+      }
+    ]
+  },
+  {
     "kind": "storage",
     "name": "Storage",
     "description": "Racks with places for orders. A Store fills them, a Retrieve empties them.",

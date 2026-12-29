@@ -87,6 +87,16 @@ export function totalsOf(doc: Doc, it: Results): [string, string, Kpi, Unit][] {
       all.push([name, c.machine[key], machines[key], "share"]);
     }
   }
+  for (const p of it.populations ?? []) {
+    const name = titleOf(doc, p.id);
+    all.push(
+      [name, c.agents.average, p.average, "count"],
+      [name, c.agents.most, p.most, "count"],
+      [name, c.agents.atEnd, p.atEnd, "count"],
+      [name, c.agents.made, p.made, "count"],
+      [name, c.agents.left, p.left, "count"],
+    );
+  }
   for (const b of it.belts ?? []) {
     const name = titleOf(doc, b.id);
     all.push(
@@ -116,6 +126,7 @@ export function totalsOf(doc: Doc, it: Results): [string, string, Kpi, Unit][] {
       [name, c.state.entered, s.entered, "count"],
       [name, c.state.average, s.average, "count"],
       [name, c.state.most, s.most, "count"],
+      [name, c.state.atEnd, s.atEnd, "count"],
       [name, c.state.time, s.time, "time"],
       [name, c.state.share, s.share, "share"],
     );

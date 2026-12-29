@@ -18,6 +18,7 @@ import {
   hooks,
   newStep,
   numbered,
+  populationsAt,
   type Site,
   type Spot,
   type StepKind,
@@ -45,6 +46,9 @@ const colors: Record<StepKind, string> = {
   call: "#5c4a9e",
   give: "#5c4a9e",
   message: "#a8491c",
+  move: "#1f7070",
+  create: "#a8491c",
+  remove: "#a8491c",
 };
 
 /** The moments of a kind of object, and what steps there can do. */
@@ -228,6 +232,7 @@ export function StepPicker(props: {
   const { functions = {} } = site.doc.model;
   if (Object.keys(functions).length > 0) list.push("call");
   if (messagesIn(site.doc.model).length > 0) list.push("message");
+  if (populationsAt(site).length > 0) list.push("move", "create", "remove");
   if (spot.hook === "function") list.push("give");
   return (
     <>
@@ -238,7 +243,7 @@ export function StepPicker(props: {
           key={it}
           type="button"
           className="word"
-          onClick={() => insert(newStep(it, site.doc))}
+          onClick={() => insert(newStep(it, site))}
         >
           <span>
             <span className="swatch" style={{ background: colors[it] }} />{" "}

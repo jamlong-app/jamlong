@@ -14,6 +14,7 @@ import init, {
 import {
   bitsOf,
   type Command,
+  type Crowd,
   type Frame,
   type FromWorker,
   type Full,
@@ -30,6 +31,10 @@ import { SEED } from "./seed";
 const FRAME_MS = 100;
 /** The renderer goes on by itself between two of these. */
 const MOTION_MS = 33;
+/** Fixed links between agents seldom change, and all are drawn anew. */
+const LINKED_MS = 500;
+/** More of them would be one dark spot. */
+const MOST_LINKS = 6000;
 /** How long the engine may work before it looks at new commands. */
 const SLICE_MS = 30;
 /** Work to do at once at first, as `StudioRun.runFor` counts it. Little, because
@@ -51,6 +56,7 @@ let ids = {
   ...{ blocks: [""], links: [""], pools: [""], types: [""], states: [""] },
   /** How many each state has. */
   arrows: [0],
+  crowds: [] as Crowd[],
 };
 let limits = { ...standardLimits };
 /** Limits that the run passed, because somebody let it go on. */
@@ -68,8 +74,11 @@ let problems: Diagnostic[] = [];
 let goal: Goal | null = null;
 let took: number | undefined;
 /** How many moving and stored orders were in the last motion, how many are on
- * links, and how many in storages. */
-let drawn: Uint32Array = new Uint32Array(3);
+ * links, and how many in storages. Then the same for agents: in the last motion,
+ * and all. */
+let drawn: Uint32Array = new Uint32Array(5);
+/** The fixed links between agents that were sent last, and when. */
+let linked = { version: -1, time: 0 };
 /** Real time of the last tick, frame and motion. */
 let last = 0;
 let sent = 0;
@@ -297,6 +306,7 @@ function start() {
   [samples, piece, applied] = [0, FIRST_PIECE, "[]"];
   [hit, full, rate] = [undefined, undefined, 0];
   counted = { time: performance.now(), events: 0 };
+  linked = { version: -1, time: 0 };
   applyLimits(run);
   runs++;
 }
@@ -490,7 +500,8 @@ function send() {
       };
     }
     for (const id of ids.links) frame.links[id] = next();
-    const [shown = 0, moving = 0, stored = 0] = drawn;
+    const [shown = 0, moving = 0, stored = 0, agents = 0, all = 0] = drawn;
+    if (!goal && all > agents) frame.drawnAgents = { shown: agents, all };
     if (!goal && moving + stored > shown) {
       frame.drawn = { shown, moving, stored };
     }
@@ -517,9 +528,10 @@ function send() {
     }
     const values = run.history(samples);
     if (values.length > 0) {
-      const { blocks, links, pools } = ids;
-      frame.samples = { from: samples, blocks, links, pools, values };
-      const size = blocks.length * 3 + links.length + pools.length;
+      const { blocks, links, pools, crowds } = ids;
+      frame.samples = { from: samples, blocks, links, pools, crowds, values };
+      const counts = crowds.reduce((sum, { states }) => sum + states.length, 0);
+      const size = blocks.length * 3 + links.length + pools.length + counts;
       samples += values.length / size;
     }
   }
@@ -531,7 +543,9 @@ function sendMotion() {
   if (!run) return reply({ type: "motion", motion: null });
   const values = run.motion(limits.shown) as Float32Array<ArrayBuffer>;
   const vehicles = run.vehicles(limits.shown) as Float64Array<ArrayBuffer>;
+  const agents = run.agents() as Float32Array<ArrayBuffer>;
   drawn = run.drawn();
+  const contacts = contactsOf(run);
   const { next, share } = reader(run.staff());
   const staff: Record<string, number> = {};
   const inUse: Record<string, number> = {};
@@ -551,7 +565,23 @@ function sendMotion() {
     types: [...ids.types, ...ids.states],
     run: runs,
     ...{ inUse, staff, down },
-    ...{ values, vehicles },
+    ...{ values, vehicles, agents },
+    ...(contacts && { contacts }),
   };
-  reply({ type: "motion", motion }, [values.buffer, vehicles.buffer]);
+  const all = [values, vehicles, agents, ...(contacts ? [contacts] : [])];
+  reply(
+    { type: "motion", motion },
+    all.map((it) => it.buffer),
+  );
+}
+
+/** The fixed links between agents, if others are drawn now. */
+function contactsOf(now: StudioRun): Float32Array<ArrayBuffer> | null {
+  const [version, time] = [now.contactsVersion(), performance.now()];
+  if (version === linked.version) return null;
+  const isNew = linked.version < 0;
+  const isSoon = time - linked.time < LINKED_MS;
+  if (!isNew && isSoon && status === "running") return null;
+  linked = { version, time };
+  return now.contacts(MOST_LINKS) as Float32Array<ArrayBuffer>;
 }

@@ -2,7 +2,7 @@
 import { showDuration } from "@jamlong/document";
 import type { LogKind, LogLine } from "./index";
 
-/** `it` is "order 5" or "load 5". */
+/** `it` is "order 5", "load 5" or "agent 5". */
 const lines: Record<
   LogKind,
   (it: string, time: string, n: number, order: number) => string
@@ -42,10 +42,10 @@ const lines: Record<
   takenOut: (it, time) => `${it} is taken out after ${time} in its place`,
 };
 
-const nameOf = ({ load, number }: LogLine) =>
-  `${load ? "load" : "order"} ${number}`;
+const nameOf = ({ agent, load, number }: LogLine) =>
+  `${agent ? "agent" : load ? "load" : "order"} ${number}`;
 
-/** An order came to another state. */
+/** An order or an agent came to another state. */
 export const sayState = (line: LogLine, name: string) =>
   `${capital(nameOf(line))} is now ${name}`;
 
@@ -53,6 +53,8 @@ export function describe(line: LogLine): string {
   const { kind, number, seconds } = line;
   if (line.text !== undefined) return line.text;
   const it = nameOf(line);
+  // Agents do not come from anywhere.
+  if (line.agent && kind === "arrives") return `${capital(it)} begins`;
   const say = lines[kind](it, showDuration(seconds), seconds, number);
   return capital(say);
 }

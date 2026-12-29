@@ -5,13 +5,16 @@ use super::words::{self, Expr, Problem, Statement, What};
 use super::{Context, Functions, functions, hook, lower, lower_function, reference};
 use serde::Serialize;
 use sim_schema::diagnostics::Diagnostic;
-use sim_schema::model::{FunctionLogic, Hook, Logic, LogicStep, ModelDocument, SharedFunction};
+use sim_schema::model::{
+    FunctionLogic, Goal, Hook, Logic, LogicStep, ModelDocument, Receiver, SharedFunction,
+};
 use std::collections::BTreeMap;
 
 type Steps = BTreeMap<Hook, Vec<LogicStep>>;
 
-const ALL: [Hook; 5] = [
+const ALL: [Hook; 6] = [
     Hook::OnCreate,
+    Hook::OnAct,
     Hook::OnArrive,
     Hook::OnStart,
     Hook::OnFinish,
@@ -86,9 +89,10 @@ pub fn describe(model: &ModelDocument, id: &str, logic: &Logic) -> Option<Descri
                 Err(it) => out.why = Some(format!("Line {}: {}", it.line, it.message)),
             }
             let comments = words::script(source).map_or(Vec::new(), |it| it.comments);
-            out.has_comments = comments
-                .iter()
-                .any(|text| !ALL.iter().any(|&hook| about(hook) == text));
+            out.has_comments = comments.iter().any(|text| {
+                !ALL.iter()
+                    .any(|&hook| about(hook) == text || text == BEGINS)
+            });
         }
     }
     Some(out)
@@ -155,7 +159,9 @@ pub fn describe_function(
 #[must_use]
 pub fn describe_part(model: &ModelDocument, part: &Part) -> Description<Vec<LogicStep>> {
     let functions = functions(model).0;
-    let context = Context::in_state(model, &functions);
+    let of = (model.entity_types.iter()).find(|(_, it)| it.states.contains_key(part.state));
+    let of = of.map_or("", |it| it.0);
+    let context = Context::in_state(model, &functions, of);
     let (_, problems) = compile_part(&context, part);
     let mut out = Description {
         script: None,
@@ -198,6 +204,9 @@ pub(super) fn body_of(inputs: &[String], steps: &[LogicStep]) -> Result<String, 
     Ok(lines.join("\n") + "\n")
 }
 
+/// The same moment for an agent.
+const BEGINS: &str = "When an agent begins";
+
 const fn about(hook: Hook) -> &'static str {
     match hook {
         Hook::OnCreate => "After an order is created",
@@ -205,15 +214,21 @@ const fn about(hook: Hook) -> &'static str {
         Hook::OnStart => "Before work starts",
         Hook::OnFinish => "After work is done",
         Hook::OnLeave => "Before the order leaves",
+        Hook::OnAct => "Each time all agents act",
     }
 }
 
 /// With an empty function for each moment without steps, as a place to begin.
 fn to_script(hooks: &[Hook], steps: &Steps) -> Result<String, String> {
     let mut out = Vec::new();
+    let is_crowd = hooks.contains(&Hook::OnAct);
     for &it in hooks {
+        let about = match it {
+            Hook::OnCreate if is_crowd => BEGINS,
+            it => about(it),
+        };
         let mut lines = vec![
-            format!("-- {}", about(it)),
+            format!("-- {about}"),
             format!("function {}(order)", hook(it).name()),
         ];
         let none = Vec::new();
@@ -270,7 +285,20 @@ fn write(
             }
             LogicStep::Print { value } => format!("print({value})"),
             LogicStep::Send { to } => format!("send_to({to})"),
-            LogicStep::Message { text } => format!("message({})", words::quote(text)),
+            LogicStep::Message { text, to } => {
+                let to = RECEIVERS.iter().find(|it| it.1 == *to);
+                let to = to.filter(|it| it.1 != Receiver::Itself);
+                let to = to.map_or(String::new(), |it| format!(", \"{}\"", it.0));
+                format!("message({}{to})", words::quote(text))
+            }
+            LogicStep::Move { to, within } => match (to, within) {
+                (Goal::Anywhere, _) => "move_to(\"anywhere\")".into(),
+                (Goal::Nowhere, _) => "move_to(\"nowhere\")".into(),
+                (Goal::Near, None) => "move_to(\"near\")".into(),
+                (Goal::Near, Some(within)) => format!("move_to(\"near\", {within})"),
+            },
+            LogicStep::Create {} => "create()".into(),
+            LogicStep::Remove {} => "remove()".into(),
             LogicStep::Wait { .. } | LogicStep::Seize { .. } | LogicStep::Release { .. } => {
                 return Err("Scripts take no time, so a diagram with timed steps has none".into());
             }
@@ -340,6 +368,24 @@ pub(super) fn to_state(
     };
     let steps = reader.steps(&body)?;
     Ok((steps, reader.lines))
+}
+
+/// What scripts call them.
+const RECEIVERS: [(&str, Receiver); 5] = [
+    ("itself", Receiver::Itself),
+    ("contact", Receiver::Contact),
+    ("contacts", Receiver::Contacts),
+    ("anyone", Receiver::Anyone),
+    ("everyone", Receiver::Everyone),
+];
+
+fn goal_of(value: &Expr) -> Option<Goal> {
+    match &value.what {
+        What::Text(text) if text == "anywhere" => Some(Goal::Anywhere),
+        What::Text(text) if text == "near" => Some(Goal::Near),
+        What::Text(text) if text == "nowhere" => Some(Goal::Nowhere),
+        _ => None,
+    }
 }
 
 struct ToSteps<'a> {
@@ -470,9 +516,28 @@ impl ToSteps<'_> {
                 value: self.text(value)?,
             },
             ("send_to", [to]) => LogicStep::Send { to: self.text(to)? },
-            ("message", [text]) if let What::Text(text) = &text.what => {
-                LogicStep::Message { text: text.clone() }
+            ("message", [text]) if let What::Text(text) = &text.what => LogicStep::Message {
+                text: text.clone(),
+                to: Receiver::Itself,
+            },
+            ("message", [text, to])
+                if let (What::Text(text), What::Text(to)) = (&text.what, &to.what)
+                    && let Some(&(_, to)) = RECEIVERS.iter().find(|it| it.0 == to) =>
+            {
+                LogicStep::Message {
+                    text: text.clone(),
+                    to,
+                }
             }
+            ("move_to", [goal]) if let Some(to) = goal_of(goal) => {
+                LogicStep::Move { to, within: None }
+            }
+            ("move_to", [goal, within]) if goal_of(goal) == Some(Goal::Near) => LogicStep::Move {
+                to: Goal::Near,
+                within: Some(self.text(within)?),
+            },
+            ("create", []) => LogicStep::Create {},
+            ("remove", []) => LogicStep::Remove {},
             _ if self.functions.find(name).is_some() => LogicStep::Call {
                 function: name.clone(),
                 values: (values.iter())

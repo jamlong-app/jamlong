@@ -1,5 +1,6 @@
 // The document that is open, and what the studio works out from it.
 import {
+  type CrowdSpace,
   type Floor,
   type FloorBlock,
   type FloorLook,
@@ -270,6 +271,7 @@ export function toFloorData(
       stops: (settings.kind === "downtime" && settings.stops) || null,
       vehicles: vehiclesOf(doc, id),
       rack: rackOf(settings),
+      crowd: crowdOf(settings),
       ...(settings.kind === "service" && settings.pool && { workers: null }),
     };
   });
@@ -319,6 +321,27 @@ function rackOf(settings: Settings): Rack | null {
             ...{ across: at("speed"), up: at("liftSpeed") },
             liftsWhileMoving: get("lifts") !== "standing",
           },
+  };
+}
+
+/** Where the agents of a Population live. */
+function crowdOf(settings: Settings): CrowdSpace | null {
+  if (settings.kind !== "population") return null;
+  const get = <T>(key: string) => settingOf(settings, key) as T;
+  const size = (key: string) => metres(get<Quantity>(key));
+  const count = get<number>("count");
+  if (get("space") !== "grid") {
+    return {
+      ...{ width: size("width"), length: size("length") },
+      cells: null,
+      count,
+    };
+  }
+  const cells = { columns: get<number>("columns"), rows: get<number>("rows") };
+  const cell = size("cell");
+  return {
+    ...{ width: cells.columns * cell, length: cells.rows * cell },
+    ...{ cells, count },
   };
 }
 

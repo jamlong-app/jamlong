@@ -1,12 +1,12 @@
 //! States of entities and the arrows between them.
 
 use super::*;
-use crate::program::{Arrow, State, When, Words};
+use crate::program::{Arrow, Receiver, State, When, Words};
 
 /// The attribute that all these entities have.
-const X: Field = Field::Attribute(0);
+pub(super) const X: Field = Field::Attribute(0);
 
-fn flow(code: &[Op]) -> Flow {
+pub(super) fn flow(code: &[Op]) -> Flow {
     let mut code = code.to_vec();
     code.push(Op::End);
     Flow {
@@ -18,13 +18,14 @@ fn flow(code: &[Op]) -> Flow {
 }
 
 /// A formula leaves its result in the first helper value.
-fn formula(code: &[Op]) -> Flow {
+pub(super) fn formula(code: &[Op]) -> Flow {
     flow(&[code, &[Op::SetLocal(0)]].concat())
 }
 
-fn arrow(to: u32, when: When) -> Arrow {
+pub(super) fn arrow(to: u32, when: When) -> Arrow {
     Arrow {
         to,
+        stays: false,
         when,
         test: None,
         back: false,
@@ -32,20 +33,20 @@ fn arrow(to: u32, when: When) -> Arrow {
     }
 }
 
-fn after(to: u32, seconds: f64) -> Arrow {
+pub(super) fn after(to: u32, seconds: f64) -> Arrow {
     arrow(to, When::After(fixed(seconds)))
 }
 
-fn hourly(to: u32, times: f64) -> Arrow {
+pub(super) fn hourly(to: u32, times: f64) -> Arrow {
     arrow(to, When::Chance(formula(&[Op::Number(times)])))
 }
 
-fn on_message(to: u32, message: u32) -> Arrow {
+pub(super) fn on_message(to: u32, message: u32) -> Arrow {
     arrow(to, When::Message(message))
 }
 
 /// Goes when `x` is at least this much.
-fn from_x(to: u32, x: f64) -> Arrow {
+pub(super) fn from_x(to: u32, x: f64) -> Arrow {
     Arrow {
         test: Some(formula(&[
             Op::Read(X),
@@ -56,7 +57,7 @@ fn from_x(to: u32, x: f64) -> Arrow {
     }
 }
 
-fn state(inside: Option<u32>, start: Option<u32>, arrows: Vec<Arrow>) -> State {
+pub(super) fn state(inside: Option<u32>, start: Option<u32>, arrows: Vec<Arrow>) -> State {
     State {
         id: String::new(),
         of: 0,
@@ -83,7 +84,7 @@ fn digit(digit: u32) -> Option<Flow> {
 
 /// All entities are of one type, which begins in the first of these states. They
 /// are called `s0`, `s1` and so on.
-fn with_states(mut program: Program, states: Vec<State>) -> Program {
+pub(super) fn with_states(mut program: Program, states: Vec<State>) -> Program {
     let names = (0..).zip(states);
     program.states = names
         .map(|(i, it)| State {
@@ -131,7 +132,7 @@ fn waiting(count: u32, seconds: f64, states: Vec<State>) -> Program {
     with_states(program(seconds, kinds, &[(0, 1, 0.0)]), states)
 }
 
-fn on_hook(program: &mut Program, block: usize, hook: Hook, code: &[Op]) {
+pub(super) fn on_hook(program: &mut Program, block: usize, hook: Hook, code: &[Op]) {
     let mut flow = flow(code);
     flow.starts[hook as usize] = Some(0);
     program.blocks[block].logic = Some(program::Logic::Flow(flow));
@@ -312,7 +313,10 @@ fn a_message_takes_the_innermost_arrow_that_may_go() {
     ];
     let after_messages = |messages: &[u32]| {
         let mut program = waiting(1, 10.0, states.clone());
-        let tell: Vec<_> = messages.iter().map(|&it| Op::Message(it)).collect();
+        let tell: Vec<_> = messages
+            .iter()
+            .map(|&it| Op::Message(it, Receiver::Itself))
+            .collect();
         on_hook(&mut program, 1, Hook::Arrive, &tell);
         let simulation = run(program);
         let inside: Vec<_> = simulation.live_states().collect();
@@ -506,7 +510,7 @@ fn all_kinds() -> Program {
         Op::Number(60.0),
         Op::Binary(Binary::More),
         Op::Choose(5),
-        Op::Message(0),
+        Op::Message(0, Receiver::Itself),
     ];
     on_hook(&mut program, 1, Hook::Start, &long);
     program
@@ -595,6 +599,6 @@ fn scripts_know_the_states() {
     }
 }
 
-fn run_error(program: Program) -> RunError {
+pub(super) fn run_error(program: Program) -> RunError {
     Simulation::new(program, KEY).run_to_end().unwrap_err()
 }

@@ -1,4 +1,5 @@
 import type { BlockSpec, FloorPlan, Point } from "@jamlong/schema-types";
+import type { CrowdSpace } from "./crowd";
 import {
   distance,
   distanceToLine,
@@ -77,6 +78,8 @@ export interface FloorBlock {
   } | null;
   /** Of a Storage. */
   rack: Rack | null;
+  /** Of a Population: where its agents live. */
+  crowd: CrowdSpace | null;
 }
 
 /** `turn` is in degrees clockwise, in steps of 90. */

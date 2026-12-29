@@ -4,7 +4,7 @@ use crate::logic::{self, Context, Parts, compile_formula, compile_part};
 use crate::{At, Compiler};
 use sim_core::program;
 use sim_schema::diagnostics::Diagnostic;
-use sim_schema::model::{Arrow, EntityType, State, When};
+use sim_schema::model::{Arrow, EntityType, Settings, State, When};
 use std::collections::BTreeMap;
 
 type States = BTreeMap<String, State>;
@@ -51,30 +51,30 @@ impl Compiler<'_> {
 
     pub(crate) fn states(&mut self, functions: &logic::Functions) -> Vec<program::State> {
         let model = self.model;
-        let context = Context::in_state(model, functions);
         let mut parts = Parts::of(model).into_iter();
-        let mut part = |this: &mut Self| {
+        let mut part = |this: &mut Self, context: &Context| {
             let part = parts.next().expect("there is one for each");
-            let (flow, problems) = compile_part(&context, &part);
+            let (flow, problems) = compile_part(context, &part);
             this.diagnostics.extend(problems);
             (part.label, flow)
         };
         let mut all = Vec::new();
-        for (of, entity_type) in (0..).zip(model.entity_types.values()) {
+        for (of, (type_id, entity_type)) in (0..).zip(&model.entity_types) {
             let states = &entity_type.states;
+            let context = Context::in_state(model, functions, type_id);
             for (id, state) in states {
-                self.check_state(entity_type, id);
+                self.check_state(type_id, entity_type, id);
                 let inside = state
                     .inside
                     .as_deref()
                     .filter(|it| states.contains_key(*it));
                 let has_inside = states.values().any(|it| it.inside.as_deref() == Some(id));
                 let start = state.start.as_deref().filter(|_| has_inside);
-                let (_, enter) = part(self);
-                let (_, leave) = part(self);
+                let (_, enter) = part(self, &context);
+                let (_, leave) = part(self, &context);
                 let arrows = (state.arrows.iter().enumerate())
                     .map(|(i, arrow)| {
-                        let (label, steps) = part(self);
+                        let (label, steps) = part(self, &context);
                         self.arrow(&context, states, (id, i, &label), arrow, steps)
                     })
                     .collect();
@@ -129,6 +129,13 @@ impl Compiler<'_> {
             None if lasting => wrong(self, "test", "Say when orders take this arrow"),
             None => {}
         }
+        if arrow.stay && arrow.to != id {
+            wrong(
+                self,
+                "to",
+                "Only an arrow back to its own state can stay in it",
+            );
+        }
         let when = match &arrow.when {
             When::After { time } => program::When::After(self.sampler(id, &setting("when"), time)),
             When::Chance { hourly } => {
@@ -147,9 +154,17 @@ impl Compiler<'_> {
                 }
                 program::When::Message(at.unwrap_or(0) as u32)
             }
+            When::Arrives => {
+                if !context.with_agents() {
+                    let message = "Only agents of a Population go somewhere by themselves";
+                    wrong(self, "when", message);
+                }
+                program::When::Arrives
+            }
         };
         program::Arrow {
             to: self.position(&arrow.to).unwrap_or(0),
+            stays: arrow.stay,
             when,
             test,
             back: arrow.back,
@@ -158,7 +173,7 @@ impl Compiler<'_> {
     }
 
     /// Its name, and how it stands among the others.
-    fn check_state(&mut self, entity_type: &EntityType, id: &str) {
+    fn check_state(&mut self, of: &str, entity_type: &EntityType, id: &str) {
         let EntityType { states, start, .. } = entity_type;
         let state = &states[id];
         let mut wrong = |setting, message: &str| {
@@ -200,10 +215,21 @@ impl Compiler<'_> {
                 None => wrong("start", "Choose which of the states inside comes first"),
             }
         }
-        if !is_reached(states, start.as_deref(), id) {
+        let begin_here = self
+            .model
+            .blocks
+            .values()
+            .any(|block| match &block.settings {
+                Settings::Population(it) if it.others.is_some() && !block.off => {
+                    it.entity_type.as_deref() == Some(of)
+                        && (it.other_state.as_deref()).is_some_and(|it| is_within(states, it, id))
+                }
+                _ => false,
+            });
+        if !begin_here && !is_reached(states, start.as_deref(), id) {
             self.diagnostics.push(Diagnostic::warning(
                 id,
-                format!("No arrow leads to {name}, so no order comes into it"),
+                format!("No arrow leads to {name}, so nothing comes into it"),
             ));
         }
     }
@@ -211,7 +237,9 @@ impl Compiler<'_> {
 
 /// Whether some way leads into a state, or into one inside of it.
 fn is_reached(states: &States, first: Option<&str>, id: &str) -> bool {
-    let arrows = states.values().flat_map(|it| &it.arrows);
+    // Those that begin in it do not bring anybody into it.
+    let outside = states.iter().filter(|(it, _)| !is_within(states, it, id));
+    let arrows = outside.flat_map(|(_, it)| &it.arrows);
     let starts = states.values().filter_map(|it| it.start.as_deref());
     first
         .into_iter()

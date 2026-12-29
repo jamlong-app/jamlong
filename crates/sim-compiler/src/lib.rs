@@ -8,6 +8,7 @@ mod fleet;
 pub mod geometry;
 mod hours;
 pub mod logic;
+mod population;
 mod roads;
 pub mod route;
 mod states;
@@ -397,6 +398,7 @@ impl<'a> Compiler<'a> {
             Settings::Downtime(d) => (self.downtime(id, d, pools, blocks), Route::default()),
             Settings::Fleet(f) => (self.fleet(id, f, pools[id]), Route::default()),
             Settings::Storage(s) => (self.storage(id, s, pools[id]), Route::default()),
+            Settings::Population(p) => (self.population(id, p), Route::default()),
             Settings::Store(s) => (self.store(id, s, blocks), Route::default()),
             Settings::Retrieve(s) => (self.retrieve(id, s, blocks), s.route),
             Settings::WayIn(s) | Settings::WayOut(s) => (Kind::PassThrough, s.route),
@@ -701,8 +703,14 @@ impl<'a> Compiler<'a> {
     fn check_flow(&mut self, program: &Program) {
         let sources =
             |b: &program::Block| matches!(b.kind, Kind::Source(_)) || storage::begins(b, program);
-        if !program.blocks.iter().any(sources) {
-            let message = "Nothing arrives in this model. Add a Source";
+        let is_crowd = |b: &program::Block| matches!(b.kind, Kind::Population(_));
+        if !(program.blocks.iter()).any(|b| sources(b) || is_crowd(b)) {
+            let mut documents = self.model.blocks.values();
+            let message = if documents.any(|b| matches!(b.settings, Settings::Population(_))) {
+                "Nothing happens in this model, because its Population is turned off"
+            } else {
+                "Nothing arrives in this model. Add a Source"
+            };
             self.diagnostics
                 .push(Diagnostic::error(None, None, message.to_owned()));
         }

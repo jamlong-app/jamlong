@@ -9,6 +9,7 @@ export const groupColors: Record<Group, string> = {
   resources: "#a9572b",
   timing: "#4b5a9c",
   storage: "#666c2c",
+  agents: "#0f6b8f",
   subsystems: "#8f3d52",
 };
 
@@ -31,7 +32,14 @@ const box = (x: number, y: number, w: number, h: number) =>
     [x + w, y + h],
     [x, y + h],
   ]);
-const arc = (x: number, y: number, r: number, from = 0, to = 2, steps = 20) =>
+export const arc = (
+  x: number,
+  y: number,
+  r: number,
+  from = 0,
+  to = 2,
+  steps = 20,
+) =>
   Array.from({ length: steps + (to - from < 2 ? 1 : 0) }, (_, i) => {
     const a = Math.PI * (from + ((to - from) * i) / steps);
     return { x: x + r * Math.cos(a), y: y + r * Math.sin(a) };
@@ -107,6 +115,16 @@ const symbols: Record<string, Symbol> = {
         [0, 0.4],
       ]),
     );
+  },
+  population: (pen) => {
+    // Three who know each other.
+    const all: Numbers = [
+      [0, -0.62],
+      [-0.68, 0.5],
+      [0.68, 0.5],
+    ];
+    pen.stroke(at(all), true);
+    for (const [x, y] of all) pen.fill(arc(x, y, 0.32));
   },
   resourcePool: (pen) => {
     person(pen, -0.55, -0.1, 0.8);
@@ -296,6 +314,14 @@ export const shapes: Record<Group, Point[]> = {
     [1, 1],
     [0, 1],
   ]),
+  // Round at the back.
+  agents: [
+    ...arc(0.5, 0.5, 0.5, 1, 2),
+    ...at([
+      [1, 1],
+      [0, 1],
+    ]),
+  ],
   timing: at([
     [0, 0.08],
     [0.78, 0.08],
@@ -348,6 +374,10 @@ const tiles: Record<string, Tile> = {
   resourcePool: { ...standard, x: 1.08 },
   fleet: { x: 0.08, y: 0.4, width: 2.2, length: 2.2, symbol: 0.7, shift: 0 },
   subsystem: { ...standard, width: 5.84 },
+  population: {
+    ...{ x: 0, y: 0, width: 2.2, length: 2.2 },
+    ...{ symbol: 0.68, shift: 0, below: 0.06 },
+  },
   storage: {
     ...{ x: 0, y: 0.35, width: 1.8, length: 2.3 },
     ...{ symbol: 0.58, shift: 0, below: 0.2 },

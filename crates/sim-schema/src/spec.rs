@@ -60,6 +60,7 @@ pub enum Group {
     Resources,
     Timing,
     Storage,
+    Agents,
     Subsystems,
 }
 
@@ -173,6 +174,8 @@ pub enum LiveValue {
     Timed,
     /// How many are in its area.
     Inside,
+    /// How many agents there are.
+    Agents,
     /// The number of a Schedule.
     Level,
     /// Whether a Downtime goes on.
@@ -399,6 +402,7 @@ pub fn block_specs() -> Vec<BlockSpec> {
         stop_timer(),
         zone_start(),
         zone_end(),
+        population(),
         storage(),
         store(),
         retrieve(),
@@ -421,6 +425,9 @@ pub fn spec_of(settings: &Settings) -> BlockSpec {
 }
 
 fn flow_of(spec: &BlockSpec) -> Vec<BuiltIn> {
+    if !spec.flow.is_empty() {
+        return spec.flow.clone();
+    }
     let step = |name, keys: &[&'static str], hook| BuiltIn {
         name,
         settings: (keys.iter().copied())
@@ -511,6 +518,7 @@ fn plain_spec_of(settings: &Settings) -> BlockSpec {
         Settings::StopTimer(_) => stop_timer(),
         Settings::ZoneStart(_) => zone_start(),
         Settings::ZoneEnd(_) => zone_end(),
+        Settings::Population(_) => population(),
         Settings::Storage(_) => storage(),
         Settings::Store(_) => store(),
         Settings::Retrieve(_) => retrieve(),
@@ -1244,6 +1252,8 @@ fn way_out() -> BlockSpec {
     }
 }
 
+mod population;
+use population::population;
 mod storage;
 use storage::{retrieve, storage, store};
 mod steps;

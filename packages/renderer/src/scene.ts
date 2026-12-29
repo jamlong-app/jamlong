@@ -9,6 +9,7 @@ import {
 import { Batch } from "./batch";
 import { BELT_TOP, drawBelt } from "./belt";
 import { angles, toFloor, toScreen, type View } from "./camera";
+import { CrowdPlan, drawGround } from "./crowd";
 import { cornersOf, type Floor, type FloorBlock } from "./floor";
 import { along, distance, lengthOf, standardWidth } from "./geometry";
 import { type HeatSpot, heatColor } from "./heat";
@@ -243,6 +244,7 @@ export class FloorScene {
 
   #drawBlock(block: FloorBlock, dark: boolean, isLost: boolean) {
     const { spec, place, height, color, off, limits, look, rack } = block;
+    const { crowd } = block;
     const colors = palettes[dark ? "dark" : "light"];
     const batch = this.#blocks;
     const { footprint } = spec;
@@ -296,6 +298,12 @@ export class FloorScene {
       limits.outgoing,
     );
 
+    // Agents need their ground, whatever the object looks like.
+    if (crowd) {
+      const edge = off ? OFF : (color ?? groupColors[spec.group]);
+      const { panel: ground, base: line } = colors;
+      drawGround(batch, new CrowdPlan(block, crowd), { edge, ground, line });
+    }
     if (look && !isLost) return;
 
     const tile = tileOf(spec.kind);
@@ -306,12 +314,16 @@ export class FloorScene {
       x: place.x + (start + tile.x) * sx,
       y: place.y + tile.y * sy,
     };
-    // Long racks do not make their tile longer.
-    const wide = rack ? Math.min(sx, sy) : sx;
-    const size = { x: tile.width * wide, y: tile.length * sy };
+    // Long racks and wide areas do not make their tile larger.
+    const wide = rack || crowd ? Math.min(sx, sy) : sx;
+    const deep = crowd ? wide : sy;
+    const size = { x: tile.width * wide, y: tile.length * deep };
     if (!flat)
       batch.prism(
-        box(start + tile.x, tile.y, (tile.width * wide) / sx, tile.length),
+        box(
+          ...([start + tile.x, tile.y, (tile.width * wide) / sx] as const),
+          (tile.length * deep) / sy,
+        ),
         0,
         z,
         colors.base,
@@ -329,10 +341,10 @@ export class FloorScene {
     batch.prism(outline, z, height, fill);
 
     // The symbol lies just above the tile.
-    const scale = tile.symbol * Math.min(sx, sy);
+    const scale = tile.symbol * Math.min(wide, deep);
     const move = (p: Point) => ({
       x: area.x + size.x / 2 + tile.shift * wide + p.x * scale,
-      y: area.y + size.y / 2 + (tile.below ?? 0) * sy + p.y * scale,
+      y: area.y + size.y / 2 + (tile.below ?? 0) * deep + p.y * scale,
     });
     const mark = isBright(fill) ? DARK : "#ffffff";
     const top = z + height + 0.02;
