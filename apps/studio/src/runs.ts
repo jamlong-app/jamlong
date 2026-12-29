@@ -14,6 +14,7 @@ import {
   specOf,
   titleOf,
   viewOf,
+  withoutOrigins,
 } from "@jamlong/document";
 import type { Frame, Results, Samples } from "@jamlong/engine-host";
 import type {
@@ -58,7 +59,7 @@ const keys = new WeakMap<Doc, string>();
 export function keyOf(doc: Doc): string {
   let key = keys.get(doc);
   if (key === undefined) {
-    const { name: _, ...model } = doc.model;
+    const { name: _, ...model } = withoutOrigins(doc.model);
     key = JSON.stringify([model, countingLayout(doc.layout)]);
     keys.set(doc, key);
   }
@@ -238,7 +239,11 @@ function changesOn(was: Doc, is: Doc): string[] {
     );
   for (const kind of kinds) {
     type All = Record<string, { name: string; notes?: string }>;
-    const [old, now] = [was, is].map((it) => allOf(it, kind) as All);
+    // Where data is from changes nothing until it is copied.
+    if (kind === "database") continue;
+    const [old, now] = [was, is].map(
+      (it) => allOf({ ...it, model: withoutOrigins(it.model) }, kind) as All,
+    );
     if (!old || !now || old === now) continue;
     // Notes are for people, and change no result. Neither do rates that were
     // only turned round for another currency of the model.

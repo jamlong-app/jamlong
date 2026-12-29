@@ -115,3 +115,21 @@ A table is part of the model file. In the Database tab, **New table** makes an e
 **A Source takes its entities from a table** when you choose the table under **From a table**. Each row is one entity. One column fills the **Arrival time**, and others can fill the **Entity type** and attributes. A time of day before the start means the next day, and rows outside of the run do not arrive.
 
 A table can have 100,000 rows. The studio shows the first 200, and **Find a row** finds the others.
+
+### Tables from a database
+
+**Connect a database**, below the list of tables, opens a SQLite file, or CSV files with one table each. PostgreSQL, MySQL and SQL Server need the desktop app, which is still to come.
+
+| Part | What it does |
+| :-- | :-- |
+| **Copy into the model** | Makes a table of the model from the rows. Runs use this copy, so they need no database |
+| **Only rows** | A condition in SQL, such as `lines > 2` or `arrived < '2026-01-06'`. It counts when you copy |
+| **Copy again** | Takes the rows anew, and keeps what the columns fill. It is one undo step |
+| **Show the original** | Goes to the table in the database |
+
+- Everything in a copy comes from the database, so only its name, its notes and what its columns fill can be changed.
+- The studio only reads. The model keeps the name of the file, not the file or its folder, and never opens it without you.
+- A column gets its data type from the database and from its values. A text such as `40 s` becomes a time, and numbers in a text column stay a text.
+- Two columns that are the key together give a table without a key. Pictures and other binary data stay empty.
+- The names of tables and columns get only letters, digits and `_`. In a CSV file, use these new names in the condition as well.
+- In Firefox and Safari, **Copy again** asks for the file each time, because these browsers cannot look at it again.

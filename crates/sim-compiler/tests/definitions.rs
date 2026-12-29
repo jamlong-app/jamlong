@@ -564,6 +564,22 @@ fn a_source_takes_its_orders_from_a_table() {
 }
 
 #[test]
+fn a_copy_runs_like_a_table_that_was_typed() {
+    let typed = with_list();
+    let mut copied = typed.clone();
+    copied["databases"] = json!({"b1": {"name": "Shop", "system": "sqlite", "files": ["shop.db"]}});
+    copied["tables"]["d3"]["copy"] = json!({
+        "database": "b1", "table": "sales", "where": "lines > 0", "at": "2026-12-30 14:05",
+    });
+    assert_eq!(run(&typed).unwrap(), run(&copied).unwrap());
+    // A model has no place for a password.
+    copied["databases"]["b1"]["password"] = json!("secret");
+    let problems = load_model(&copied.to_string()).unwrap_err();
+    assert_eq!(problems[0].element.as_deref(), Some("b1"));
+    assert!(problems[0].message.contains("password"));
+}
+
+#[test]
 fn times_of_day_and_plain_times_arrive_as_well() {
     for (holds, rows, times) in [
         // The second one is before the start, so it comes on the next day.

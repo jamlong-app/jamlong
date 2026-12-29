@@ -8,6 +8,7 @@ import {
   runActions,
 } from "./actions";
 import { BottomPanel } from "./BottomPanel";
+import { ConnectWindow } from "./ConnectWindow";
 import {
   chosen as allChosen,
   move,
@@ -32,6 +33,7 @@ import { openAddress } from "./lesson";
 import { ContextMenu, MenuBar } from "./MenuBar";
 import { watchPopups } from "./motion";
 import { ObjectsPanel, OutlinePanel } from "./ObjectsPanel";
+import { watchOutside } from "./outside";
 import { PageTabs } from "./PageTabs";
 import { connect } from "./run";
 import { StatesWindow } from "./StatesWindow";
@@ -126,6 +128,7 @@ export function App() {
       startAutosave(),
       watchExperiment(),
       watchFollowed(),
+      watchOutside(),
     ];
     openAddress();
     window.addEventListener("keydown", onKeyDown);
@@ -171,6 +174,7 @@ export function App() {
       <ContextMenu />
       <AboutWindow />
       <LimitsWindow />
+      <ConnectWindow />
       <TimingWindow />
       <LogicEditor />
       <StatesWindow />

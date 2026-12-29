@@ -1,0 +1,61 @@
+---
+title: Take orders from a database
+description: Copy tables from a SQLite file into the model, only the rows you need, and copy them again when they change.
+---
+import Live from "../../../components/Live.astro";
+import database from "../../../../../../examples/orders-from-database/warehouse.db?url";
+
+Many warehouse programs can save their data as a database file. The studio copies tables out of it, so nobody has to clean up a spreadsheet by hand.
+
+This model has the 148 orders of one Monday, from a file with a whole week. One person picks and one packs.
+
+<Live
+  example="orders-from-database"
+  description="Orders of one Monday arrive as they did, are picked and packed by one person each, and leave at the dock."
+  controls={[
+    { block: "picking", setting: "workers", label: "Pickers", min: 1, max: 3 },
+    { block: "packing", setting: "workers", label: "Packers", min: 1, max: 3 },
+  ]}
+/>
+
+To try it yourself, download <a href={database} download="warehouse.db">warehouse.db</a>, the file that this model was made from.
+
+## Connect the file
+
+1. Open the **Database** tab (3), and press **Connect a database** at the bottom of the list.
+2. Choose **SQLite file**, and then your file. For files from a spreadsheet, choose **CSV files**: each becomes a table.
+3. Press **Connect**. The list now shows the database with its tables, and **Rows** shows what is in them.
+
+The file stays on your computer. The studio only reads it.
+
+## Copy the rows you need
+
+1. Click the table *orders* of the database.
+2. Under **Only rows** in Details, type which ones you want:
+
+   ```text
+   arrived < '2026-01-06'
+   ```
+
+   This is a condition in SQL. `lines > 2 AND ship_method = 'Express'` works as well.
+3. Press **Copy into the model**. The copy opens at once.
+4. Click *arrived*, and set **Fills** to **Arrival time**. Let *ship_method* fill the **Entity type**, and the other columns your attributes.
+5. In the Workspace (1), select the Source, and choose the copy under **From a table**.
+
+Copy *products* in the same way. Then **Processing time** can look up how long each product takes:
+
+```text
+products[entity.product].pick_time * entity.lines
+```
+
+## When the data changes
+
+Open the copy, and press **Copy again**. It brings the new rows, and keeps what the columns fill. For another day, change the condition first. If the result is not what you wanted, undo it.
+
+Until then nothing changes: a run uses the copy in the model. So you can send the model to somebody who does not have the database, and it gives the same results.
+
+:::note
+After you open a model, its databases are **closed**. The studio never opens a file by itself. Press **Copy again** or **Open**, and choose the file.
+:::
+
+Which data types a column can get, and what else a copy keeps, is in [Definitions and Database](../../reference/definitions/#tables-from-a-database).

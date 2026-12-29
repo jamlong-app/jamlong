@@ -36,7 +36,7 @@ export function chosenTable({
 export const openTable = (id: string | null, column: string | null = null) =>
   set({
     picks: { ...get().picks, table: id },
-    ...{ column, pageFind: "", notice: "" },
+    ...{ column, far: null, pageFind: "", notice: "" },
     ...(column && { dataTab: "columns" as const }),
   });
 

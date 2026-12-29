@@ -17,7 +17,7 @@ import type {
 import type { ReactNode } from "react";
 import { BaseSection, CurrencyFields } from "./Costs";
 import { changeMeasure } from "./commands";
-import { TableRows } from "./Database";
+import { Facts, TableRows } from "./Database";
 import {
   formulaIn,
   nothing,
@@ -48,6 +48,7 @@ import {
 import { joinable } from "./groups";
 import { ChoiceItems, KindSetting, kindOfValue, zeroOf } from "./KindFields";
 import { arrows, CollapseButton } from "./ObjectsPanel";
+import { filesOf, removeDatabase } from "./outside";
 import { type Kind, kindOf } from "./parts";
 import {
   isTally,
@@ -146,17 +147,21 @@ function Chosen({ root, kind, id }: Has & { kind: Kind }) {
       type={t.one[kind]}
       buttons={
         <>
-          <HeadButton
-            label={text.commands.duplicate}
-            icon="copy"
-            run={() => copyDefinition(kind, id)}
-          />
+          {kind !== "database" && (
+            <HeadButton
+              label={text.commands.duplicate}
+              icon="copy"
+              run={() => copyDefinition(kind, id)}
+            />
+          )}
           <HeadButton
             label={text.commands.delete}
             icon="remove"
-            run={() =>
-              kind === "table" ? removeTable(id) : undefine(kind, id)
-            }
+            run={() => {
+              if (kind === "table") removeTable(id);
+              else if (kind === "database") removeDatabase(id);
+              else undefine(kind, id);
+            }}
           />
         </>
       }
@@ -304,6 +309,19 @@ const general: Partial<Record<Kind, (has: Has) => ReactNode>> = {
   },
   stat: ({ root, id }) => <StatisticFields {...{ root, id }} />,
   currency: ({ id }) => <CurrencyFields id={id} />,
+  database: ({ root, id }) => {
+    const it = root.model.databases?.[id];
+    const o = text.outside;
+    if (!it) return null;
+    return (
+      <Facts
+        all={[
+          [o.system, o.systems[it.system]],
+          [o.file, filesOf(it) || o.none],
+        ]}
+      />
+    );
+  },
   function: ({ root, id }) => {
     const it = root.model.functions?.[id];
     const gives = formulaIn(it?.logic);
@@ -394,6 +412,11 @@ const more: Partial<Record<Kind, (has: Has) => ReactNode>> = {
   stat: (has) => <StatisticNumbers {...has} />,
   table: ({ id }) => <TableRows id={id} />,
   currency: ({ id }) => <BaseSection id={id} />,
+  database: () => (
+    <Section name={text.outside.safety}>
+      <p className="mute">{text.outside.safetyAbout}</p>
+    </Section>
+  ),
   function: ({ root, id }) => {
     const logic = root.model.functions?.[id]?.logic;
     const l = text.logic;

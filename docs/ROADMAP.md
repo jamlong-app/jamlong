@@ -1,10 +1,29 @@
 # Roadmap
 
-**Current milestone: 3.8.** With 3.8c, which came in between. Then 3.8b (outside databases), 3.9, release 0.5 beta, and 4.3. Phases 1 to 3, 4.1 and 4.2 are built, except for 3.8, 3.8b and 3.9, which were added in the last days of December 2026. What else is left needs other computers or other people: measurements on real machines (0.4, 0.5, 1.5, 3.7), three people who try lesson 1 (1.6), somebody new who compares fleets in the warehouse (3.7), and release 0.1 alpha. Update this line when a milestone closes.
+**Current milestone: 3.9.** 3.8, 3.8c and the files of 3.8b are built. What follows is in [Order from here](#order-from-here). Phases 1 to 3, 4.1 and 4.2 are built, except for 3.9 and 3.10, which were added in the last days of December 2026. What else is left needs other computers or other people: measurements on real machines (0.4, 0.5, 1.5, 3.7), three people who try lesson 1 (1.6), somebody new who compares fleets in the warehouse (3.7), and release 0.1 alpha. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
 Full parity with a mature commercial tool is a map, not the first release. The order below gets one audience (warehouse and manufacturing analysts) to a useful tool first, then widens.
+
+## Order from here
+
+The numbers say where a milestone belongs, not when it is built. Milestones with a star were added on 30 December 2026.
+
+| Order | Milestone | Why at this point |
+| --: | :-- | :-- |
+| 1 | 3.9, after 3.8, 3.8b and 3.8c | Finishes what is begun. The database servers of 3.8b wait for the desktop app (5.1) |
+| 2 | 3.10* Realistic fleets and cranes | Analysts judge a warehouse tool by this first, so it comes before they are asked |
+| 3 | Release 0.5 beta, with five analysts | Their answers may change the order of everything below |
+| 4 | 3b.1* Ride along | Small, and the film (5.4b) needs its cameras |
+| 5 | 3b.2* Commands for tools, and downloads | Assistants and Python need the same commands, and something to install |
+| 6 | 3b.3* AI assistants | The smallest use of those commands, and it needs no code from the user |
+| 7 | 3b.4* Realistic models | Before agents, who need people to look at, and before the film |
+| 8 | 3b.5* Python, first part | Builds on the same commands, with results as tables |
+| 9 | 4.3 to 4.6 | Agents, system dynamics and hybrids, as planned |
+| 10 | 5.1, 5.2, 5.2b* Python, second part | Optimisation first in the studio, then the same goals and limits from Python |
+| 11 | 5.3, 5.4, 5.4b* Film | A film is made from a recording, with the cameras and models from before |
+| 12 | 5.5, 5.6, release 1.0 | As planned |
 
 ## Phase 0: Prove the risky parts
 
@@ -313,9 +332,10 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 **3.8b** Databases outside the model. Part of the design agreed for 3.8, and a milestone of its own because it needs a connection from each host.
 
 - Tasks:
-  - [ ] Files in the browser and in the desktop app: SQLite, and CSV that is read again
-  - [ ] Servers in the desktop app: PostgreSQL, MySQL and SQL Server, only to read. The password stays on the computer, and opening a model never connects by itself
-  - [ ] The tree with databases, tables and columns, and a copy of a table in the model, with a condition and "Copy again"
+  - [x] Files in the browser: SQLite, and CSV that is read again. The desktop app will use the same, with its own access to files
+  - [ ] Servers in the desktop app: PostgreSQL, MySQL and SQL Server, only to read. The password stays on the computer, and opening a model never connects by itself. Built with the desktop app (5.1), because a browser cannot reach a server
+  - [x] The tree with databases, tables and columns, and a copy of a table in the model, with a condition and "Copy again"
+  - [x] The example `orders-from-database`, the guide "Take orders from a database", and the reference page
 - Done when: a table of a database becomes orders in a run, the run gives the same trace without the connection, and nothing in the model file holds a password.
 
 **3.8c** A smoother studio for any process. Asked for by the owner on 29 December 2026, who agreed the design the same day.
@@ -335,7 +355,78 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
   - [ ] The five objects, each with a page and an example
 - Done when: each has a hand-worked or theoretical check, random models that mix them lose no entity, and the library holds every object in `UX.md`, "Default models".
 
-**Release 0.5 beta.** After 3.8 and 3.9. Get feedback from at least five practising analysts before Phase 4.
+**3.10** Realistic fleets and cranes. Closes gaps that 3.3 to 3.6 left open.
+
+- Tasks:
+  - [ ] What happens to a load, a charger and the way ahead when a vehicle stops for a shift or breaks down, written down in `ARCHITECTURE.md`, and the design of the forms agreed
+  - [ ] A Schedule and Downtimes for a Fleet and for the machines of a Storage, and Downtimes for a conveyor
+  - [ ] Speeding up and braking, for vehicles and for machines in the racks, and a lower speed in corners. The motion segments have a place for it already
+  - [ ] Several orders in one trip, for tugger trains and picking carts
+  - [ ] Vehicles that need a driver from a Resource pool, and pool workers as the machines of a Storage
+  - [ ] Results, measures for experiments and tests, an example and a guide. The template Warehouse uses shifts and breakdowns
+- Done when: trips with acceleration match times worked out by hand, a fleet with breakdowns is available for the share that its mean times give, a vehicle that breaks down on a path holds up those behind it and never makes them stuck without a message, random models lose no entity, and models that use none of this keep their golden hashes.
+- Not in it: another way around a jam, and rules that avoid deadlocks.
+
+**Release 0.5 beta.** After 3.8, 3.9 and 3.10. Get feedback from at least five practising analysts before Phase 3b.
+
+## Phase 3b: See it and connect it
+
+Added at the owner's request on 30 December 2026. Nothing here changes a result: cameras and models are only looks, and assistants and Python are hosts beside the CLI, never inside the engine.
+
+**3b.1** Ride along: a camera that goes with an entity or a vehicle.
+
+- What exists: a click follows an order in Details, with a mark on the floor (2.6). The camera stays where it is, and vehicles cannot be followed. Camera bookmarks were planned for Phase 3 and are not built.
+- Tasks:
+  - [ ] Design in Claude Design
+  - [ ] Vehicles and rack machines can be followed like orders, with what they do and carry
+  - [ ] Three cameras: from the driver's seat, from behind, and from above. An order that changes to a vehicle, a conveyor or a rack keeps the camera, which passes over smoothly
+  - [ ] Walking through the building at eye height, with the keyboard
+  - [ ] Camera bookmarks, saved with the layout
+- Done when: one order can be followed from arrival to shipping in the template Warehouse without the camera jumping or passing through a rack, at x1 and at x60, within the frame budget. With reduced motion the camera cuts and does not fly.
+
+**3b.2** One set of commands for tools, and something to download.
+
+- Tasks:
+  - [ ] The commands that every tool shares, in Rust, on top of `sim-experiments`: read what a model holds, check it, change it by ID, run it, compare scenarios, and read results. The CLI uses them first
+  - [ ] Changes are all or nothing, are checked before they are written, and come back as a list of what changed
+  - [ ] Results as tables with fixed columns and units (runs, objects, entity types, statistics, events), as CSV and as Arrow or Parquet files. Brings the native part of Parquet forward from 5.3
+  - [ ] The CLI as a signed download for Windows, macOS and Linux, made by CI
+- Done when: a model is built from nothing, checked, run and compared from a terminal alone, its results are the same as in the studio, and the download runs on a clean computer of each system.
+
+**3b.3** AI assistants, through the Model Context Protocol (MCP).
+
+- Tasks:
+  - [ ] `jamlong mcp`: a server on the user's own computer, over standard input and output, that offers the commands of 3b.2
+  - [ ] The reference of objects, formulas and scripts as something an assistant can look up, made from `BlockSpec` like the website
+  - [ ] It only sees the folder it was started with, never connects to a network by itself, and shows each change before and after. Text inside a model is data and never an instruction
+  - [ ] Results come with their number of runs and confidence interval, so that an assistant cannot pass off one lucky run as an answer
+  - [ ] A guide, and a set of tasks with known answers that measures how often an assistant gets them right
+- Done when: an assistant builds the single-server model from a description, its waiting time matches theory within the interval, it finds the bottleneck of the template Warehouse, and a model with hostile text in its notes makes it do nothing else.
+- Any assistant that speaks MCP works. The studio stays complete without one. A chat inside the studio is not part of this.
+
+**3b.4** Realistic models for general use, in the app from the start.
+
+- What exists: ten models made of boxes (3.2), and import of `.glb` without textures.
+- Tasks:
+  - [ ] Design in Claude Design: one look for all of them, realistic in shape and material, in both themes
+  - [ ] Materials and textures in the renderer, for supplied models and for the user's own, with a limit on their size
+  - [ ] Three levels of detail for each model, chosen by distance, and the plain tiles where a computer is too slow
+  - [ ] About forty models. Vehicles: forklift, reach truck, pallet truck, tugger train, transport robot, truck. Building: rack, rack crane, conveyor, dock door, packing table, machine, robot arm, desk, counter. Loads: pallet, carton, tote, roll cage. People who walk, stand, carry and drive
+  - [ ] Every object, vehicle and entity type can use them, and a Fleet, a Storage and a conveyor choose a fitting one by themselves
+  - [ ] A list with source and licence of each model, checked by `pnpm check`. Only CC0 or our own
+  - [ ] They load after the studio, not with it, and are kept for use without a network
+- Done when: the template Warehouse runs with realistic models at 60 frames per second on the reference laptop with 10,000 entities, the first load stays under 3 MB, all of the models together stay under 25 MB, and everything shows with the network off.
+
+**3b.5** Python, first part: build, run and read models.
+
+- Python is a host like the CLI. A new thin crate, `sim-python`, uses PyO3 on top of the commands of 3b.2. The engine never calls Python, so a run stays repeatable and as fast as before, and the studio never needs Python.
+- Tasks:
+  - [ ] The package `jamlong` for `pip`, with ready builds for Windows, macOS and Linux
+  - [ ] Structure: make and change models in Python, with the names and checks of the file format, and types that an editor can complete
+  - [ ] Pipeline: orders and tables from pandas, Polars or a database into a model, and results back as Arrow tables without a copy. Runs use all cores and do not hold up other Python code
+  - [ ] Data to and from SimPy and other simulators, as tables of arrivals and results
+  - [ ] A guide with notebooks that run in CI
+- Done when: a notebook builds a model, runs 1,000 replications and draws the result; the numbers and the trace hashes are those of the CLI; and a table of a million events arrives in pandas or Polars in under a second.
 
 ## Phase 4: Agents, continuous models, hybrids
 
@@ -373,10 +464,28 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 
 ## Phase 5: Version 1.0
 
-**5.1** Desktop: native file access, `TauriHost`, Rayon experiments, signing, updates.
+**5.1** Desktop: native file access, `TauriHost`, Rayon experiments, signing, updates. The database servers of 3.8b.
 **5.2** Optimisation and calibration with noisy objectives: replication-aware search, constraints, multi-objective front, sensitivity and design of experiments. Choosing the best of several scenarios with a stated certainty (ranking and selection), which adds runs only where they help.
+**5.2b** Python, second part: optimisation with other tools.
+
+- Tasks:
+  - [ ] The goals, limits and ranges of 5.2 from Python, saved in the same `experiments.json`, so that the studio shows and repeats them
+  - [ ] Ask and tell: another program proposes settings, Jamlong runs them with as many replications as they need, and gives back the mean and its uncertainty
+  - [ ] Examples with a MILP solver, in both directions: a plan or a schedule from the solver is tested in the simulation, and what the simulation measures goes back as a limit for the solver. HiGHS and OR-Tools, neither shipped with Jamlong
+- Done when: a staffing plan from a solver, which looks best on paper, is corrected by the simulation in a notebook, and the search of 5.2 and one from Python find the same best scenario on a problem with a known answer.
+
 **5.3** Results explorer: DuckDB-WASM on demand with self-hosted extensions, Parquet, Excel, distribution fitting. A distribution taken from a table of the model, chosen under Variation. A Gantt view of what each worker, machine and order did over time.
 **5.4** Record, scrub runs too large to replay, video export, read-only player.
+**5.4b** Film: a recording made to be shown.
+
+- Tasks:
+  - [ ] Design in Claude Design
+  - [ ] Shots on a timeline: the cameras of 3b.1 and its bookmarks, moves between them, cuts, and slow and fast motion
+  - [ ] Depth of field, soft shadows, light by time of day, titles, and numbers from the results
+  - [ ] Every picture is worked out for its moment of the simulation, however long that takes, so a slow computer makes the same smooth film
+  - [ ] A suggested film of a run: the building, one order on its way, the bottleneck, the result
+- Done when: a one-minute film of the template Warehouse in 1080p at 60 frames per second has no missing picture on the reference laptop, and making it twice gives the same pictures on the same computer.
+
 **5.5** Supply-chain pack, materials counted as amounts, bill of materials with several levels, map view, DXF underlay. Lifts between storeys of a building, and robots for the manufacturing pack.
 **5.6** Documentation review with real users, example gallery, accessibility audit, format frozen at `schemaVersion` 1 with a compatibility promise.
 - Phase done when: every row in `FEATURES.md` marked 1 to 5 is demonstrated by an example, and all budgets pass.
@@ -387,7 +496,7 @@ Separate kernels in any order, chosen by user demand: fluid and bulk, pedestrian
 
 ## Phase 7: Ecosystem
 
-Community packs, Python bindings, reinforcement-learning environment, databases and live feeds, self-hosted run server, live collaboration.
+Community packs, Python that decides during a run (for reinforcement learning, a solver in the loop, or a SimPy model running alongside), which stops the engine at each decision and so is slower, databases and live feeds, self-hosted run server, live collaboration.
 
 ## Open decisions for the project owner
 
@@ -396,6 +505,8 @@ Community packs, Python bindings, reinforcement-learning environment, databases 
 | Trademark search for "Jamlong" | 0.1 alpha release | Keep the name; web, npm and crates.io searches on 27 Dec 2026 found no software using it |
 | Lawyer's review of the licence choice, `CLA.md`, `TRADEMARK.md` and the logo licence (ADR 0006) | First outside contribution or paid service | No outside code is merged |
 | MPL-2.0 packages inside Tauri, not on the allowed list (`CLAUDE.md`, invariant 10) | 5.1 | Accept them for the desktop app; MPL covers changes to its own files only |
+| Licence of the Python package. It contains the engine, so it would be AGPL-3.0, and programs that import it and are passed on or hosted may fall under it too (ADR 0006) | 3b.5 | AGPL-3.0, with this question added to the lawyer's review. Other programs can always call the CLI |
+| How real the supplied models look. `UX.md` asks for clean low-poly models, and imports lose their textures on purpose | 3b.4 | Realistic shapes and materials, few triangles. `UX.md` changes together with the design |
 | UI languages beyond English | 0.5 beta | English only, strings ready for translation |
 | Changing a setting during a run, and dragging the timeline back: replay the day from the start with the same seed, or apply changes from this moment | 1.5 | Replay, as in the prototype. A replay that takes long shows that it is catching up, and can be interrupted |
 | Interface font: Barlow uses the SIL Open Font License, which is not on the allowed list (`CLAUDE.md`, invariant 10) | 1.4 | The system font. For the landing page alone, Barlow is agreed (ADR 0001) |

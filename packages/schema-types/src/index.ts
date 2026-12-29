@@ -1243,6 +1243,15 @@ export type Distance =
       length: Quantity;
       mode: "typed";
     };
+export type DatabaseSystem =
+  /**
+   * One file with many tables.
+   */
+  | "sqlite"
+  /**
+   * Each file is one table.
+   */
+  | "csv";
 /**
  * The form that the user applied last. The other one is made from it.
  */
@@ -1964,6 +1973,12 @@ export interface ModelDocument {
    * The currency of the model. All others are converted to it.
    */
   currency?: string | null;
+  /**
+   * Where tables were copied from. A run never needs them.
+   */
+  databases?: {
+    [k: string]: Database;
+  };
   entityTypes?: {
     [k: string]: EntityType;
   };
@@ -2250,6 +2265,22 @@ export interface Currency {
   worth?: number | null;
 }
 /**
+ * Data outside the model. It has no place for a password, and nothing opens it
+ * before somebody asks for it.
+ */
+export interface Database {
+  /**
+   * Names of the files, without their folders.
+   */
+  files?: string[];
+  name: string;
+  /**
+   * For people. Never changes a result.
+   */
+  notes?: string;
+  system: DatabaseSystem;
+}
+/**
  * Entities of one type look the same, and get their attributes in the same way.
  */
 export interface EntityType {
@@ -2459,6 +2490,10 @@ export interface ShownSetting {
 export interface Table {
   columns: Column[];
   /**
+   * Where the rows are from. Absent if they were typed or read from a file once.
+   */
+  copy?: CopyOf | null;
+  /**
    * What formulas call it: letters, digits and `_`.
    */
   name: string;
@@ -2501,6 +2536,24 @@ export interface Column {
    * No row may leave it empty.
    */
   required?: boolean;
+}
+/**
+ * The origin of a table. For people, and to copy it again: never changes a result.
+ */
+export interface CopyOf {
+  /**
+   * When it was copied, such as `2026-01-05 08:12`.
+   */
+  at: string;
+  database: string;
+  /**
+   * Its name there.
+   */
+  table: string;
+  /**
+   * Only these rows: a condition in SQL, such as `lines > 2`. Empty means all.
+   */
+  where?: string;
 }
 /**
  * A value of the whole model that logic changes during a run.

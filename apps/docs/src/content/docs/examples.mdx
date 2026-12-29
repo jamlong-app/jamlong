@@ -64,6 +64,15 @@ The orders of one day come from a table, and a second table knows how long each 
   description="Orders from a list are picked, and packed at one of two tables. Express orders go first."
 />
 
+## Orders from a database
+
+The orders of a Monday are copied from a SQLite file, together with the time that each product takes. The model runs without the file.
+
+<Live
+  example="orders-from-database"
+  description="Orders of one Monday arrive as they did, are picked and packed by one person each, and leave at the dock."
+/>
+
 ## What an order costs
 
 Workers, boxes, a cold shelf and a courier cost money, partly in dollars. The experiment tries one packer less.

@@ -400,6 +400,7 @@ export const definitionOf = (model: ModelDocument, id: string) =>
   model.groups?.[id] ??
   model.statistics?.[id] ??
   model.tables?.[id] ??
+  model.databases?.[id] ??
   model.currencies?.[id];
 
 export const titleOf = (doc: Doc, id: string): string => {

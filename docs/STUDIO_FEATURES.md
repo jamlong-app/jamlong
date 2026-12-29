@@ -148,7 +148,9 @@ Agreed on 28 December 2026, after a comparison with AnyLogic and Simio. The firs
 | [x] | Working hours for a week, and exceptions for single days, with a picture of the week. A Schedule is a definition, no longer an object on the floor | `DayHours`, `SingleDays`, `DaysCalendar`, `WeekPicture` | 3.8 |
 | [x] | Tables inside the model, with columns and data types, filled by hand or from CSV | `DatabaseTree`, `ColumnsTable`, `RowsTable` | 3.8 |
 | [x] | Orders that arrive from a table, with their type and attributes | `ColumnsTable`, `SettingsSection` | 3.8 |
-| [ ] | Tables copied from PostgreSQL, MySQL, SQL Server, SQLite and Excel, and copied again on request | `ConnectWindow`, `CopyOfTable` | 3.8b |
+| [x] | Tables copied from SQLite and CSV files, all rows or those that fit a condition, and copied again on request | `ConnectWindow`, `DatabaseTree`, `CopyOfTable` | 3.8b |
+| [ ] | Tables copied from PostgreSQL, MySQL and SQL Server, in the desktop app | `ConnectWindow` | 3.8b, with 5.1 |
+| [ ] | Tables copied from Excel files | `ConnectWindow` | 5.3 |
 | [x] | Costs of every object and link, typed in its Details or in one table: an hour of a worker or machine, each order, and an hour of keeping an order. The table adds them up while the model runs | `SettingsSection`, `CostsTable` | 3.8 |
 | [x] | A currency for each amount, converted with rates that are typed in the model. Totals can be shown in any of them | `CurrencyPicker`, `CurrencyTable` | 3.8 |
 | [x] | Built-in cost reports: breakdown, Pareto, cost to serve, capacity, over time, budget, and a comparison of two runs, each with a chart, a table and CSV | `CostReports` | 3.8 |

@@ -29,6 +29,7 @@ import type {
   ValueDescription,
   ValueQuestion,
 } from "@jamlong/engine-host";
+import type { Outside } from "@jamlong/engine-host/data";
 import { standardView, type View } from "@jamlong/renderer";
 import type {
   Block,
@@ -115,6 +116,8 @@ export type Popup =
   /** How long the logic of the model takes. */
   | { type: "timing" }
   | { type: "limits" }
+  /** Connects a database. */
+  | { type: "connect" }
   | { type: "about" };
 
 /** Kept for each person, not in the model. */
@@ -168,6 +171,10 @@ export interface Studio {
   /** The column that is chosen in the Database tab. */
   column: string | null;
   dataTab: "columns" | "rows";
+  /** What is chosen there outside the model. Null for a table of the model. */
+  far: { database: string; table: string | null } | null;
+  /** Databases that are open now, by their IDs in the model. Never saved. */
+  outside: Record<string, Outside>;
   costTab: "amounts" | "reports" | "currencies";
   /** Which report on costs is open. */
   report: ReportKind;
@@ -274,7 +281,7 @@ export const useStudio = create<Studio>(() => ({
   ...{ selected: null, popup: null, linking: null, notice: "", clip: null },
   ...{ tool: null, heat: null },
   ...{ page: "work", part: "props", picks: {}, pageFind: "" },
-  ...{ column: null, dataTab: "columns" },
+  ...{ column: null, dataTab: "columns", far: null, outside: {} },
   ...{ costTab: "amounts", report: "parts", pair: {}, showIn: null },
   resultsView: "orders",
   ...{ turned: [], week: null },

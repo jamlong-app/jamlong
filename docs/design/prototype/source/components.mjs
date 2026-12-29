@@ -65,7 +65,7 @@ ColumnsTable       or RowsTable
 On every tab:
 DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip,
                    DayHours > TimesField, SingleDays > DaysCalendar, ChoiceItems, GroupMembers,
-                   FormulaText, UsedBy, CopyOfTable,
+                   FormulaText, UsedBy, CopyOfTable, UseInModel,
                    NodeFields, TurningPointList, VisualizationSection, LogicSection
 TimelineBar        RunControls, ClockField, RunPeriod > PeriodCalendar, SpeedControl
 StatusBar

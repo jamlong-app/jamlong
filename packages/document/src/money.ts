@@ -13,6 +13,7 @@ import linkCosts from "@jamlong/schema-types/link-costs.json" with {
   type: "json",
 };
 import { type Doc, specOf } from "./document";
+import { withoutOrigins } from "./tables";
 
 /** What people can choose from. Every one can be changed later. */
 export const CURRENCIES: [name: string, sign: string, title: string][] = [
@@ -212,7 +213,7 @@ function flowOf(model: ModelDocument): string {
     Object.fromEntries(
       Object.entries(all).map(([id, { costs: _, ...it }]) => [id, it]),
     );
-  const { currency: _, currencies: __, statistics: ___, ...rest } = model;
+  const { currency, currencies, statistics, ...rest } = withoutOrigins(model);
   const flow = JSON.stringify({
     ...rest,
     blocks: bare(model.blocks),
