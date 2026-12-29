@@ -4,7 +4,7 @@ import type { Column, ColumnKind } from "@jamlong/schema-types";
 import { useState } from "react";
 import { DefinitionDetails, HeadButton, SidePanel } from "./DefinitionDetails";
 import { ChoiceField, Notes, Section, TextField } from "./DetailsPanel";
-import { define, listed, nameOfUser } from "./definitions";
+import { define, listed, nameOfUser } from "./define";
 import { Arrow, arrows } from "./ObjectsPanel";
 import { PageTable, type Row, TextCell, Words } from "./PageTable";
 import { LineIcon } from "./PageTabs";

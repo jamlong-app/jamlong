@@ -17,7 +17,7 @@ import type { CostKinds, CostReports, RunCosts } from "@jamlong/engine-host";
 import type { Costs, ModelDocument } from "@jamlong/schema-types";
 import { useEffect, useState } from "react";
 import { freeName, newId } from "./commands";
-import { focusSetting, reveal } from "./definitions";
+import { focusSetting, reveal } from "./define";
 import { keyOf, type Run, scenarioOf } from "./runs";
 import { editAll, engine, get, prefer, set, useStudio } from "./store";
 import { text } from "./strings";

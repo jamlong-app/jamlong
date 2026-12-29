@@ -44,7 +44,7 @@ import {
   pickedOf,
   renameTo,
   undefine,
-} from "./definitions";
+} from "./define";
 import { joinable } from "./groups";
 import { ChoiceItems, KindSetting, kindOfValue, zeroOf } from "./KindFields";
 import { arrows, CollapseButton } from "./ObjectsPanel";

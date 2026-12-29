@@ -9,11 +9,11 @@ import {
 import type { Block, Connection } from "@jamlong/schema-types";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { addAndShow, setAmount, setCurrency, useProblem } from "./costs";
 import { SettingRow } from "./DetailsPanel";
-import { goPage, reveal } from "./definitions";
+import { goPage, reveal } from "./define";
 import { Arrow, arrows } from "./ObjectsPanel";
 import { TextCell } from "./PageTable";
+import { addAndShow, setAmount, setCurrency, useProblem } from "./pricing";
 import { set, useStudio } from "./store";
 import { text } from "./strings";
 

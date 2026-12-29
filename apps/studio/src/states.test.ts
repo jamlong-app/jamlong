@@ -2,7 +2,7 @@ import { emptyDoc, usersOf } from "@jamlong/document";
 import type { State } from "@jamlong/schema-types";
 import { beforeEach, expect, test, vi } from "vitest";
 import { openDoc } from "./commands";
-import { define, renameTo } from "./definitions";
+import { define, renameTo } from "./define";
 import {
   arrowsOf,
   boxesOf,

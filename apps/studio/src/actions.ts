@@ -34,14 +34,13 @@ import {
   zoom,
   zoomToFit,
 } from "./commands";
-import { withLastCurrency } from "./costs";
 import {
   copyDefinition,
   focusSetting,
   goPage,
   pickedOf,
   undefine,
-} from "./definitions";
+} from "./define";
 import {
   changeDrawn,
   choosePlan,
@@ -56,6 +55,7 @@ import { openTemplate, startLesson, templates } from "./lesson";
 import { offers } from "./offers";
 import { pages } from "./PageTabs";
 import { allOf } from "./parts";
+import { withLastCurrency } from "./pricing";
 import { saveReport } from "./report";
 import {
   edit,

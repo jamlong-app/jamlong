@@ -29,13 +29,7 @@ import {
   reverse,
   toggleShown,
 } from "./commands";
-import {
-  define,
-  formulaOf,
-  nameOfUser,
-  renameTo,
-  undefine,
-} from "./definitions";
+import { define, formulaOf, nameOfUser, renameTo, undefine } from "./define";
 import { pack, unpack } from "./files";
 import { edit, endStep, get, redo, set, undo } from "./store";
 

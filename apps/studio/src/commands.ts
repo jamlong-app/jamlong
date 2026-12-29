@@ -53,7 +53,7 @@ import type {
   Point,
   Settings,
 } from "@jamlong/schema-types";
-import { focusSetting, goPage, oneOf, reveal } from "./definitions";
+import { focusSetting, goPage, oneOf, reveal } from "./define";
 import { removeDrawn } from "./drawing";
 import { isPart, partOf } from "./offers";
 import { allOf, kinds } from "./parts";

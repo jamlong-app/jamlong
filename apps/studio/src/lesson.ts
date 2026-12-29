@@ -41,7 +41,7 @@ import {
   toggleShown,
   zoomToFit,
 } from "./commands";
-import { change as changeHours, define, goPage, reveal } from "./definitions";
+import { change as changeHours, define, goPage, reveal } from "./define";
 import { addPathPoint, endTool } from "./drawing";
 import {
   change,

@@ -28,7 +28,7 @@ import type {
 } from "@jamlong/schema-types";
 import type { ReactNode } from "react";
 import { AmountCell } from "./Amounts";
-import { pathTo } from "./definitions";
+import { pathTo } from "./define";
 import { Arrow, arrows } from "./ObjectsPanel";
 import { PageTable, type Row, TextCell, Words } from "./PageTable";
 import { showValue } from "./runs";

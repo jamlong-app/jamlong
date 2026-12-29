@@ -9,7 +9,7 @@ import {
   wordFrom,
 } from "@jamlong/document";
 import type { Column, ColumnKind, Fills, Table } from "@jamlong/schema-types";
-import { change, define, focusSetting, undefine } from "./definitions";
+import { change, define, focusSetting, undefine } from "./define";
 import { pickTable } from "./files";
 import { get, set } from "./store";
 import { text } from "./strings";

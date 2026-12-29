@@ -24,14 +24,14 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ShowIn } from "./Amounts";
 import { Bars } from "./CostReports";
 import { openProperty } from "./commands";
-import { cash, costKinds, isCosting, useCosts } from "./costs";
-import { goPage } from "./definitions";
+import { goPage } from "./define";
 import { saveOutput, saveResults, saveRuns } from "./export";
 import { barsOf } from "./findings";
 import { followOrder } from "./follow";
 import { isReadable, limitOf } from "./limits";
 import { recordsTime } from "./logic";
 import { Arrow, arrows } from "./ObjectsPanel";
+import { cash, costKinds, isCosting, useCosts } from "./pricing";
 import {
   type History,
   type Run,

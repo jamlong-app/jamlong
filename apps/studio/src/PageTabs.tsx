@@ -1,4 +1,4 @@
-import { goPage } from "./definitions";
+import { goPage } from "./define";
 import { type Page, useStudio } from "./store";
 import { text } from "./strings";
 

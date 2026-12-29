@@ -33,7 +33,7 @@ import type {
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DraftInput } from "./DetailsPanel";
-import { change, listed } from "./definitions";
+import { change, listed } from "./define";
 import { pickTable } from "./files";
 import { Arrow, arrows } from "./ObjectsPanel";
 import { allOf } from "./parts";

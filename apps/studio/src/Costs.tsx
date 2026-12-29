@@ -17,6 +17,9 @@ import {
 import type { Block, Connection } from "@jamlong/schema-types";
 import { AddCurrency, AmountCell, AmountField, ShowIn } from "./Amounts";
 import { ReportPage } from "./CostReports";
+import { ChoiceField, Section, TextField } from "./DetailsPanel";
+import { change, listed, nameOfUser, pickedOf, renameTo } from "./define";
+import { PageTable, type Row, TextCell, Words } from "./PageTable";
 import {
   addCurrency,
   cash,
@@ -28,10 +31,7 @@ import {
   sayCosts,
   setBase,
   useCosts,
-} from "./costs";
-import { ChoiceField, Section, TextField } from "./DetailsPanel";
-import { change, listed, nameOfUser, pickedOf, renameTo } from "./definitions";
-import { PageTable, type Row, TextCell, Words } from "./PageTable";
+} from "./pricing";
 import { selectPlace } from "./SettingsTable";
 import { set, useStudio } from "./store";
 import { text } from "./strings";

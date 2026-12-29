@@ -71,7 +71,7 @@ import {
 import { DatabaseDetails } from "./Database";
 import { DefinitionDetails, HeadButton, SidePanel } from "./DefinitionDetails";
 import { DrawnDetails, PlanSection } from "./Drawings";
-import { define, oneOf } from "./definitions";
+import { define, oneOf } from "./define";
 import { smallest } from "./FloorView";
 import { hasStop, kindsFor, sayStop, stopAt, toggleStop } from "./follow";
 import { groupsFor } from "./groups";

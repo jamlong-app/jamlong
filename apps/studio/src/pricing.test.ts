@@ -3,8 +3,8 @@ import type { CostReports, Frame } from "@jamlong/engine-host";
 import type { Block } from "@jamlong/schema-types";
 import { beforeEach, expect, test, vi } from "vitest";
 import { openDoc } from "./commands";
-import { addCurrency, setAmount, setBase, setCurrency } from "./costs";
 import { bridgeOn, reportOn, tableOf } from "./findings";
+import { addCurrency, setAmount, setBase, setCurrency } from "./pricing";
 import { begin, changes, record } from "./runs";
 import { editAll, get, set } from "./store";
 

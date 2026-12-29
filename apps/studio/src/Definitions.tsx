@@ -33,7 +33,7 @@ import {
   nameOfUser,
   pickedOf,
   renameTo,
-} from "./definitions";
+} from "./define";
 import { KindCell, kindOfValue, zeroOf } from "./KindFields";
 import { type Column, PageTable, type Row, TextCell, Words } from "./PageTable";
 import { LineIcon } from "./PageTabs";

@@ -34,13 +34,13 @@ import type {
 } from "@jamlong/schema-types";
 import { useEffect, useState } from "react";
 import { shownRun } from "./BottomPanel";
-import { cash } from "./costs";
 import { SidePanel } from "./DefinitionDetails";
 import { ChoiceField, Section, TextField } from "./DetailsPanel";
-import { change, goToUser } from "./definitions";
+import { change, goToUser } from "./define";
 import { placesFor } from "./groups";
 import { recordsTime } from "./logic";
 import { TextCell, Words } from "./PageTable";
+import { cash } from "./pricing";
 import { engine, get, set, useStudio } from "./store";
 import { text } from "./strings";
 
