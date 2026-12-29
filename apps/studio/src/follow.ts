@@ -99,7 +99,6 @@ export function kindsFor(spec: BlockSpec): LogKind[] {
   const own: Record<string, LogKind[]> = {
     source: ["arrives"],
     sink: ["leaves"],
-    schedule: ["changes"],
     downtime: ["breaks", "repaired"],
     fleet: ["calls", "collected", "delivered", "charges"],
     storage: ["stored", "takenOut"],

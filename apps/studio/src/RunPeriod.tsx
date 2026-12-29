@@ -1,6 +1,5 @@
 // The timeline, and the start and stop with their calendar.
 import {
-  allFloors,
   dayAt,
   dayMarks,
   monthOf,
@@ -159,11 +158,7 @@ function PeriodCalendar({ side, close }: { side: Side; close: () => void }) {
   const [page, setPage] = useState<number | null>(null);
   const month = page ?? monthOf(chosen);
   const { name, dates } = monthPage(month);
-  const hasSchedule = allFloors(root).some((blocks) =>
-    Object.values(blocks).some(
-      ({ settings, off }) => settings.kind === "schedule" && !off,
-    ),
-  );
+  const hasSchedule = Object.keys(root.model.schedules ?? {}).length > 0;
   const to = (on: number) => (run: Run) =>
     (side === "start" ? withFirstDate : withLastDate)(run, on);
   return (

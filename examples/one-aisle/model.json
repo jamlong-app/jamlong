@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Carts and one narrow aisle",
   "run": {
     "start": "08:00",

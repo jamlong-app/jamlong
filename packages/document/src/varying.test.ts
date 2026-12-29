@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import v1Experiments from "../../../crates/sim-schema/fixtures/v1/experiments.json";
 import v1Values from "../../../crates/sim-schema/fixtures/v1/values.json";
-import v2Experiments from "../../../crates/sim-schema/fixtures/v2/experiments.json";
-import v2Values from "../../../crates/sim-schema/fixtures/v2/values.json";
+import v3Experiments from "../../../crates/sim-schema/fixtures/v3/experiments.json";
+import v3Values from "../../../crates/sim-schema/fixtures/v3/values.json";
 import { followNames, followNamesIn, usesAttribute } from "./logic";
 import { upgrade, VERSION } from "./upgrade";
 import { averageOf, fromOrder, kindOf, partsOf, withMain } from "./varying";
@@ -83,13 +83,13 @@ test("files of version 1 open as the engine opens them", () => {
   const { model, experiments } = upgrade({
     ...{ model: v1Values, experiments: v1Experiments },
   }) as unknown as {
-    model: typeof v2Values;
-    experiments: typeof v2Experiments;
+    model: typeof v3Values;
+    experiments: typeof v3Experiments;
   };
   expect(model.schemaVersion).toBe(VERSION);
-  expect(v2Values).toMatchObject(model);
-  expect(v2Experiments).toMatchObject(experiments);
+  expect(v3Values).toMatchObject(model);
+  expect(v3Experiments).toMatchObject(experiments);
   // Those of this version stay as they are.
-  const now = { model: v2Values, experiments: v2Experiments };
+  const now = { model: v3Values, experiments: v3Experiments };
   expect(upgrade(now)).toEqual(now);
 });

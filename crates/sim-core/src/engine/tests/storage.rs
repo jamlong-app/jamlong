@@ -57,6 +57,7 @@ fn at(seconds: f64, count: u32) -> Kind {
         stop_after: Some(count),
         of: None,
         schedule: None,
+        list: None,
     })
 }
 

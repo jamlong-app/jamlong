@@ -17,6 +17,7 @@ const units: Record<Dimension, Partial<Record<string, Unit>>> = {
   length: { cm: "cm", m: "m", km: "km", ft: "ft" },
   speed: { "m/s": "m/s", "km/h": "km/h" },
   number: { "": "" },
+  money: { "": "" },
 };
 
 export const examples: Record<Dimension, string> = {
@@ -24,6 +25,7 @@ export const examples: Record<Dimension, string> = {
   length: "2.5 m",
   speed: "1.2 m/s",
   number: "3 or 2.5",
+  money: "12.50",
 };
 
 export const standardUnits: Record<Dimension, Unit> = {
@@ -31,6 +33,7 @@ export const standardUnits: Record<Dimension, Unit> = {
   length: "m",
   speed: "m/s",
   number: "",
+  money: "",
 };
 
 export const dimensionOf = (unit: Unit) =>

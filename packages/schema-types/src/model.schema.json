@@ -38,6 +38,27 @@
     "blockSpecs"
   ],
   "$defs": {
+    "Amount": {
+      "description": "An amount of money.",
+      "type": "object",
+      "properties": {
+        "amount": {
+          "description": "A number such as `12.50`, or a formula such as `wage * 1.5` or\n`order.lines * 0.2`. It never varies by chance.",
+          "type": "string"
+        },
+        "currency": {
+          "description": "Absent means the currency of the model.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "amount"
+      ]
+    },
     "Area": {
       "description": "A marked part of the floor. It never changes a result.",
       "type": "object",
@@ -134,11 +155,28 @@
       "description": "A value that each entity has.",
       "type": "object",
       "properties": {
+        "choices": {
+          "description": "If it is a choice: what it can be.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "default": {
+          "description": "The value of an entity when nothing else sets it. Absent means 0, no, the\nfirst choice or an empty text. A choice, a text, `yes` and `no` are\nwritten as they are.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "measures": {
-          "description": "What it measures: a number or a time.",
-          "$ref": "#/$defs/Dimension"
+          "$ref": "#/$defs/Kind"
         },
         "name": {
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
           "type": "string"
         }
       },
@@ -171,6 +209,16 @@
       "description": "Something that entities pass through, or that serves those which do.",
       "type": "object",
       "properties": {
+        "costs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Costs"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "logic": {
           "description": "What the user added to what it does by itself.",
           "anyOf": [
@@ -310,6 +358,13 @@
     "BlockSpec": {
       "type": "object",
       "properties": {
+        "costs": {
+          "description": "What can cost money here.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CostSpec"
+          }
+        },
         "defaults": {
           "description": "Settings of a new block.",
           "type": "object",
@@ -401,7 +456,8 @@
         "defaults",
         "live",
         "hooks",
-        "flow"
+        "flow",
+        "costs"
       ]
     },
     "BuiltIn": {
@@ -450,6 +506,92 @@
         "label"
       ]
     },
+    "Column": {
+      "type": "object",
+      "properties": {
+        "default": {
+          "description": "The value of a new row.",
+          "type": "string"
+        },
+        "fills": {
+          "description": "What it gives an entity when a Source takes its entities from the table.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fills"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "holds": {
+          "$ref": "#/$defs/ColumnKind"
+        },
+        "id": {
+          "description": "No two columns of a table have the same.",
+          "type": "string"
+        },
+        "key": {
+          "description": "Each row has its own value here, so formulas look a row up by it.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "What formulas call it: letters, digits and `_`.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
+          "type": "string"
+        },
+        "required": {
+          "description": "No row may leave it empty.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "holds"
+      ]
+    },
+    "ColumnKind": {
+      "description": "How the texts in a column are written, and what formulas read from them.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "text",
+            "number"
+          ]
+        },
+        {
+          "description": "Without a fraction.",
+          "type": "string",
+          "const": "whole"
+        },
+        {
+          "description": "`40 s`. Formulas read seconds.",
+          "type": "string",
+          "const": "time"
+        },
+        {
+          "description": "`2026-01-05 08:12`. Formulas read the seconds since the run started.",
+          "type": "string",
+          "const": "dateTime"
+        },
+        {
+          "description": "`08:12`. Formulas read the seconds since midnight, like `time_of_day()`.",
+          "type": "string",
+          "const": "timeOfDay"
+        },
+        {
+          "description": "`yes` or `no`.",
+          "type": "string",
+          "const": "yesNo"
+        }
+      ]
+    },
     "Condition": {
       "type": "object",
       "properties": {
@@ -482,6 +624,16 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Belt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "costs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Costs"
             },
             {
               "type": "null"
@@ -596,6 +748,106 @@
       },
       "additionalProperties": false
     },
+    "CostKey": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "eachOrder",
+            "orderHour"
+          ]
+        },
+        {
+          "description": "Together with which hours are paid.",
+          "type": "string",
+          "const": "workerHour"
+        }
+      ]
+    },
+    "CostSpec": {
+      "description": "One amount that people can fill in.",
+      "type": "object",
+      "properties": {
+        "help": {
+          "type": "string"
+        },
+        "key": {
+          "description": "The field in `Costs`.",
+          "$ref": "#/$defs/CostKey"
+        },
+        "label": {
+          "type": "string"
+        },
+        "when": {
+          "description": "Show it only while other settings are empty, or filled in.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Condition"
+          }
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "help",
+        "when"
+      ]
+    },
+    "Costs": {
+      "description": "What one block or link costs. Costs never change what happens in a run, and a\nmistake in them never stops one.",
+      "type": "object",
+      "properties": {
+        "budget": {
+          "description": "What all of it should cost in a whole run. Never changes a result.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Amount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eachOrder": {
+          "description": "Each entity, once. Of a Downtime: each stop.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Amount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "orderHour": {
+          "description": "One entity that is here for one hour.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Amount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "paid": {
+          "description": "Which hours of the workers are paid.",
+          "$ref": "#/$defs/Paid"
+        },
+        "workerHour": {
+          "description": "One worker, machine or vehicle, for one hour. It cannot depend on the\nentity.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Amount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "Counts": {
       "description": "When the time to the next stop runs.",
       "oneOf": [
@@ -610,6 +862,40 @@
           "type": "string",
           "const": "working"
         }
+      ]
+    },
+    "Currency": {
+      "description": "Money that amounts can be in.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Its code, such as `USD`.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people, such as where the rate is from. Never changes a result.",
+          "type": "string"
+        },
+        "sign": {
+          "description": "Shown with amounts, such as `$`. Absent means the code.",
+          "type": "string"
+        },
+        "title": {
+          "description": "In words, such as `US dollar`.",
+          "type": "string"
+        },
+        "worth": {
+          "description": "What one of it is worth in the currency of the model. That one itself has\nnone.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
       ]
     },
     "Diagnostic": {
@@ -665,6 +951,11 @@
           "description": "Without a unit.",
           "type": "string",
           "const": "number"
+        },
+        {
+          "description": "In the currency of the model. Amounts have no unit in a document.",
+          "type": "string",
+          "const": "money"
         }
       ]
     },
@@ -746,6 +1037,10 @@
         "name": {
           "type": "string"
         },
+        "notes": {
+          "description": "For people. Never changes a result.",
+          "type": "string"
+        },
         "start": {
           "description": "The state in which they begin.",
           "type": [
@@ -761,7 +1056,7 @@
           }
         },
         "values": {
-          "description": "By the ID of the attribute. One that is not here is 0.",
+          "description": "By the ID of the attribute. One that is not here has its default.",
           "type": "object",
           "additionalProperties": {
             "type": "string"
@@ -836,6 +1131,7 @@
       "type": "object",
       "properties": {
         "block": {
+          "description": "An object, or something from the lists of the model: the `value` of an\ninput, or the `hours` of a schedule or an arrival rate.",
           "type": "string"
         },
         "id": {
@@ -858,6 +1154,33 @@
         "id",
         "block",
         "key"
+      ]
+    },
+    "Fills": {
+      "oneOf": [
+        {
+          "description": "When it arrives.",
+          "type": "string",
+          "const": "arrival"
+        },
+        {
+          "description": "The name of its type.",
+          "type": "string",
+          "const": "type"
+        },
+        {
+          "description": "This attribute, by its ID.",
+          "type": "object",
+          "properties": {
+            "attribute": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "attribute"
+          ]
+        }
       ]
     },
     "FloorPicture": {
@@ -1067,6 +1390,25 @@
         }
       ]
     },
+    "Kind": {
+      "description": "What a value is.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "number",
+            "time",
+            "yesNo",
+            "text"
+          ]
+        },
+        {
+          "description": "One of a few texts.",
+          "type": "string",
+          "const": "choice"
+        }
+      ]
+    },
     "LayoutDocument": {
       "description": "The contents of `layout.json`.",
       "type": "object",
@@ -1173,11 +1515,6 @@
           "description": "How many are in its area.",
           "type": "string",
           "const": "inside"
-        },
-        {
-          "description": "The number of a Schedule.",
-          "type": "string",
-          "const": "level"
         },
         {
           "description": "Whether a Downtime goes on.",
@@ -1600,6 +1937,182 @@
         "to"
       ]
     },
+    "Measures": {
+      "description": "`at`, `from` and `to` are a block or a group. Without `at`, it is the whole\nmodel.",
+      "oneOf": [
+        {
+          "description": "From creation to a Sink.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "timeInModel"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "From the first time that an entity comes to `from` to the first time\nafter that it comes to `to`.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "timeBetween"
+            },
+            "to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "timeWaiting"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "timeAtWork"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "How many are there, on average over time.",
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "ordersThere"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "The share of the time that the workers work.",
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "workersBusy"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "What it cost in the run.",
+          "type": "object",
+          "properties": {
+            "at": {
+              "description": "Also a link, or a copy of a subsystem.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "cost"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "What each entity that left at a Sink had cost.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "costOfOrder"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Calculates with others: `average(\"Time to finish\") / 2`.",
+          "type": "object",
+          "properties": {
+            "formula": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "formula"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "formula"
+          ]
+        }
+      ]
+    },
     "Meet": {
       "description": "What vehicles do that meet on a path.",
       "oneOf": [
@@ -1619,6 +2132,13 @@
       "description": "The contents of `model.json`.\n\nElements are stored by ID in sorted order, so a small change is a small diff.",
       "type": "object",
       "properties": {
+        "arrivalRates": {
+          "description": "How many entities come in an hour, which Sources can follow.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Schedule"
+          }
+        },
         "attributes": {
           "description": "What is known about every entity, such as its number of lines.",
           "type": "object",
@@ -1640,6 +2160,20 @@
           },
           "default": {}
         },
+        "currencies": {
+          "description": "Those that amounts can be in, with the one of the model.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Currency"
+          }
+        },
+        "currency": {
+          "description": "The currency of the model. All others are converted to it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "entityTypes": {
           "type": "object",
           "additionalProperties": {
@@ -1653,8 +2187,23 @@
             "$ref": "#/$defs/SharedFunction"
           }
         },
+        "groups": {
+          "description": "Blocks that belong together, to measure, stop or choose as one.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ObjectGroup"
+          }
+        },
+        "madeBy": {
+          "description": "Who made it. For people.",
+          "type": "string"
+        },
         "name": {
           "description": "Name shown to the user.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
           "type": "string"
         },
         "parameters": {
@@ -1671,17 +2220,45 @@
             "stop": "16:00"
           }
         },
+        "schedules": {
+          "description": "Working hours, which Services, Resource pools and Gates can follow.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Schedule"
+          }
+        },
         "schemaVersion": {
           "description": "Version of the document format. Older versions are migrated on load.",
           "type": "integer",
           "format": "uint32",
           "minimum": 0
         },
+        "statistics": {
+          "description": "Results that the model asks for under a name of its own.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Statistic"
+          }
+        },
         "subsystems": {
           "description": "Parts of a model that can be used many times.",
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/Subsystem"
+          }
+        },
+        "tables": {
+          "description": "Data that formulas look up, and that Sources take their entities from.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Table"
+          }
+        },
+        "variables": {
+          "description": "Values of the whole model that logic changes during a run.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Variable"
           }
         }
       },
@@ -1771,11 +2348,52 @@
         }
       ]
     },
+    "ObjectGroup": {
+      "description": "Blocks of the model that belong together.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "Paid": {
+      "oneOf": [
+        {
+          "description": "Also while there is nothing to do. It follows the schedule.",
+          "type": "string",
+          "const": "allHours"
+        },
+        {
+          "description": "Only while they work.",
+          "type": "string",
+          "const": "atWork"
+        }
+      ]
+    },
     "Parameter": {
       "description": "A named value that several settings can use.",
       "type": "object",
       "properties": {
         "name": {
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
           "type": "string"
         },
         "value": {
@@ -1982,6 +2600,38 @@
       "required": [
         "id",
         "name"
+      ]
+    },
+    "Schedule": {
+      "description": "A number that changes during the week. Each number holds until the next time,\nalso past midnight. A day without hours is free: the number is 0 from the\nfirst time that the day before has.",
+      "type": "object",
+      "properties": {
+        "hours": {
+          "description": "A weekday is in one of them at most.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WeekHours"
+          }
+        },
+        "name": {
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
+          "type": "string"
+        },
+        "singles": {
+          "description": "Holidays, and days with other hours. They come before the weekday.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SingleDays"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "hours"
       ]
     },
     "ScheduleTime": {
@@ -2273,19 +2923,6 @@
           ]
         },
         {
-          "description": "Times of day, and a number from each on.",
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "const": "times"
-            }
-          },
-          "required": [
-            "type"
-          ]
-        },
-        {
           "description": "Which subsystem a block is a copy of.",
           "type": "object",
           "properties": {
@@ -2387,7 +3024,7 @@
               "default": 0
             },
             "schedule": {
-              "description": "The Schedule that says how many arrive in an hour, instead of `every`. Absent means the same all day.",
+              "description": "The arrival rate that says how many arrive in an hour, instead of `every`. Absent means the same all day.",
               "type": [
                 "string",
                 "null"
@@ -2409,6 +3046,13 @@
               ],
               "format": "uint32",
               "minimum": 0
+            },
+            "table": {
+              "description": "Each row of this table is one entity, instead of `every`, `at_a_time`, `start_after` and `schedule`. Absent means none.",
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "additionalProperties": false,
@@ -2933,7 +3577,7 @@
               "const": "exit"
             },
             "to": {
-              "description": "The Enter where they come out.",
+              "description": "The Enter where they come out. With a group of them, each entity goes to\nthe one with the fewest.",
               "type": [
                 "string",
                 "null"
@@ -3617,41 +4261,6 @@
           ]
         },
         {
-          "description": "A number that changes during the day. Other blocks follow it.",
-          "type": "object",
-          "properties": {
-            "kind": {
-              "type": "string",
-              "const": "schedule"
-            },
-            "times": {
-              "description": "In any order. Before the first time, the number of the last one holds,\nbecause every day is the same.",
-              "type": "array",
-              "default": [
-                {
-                  "from": "08:00",
-                  "level": 2
-                },
-                {
-                  "from": "12:00",
-                  "level": 1
-                },
-                {
-                  "from": "13:00",
-                  "level": 2
-                }
-              ],
-              "items": {
-                "$ref": "#/$defs/ScheduleTime"
-              }
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "kind"
-          ]
-        },
-        {
           "description": "Takes the workers of a block away for a while, again and again.",
           "type": "object",
           "properties": {
@@ -3687,7 +4296,7 @@
               ]
             },
             "stops": {
-              "description": "The block that stops: a Service, Delay, Assemble or Resource pool.",
+              "description": "The block that stops: a Service, Delay, Assemble or Resource pool. With a\ngroup of them, all stop at the same time.",
               "type": [
                 "string",
                 "null"
@@ -3874,6 +4483,30 @@
         }
       ]
     },
+    "SingleDays": {
+      "description": "Dates that are not like other days of the week.",
+      "type": "object",
+      "properties": {
+        "dates": {
+          "description": "Each as `yyyy-mm-dd`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "times": {
+          "description": "Absent means that these days are free.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScheduleTime"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "dates"
+      ]
+    },
     "State": {
       "description": "An entity is in one state at a time, and in all those around it.",
       "type": "object",
@@ -3926,6 +4559,46 @@
       "additionalProperties": false,
       "required": [
         "name"
+      ]
+    },
+    "Statistic": {
+      "description": "Something that every run measures. A mistake in it never stops a run.",
+      "type": "object",
+      "properties": {
+        "measures": {
+          "$ref": "#/$defs/Measures"
+        },
+        "name": {
+          "description": "What formulas of other statistics call it, in quotes.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
+          "type": "string"
+        },
+        "of": {
+          "description": "Measures only entities of this type.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target": {
+          "description": "Of a time, or of the cost of an entity in the currency of the model: the\nresults say how many entities stay within it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "measures"
       ]
     },
     "StoredBy": {
@@ -4004,6 +4677,41 @@
       },
       "additionalProperties": false
     },
+    "Table": {
+      "description": "Rows of data that formulas and Sources read.",
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Column"
+          }
+        },
+        "name": {
+          "description": "What formulas call it: letters, digits and `_`.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
+          "type": "string"
+        },
+        "rows": {
+          "description": "Each has a text for every column. An empty one means that there is none.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "columns"
+      ]
+    },
     "TakeFirst": {
       "description": "The entity that comes out, if several would do.",
       "oneOf": [
@@ -4076,6 +4784,40 @@
         ""
       ]
     },
+    "Variable": {
+      "description": "A value of the whole model that logic changes during a run.",
+      "type": "object",
+      "properties": {
+        "choices": {
+          "description": "If it is a choice: what it can be.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "measures": {
+          "$ref": "#/$defs/Kind"
+        },
+        "name": {
+          "description": "What formulas call it: letters, digits and `_`.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "For people. Never changes a result.",
+          "type": "string"
+        },
+        "start": {
+          "description": "The value when a run starts, written like the default of an attribute.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "measures",
+        "start"
+      ]
+    },
     "Wants": {
       "description": "What a Retrieve takes out.",
       "oneOf": [
@@ -4097,6 +4839,42 @@
         }
       ]
     },
+    "WeekHours": {
+      "description": "Weekdays with the same hours.",
+      "type": "object",
+      "properties": {
+        "days": {
+          "description": "Absent means every day.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Weekday"
+          }
+        },
+        "times": {
+          "description": "In any order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScheduleTime"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "times"
+      ]
+    },
+    "Weekday": {
+      "type": "string",
+      "enum": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ]
+    },
     "What": {
       "description": "What a number is about.",
       "oneOf": [
@@ -4111,7 +4889,11 @@
             "blockUtilisation",
             "gaveUp",
             "poolUtilisation",
-            "takenOut"
+            "takenOut",
+            "statisticTime",
+            "statisticShare",
+            "statisticMostTime",
+            "statisticMostCost"
           ]
         },
         {
@@ -4213,6 +4995,46 @@
           "description": "The average of what logic recorded under a name.",
           "type": "string",
           "const": "recorded"
+        },
+        {
+          "description": "Of a statistic of the model: its average or its result, as a number, in\nseconds, or as a share.",
+          "type": "string",
+          "const": "statistic"
+        },
+        {
+          "description": "95% stay below this: a number, or in seconds.",
+          "type": "string",
+          "const": "statisticMost"
+        },
+        {
+          "description": "The share that stays within its target.",
+          "type": "string",
+          "const": "statisticWithin"
+        },
+        {
+          "description": "The same as [`Self::Statistic`] and [`Self::StatisticMost`], for money.",
+          "type": "string",
+          "const": "statisticCost"
+        },
+        {
+          "description": "All money of the run, in the currency of the model.",
+          "type": "string",
+          "const": "totalCost"
+        },
+        {
+          "description": "The same for each entity that left at a Sink.",
+          "type": "string",
+          "const": "costPerOrder"
+        },
+        {
+          "description": "Of that, what is paid for workers who have nothing to do.",
+          "type": "string",
+          "const": "idleCost"
+        },
+        {
+          "description": "Of a block, pool or link.",
+          "type": "string",
+          "const": "costAt"
         }
       ]
     },

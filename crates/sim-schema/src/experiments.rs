@@ -60,6 +60,8 @@ pub struct Factor {
     /// Where the block is, if it is inside a subsystem. All copies change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subsystem: Option<Id>,
+    /// An object, or something from the lists of the model: the `value` of an
+    /// input, or the `hours` of a schedule or an arrival rate.
     pub block: Id,
     /// The field in its settings. In a subsystem, the ID of what that one shows.
     pub key: String,

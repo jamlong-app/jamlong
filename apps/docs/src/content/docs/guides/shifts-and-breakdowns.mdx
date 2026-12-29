@@ -6,7 +6,7 @@ import Live from "../../../components/Live.astro";
 
 ## Give people working hours
 
-1. Add a **Schedule**, and write the times and the number of people from each time on.
+1. In the **Definitions** tab (2), open **Schedules** and add one. Write the times and the number of people from each time on.
 2. Select the Service or the Resource pool, and choose it under **Schedule**.
 
 At the end of a shift, workers finish the order that they have. At a Service, **At the end** can also stop the work, to go on or begin again in the next shift.
@@ -19,7 +19,9 @@ Click **Stop at** in the bottom bar, and choose the last day in the calendar. **
 
 You can type too: `09/01/2026 16:00` as the stop, or `7/1 9:15` in the clock to go there.
 
-**Nights are part of the run.** Without a Schedule, people work and orders come through the night. A Schedule comes back every day: give it a time with 0 people, such as 0 from 16:00, and they go home. Every day is the same, so for now a run through a weekend works on Saturday and Sunday too.
+**Nights are part of the run.** Without a Schedule, people work and orders come through the night. A schedule comes back every day: give it a time with 0 people, such as 0 from 16:00, and they go home.
+
+**Weekends and holidays.** Click *Sa* and *Su* in the schedule, so that they are no longer dark. They are then free, or get hours of their own with **Other hours for some days**. A holiday goes under **Single days**. The picture of the week shows what comes out.
 
 <Live
   example="shifts-week"
@@ -28,7 +30,7 @@ You can type too: `09/01/2026 16:00` as the stop, or `7/1 9:15` in the clock to 
 
 ## Let more orders come at busy hours
 
-At a Source, choose a Schedule too. Its numbers are orders in an hour, and orders come at random, more often in the busy hours.
+In Definitions, add an **Arrival rate**: how many orders come in an hour, from each time on. Choose it at the Source. Orders come at random, more often in the busy hours.
 
 <Live
   example="call-centre"
@@ -38,6 +40,8 @@ At a Source, choose a Schedule too. Its numbers are orders in an hour, and order
 ## Let a machine break down
 
 Add a **Downtime**, choose what it **Stops**, how long the machine **Runs for**, and how long the stop **Takes**. **Count** can be only the time that the machine works, for something that wears out.
+
+One stop can take several objects at once, such as a power cut. Put them in an [object group](../../reference/definitions/#object-groups), and choose it under **Stops**.
 
 Results shows how often each one stopped, and its share of the time.
 

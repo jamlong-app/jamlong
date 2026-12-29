@@ -10,11 +10,17 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 /// Elements stored by ID, which are checked one by one.
-const COLLECTIONS: [&str; 7] = [
+const COLLECTIONS: [&str; 13] = [
     "parameters",
     "attributes",
     "entityTypes",
     "functions",
+    "schedules",
+    "arrivalRates",
+    "variables",
+    "tables",
+    "groups",
+    "statistics",
     "subsystems",
     "blocks",
     "connections",
@@ -25,6 +31,7 @@ const MIGRATIONS: [fn(&mut Map<String, Value>); SCHEMA_VERSION as usize] = [
     // Version 0 had only a name. Everything new has a default.
     |_| {},
     migrate::to_2,
+    migrate::to_3,
 ];
 
 pub fn load_model(text: &str) -> Result<ModelDocument, Vec<Diagnostic>> {
@@ -114,41 +121,55 @@ mod tests {
         assert_eq!(model.run.start, "08:00");
     }
 
-    /// Each file of version 1 with the same in version 2.
+    /// A file of an old version with the same in the newest one.
     macro_rules! both {
-        ($name:literal) => {
+        ($old:literal, $name:literal) => {
             (
-                include_str!(concat!("../fixtures/v1/", $name)),
-                include_str!(concat!("../fixtures/v2/", $name)),
+                include_str!(concat!("../fixtures/", $old, "/", $name)),
+                include_str!(concat!("../fixtures/v3/", $name)),
             )
         };
     }
 
     #[test]
-    fn version_1_becomes_version_2() {
-        let (old, new) = both!("model.json");
-        assert_eq!(save(&load_model(old).unwrap()), new);
-        let (old, new) = both!("values.json");
-        assert_eq!(save(&load_model(old).unwrap()), new);
-        let (old, new) = both!("layout.json");
-        assert_eq!(save(&load_layout(old).unwrap()), new);
-        let (old, new) = both!("experiments.json");
-        assert_eq!(save(&load_experiments(old).unwrap()), new);
-        let (old, new) = both!("tests.json");
-        assert_eq!(save(&load_tests(old).unwrap()), new);
+    fn old_versions_become_the_newest_one() {
+        for (old, new) in [
+            both!("v1", "model.json"),
+            both!("v2", "model.json"),
+            both!("v1", "values.json"),
+            both!("v2", "values.json"),
+            both!("v2", "hours.json"),
+        ] {
+            assert_eq!(save(&load_model(old).unwrap()), new);
+        }
+        for (old, new) in [both!("v1", "layout.json"), both!("v2", "layout.json")] {
+            assert_eq!(save(&load_layout(old).unwrap()), new);
+        }
+        for (old, new) in [
+            both!("v1", "experiments.json"),
+            both!("v2", "experiments.json"),
+        ] {
+            assert_eq!(save(&load_experiments(old).unwrap()), new);
+        }
+        for (old, new) in [both!("v1", "tests.json"), both!("v2", "tests.json")] {
+            assert_eq!(save(&load_tests(old).unwrap()), new);
+        }
     }
 
     #[test]
     fn saving_and_loading_changes_nothing() {
-        let text = both!("model.json").1;
-        assert_eq!(save(&load_model(text).unwrap()), text);
-        let text = both!("values.json").1;
-        assert_eq!(save(&load_model(text).unwrap()), text);
-        let text = both!("layout.json").1;
+        for (_, text) in [
+            both!("v2", "model.json"),
+            both!("v2", "values.json"),
+            both!("v2", "hours.json"),
+        ] {
+            assert_eq!(save(&load_model(text).unwrap()), text);
+        }
+        let text = both!("v2", "layout.json").1;
         assert_eq!(save(&load_layout(text).unwrap()), text);
-        let text = both!("experiments.json").1;
+        let text = both!("v2", "experiments.json").1;
         assert_eq!(save(&load_experiments(text).unwrap()), text);
-        let text = both!("tests.json").1;
+        let text = both!("v2", "tests.json").1;
         assert_eq!(save(&load_tests(text).unwrap()), text);
     }
 

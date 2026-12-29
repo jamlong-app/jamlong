@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 3,
+  "replications": 30,
+  "seed": 42,
+  "factors": [
+    {
+      "id": "f1",
+      "block": "frontShift",
+      "key": "hours"
+    },
+    {
+      "id": "f2",
+      "block": "expertShift",
+      "key": "hours"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "s1",
+      "name": "Two more on Monday",
+      "values": {
+        "f1": [
+          {
+            "days": ["mon"],
+            "times": [
+              {
+                "from": "08:00",
+                "level": 10
+              },
+              {
+                "from": "09:00",
+                "level": 15
+              },
+              {
+                "from": "12:00",
+                "level": 12
+              },
+              {
+                "from": "14:00",
+                "level": 15
+              },
+              {
+                "from": "18:00",
+                "level": 7
+              },
+              {
+                "from": "20:00",
+                "level": 0
+              }
+            ]
+          },
+          {
+            "days": ["tue", "wed", "thu", "fri"],
+            "times": [
+              {
+                "from": "08:00",
+                "level": 8
+              },
+              {
+                "from": "09:00",
+                "level": 12
+              },
+              {
+                "from": "12:00",
+                "level": 10
+              },
+              {
+                "from": "14:00",
+                "level": 12
+              },
+              {
+                "from": "18:00",
+                "level": 6
+              },
+              {
+                "from": "20:00",
+                "level": 0
+              }
+            ]
+          },
+          {
+            "days": ["sat"],
+            "times": [
+              {
+                "from": "09:00",
+                "level": 7
+              },
+              {
+                "from": "17:00",
+                "level": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "name": "One expert more",
+      "values": {
+        "f2": [
+          {
+            "days": ["mon", "tue", "wed", "thu", "fri"],
+            "times": [
+              {
+                "from": "08:00",
+                "level": 2
+              },
+              {
+                "from": "09:00",
+                "level": 5
+              },
+              {
+                "from": "18:00",
+                "level": 2
+              },
+              {
+                "from": "20:00",
+                "level": 0
+              }
+            ]
+          },
+          {
+            "days": ["sat"],
+            "times": [
+              {
+                "from": "09:00",
+                "level": 2
+              },
+              {
+                "from": "17:00",
+                "level": 0
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

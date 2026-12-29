@@ -435,7 +435,7 @@ fn errors_in_a_function_name_it() {
             &code,
             of(json!({"script": nothing})),
             None,
-            "A value of an order must be a number",
+            "order.lines must be a number",
         ),
     ] {
         let mut run = Simulation::new(program(logic, &functions), KEY);

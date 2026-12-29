@@ -31,7 +31,7 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 
 | Library | Contents | Phase | Engine |
 | :-- | :-- | :-: | :-- |
-| Process | Source, Sink, Queue, Delay, Service, Seize/Release, ResourcePool, Select, Split, Combine, Batch/Unbatch, Assemble, Match, Hold, Gate, Schedule, Start/Stop timer, Enter/Exit, Pick up/Drop off, Zone start/end, Send, Attach/Detach, Prepare/Wrap up | 1-3 | core |
+| Process | Source, Sink, Queue, Delay, Service, Seize/Release, ResourcePool, Select, Split, Combine, Batch/Unbatch, Assemble, Match, Hold, Gate, Start/Stop timer, Enter/Exit, Pick up/Drop off, Zone start/end, Send, Attach/Detach, Prepare/Wrap up | 1-3 | core |
 | Reliability | Failures, repair, planned maintenance, setups and changeovers | 2 | core |
 | Transport | Path networks, free movement, vehicle fleets, dispatch rules, charging | 3 | kernel |
 | Lifts | Vehicles and orders that change to another storey of a building | 5 | kernel |
@@ -67,7 +67,7 @@ Engine column: **core** = general engine; **kernel** = native Rust module with i
 
 | Capability | Phase |
 | :-- | :-: |
-| CSV export of results, CSV import into a Schedule | 2 |
+| CSV export of results, CSV import into a schedule | 2 |
 | Tables inside the model, from CSV; arrivals from a table | 3 |
 | Excel import and export; distribution fitting from data | 5 |
 | Parquet export; SQL over results | 5 |

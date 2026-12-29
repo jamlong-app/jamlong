@@ -3,6 +3,8 @@ title: Glossary
 description: The words of the studio and of simulation.
 ---
 
+**Arrival rate.** How many orders come in an hour, through the day and the week.
+
 **Attribute.** Something known about each order, such as its number of lines.
 
 **Blocked.** A worker is done, but cannot put the order down because there is no space after them.
@@ -23,6 +25,8 @@ description: The words of the studio and of simulation.
 
 **Confidence interval.** The range behind ±. The true average is in it, 95% sure.
 
+**Cost to serve.** What one finished order of a type costs at every step. Books call the method *activity-based costing*.
+
 **Deadlock.** Some wait for each other in a ring, so none of them can ever go on. Vehicles that keep apart can get into one.
 
 **Distribution.** How often each value of something that varies comes up, such as exponential or lognormal. The studio calls it *variation*, and shows it as a picture.
@@ -38,6 +42,14 @@ description: The words of the studio and of simulation.
 **Message.** A word that logic sends to an order, for the arrows between its states that wait for it.
 
 **Object.** A thing on the floor that does something with orders: a Source, a Service and so on.
+
+**Input.** A value with a name that several objects share. In other programs, *parameter*.
+
+**Idle.** Paid, but not working on an order. Being blocked counts as idle.
+
+**Key.** The column of a table that tells its rows apart, such as the name of the product.
+
+**Object group.** Objects that are chosen or measured as one.
 
 **Heatmap.** Colours on the floor that show how much goes on at each place.
 
@@ -57,11 +69,15 @@ description: The words of the studio and of simulation.
 
 **Scenario.** A model with its settings. Two runs of the same model belong to one scenario. In an experiment, a scenario is the model with some settings changed.
 
-**Schedule.** A number that changes during the day, such as the people on a shift.
+**Schedule.** A number that changes during the day and the week, such as the people on a shift.
 
 **Script.** Logic as text, in the language Luau.
 
 **Seed.** The number that decides which random numbers a run gets. The same seed gives the same day.
+
+**Pareto.** The few that make up most of the whole, such as 3 of 20 objects with 80% of the cost. Also called *80/20* or *ABC analysis*.
+
+**Statistic.** Something that a run measures under a name of your own. Other programs say *tally* for times and *state statistic* for levels.
 
 **Storage.** Racks with places for orders, and the machines that serve them. A crane that runs by itself in one aisle is also called an *AS/RS*, for automated storage and retrieval system.
 
@@ -73,7 +89,13 @@ description: The words of the studio and of simulation.
 
 **Test.** A result that you expect of a model, as a range. It shows after a change whether the model still does what it should.
 
+**Table.** Rows of data in the model, such as products or orders.
+
+**Target.** The time within which orders should be done.
+
 **Type.** A kind of order, with its own colour and attributes. In simulation books, *entity type*.
+
+**Variable.** A value of the whole model that logic changes during a run, such as a stock.
 
 **Zone.** The marked space at an object where orders wait or stand when they are done.
 

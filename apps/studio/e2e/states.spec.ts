@@ -63,6 +63,14 @@ async function drag(page: Page, from: Locator, to: Locator | Point) {
   await page.mouse.move(b.x, b.y, { steps: 4 });
   await page.mouse.up();
 }
+/** Goes to one of the lists in the Definitions tab. */
+async function define(page: Page, list: string) {
+  await page.getByRole("button", { name: "Definitions", exact: true }).click();
+  const lists = page.getByRole("navigation", { name: "Definitions" });
+  await lists.getByRole("button", { name: list }).click();
+}
+const toWork = (page: Page) =>
+  page.getByRole("button", { name: "Workspace", exact: true }).click();
 const dot = (page: Page, name: string) =>
   state(page, name).locator(".react-flow__handle.source");
 const words = (page: Page, say: string) =>
@@ -85,6 +93,7 @@ test("a type gets states, and they count", async ({ page }) => {
   const { states: _, ...floor } = layout;
   await page.goto("about:blank");
   await page.goto(`/${toHash({ model: bare, layout: floor })}`);
+  await define(page, "Order types");
   await details(page).getByRole("button", { name: "Add states" }).click();
   await expect(dialog(page)).toHaveAccessibleName("States of Fish");
   await shot(page, "empty");
@@ -132,6 +141,7 @@ test("a type gets states, and they count", async ({ page }) => {
   await button(page, "Show all").click();
   await shot(page, "group");
   await button(page, "Done").click();
+  await toWork(page);
 
   await page.locator(".plate").filter({ hasText: "Spoiled?" }).click();
   await details(page).getByLabel("State").selectOption({ label: "Spoiled" });
@@ -150,6 +160,7 @@ test("states move, and everything can be undone", async ({ page }) => {
     read("fresh-fish", "layout"),
   ];
   await page.goto(`/${toHash({ model, layout })}`);
+  await define(page, "Order types");
   await details(page).getByRole("button", { name: "4 states" }).click();
   await expect(state(page, "Good")).toBeVisible();
   // They stand where the file says: 390 from Warm to Spoiled, and 350 from Cold.
@@ -209,6 +220,7 @@ test("steps in a state change the order in the line", async ({ page }) => {
   model.blocks.packing.settings.order = "rushFirst";
   await page.goto("about:blank");
   await page.goto(`/${toHash({ model, layout })}`);
+  await define(page, "Order types");
   await details(page).getByRole("button", { name: "4 states" }).click();
   await state(page, "Warm").click();
 
@@ -231,6 +243,7 @@ test("steps in a state change the order in the line", async ({ page }) => {
   await button(page, "Apply").click();
   await expect(button(page, "Leaving: Lua script")).toBeVisible();
   await button(page, "Done").click();
+  await toWork(page);
   expect(await run(page)).toBe(wanted);
 });
 
@@ -240,6 +253,7 @@ test("a run shows where orders are, and stops at a state", async ({ page }) => {
     read("fresh-fish", "layout"),
   ];
   await page.goto(`/${toHash({ model, layout })}`);
+  await define(page, "Order types");
   await details(page).getByRole("button", { name: "4 states" }).click();
   await state(page, "Spoiled").click();
   await field(page, "Stop the run when an order comes here").check();
@@ -248,6 +262,7 @@ test("a run shows where orders are, and stops at a state", async ({ page }) => {
   await expect(words(page, "after 20 min")).toContainText("×1");
   await shot(page, "stopped");
   await button(page, "Done").click();
+  await toWork(page);
   // The order that stopped it is the one to look at.
   const order = page.getByRole("complementary", { name: "Details" });
   await expect(order).toContainText("Spoiled");
@@ -263,6 +278,7 @@ test("a message takes an order to another state", async ({ page }) => {
     read("fresh-fish", "layout"),
   ];
   await page.goto(`/${toHash({ model, layout })}`);
+  await define(page, "Order types");
   await details(page).getByRole("button", { name: "4 states" }).click();
   await state(page, "Warm").click();
   await field(page, "Add one to").selectOption({ label: "Cold" });
@@ -276,6 +292,7 @@ test("a message takes an order to another state", async ({ page }) => {
   await expect(words(page, "“cooled”, if age less than 30 min")).toBeVisible();
   await shot(page, "message");
   await button(page, "Done").click();
+  await toWork(page);
 
   await page.locator(".plate").filter({ hasText: "Pack in ice" }).click();
   await page.keyboard.press("l");
@@ -289,11 +306,12 @@ test("a message takes an order to another state", async ({ page }) => {
   await shot(page, "sends");
   await button(page, "Apply").click();
   // A state with another name is still the same one.
-  await page.getByTestId("floor").click({ position: { x: 5, y: 200 } });
+  await define(page, "Order types");
   await details(page).getByRole("button", { name: "4 states" }).click();
   await state(page, "Cold").click();
   await field(page, "Name").fill("Fresh");
   await button(page, "Done").click();
+  await toWork(page);
   await page.locator(".plate").filter({ hasText: "Pack in ice" }).click();
   await page.keyboard.press("l");
   await expect(dialog(page)).toContainText("State exactly Fresh?");

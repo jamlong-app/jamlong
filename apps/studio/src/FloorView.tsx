@@ -165,6 +165,12 @@ export function FloorView() {
     let first = true;
     const observer = new ResizeObserver(() => {
       const size = { width: it.clientWidth, height: it.clientHeight };
+      const old = get().size;
+      // Behind another tab it has no size, and comes back as it was left.
+      if (size.width === 0) return;
+      if (!first && size.width === old.width && size.height === old.height) {
+        return;
+      }
       set({ size });
       // The model stays in view when a panel opens or closes.
       const { doc: now, view: seen } = get();
@@ -672,7 +678,6 @@ function NamePlate(props: {
         counts.push(["--ink", t.stays, of(pool?.used ?? 0, "most")]);
       if (value === "inUse")
         counts.push(["--ink", t.used, of(pool?.used ?? 0, "size", pool?.size)]);
-      if (value === "level") counts.push(["--ink", t.now, `${live.level}`]);
       if (value === "timed")
         counts.push(["--ink", t.timed, showDuration(live.timed)]);
     }

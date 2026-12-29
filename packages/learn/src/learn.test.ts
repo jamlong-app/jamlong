@@ -7,6 +7,7 @@ import {
 } from "node:fs";
 import {
   copyLinked,
+  DAY_SHIFT,
   type Doc,
   emptyDoc,
   experimentsOf,
@@ -58,9 +59,10 @@ function act(now: ReturnType<typeof situation>, action: Action) {
     (id) => model.blocks[id]?.settings.kind === "subsystem",
   );
   const idOf = (kind: string) =>
-    Object.keys(model.blocks).find(
+    Object.keys((kind === "schedule" && model.schedules) || {})[0] ??
+    (Object.keys(model.blocks).find(
       (id) => model.blocks[id]?.settings.kind === kind,
-    ) as string;
+    ) as string);
   const linkOf = (from: string, to: string) =>
     Object.keys(model.connections).find((id) => {
       const link = model.connections[id];
@@ -119,6 +121,10 @@ function act(now: ReturnType<typeof situation>, action: Action) {
     const shown = shownOf(now.doc, last?.of);
     const { id = "" } = shown.find((it) => it.spec.key === action.key) ?? {};
     if (last) last.values = { ...last.values, [id]: action.value };
+  }
+  if (action.do === "schedule") {
+    const { times = DAY_SHIFT } = action;
+    model.schedules = { schedule: { name: "Schedule", hours: [{ times }] } };
   }
   if (action.do === "carry") {
     const link = model.connections[linkOf(action.from, action.to) ?? ""];
@@ -401,7 +407,7 @@ test("a model survives the trip through a link", () => {
   const found = fromHash(
     toHash({ model: old, layout: { schemaVersion: 1 } } as never),
   );
-  expect(found?.model.schemaVersion).toBe(2);
+  expect(found?.model.schemaVersion).toBe(3);
   expect(found?.model.blocks?.a?.settings).toMatchObject({
     time: "exponential(4 min)",
   });

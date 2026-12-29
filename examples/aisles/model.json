@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Warehouse with one-way aisles",
   "run": {
     "start": "08:00",

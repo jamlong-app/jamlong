@@ -1,0 +1,14 @@
+[
+  {
+    "key": "eachOrder",
+    "label": "Each order",
+    "help": "What each order costs once, when it sets off.",
+    "when": []
+  },
+  {
+    "key": "orderHour",
+    "label": "Order hour",
+    "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+    "when": []
+  }
+]

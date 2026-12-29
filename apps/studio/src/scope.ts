@@ -11,6 +11,7 @@ import {
   waysOf,
 } from "@jamlong/document";
 import type { Frame, LiveBlock, Motion } from "@jamlong/engine-host";
+import type { Block, Connection } from "@jamlong/schema-types";
 import { get, openPath, useStudio } from "./store";
 
 /** The ID that the engine uses for something on the open floor. */
@@ -21,6 +22,16 @@ export function goTo(full: string) {
   const { path, id } = findIn(get().root, full);
   if (prefixOf(path) !== prefixOf(get().path)) openPath(path, id);
   return id;
+}
+
+/** Where something is that the engine names: the subsystem around it, and its ID
+ * there. Null if this model does not have it. */
+export function findPlace(root: Doc, full: string) {
+  if (!full) return null;
+  const { path, id } = findIn(root, full);
+  const { blocks, connections } = viewOf(root, path).model;
+  const it: Block | Connection | undefined = blocks[id] ?? connections[id];
+  return it ? { of: path.at(-1)?.of ?? null, id, it } : null;
 }
 
 /** The name of something that the engine names. */

@@ -1,23 +1,29 @@
 ---
 title: Tables and reports
-description: Take results to a spreadsheet, bring times from one, and send a report to others.
+description: Take results to a spreadsheet, bring data from one, and send a report to others.
 ---
 
 ## Take a table along
 
 **CSV** at the top of the lower panel saves what the open tab shows, for Excel or any other spreadsheet:
 
-- **Results**: every total of the last run, also those of each object.
+- **Results**: every total of the last run, also those of each object and your own [statistics](../../reference/definitions/#statistics).
 - **Output**: every line of the run, with the filters that are on. It can be [very long](../large-models/).
 - **Runs**: one line for each run.
 
+Each [report on costs](../../reference/costs/#reports) has a **Save as CSV** of its own, in the currency that it shows.
+
 The experiment window saves two tables: the averages of each scenario with their intervals, and every number of every run.
 
-Times are in seconds and shares go from 0 to 1, so that you can calculate with them.
+Times are in seconds and shares go from 0 to 1, so that you can calculate with them. Money is in the currency of the model, and its code stands beside it.
 
-## Bring times into a Schedule
+## Bring in orders and products
 
-A shift plan is often in a spreadsheet already. Save it as CSV, select the **Schedule**, and press **From a CSV file**. The first column is a time of the day and the second one a number:
+In the **Database** tab, **From CSV** makes a table of your file. A Source can take its orders from it, and formulas can look up a row. See [Run the model with your own order list](../orders-from-a-list/).
+
+## Bring times into a schedule
+
+A shift plan is often in a spreadsheet already. Save it as CSV, open **Schedules** in the Definitions tab, and press **From CSV** under **Hours**. The first column is a time of the day and the second one a number:
 
 ```text
 From;People

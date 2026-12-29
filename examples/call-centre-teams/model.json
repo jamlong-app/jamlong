@@ -1,9 +1,117 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Call centre with two teams",
   "run": {
     "start": "08:00",
     "stop": "20:00"
+  },
+  "schedules": {
+    "salesShift": {
+      "name": "Sales shift",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "08:00",
+              "level": 2
+            },
+            {
+              "from": "10:00",
+              "level": 3
+            },
+            {
+              "from": "17:00",
+              "level": 1
+            }
+          ]
+        }
+      ]
+    },
+    "supportShift": {
+      "name": "Support shift",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "08:00",
+              "level": 2
+            },
+            {
+              "from": "10:00",
+              "level": 4
+            },
+            {
+              "from": "12:00",
+              "level": 3
+            },
+            {
+              "from": "13:00",
+              "level": 4
+            },
+            {
+              "from": "17:00",
+              "level": 2
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "arrivalRates": {
+    "salesDemand": {
+      "name": "Sales demand",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "08:00",
+              "level": 10
+            },
+            {
+              "from": "10:00",
+              "level": 25
+            },
+            {
+              "from": "13:00",
+              "level": 20
+            },
+            {
+              "from": "17:00",
+              "level": 8
+            }
+          ]
+        }
+      ]
+    },
+    "supportDemand": {
+      "name": "Support demand",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "08:00",
+              "level": 15
+            },
+            {
+              "from": "10:00",
+              "level": 30
+            },
+            {
+              "from": "12:00",
+              "level": 20
+            },
+            {
+              "from": "13:00",
+              "level": 30
+            },
+            {
+              "from": "17:00",
+              "level": 12
+            }
+          ]
+        }
+      ]
+    }
   },
   "subsystems": {
     "team": {
@@ -126,106 +234,6 @@
       "name": "Calls done",
       "settings": {
         "kind": "sink"
-      }
-    },
-    "salesDemand": {
-      "name": "Sales demand",
-      "settings": {
-        "kind": "schedule",
-        "times": [
-          {
-            "from": "08:00",
-            "level": 10
-          },
-          {
-            "from": "10:00",
-            "level": 25
-          },
-          {
-            "from": "13:00",
-            "level": 20
-          },
-          {
-            "from": "17:00",
-            "level": 8
-          }
-        ]
-      }
-    },
-    "supportDemand": {
-      "name": "Support demand",
-      "settings": {
-        "kind": "schedule",
-        "times": [
-          {
-            "from": "08:00",
-            "level": 15
-          },
-          {
-            "from": "10:00",
-            "level": 30
-          },
-          {
-            "from": "12:00",
-            "level": 20
-          },
-          {
-            "from": "13:00",
-            "level": 30
-          },
-          {
-            "from": "17:00",
-            "level": 12
-          }
-        ]
-      }
-    },
-    "salesShift": {
-      "name": "Sales shift",
-      "settings": {
-        "kind": "schedule",
-        "times": [
-          {
-            "from": "08:00",
-            "level": 2
-          },
-          {
-            "from": "10:00",
-            "level": 3
-          },
-          {
-            "from": "17:00",
-            "level": 1
-          }
-        ]
-      }
-    },
-    "supportShift": {
-      "name": "Support shift",
-      "settings": {
-        "kind": "schedule",
-        "times": [
-          {
-            "from": "08:00",
-            "level": 2
-          },
-          {
-            "from": "10:00",
-            "level": 4
-          },
-          {
-            "from": "12:00",
-            "level": 3
-          },
-          {
-            "from": "13:00",
-            "level": 4
-          },
-          {
-            "from": "17:00",
-            "level": 2
-          }
-        ]
       }
     }
   },

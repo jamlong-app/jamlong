@@ -5,6 +5,7 @@ import {
   type Changeable,
   changeableOf,
   changeables,
+  currencyOf,
   type Doc,
   type Experiments,
   experimentsOf,
@@ -15,13 +16,16 @@ import {
   parsePercent,
   parseQuantity,
   periodOf,
+  readAmount,
   round,
+  showAmount,
   showDuration,
   showQuantity,
   titleOf,
+  worthOf,
 } from "@jamlong/document";
 import type { Evaluation, MeasureResults, Spread } from "@jamlong/engine-host";
-import type { Measure, ModelTest } from "@jamlong/schema-types";
+import type { Measure, ModelTest, WeekHours } from "@jamlong/schema-types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BlockSetting,
@@ -49,9 +53,11 @@ import {
 } from "./experiment";
 import { saveExperiment, saveExperimentRuns } from "./export";
 import { LessonPanel } from "./LessonPanel";
+import { allOf } from "./parts";
 import { saveReport } from "./report";
 import { set, useStudio } from "./store";
 import { text } from "./strings";
+import { DayHours } from "./WeekFields";
 
 const x = text.experiment;
 
@@ -554,6 +560,9 @@ function ExperimentTests(props: {
     const kind = kindOf(of);
     if (kind === "share") return `${round(value * 100)}%`;
     if (kind === "plain") return `${round(value)}`;
+    if (kind === "money") {
+      return showAmount(round(value), currencyOf(root.model), true);
+    }
     if (value < 60) return `${round(value)} s`;
     if (value < 7200) return `${round(value / 60)} min`;
     return `${round(value / 3600)} h`;
@@ -566,6 +575,12 @@ function ExperimentTests(props: {
     }
     if (kind === "plain") {
       const value = Number(typed.replace(",", "."));
+      return Number.isFinite(value) ? value : null;
+    }
+    if (kind === "money") {
+      const read = readAmount(root.model, typed.replaceAll(",", ""));
+      const worth = worthOf(root.model, read.currency) ?? Number.NaN;
+      const value = Number(read.amount || Number.NaN) * worth;
       return Number.isFinite(value) ? value : null;
     }
     const time = parseQuantity(typed, "time");
@@ -705,12 +720,20 @@ function AsItIs(props: {
 
 const NONE = "";
 
+/** Definitions that scenarios can change. */
+const inScenarios = ["input", "schedule", "rate"] as const;
+const idsOf = (root: Doc, kind: (typeof inScenarios)[number]) =>
+  Object.keys(allOf(root, kind));
+
 /** Every object, with those inside subsystems. */
 function useObjects(root: Doc) {
   return useMemo(() => {
     const places = [null, ...Object.keys(root.model.subsystems ?? {})];
     return places.flatMap((subsystem) =>
-      Object.keys(floorOf(root, subsystem).model.blocks).flatMap((block) => {
+      [
+        ...Object.keys(floorOf(root, subsystem).model.blocks),
+        ...(subsystem ? [] : inScenarios.flatMap((it) => idsOf(root, it))),
+      ].flatMap((block) => {
         const all = changeables(root, subsystem, block);
         const key = `${subsystem ?? ""}|${block}`;
         return all[0] ? [{ key, name: all[0].object, all }] : [];
@@ -882,16 +905,24 @@ function ScenarioDetails(props: {
               ×
             </button>
           </h3>
-          <BlockSetting
-            id={of.factor.block}
-            spec={{ ...of.spec, help: "" }}
-            settings={of.settings}
-            doc={floorOf(root, of.factor.subsystem)}
-            own={{
-              ...{ value: values[id], usual: values[id], kind: of.kind },
-              change: (next) => setValue(number, of.factor, next ?? null),
-            }}
-          />
+          {of.hours ? (
+            <DayHours
+              kind={of.hours}
+              hours={values[id] as WeekHours[]}
+              change={(next) => setValue(number, of.factor, next)}
+            />
+          ) : (
+            <BlockSetting
+              id={of.factor.block}
+              spec={{ ...of.spec, help: "" }}
+              settings={of.settings}
+              doc={floorOf(root, of.factor.subsystem)}
+              own={{
+                ...{ value: values[id], usual: values[id], kind: of.kind },
+                change: (next) => setValue(number, of.factor, next ?? null),
+              }}
+            />
+          )}
           <p className="mute">{x.now(sayValue(of, of.now, root))}</p>
         </section>
       ))}

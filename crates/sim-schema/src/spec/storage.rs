@@ -201,6 +201,7 @@ pub(super) fn storage() -> BlockSpec {
         numbered_out: false,
         hooks: &[],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -262,6 +263,7 @@ pub(super) fn store() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -340,5 +342,6 @@ pub(super) fn retrieve() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }

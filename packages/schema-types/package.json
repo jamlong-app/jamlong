@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./model.schema.json": "./src/model.schema.json",
-    "./block-specs.json": "./src/block-specs.json"
+    "./block-specs.json": "./src/block-specs.json",
+    "./link-costs.json": "./src/link-costs.json"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

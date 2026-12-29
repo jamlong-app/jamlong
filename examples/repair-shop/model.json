@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "A repair shop with urgent jobs",
   "run": {
     "start": "08:00",

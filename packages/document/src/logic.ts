@@ -2,12 +2,17 @@
 // can change, and the logic changes with them.
 
 import type {
+  Amount,
   Block,
+  Costs,
+  Dimension,
   FunctionLogic,
+  Kind,
   Logic,
   LogicStep,
   ModelDocument,
   SharedFunction,
+  Table,
 } from "@jamlong/schema-types";
 import { allStates, logicOf } from "./states";
 
@@ -65,6 +70,17 @@ export function attributeKeys(model: ModelDocument): Record<string, string> {
   return Object.fromEntries(all.map(([id], i) => [id, keys[i] ?? ""]));
 }
 
+/** What formulas call each input, variable and table, by its ID. */
+export const wordsOf = (model: ModelDocument): Record<string, string> =>
+  Object.fromEntries([
+    ...sorted(model.parameters).map(([id, it]) => [
+      ...[id, shortName(it.name) ?? id],
+    ]),
+    ...sorted({ ...model.variables, ...model.tables }).map(([id, it]) => [
+      ...[id, it.name],
+    ]),
+  ]);
+
 export const stepsOf = (
   logic: Logic | FunctionLogic | null | undefined,
 ): LogicStep[] =>
@@ -120,6 +136,7 @@ const parts = new RegExp(
     `\\border\\s*(?:\\.\\s*(?<plain>\\w+)|\\[\\s*(?<named>${TEXT})\\s*\\])`,
     `(?<text>${TEXT})`,
     `(?<![\\w.:])(?<call>[A-Za-z_]\\w*)(?=\\s*\\()`,
+    `(?<![\\w.:])(?<word>[A-Za-z_]\\w*)`,
   ].join("|"),
   "g",
 );
@@ -131,14 +148,98 @@ interface NewNames {
   types: Names;
   states: Names;
   functions: Names;
+  /** Inputs, variables and tables, which stand in a formula on their own. */
+  words: Names;
+  /** Of the columns of each table, by the old name of the table. */
+  columns: Record<string, Names>;
+  statistics: Names;
+}
+const noNames: NewNames = {
+  ...{ fields: {}, types: {}, states: {}, functions: {}, words: {} },
+  ...{ columns: {}, statistics: {} },
+};
+
+/** Everything that a formula or a script names. */
+export interface Mentions {
+  /** What it asks of the order, by the names that formulas have for it. */
+  fields: Set<string>;
+  types: Set<string>;
+  states: Set<string>;
+  functions: Set<string>;
+  words: Set<string>;
+}
+export const noMentions = (): Mentions => ({
+  ...{ fields: new Set(), types: new Set(), states: new Set() },
+  ...{ functions: new Set(), words: new Set() },
+});
+
+/** Adds what a formula or a script names. */
+export function mentions(source: string, to = noMentions()): Mentions {
+  for (const { groups: found = {} } of source.matchAll(parts)) {
+    const compared = found.right ?? found.left;
+    const what = found.what ?? found.of;
+    if (compared)
+      to[what === "type" ? "types" : "states"].add(unquote(compared));
+    if (found.state) to.states.add(unquote(found.state));
+    if (found.call) to.functions.add(found.call);
+    if (found.word) to.words.add(found.word);
+    const key = found.plain ?? (found.named && unquote(found.named));
+    if (key) to.fields.add(key);
+  }
+  return to;
 }
 
-function rewrite(source: string, names: NewNames): string {
-  const { fields, types, states, functions } = names;
+/** The same for all formulas of some logic. */
+export function mentionsIn(
+  logic: Logic | FunctionLogic | null | undefined,
+  to = noMentions(),
+): Mentions {
+  const say = (source: string) => {
+    mentions(source, to);
+    return source;
+  };
+  if (logic) eachFormula(structuredClone(logic), say);
+  for (const step of allSteps(stepsOf(logic))) {
+    if (step.do === "call") to.functions.add(step.function);
+  }
+  return to;
+}
+
+const ASKS = `(?<![\\w.:])(average|smallest|largest|orders|within|total)(\\s*\\(\\s*)(${TEXT})`;
+
+/** The statistics that a formula of another one asks for, by their names. */
+export const statisticsIn = (formula: string): string[] =>
+  [...formula.matchAll(new RegExp(ASKS, "g"))].map((it) =>
+    unquote(it[3] ?? '""'),
+  );
+
+/** `products[order.product].pick_time`: a key can have brackets of its own. */
+function withColumns(source: string, columns: NewNames["columns"]): string {
+  let next = source;
+  for (const [table, names] of Object.entries(columns)) {
+    const key = String.raw`\s*\[(?:[^[\]]|\[[^\]]*\])*\]\s*\.\s*`;
+    const looks = new RegExp(`(?<![\\w.:])(${table}${key})(\\w+)`, "g");
+    next = next.replace(
+      looks,
+      (_, start, column) => start + (names[column] ?? column),
+    );
+  }
+  return next;
+}
+
+function rewrite(formula: string, names: NewNames): string {
+  const { fields, types, states, functions, words } = names;
   const other = (text = "", what = "state") => {
     const next = (what === "type" ? types : states)[unquote(text)];
     return next === undefined ? text : quote(next);
   };
+  const source = withColumns(formula, names.columns).replace(
+    new RegExp(ASKS, "g"),
+    (whole, name, open, of) => {
+      const next = names.statistics[unquote(of)];
+      return next === undefined ? whole : `${name}${open}${quote(next)}`;
+    },
+  );
   return source.replace(parts, (...all) => {
     const [whole, found] = [all[0] as string, all.at(-1) as Names];
     const { what, sign, right, left, mark, of, state } = found;
@@ -146,6 +247,7 @@ function rewrite(source: string, names: NewNames): string {
     if (left) return `${other(left, of)} ${mark} order.${of}`;
     if (state) return `is_in(${other(state)}`;
     if (found.call) return functions[found.call] ?? whole;
+    if (found.word) return words[found.word] ?? whole;
     const key = found.plain ?? (found.named && unquote(found.named));
     const next = key === undefined ? undefined : fields[key];
     return next === undefined ? whole : logicField(next);
@@ -167,13 +269,11 @@ export function followNames<M extends ModelDocument>(
   before: ModelDocument,
   model: M,
 ): M | null {
-  if (
-    before.attributes === model.attributes &&
-    before.entityTypes === model.entityTypes &&
-    before.functions === model.functions
-  ) {
-    return null;
-  }
+  const kinds = [
+    ...(["attributes", "entityTypes", "functions", "parameters"] as const),
+    ...(["variables", "tables", "statistics"] as const),
+  ];
+  if (kinds.every((kind) => before[kind] === model[kind])) return null;
   const names = (all: Record<string, { name: string }> | undefined) =>
     Object.fromEntries(sorted(all).map(([id, it]) => [id, it.name]));
   const states = (it: ModelDocument) =>
@@ -186,15 +286,42 @@ export function followNames<M extends ModelDocument>(
     types: renamed(names(before.entityTypes), names(model.entityTypes)),
     states: Object.fromEntries(others.filter(([name]) => !kept.has(name))),
     functions: renamed(names(before.functions), names(model.functions)),
+    words: renamed(wordsOf(before), wordsOf(model)),
+    columns: columnsRenamed(before, model),
+    statistics: renamed(names(before.statistics), names(model.statistics)),
   };
   const count = Object.values(next).flatMap((it) => Object.keys(it)).length;
   return count > 0 ? withNames(model, next) : null;
 }
 
+function columnsRenamed(before: ModelDocument, model: ModelDocument) {
+  const names = ({ columns = [] }: Table) =>
+    Object.fromEntries(columns.map(({ id, name }) => [id, name]));
+  const all = Object.entries(before.tables ?? {}).flatMap(([id, it]) => {
+    const now = model.tables?.[id];
+    if (!now || now === it) return [];
+    const changed = renamed(names(it), names(now));
+    return Object.keys(changed).length > 0 ? [[it.name, changed]] : [];
+  });
+  return Object.fromEntries(all) as NewNames["columns"];
+}
+
 /** Puts other names into logic. False if it stays the same. */
 function reword(logic: Logic | FunctionLogic, names: NewNames): boolean {
-  const say = (source: string) => rewrite(source, names);
   const old = JSON.stringify(logic);
+  eachFormula(logic, (source) => rewrite(source, names));
+  for (const step of allSteps(stepsOf(logic))) {
+    if (step.do !== "call") continue;
+    step.function = names.functions[step.function] ?? step.function;
+  }
+  return JSON.stringify(logic) !== old;
+}
+
+/** Puts another text in the place of each formula and script. */
+function eachFormula(
+  logic: Logic | FunctionLogic,
+  say: (source: string) => string,
+) {
   if ("script" in logic) logic.script = say(logic.script);
   for (const step of allSteps(stepsOf(logic))) {
     if (step.do === "if") step.test = say(step.test);
@@ -204,25 +331,15 @@ function reword(logic: Logic | FunctionLogic, names: NewNames): boolean {
       step.value = say(step.value);
     }
     if (step.do === "wait") step.time = say(step.time);
-    if (step.do === "call") {
-      step.function = names.functions[step.function] ?? step.function;
-      if (step.values) step.values = step.values.map(say);
-    }
+    if (step.do === "call" && step.values) step.values = step.values.map(say);
   }
-  return JSON.stringify(logic) !== old;
 }
 
 /** Whether it uses the function with this name. */
 export const usesFunction = (
   logic: Logic | FunctionLogic | null | undefined,
   name: string,
-): boolean =>
-  !!logic &&
-  // It does if another name for the function changes it.
-  reword(structuredClone(logic), {
-    ...{ fields: {}, types: {}, states: {} },
-    functions: { [name]: "" },
-  });
+): boolean => !!logic && mentionsIn(logic).functions.has(name);
 
 /** The functions that logic uses, and those that they use. By their IDs. */
 export function functionsFor(
@@ -243,14 +360,21 @@ export function functionsFor(
 
 const ASKS_ORDER = /(?<![\w.])order\s*[.[]/;
 
-/** Texts that ask something of the order get the new names. Null if none does. */
+/**
+ * Whether a text of a setting can be a formula. An ID and a choice are one word,
+ * and so is an input on its own.
+ */
+const isFormula = (text: string, { words }: NewNames) =>
+  ASKS_ORDER.test(text) || /[^\w-]/.test(text) || text in words;
+
+/** Formulas among these texts get the new names. Null if nothing changes. */
 function renameIn(
   values: Record<string, unknown> | undefined,
   names: NewNames,
 ): Record<string, unknown> | null {
   let isNew = false;
   const next = Object.entries(values ?? {}).map(([key, old]) => {
-    if (typeof old !== "string" || !ASKS_ORDER.test(old)) return [key, old];
+    if (typeof old !== "string" || !isFormula(old, names)) return [key, old];
     const now = rewrite(old, names);
     isNew ||= now !== old;
     return [key, now];
@@ -264,20 +388,39 @@ export function followNamesIn(
   model: ModelDocument,
   all: Record<string, unknown>[],
 ): Record<string, unknown>[] | null {
-  if (before.attributes === model.attributes) return null;
-  const fields = renamed(attributeKeys(before), attributeKeys(model));
-  const names = { fields, types: {}, states: {}, functions: {} };
+  const isSame =
+    before.attributes === model.attributes &&
+    before.parameters === model.parameters &&
+    before.variables === model.variables &&
+    before.tables === model.tables;
+  if (isSame) return null;
+  const names = {
+    ...noNames,
+    fields: renamed(attributeKeys(before), attributeKeys(model)),
+    words: renamed(wordsOf(before), wordsOf(model)),
+    columns: columnsRenamed(before, model),
+  };
   const next = all.map((values) => renameIn(values, names));
   return next.some(Boolean) ? next.map((it, i) => it ?? all[i] ?? {}) : null;
 }
 
+/** What is filled in of the costs of something. */
+export const amountsIn = (costs: Costs | null | undefined): Amount[] =>
+  [costs?.workerHour, costs?.eachOrder, costs?.orderHour, costs?.budget].filter(
+    (it) => it != null,
+  );
+
+/** Whether its value is a formula. All others are a word as it is. */
+export const hasFormula = ({ measures = "number" }: { measures?: Kind }) =>
+  measures === "number" || measures === "time";
+
+/** What a number of this kind measures. */
+export const dimensionIn = (kind: Kind): Dimension =>
+  kind === "time" ? "time" : "number";
+
 /** Whether a value asks for the attribute with this key. */
 export const usesAttribute = (text: unknown, key: string): boolean =>
-  typeof text === "string" &&
-  rewrite(text, {
-    ...{ types: {}, states: {}, functions: {} },
-    fields: { [key]: `${key}_` },
-  }) !== text;
+  typeof text === "string" && mentions(text).fields.has(key);
 
 /** The model with other names in all of its logic. Null if nothing changes. */
 function withNames<M extends ModelDocument>(
@@ -296,6 +439,21 @@ function withNames<M extends ModelDocument>(
       settings.kind === "subsystem" ? { ...settings, values: next } : next
     ) as Block["settings"];
   };
+  const withCosts = <T extends { costs?: Costs | null }>(
+    all: Record<string, T>,
+  ): Record<string, T> =>
+    Object.fromEntries(
+      Object.entries(all).map(([id, it]) => {
+        if (!it.costs) return [id, it];
+        const costs = structuredClone(it.costs);
+        for (const amount of amountsIn(costs)) {
+          amount.amount = rewrite(amount.amount, names);
+        }
+        if (JSON.stringify(costs) === JSON.stringify(it.costs)) return [id, it];
+        count++;
+        return [id, { ...it, costs }];
+      }),
+    );
   const change = (blocks: Record<string, Block> = {}) =>
     Object.fromEntries(
       Object.entries(blocks).map(([id, block]) => {
@@ -309,10 +467,20 @@ function withNames<M extends ModelDocument>(
         return [id, { ...now, logic }];
       }),
     );
-  const next = { ...model, blocks: change(model.blocks) };
-  if (allStates(model).length > 0) {
-    const types = structuredClone(model.entityTypes ?? {});
+  const next = {
+    ...model,
+    blocks: withCosts(change(model.blocks)),
+    ...(model.connections && { connections: withCosts(model.connections) }),
+  };
+  if (model.entityTypes) {
+    const types = structuredClone(model.entityTypes);
     const old = count;
+    for (const type of Object.values(types)) {
+      const values = renameIn(type.values, names);
+      if (!values) continue;
+      type.values = values as Record<string, string>;
+      count++;
+    }
     for (const { state } of allStates({ ...model, entityTypes: types })) {
       for (const { logic } of logicOf(state)) if (reword(logic, names)) count++;
       for (const arrow of state.arrows ?? []) {
@@ -326,6 +494,33 @@ function withNames<M extends ModelDocument>(
     }
     if (count > old) next.entityTypes = types;
   }
+  /** The same for one formula of each definition. */
+  const inEach = <T>(
+    all: Record<string, T> | undefined,
+    change: (it: T, say: (formula: string) => string) => void,
+  ) => {
+    if (!all) return all;
+    const copy = structuredClone(all);
+    const old = JSON.stringify(copy);
+    for (const it of Object.values(copy)) {
+      change(it, (formula) => rewrite(formula, names));
+    }
+    if (JSON.stringify(copy) === old) return all;
+    count++;
+    return copy;
+  };
+  const attributes = inEach(model.attributes, (it, say) => {
+    if (it.default && hasFormula(it)) it.default = say(it.default);
+  });
+  const variables = inEach(model.variables, (it, say) => {
+    if (it.start && hasFormula(it)) it.start = say(it.start);
+  });
+  const statistics = inEach(model.statistics, ({ measures }, say) => {
+    if (measures.kind === "formula") measures.formula = say(measures.formula);
+  });
+  if (attributes) next.attributes = attributes;
+  if (variables) next.variables = variables;
+  if (statistics) next.statistics = statistics;
   if (model.functions) {
     next.functions = Object.fromEntries(
       Object.entries(model.functions).map(([id, it]) => {
@@ -340,7 +535,11 @@ function withNames<M extends ModelDocument>(
     next.subsystems = Object.fromEntries(
       Object.entries(model.subsystems).map(([id, it]) => [
         id,
-        { ...it, blocks: change(it.blocks ?? {}) },
+        {
+          ...it,
+          blocks: withCosts(change(it.blocks ?? {})),
+          ...(it.connections && { connections: withCosts(it.connections) }),
+        },
       ]),
     );
   }

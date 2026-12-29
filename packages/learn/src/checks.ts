@@ -8,6 +8,8 @@ import {
   experimentsOf,
   kindOf as kindOfValue,
   levelAt,
+  parseClock,
+  periodOf,
   settingOf,
   shownOf,
   stepsOf,
@@ -44,7 +46,10 @@ function holds(check: Check, situation: Situation): boolean {
   const copies = Object.entries(doc.model.blocks).flatMap(([id, it]) =>
     it.settings.kind === "subsystem" ? [{ id, ...it.settings }] : [],
   );
-  const kindOf = (id: string) => doc.model.blocks[id]?.settings.kind;
+  const kindOf = (id: string) =>
+    id in (doc.model.schedules ?? {})
+      ? "schedule"
+      : doc.model.blocks[id]?.settings.kind;
   /** Any object of the kind counts, so extra ones do not get in the way. */
   const some = (kind: string, key: string, test: (value: unknown) => boolean) =>
     blocks.some(
@@ -101,12 +106,15 @@ function holds(check: Check, situation: Situation): boolean {
       return hasPath && links.length >= check.min;
     }
     case "level":
-      return blocks.some(({ settings }) => {
-        if (settings.kind !== "schedule") return false;
-        const level = levelAt(settings.times ?? [], check.at);
+      return Object.values(doc.model.schedules ?? {}).some((it) => {
+        const period = periodOf(doc.model.run);
+        const time = (parseClock(check.at) ?? 0) - period.start;
+        const { level } = levelAt(it, period, time);
         const { min = -Infinity, max = Infinity } = check;
         return level >= min && level <= max;
       });
+    case "defined":
+      return Object.keys(doc.model.schedules ?? {}).length > 0;
     case "grouped":
       return copies.some(({ of }) =>
         Object.values(doc.model.subsystems?.[of ?? ""]?.blocks ?? {}).some(

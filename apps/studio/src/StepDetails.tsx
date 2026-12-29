@@ -335,7 +335,11 @@ export function TestFields(props: {
             label={l.is}
             value={test.sign}
             options={signs
-              .filter((it) => !isNamed(test.value) || /[=~]=/.test(it))
+              .filter(
+                (it) =>
+                  (!isNamed(test.value) && test.value.is !== "text") ||
+                  /[=~]=/.test(it),
+              )
               .map((it) => [it, l.signs[it]])}
             change={(sign) => set(writeTest({ ...test, sign: sign as Sign }))}
           />
@@ -345,6 +349,15 @@ export function TestFields(props: {
               value={fromText(test.to)}
               options={nameOptions(test.value, doc, fromText(test.to))}
               change={(to) => set(writeTest({ ...test, to: toText(to) }))}
+            />
+          ) : test.value.is === "text" && isText(test.to) ? (
+            <TextField
+              label={l.than}
+              value={fromText(test.to)}
+              change={(to) => {
+                set(writeTest({ ...test, to: toText(to) }));
+                return null;
+              }}
             />
           ) : (
             <FormulaField
@@ -487,6 +500,8 @@ function SetFields({ doc, step, values, change }: FieldsProps<Of<"set">>) {
           if (!it) set("my_value", "1");
           else if (it.is === "yesNo") set(next, "true");
           else if (it.is === "time") set(next, "minutes(1)");
+          else if (it.is === "text") set(next, '""');
+          else if (it.is === "choice") set(next, toText(it.choices?.[0] ?? ""));
           else set(next, "1");
         }}
       />
@@ -510,7 +525,23 @@ function SetFields({ doc, step, values, change }: FieldsProps<Of<"set">>) {
           ]}
           change={(to) => set(step.what, to)}
         />
-      ) : value?.is === "yesNo" ? (
+      ) : value?.is === "choice" && isText(step.to) ? (
+        <ChoiceField
+          label={l.value}
+          value={fromText(step.to)}
+          options={nameOptions(value, doc, fromText(step.to))}
+          change={(to) => set(step.what, toText(to))}
+        />
+      ) : value?.is === "text" && isText(step.to) ? (
+        <TextField
+          label={l.value}
+          value={fromText(step.to)}
+          change={(to) => {
+            set(step.what, toText(to));
+            return null;
+          }}
+        />
+      ) : value && ["yesNo", "choice", "text"].includes(value.is) ? (
         <FormulaField
           label={l.value}
           value={step.to}

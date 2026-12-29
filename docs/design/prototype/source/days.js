@@ -8,7 +8,7 @@ const dateNo = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); retur
 const NO_DATE = '2026-01-05';
 // Without a number of days, a stop at or before the start is on the next day.
 const dayOf = (doc) => { const d = doc.day || { from: '08:00', to: '16:00' }, open = ofDay(d.from) % 1440, end = ofDay(d.to), days = Math.max(d.days || 1, end > open ? 1 : 2), date = dateNo(d.date) ?? dateNo(NO_DATE); return { from: d.from, to: d.to, open, days, len: (days - 1) * 1440 + end - open, first: weekOf(date), date }; };
-const setDay = (doc) => { const d = dayOf(doc); DAY = d.len; OPEN = d.open; STEP = DAY / 240; DAYS = d.days; MANY = d.days > 1; DAY_ONE = d.first; DATE = d.date; return d; };
+let OPENED = null; const setDay = (doc) => { OPENED = doc; const d = dayOf(doc); DAY = d.len; OPEN = d.open; STEP = DAY / 240; DAYS = d.days; MANY = d.days > 1; DAY_ONE = d.first; DATE = d.date; return d; };
 const weekday = (n) => (DAY_ONE + n - 1) % 7, dayMonth = (no) => { const [, m, d] = dateText(no).split('-'); return d + '/' + m; }, fullDate = (no) => dayMonth(no) + '/' + dateText(no).slice(0, 4);
 const dayName = (n) => fullDate(DATE + n - 1);
 // The end of a run at 24:00 still belongs to its last day.

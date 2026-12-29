@@ -41,6 +41,7 @@ import {
   toggleShown,
   zoomToFit,
 } from "./commands";
+import { change as changeHours, define, goPage, reveal } from "./definitions";
 import { addPathPoint, endTool } from "./drawing";
 import {
   change,
@@ -75,6 +76,9 @@ export const templates = [
   "warehouse",
   "production-line",
   "call-centre-teams",
+  "online-shop",
+  "furniture-workshop",
+  "support-centre",
 ] as const;
 
 export const openTemplate = async (name: (typeof templates)[number]) =>
@@ -157,6 +161,8 @@ const idOf = (kind: string) => {
   return Object.keys(blocks).find((id) => blocks[id]?.settings.kind === kind);
 };
 
+const firstSchedule = () => Object.keys(get().root.model.schedules ?? {})[0];
+
 /** The link between objects of these kinds. */
 const linkOf = (ends: [from: string, to: string] | undefined) => {
   const { connections } = get().doc.model;
@@ -171,11 +177,22 @@ export function perform(actions: Action[]) {
   for (const action of actions) {
     switch (action.do) {
       case "add": {
+        goPage("work");
         if (idOf(action.kind)) break;
         const after = action.after && idOf(action.after);
         if (after) addNext(after, action.kind);
         else addObject(action.kind, action.at, { into: linkOf(action.into) });
         zoomToFit();
+        break;
+      }
+      case "schedule": {
+        const id = firstSchedule() ?? define("schedule");
+        reveal(id);
+        const { times } = action;
+        if (!times) break;
+        changeHours("schedule", id, "hours", (it) => {
+          it.hours = [{ times }];
+        });
         break;
       }
       case "link": {
@@ -300,7 +317,10 @@ export function perform(actions: Action[]) {
         break;
       }
       case "name": {
-        const [id, other] = [idOf(action.kind), idOf(action.of)];
+        const other =
+          action.of === "schedule" ? firstSchedule() : idOf(action.of);
+        const id = idOf(action.kind);
+        goPage("work");
         edit(({ model }) => {
           const block = id ? model.blocks[id] : undefined;
           if (block) Object.assign(block.settings, { [action.key]: other });

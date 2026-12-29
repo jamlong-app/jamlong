@@ -140,7 +140,7 @@ const SAMPLE_FN = { fixed: '4 min', random: 'exponential(4 min)', even: 'uniform
 const tilePath = (how, pre) => (how === 'table' ? GRID : shapeOf(spreadOf(pre ? { batch: { fixed: '4', own: 'values(1, 5, 2, 3, 6, 1)', calc: '1 + poisson(2)' }[how] || SAMPLE_FN[how] } : { work: SAMPLE_FN[how] || SAMPLE_FN.calc }, pre), 96, 30).path);
 // What is wrong with a setting, with those beside it taken into account.
 function wrongAt(x, f, type, low) {
-  if (type === 'spread') return '';
+  if (type === 'spread') return ''; if (type === 'money') low = x.v[f + 'Cur'];
   if (type === 'fn') {
     const text = x.v[f], pre = f === 'batch' ? 'b_' : '', q = shapeIn(text); if (!pre && bare(text)) return fieldError('time', text);
     const e = readFn(text); if (e.err) return q && grow(x, [[f, '', 'fn']]).slice(2).some(([k, , t]) => wrongAt(x, k, t)) && (q.how === 'own' || q.args.length === VARIES[q.how][4].length) ? '' : e.err;

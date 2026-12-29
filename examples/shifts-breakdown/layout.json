@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "blocks": {
     "orders": {
       "x": 0,
@@ -12,10 +12,6 @@
     "shipped": {
       "x": 26,
       "y": 0
-    },
-    "schedule": {
-      "x": 12,
-      "y": -6
     },
     "downtime": {
       "x": 18,

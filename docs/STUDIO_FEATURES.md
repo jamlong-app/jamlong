@@ -126,7 +126,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 
 ## Real input data
 
-Agreed on 28 December 2026, after a comparison with AnyLogic and Simio. The first three rows are agreed and built. The others are not designed yet, so their parts have no names.
+Agreed on 28 December 2026, after a comparison with AnyLogic and Simio. The first three rows are agreed and built. Parts without a name are not designed yet.
 
 | Done | Feature | Part | Milestone |
 | :-: | :-- | :-- | :-: |
@@ -135,10 +135,36 @@ Agreed on 28 December 2026, after a comparison with AnyLogic and Simio. The firs
 | [x] | The user's own list of values, typed or from CSV | `OwnValues` | 3.8 |
 | [ ] | Values that vary as measured in a table of the model, which many objects can share | `VariationPicker` (grey until then) | 5.3 |
 | [x] | Runs over several days, chosen in a calendar, with the date in the clock, the timeline, the charts and the output | `PeriodCalendar`, `RunPeriod`, `ClockField` | 3.8 |
-| [ ] | Working hours for a week, and exceptions for single days | to design | 3.8 |
-| [ ] | Tables inside the model, filled by hand or from CSV | to design | 3.8 |
-| [ ] | Orders that arrive from a table | to design | 3.8 |
-| [ ] | Costs in the settings of objects, in the results and in experiments | to design | 3.8 |
+| [x] | Three tabs: Workspace, Definitions and Database. Each opens as it was left | `PageTabs` | 3.8 |
+| [x] | Definitions, below five headings: Settings; Inputs; Order types and Attributes; Variables and Functions; Schedules, Arrival rates and Object groups; Statistics. Each is a table, moved out of Details and off the floor | `DefinitionsList`, `DefinitionsTable` | 3.8 |
+| [x] | Settings: every setting of the model and of its objects in one list that can be searched and typed in | `SettingsTable` | 3.8 |
+| [x] | Inputs: values that several objects share, which stay the same during a run and which an experiment can vary | `DefinitionsTable` | 3.8 |
+| [x] | Variables: values that logic changes during a run. New in the engine | `DefinitionsTable` | 3.8 |
+| [x] | Attributes that are a choice, a text, or yes or no, besides numbers and times. New in the engine | `ChoiceItems` | 3.8 |
+| [x] | Arrival rates: orders an hour through the day and the week, which a Source follows | `DayHours`, `WeekPicture` | 3.8 |
+| [x] | Object groups: measure several objects together, stop them together, or send orders to the one with the fewest | `GroupMembers` | 3.8 |
+| [x] | Statistics: time between two places, workers busy, one type of orders, a target, what 95% stay below, a formula over other statistics, and the names that logic counts | `StatisticsTable` | 3.8 |
+| [x] | Each definition says what uses it, leads there, and cannot be removed while it is in use | `UsedBy`, `FormulaText` | 3.8 |
+| [x] | Working hours for a week, and exceptions for single days, with a picture of the week. A Schedule is a definition, no longer an object on the floor | `DayHours`, `SingleDays`, `DaysCalendar`, `WeekPicture` | 3.8 |
+| [x] | Tables inside the model, with columns and data types, filled by hand or from CSV | `DatabaseTree`, `ColumnsTable`, `RowsTable` | 3.8 |
+| [x] | Orders that arrive from a table, with their type and attributes | `ColumnsTable`, `SettingsSection` | 3.8 |
+| [ ] | Tables copied from PostgreSQL, MySQL, SQL Server, SQLite and Excel, and copied again on request | `ConnectWindow`, `CopyOfTable` | 3.8b |
+| [x] | Costs of every object and link, typed in its Details or in one table: an hour of a worker or machine, each order, and an hour of keeping an order. The table adds them up while the model runs | `SettingsSection`, `CostsTable` | 3.8 |
+| [x] | A currency for each amount, converted with rates that are typed in the model. Totals can be shown in any of them | `CurrencyPicker`, `CurrencyTable` | 3.8 |
+| [x] | Built-in cost reports: breakdown, Pareto, cost to serve, capacity, over time, budget, and a comparison of two runs, each with a chart, a table and CSV | `CostReports` | 3.8 |
+| [x] | Results show where the money goes, with the cost of a finished order and what is paid for idle time. Runs compares the cost per order | `CostsView`, `RunsTab` | 3.8 |
+| [x] | Costs as statistics: of an object, a group or the model, and of each order with a target. As measures in experiments and tests, and in CSV and the report | `StatisticsTable` | 3.8 |
+
+Definitions gets more sections later. Each one is hidden until it works.
+
+| Done | Feature | Part | Milestone |
+| :-: | :-- | :-- | :-: |
+| [ ] | Setup times: a table with the time to change from one type of orders to another | to design | to decide |
+| [ ] | Events and messages | to design | 4.3 |
+| [ ] | Agent types | to design | 4.3 |
+| [ ] | Curves: a number that depends on another one, drawn or typed | to design | 4.4 |
+| [ ] | Distributions that several objects share | to design | 5.3 |
+| [ ] | Materials and recipes | to design | 5.5 |
 
 ## Brand
 
@@ -172,9 +198,10 @@ Not asked for by name. They came with the design and were in the versions the ow
 | [x] | What came out of an experiment can be kept as a test, with a range to change | `ExperimentTests` | 2.6 |
 | [x] | Click an order on the floor to follow it: what it is, where it is, and what happened to it | `OrderPanel` | 2.6 |
 | [x] | The run stops at an event of an object, at the next event of one order, or at a step of logic | `StopSection`, `OrderPanel`, `StepDetails` | 2.6 |
-| [x] | Tables as CSV from Results, Output, Runs and Experiment, and the times of a Schedule from CSV | `CsvButton`, `TimesField` | 2.6 |
+| [x] | Tables as CSV from Results, Output, Runs and Experiment, and the times of a schedule from CSV | `CsvButton`, `DayHours` | 2.6 |
 | [x] | A report as one page with the floor, results, comparison, tests and settings | File menu | 2.6 |
 | [x] | Templates for a call centre and a production line | `EmptyFloor`, `MenuBar` | 2.6 |
+| [x] | Templates of three business cases with schedules, tables, statistics and costs: online shop, furniture workshop, support centre | `EmptyFloor`, `MenuBar` | 3.8 |
 | [x] | Limits keep the studio quick, each with a standard and a hard cap, and can be changed | `LimitsWindow`, `ShownNote` | 3.2 |
 | [x] | A run pauses when a model grows too large, and says where; it can go on | `MessageBar` | 3.2 |
 | [x] | An engine that crashes or gets stuck starts again, and the model stays | `MessageBar` | 3.2 |

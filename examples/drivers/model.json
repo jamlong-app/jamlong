@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Drivers and trucks",
   "run": {
     "start": "08:00",

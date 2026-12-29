@@ -5,14 +5,13 @@ import {
   placeOf,
   placesOn,
   starterDoc,
+  usersOf,
 } from "@jamlong/document";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
-  addAttribute,
   addLink,
   addNext,
   addObject,
-  addType,
   changeMeasure,
   copy,
   duplicate,
@@ -26,14 +25,22 @@ import {
   openDoc,
   paste,
   remove,
-  removeFromAll,
   renumber,
   reverse,
   toggleShown,
-  usesOf,
 } from "./commands";
+import {
+  define,
+  formulaOf,
+  nameOfUser,
+  renameTo,
+  undefine,
+} from "./definitions";
 import { pack, unpack } from "./files";
 import { edit, endStep, get, redo, set, undo } from "./store";
+
+// There is no page here to look for a field in.
+vi.stubGlobal("requestAnimationFrame", () => 0);
 
 beforeEach(() => openDoc(emptyDoc()));
 
@@ -231,10 +238,10 @@ test("an object that needs another one finds the only one, and forgets it", () =
   set({ clip });
 });
 
-test("removing a type or an attribute removes what asks for it", () => {
-  addType();
-  addType();
-  addAttribute();
+test("what an object uses cannot be removed", () => {
+  define("otype");
+  define("otype");
+  define("attribute");
   const { entityTypes = {}, attributes = {} } = get().doc.model;
   const [type = "", other = ""] = Object.keys(entityTypes);
   const [lines = ""] = Object.keys(attributes);
@@ -263,15 +270,41 @@ test("removing a type or an attribute removes what asks for it", () => {
   });
   expect(get().doc.model.entityTypes?.[type]?.values).toEqual({});
 
-  removeFromAll(lines);
-  expect(now(service)).toMatchObject({
-    time: "exponential(4 min)",
-    patience: null,
+  undefine("attribute", lines);
+  expect(get().notice).toContain("Service");
+  expect(Object.keys(get().doc.model.attributes ?? {})).toEqual([lines]);
+  undefine("otype", type);
+  expect(get().notice).toContain("Source");
+  // The other one is not used, and a removed line gives way to the next.
+  if (other) undefine("otype", other);
+  expect(Object.keys(get().doc.model.entityTypes ?? {})).toEqual([type]);
+  expect(get().picks.otype).toBe(type);
+  remove(source);
+  remove(service);
+  undefine("attribute", lines);
+  expect(get().doc.model.attributes).toEqual({});
+});
+
+test("a new name is followed wherever it is written", () => {
+  define("input");
+  const id = Object.keys(get().root.model.parameters ?? {})[0] ?? "";
+  addObject("service");
+  const service = get().selected as string;
+  edit(({ model }) => {
+    Object.assign(model.blocks[service]?.settings ?? {}, {
+      time: `${formulaOf(get().root, "input", id)} * 1 min`,
+    });
   });
-  expect(now(service)).not.toHaveProperty("orderBy");
-  removeFromAll(type);
-  expect(now(source)).not.toHaveProperty("entityType");
-  expect(Object.keys(get().doc.model.entityTypes ?? {})).toEqual([other]);
+  const users = usersOf(get().root, id).map(nameOfUser);
+  expect(users).toEqual(["Service"]);
+  expect(renameTo("input", id, "")).not.toBeNull();
+  expect(renameTo("input", id, "Minutes for each")).toBeNull();
+  expect(get().doc.model.blocks[service]?.settings).toMatchObject({
+    time: "minutes_for_each * 1 min",
+  });
+  define("input");
+  const other = get().picks.input ?? "";
+  expect(renameTo("input", other, "minutes for each")).not.toBeNull();
 });
 
 /* Subsystems */
@@ -468,7 +501,7 @@ test("a copied object brings the functions that it uses", () => {
   // Here they are already.
   paste();
   expect(names()).toEqual(["one", "two", "three"]);
-  expect(usesOf(get().root, "three")).toBe(2);
+  expect(usersOf(get().root, "c")).toHaveLength(2);
   openDoc(emptyDoc());
   set({ clip });
   paste();

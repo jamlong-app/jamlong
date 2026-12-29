@@ -479,9 +479,9 @@ fn wrong_types_and_attributes_name_their_element() {
         ("/entityTypes/big/values/gone", number(3.0), "big", "gone"),
         (
             "/attributes/lines/measures",
-            json!("length"),
+            json!("choice"),
             "lines",
-            "measures",
+            "choices",
         ),
         (
             "/blocks/orders/settings/entityType",

@@ -47,12 +47,12 @@ export function lines({
   }
   const pad = (n) => `${n}`.padStart(2, "0");
   const model = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     name: "Limits",
     run: { start: "00:00", stop: `${pad(hours % 24)}:00` },
     ...{ blocks, connections },
   };
-  const layout = { schemaVersion: 2, blocks: places, connections: {} };
+  const layout = { schemaVersion: 3, blocks: places, connections: {} };
   return { model, layout };
 }
 

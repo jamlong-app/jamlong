@@ -1,9 +1,71 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "A day of calls",
   "run": {
     "start": "08:00",
     "stop": "20:00"
+  },
+  "schedules": {
+    "staff": {
+      "name": "People on shift",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "08:00",
+              "level": 2
+            },
+            {
+              "from": "10:00",
+              "level": 3
+            },
+            {
+              "from": "12:00",
+              "level": 2
+            },
+            {
+              "from": "13:00",
+              "level": 3
+            },
+            {
+              "from": "17:00",
+              "level": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "arrivalRates": {
+    "demand": {
+      "name": "Calls in an hour",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "08:00",
+              "level": 15
+            },
+            {
+              "from": "10:00",
+              "level": 35
+            },
+            {
+              "from": "12:00",
+              "level": 20
+            },
+            {
+              "from": "13:00",
+              "level": 30
+            },
+            {
+              "from": "17:00",
+              "level": 10
+            }
+          ]
+        }
+      ]
+    }
   },
   "blocks": {
     "calls": {
@@ -28,62 +90,6 @@
       "name": "Answered",
       "settings": {
         "kind": "sink"
-      }
-    },
-    "demand": {
-      "name": "Calls in an hour",
-      "settings": {
-        "kind": "schedule",
-        "times": [
-          {
-            "from": "08:00",
-            "level": 15
-          },
-          {
-            "from": "10:00",
-            "level": 35
-          },
-          {
-            "from": "12:00",
-            "level": 20
-          },
-          {
-            "from": "13:00",
-            "level": 30
-          },
-          {
-            "from": "17:00",
-            "level": 10
-          }
-        ]
-      }
-    },
-    "staff": {
-      "name": "People on shift",
-      "settings": {
-        "kind": "schedule",
-        "times": [
-          {
-            "from": "08:00",
-            "level": 2
-          },
-          {
-            "from": "10:00",
-            "level": 3
-          },
-          {
-            "from": "12:00",
-            "level": 2
-          },
-          {
-            "from": "13:00",
-            "level": 3
-          },
-          {
-            "from": "17:00",
-            "level": 1
-          }
-        ]
       }
     }
   },

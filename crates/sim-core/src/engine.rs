@@ -14,15 +14,17 @@ use crate::program::{
 use crate::random::{Stream, StreamKey};
 use crate::time::SimTime;
 use logic::IN_STEPS;
-use sim_stats::{Level, Observations};
-use std::collections::{BTreeSet, VecDeque};
+use sim_stats::{CostReport, Level, Observations};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
 mod belt;
 mod chart;
+mod costs;
 mod fleet;
 mod hours;
 mod logic;
+mod measure;
 mod steps;
 mod storage;
 mod traffic;
@@ -31,12 +33,15 @@ pub use belt::BeltReport;
 use belt::{BELT_ENDS, BELT_OPENS, BeltState, ON_BELT};
 pub use chart::StateReport;
 use chart::{ARROWS, Charts};
+use costs::{Book, Spent};
 use fleet::{Call, FleetState};
 pub use fleet::{FleetReport, Phase, SeenVehicle};
 use hours::{Hours, Job, Outage, Paused};
 use logic::Logic;
 pub use logic::{LogicTime, Tally, check_function, check_script, is_taken};
 pub(crate) use logic::{binary, evaluate, finite};
+use measure::{Marks, Measures};
+pub use measure::{Shows, StatisticReport};
 pub use storage::StorageReport;
 use storage::{Asking, LOOKS, MACHINE, StorageState};
 use watch::Watch;
@@ -157,6 +162,8 @@ struct Extra {
     taken: Vec<(u32, u32)>,
     /// Blocks that start a timer, and when it passed them.
     timers: Vec<(u32, SimTime)>,
+    marks: Marks,
+    spent: Spent,
 }
 
 /// Slot and generation in one number.
@@ -249,6 +256,8 @@ impl Entities {
         if let Some(extra) = self.extras.get_mut(handle as u32 as usize) {
             debug_assert!(extra.contents.is_empty() && extra.taken.is_empty());
             extra.timers.clear();
+            extra.marks.clear();
+            extra.spent.clear();
         }
         self.free.push(handle as u32);
     }
@@ -451,6 +460,8 @@ struct State {
     sizes: Option<Stream>,
     /// Of a Source: how many the next arrival brings.
     coming: u32,
+    /// How many rows of its list have a time by now.
+    next_row: usize,
     rush: Option<Stream>,
     work: Option<Stream>,
     patience: Option<Stream>,
@@ -589,6 +600,10 @@ pub struct Report {
     pub states: Vec<StateReport>,
     /// Conveyors, in the order of the links.
     pub belts: Vec<BeltReport>,
+    /// What the model measures under a name of its own.
+    pub statistics: Vec<StatisticReport>,
+    /// Absent if nothing in the program costs anything.
+    pub costs: Option<CostReport>,
 }
 
 /// Results of the entities of one type.
@@ -605,6 +620,14 @@ pub struct TypeReport {
 
 pub struct Simulation {
     program: Program,
+    /// Those in the words, as they are now.
+    variables: Vec<f64>,
+    /// Absent if the model has no statistics of its own.
+    measures: Option<Box<Measures>>,
+    /// Absent if nothing costs anything.
+    book: Option<Box<Book>>,
+    /// Where each of the texts in the words is.
+    text_at: BTreeMap<String, u32>,
     clock: Clock,
     entities: Entities,
     blocks: Vec<State>,
@@ -699,8 +722,13 @@ impl Simulation {
             pause_at: Limits::NONE,
             full: None,
             work: 0,
+            variables: Vec::new(),
+            measures: Measures::new(&program).map(Box::new),
+            book: Book::new(&program).map(Box::new),
+            text_at: BTreeMap::new(),
             program,
         };
+        simulation.set_up_values(key);
         for block in 0..simulation.program.blocks.len() as u32 {
             if let Kind::Source(source) = &simulation.program.blocks[block as usize].kind {
                 let start = source.start_after;
@@ -866,10 +894,15 @@ impl Simulation {
         else {
             return Ok(false);
         };
+        if self.book.is_some() {
+            self.cost_grows();
+        }
         match event.kind {
             ARRIVAL => self.arrive(event.element),
             WORK_ENDS => {
                 self.job_ends(event.element, event.entity);
+                self.measure_work(event.element, event.entity, true);
+                self.cost_work_ends(event.entity);
                 let state = &mut self.blocks[event.element as usize];
                 state.working -= 1;
                 state.held.push_back(event.entity);
@@ -901,6 +934,9 @@ impl Simulation {
             }
         }
         self.settle()?;
+        if let Some(measures) = &mut self.measures {
+            measures.settle(self.clock.now().0);
+        }
         if self.clock.events() >= self.pause_at.events.min(self.most.events)
             || self.entities.most() > self.pause_at.entities
         {
@@ -969,6 +1005,12 @@ impl Simulation {
             charts.restart_statistics(now);
         }
         self.time_in_system = Observations::default();
+        if let Some(measures) = &mut self.measures {
+            measures.restart(now);
+        }
+        if let Some(book) = &mut self.book {
+            book.restart(SimTime(now));
+        }
     }
 
     #[must_use]
@@ -1125,7 +1167,7 @@ impl Simulation {
         let now = self.now().0;
         let blocks = self.program.blocks.iter().zip(&self.blocks);
         let pools = self.program.pools.iter().zip(&self.pools);
-        Report {
+        let mut report = Report {
             created: self.created,
             left: self.left,
             used: self.used,
@@ -1185,7 +1227,21 @@ impl Simulation {
                 .collect(),
             states: self.state_reports(),
             belts: self.belt_reports(),
+            statistics: Vec::new(),
+            costs: self.costs(),
+        };
+        if self.measures.is_some() {
+            let tallies: Vec<_> = (report.blocks.iter().map(|it| &it.tallies[..]))
+                .chain(report.types.iter().map(|it| &it.tallies[..]))
+                .collect();
+            report.statistics = self.statistic_reports(
+                &report.blocks,
+                &report.pools,
+                report.costs.as_ref(),
+                &tallies,
+            );
         }
+        report
     }
 
     /// Pauses, or ends the run.
@@ -1299,10 +1355,28 @@ impl Simulation {
         if source.stop_after.is_some_and(|most| state.created >= most) {
             return;
         }
+        if let Some(list) = &source.list {
+            let Some(row) = list.get(state.next_row) else {
+                return;
+            };
+            state.next_row += 1;
+            state.coming = 1;
+            let now = self.clock.now();
+            let delay = SimTime(duration(row.at).0.saturating_sub(now.0));
+            if let Some(watch) = &mut self.watch {
+                watch.say_alone(now, block, What::NextArrival, delay.as_seconds());
+            }
+            self.schedule(block, ARRIVAL, 0, delay);
+            return;
+        }
         let stream = state.arrivals.as_mut().expect("a Source has a stream");
-        let drawn = self.program.draw(source.every, stream, &[]);
+        let drawn = self
+            .program
+            .draw(source.every, stream, &[], &self.variables);
         let stream = state.sizes.as_mut().expect("a Source has a stream");
-        let size = self.program.draw(source.at_a_time, stream, &[]);
+        let size = self
+            .program
+            .draw(source.at_a_time, stream, &[], &self.variables);
         let schedule = source.schedule;
         let (drawn, size) = (self.or_fail(block, drawn), self.or_fail(block, size));
         let size = size.round();
@@ -1350,11 +1424,21 @@ impl Simulation {
             let rush = stream.uniform() < source.rush_share;
             let entity = self.entities.add(now, rush);
             let mut wrong = None;
-            if let Some(of) = source.of {
+            let row = (source.list.as_ref()).map(|list| &list[state.next_row - 1]);
+            let of = row.and_then(|it| it.of).or(source.of);
+            if let Some(of) = of {
                 self.entities.get(entity).of = of;
                 self.types[of as usize].created += 1;
+            }
+            if !state.values.is_empty() {
                 let all = self.entities.values(entity);
-                wrong = (self.program.draw_values(of, &mut state.values, all)).err();
+                let program = &self.program;
+                wrong = program
+                    .draw_values(of, &mut state.values, all, &self.variables)
+                    .err();
+            }
+            for &(attribute, value) in row.iter().flat_map(|it| &it.values) {
+                self.entities.values(entity)[attribute as usize] = value;
             }
             if let Some(watch) = &mut self.watch {
                 watch.created(now, block, entity, What::Arrives, 0.0);
@@ -1367,6 +1451,8 @@ impl Simulation {
             }
             self.run_logic(block, Hook::Create, entity, 0.0);
             self.begin_chart(entity);
+            self.comes(block, entity);
+            self.cost_once(block, Some(entity));
             self.blocks[block as usize].finished.push_back(entity);
         }
         self.schedule_arrival(block, 0.0);
@@ -1378,6 +1464,13 @@ impl Simulation {
         let now = self.clock.now();
         self.blocks[block as usize].entered += 1;
         self.entities.get(entity).since = now;
+        self.comes(block, entity);
+        if matches!(
+            self.blocks[block as usize].role,
+            Role::Store | Role::PassThrough
+        ) {
+            self.cost_once(block, Some(entity));
+        }
         if self.blocks[block as usize].role != Role::Sink {
             self.say(block, What::Enters, entity, 0.0);
         }
@@ -1424,7 +1517,7 @@ impl Simulation {
         };
         let patience = self.program.blocks[block as usize].kind.waiting().patience;
         let time = patience.expect("it has a stream for it").time;
-        let drawn = (self.program).draw(time, stream, self.entities.all(entity));
+        let drawn = (self.program).draw(time, stream, self.entities.all(entity), &self.variables);
         let delay = duration(self.or_fail(block, drawn));
         let at = SimTime(self.clock.now().0.saturating_add(delay.0));
         self.entities.get(entity).gives_up = at;
@@ -1444,6 +1537,8 @@ impl Simulation {
         state.gave_up += 1;
         let waited = seconds_between(since, now);
         state.stats.waiting_time.add(waited);
+        self.measure_wait(block, entity, waited);
+        self.goes(entity);
         self.leaves_storage_line(block, entity);
         self.entities.get(entity).exit = ANY_EXIT;
         self.say(block, What::GivesUp, entity, waited);
@@ -1457,10 +1552,12 @@ impl Simulation {
 
     /// It leaves the model without a Sink, with all that it carries.
     fn lose(&mut self, entity: Handle) {
+        self.cost_settle(entity);
         for inside in self.entities.take_contents(entity) {
             self.lose(inside);
         }
         self.give_back_all(entity);
+        self.goes(entity);
         self.lost += u64::from(!self.entities.get(entity).load);
         self.end_chart(entity);
         self.entities.remove(entity);
@@ -1468,10 +1565,12 @@ impl Simulation {
 
     /// It leaves the model, with all that it carries.
     fn leave(&mut self, block: u32, entity: Handle) {
+        self.cost_settle(entity);
         for inside in self.entities.take_contents(entity) {
             self.leave(block, inside);
         }
         self.give_back_all(entity);
+        self.goes(entity);
         let now = self.clock.now();
         let Entity {
             created, load, of, ..
@@ -1481,6 +1580,9 @@ impl Simulation {
             self.left += 1;
             let time = seconds_between(created, now);
             self.time_in_system.add(time);
+            self.measure_end(entity, time);
+            self.cost_once(block, Some(entity));
+            self.cost_ends(entity);
             if let Some(state) = self.types.get_mut(of as usize) {
                 state.left += 1;
                 state.time_in_system.add(time);
@@ -1541,7 +1643,7 @@ impl Simulation {
         else {
             return false;
         };
-        let mut moved = 0;
+        let mut free = Vec::new();
         while max_finished.is_none_or(|most| (state.finished.len() as u32) < most) {
             let Some(entity) = state.held.pop_front() else {
                 break;
@@ -1553,14 +1655,15 @@ impl Simulation {
             if let Some(watch) = &mut self.watch {
                 watch.end(block, entity);
             }
-            moved += 1;
+            free.push(entity);
         }
         if let Some((pool, each)) = pool
-            && moved > 0
+            && !free.is_empty()
         {
-            self.give_back(pool, moved * each);
+            free.iter().for_each(|&entity| self.cost_free(entity));
+            self.give_back(pool, free.len() as u32 * each);
         }
-        moved > 0
+        !free.is_empty()
     }
 
     fn give_back(&mut self, pool: u32, units: u32) {
@@ -1611,7 +1714,8 @@ impl Simulation {
                 let part = self.blocks[block as usize].second.take_first();
                 let part = part.expect("there are enough");
                 self.note_wait(block, part);
-                self.use_up(block, part);
+                let into = self.blocks[block as usize].waiting.first();
+                self.use_up(block, part, into.expect("checked above"));
             }
             self.begin(block);
             started = true;
@@ -1672,6 +1776,8 @@ impl Simulation {
         let waited = seconds_between(self.entities.get(entity).since, now);
         state.stats.waiting_time.add(waited);
         state.working += 1;
+        self.measure_wait(block, entity, waited);
+        self.measure_work(block, entity, false);
         let needs_setup = self.take_tool(block, entity);
         let state = &mut self.blocks[block as usize];
         let stream = state
@@ -1683,9 +1789,10 @@ impl Simulation {
             Kind::Service { time, setup, .. } => (if needs_setup { *setup } else { 0.0 }, *time),
             _ => unreachable!("only these work"),
         };
-        let work = (self.program).draw(time, stream, self.entities.all(entity));
+        let work = (self.program).draw(time, stream, self.entities.all(entity), &self.variables);
         let work = self.or_fail(block, work);
         let work = self.run_logic(block, Hook::Start, entity, work);
+        self.cost_work(block, entity, true);
         let seconds = setup + work.expect("no time passes before work starts");
         self.note_job(block, entity, duration(seconds), duration(seconds));
         if let Some(watch) = &mut self.watch {
@@ -1753,6 +1860,7 @@ impl Simulation {
             self.get_on(link, entity);
         } else if travel == SimTime(0) {
             self.links[link as usize].trips += 1;
+            self.cost_once(self.blocks.len() as u32 + link, Some(entity));
             self.enter(to, entity, entrance);
         } else {
             self.blocks[to as usize].on_the_way += 1;
@@ -1774,6 +1882,7 @@ impl Simulation {
             }
             let waited = seconds_between(self.entities.get(entity).since, now);
             state.stats.waiting_time.add(waited);
+            self.measure_wait(block, entity, waited);
         } else if !take_from(&mut state.finished, entity) {
             take_from(&mut state.held, entity);
             if let Some(watch) = &mut self.watch {
@@ -1786,10 +1895,12 @@ impl Simulation {
                 ..
             } = role
             {
+                self.cost_free(entity);
                 self.give_back(pool, each);
             }
         }
         self.entities.get(entity).exit = ANY_EXIT;
+        self.goes(entity);
     }
 
     /// An entity begins to move over a link.
@@ -1800,6 +1911,8 @@ impl Simulation {
         state.trips += 1;
         state.moving.set(now.0, state.moving.value() + 1);
         let element = self.blocks.len() as u32 + link;
+        self.cost_once(element, Some(entity));
+        self.cost_comes(element, entity);
         if let Some(watch) = &mut self.watch {
             let travel = self.program.links[link as usize].travel;
             watch.begin(
@@ -2059,8 +2172,10 @@ impl State {
         let can_stop = hours::can_stop(index, block, downtimes);
         let is_downtime = matches!(block.kind, Kind::Downtime(_));
         let (is_source, works) = (role == Role::Source, matches!(role, Role::Work { .. }));
-        let has_type = matches!(&block.kind, Kind::Source(source) if source.of.is_some());
-        let attributes = has_type.then_some(&program.attributes);
+        let draws = matches!(&block.kind, Kind::Source(source) if source.of.is_some()
+            || !program.defaults.is_empty()
+            || source.list.iter().flatten().any(|it| it.of.is_some()));
+        let attributes = draws.then_some(&program.attributes);
         let chooses = matches!(role, Role::Step(Step::Select(Choice::Chance { .. })));
         Self {
             role,
@@ -2108,6 +2223,7 @@ impl State {
             },
             sizes: is_source.then(|| stream("size")).flatten(),
             coming: 0,
+            next_row: 0,
             rush: is_source.then(|| stream("rush")).flatten(),
             work: (works || is_downtime).then(|| stream("work")).flatten(),
             patience: waiting.patience.and_then(|_| stream("patience")),

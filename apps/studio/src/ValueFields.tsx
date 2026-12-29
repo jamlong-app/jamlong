@@ -10,6 +10,7 @@ import {
   dimensionOf,
   examples,
   fromOrder,
+  hasFormula,
   kindOf,
   logicField,
   parseQuantity,
@@ -25,7 +26,11 @@ import type {
   ValueQuestion,
   ValueSpread,
 } from "@jamlong/engine-host";
-import type { Dimension, ModelDocument } from "@jamlong/schema-types";
+import type {
+  Dimension,
+  Kind as Holds,
+  ModelDocument,
+} from "@jamlong/schema-types";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChoiceField, SettingRow } from "./DetailsPanel";
@@ -47,11 +52,27 @@ interface Use {
 
 const known = new Map<string, Promise<ValueDescription | null>>();
 
+const versions = new WeakMap<object, number>();
+let count = 0;
+/** Another text after anything changed that a formula can name. */
+function wordsKey(model: ModelDocument): string {
+  const { attributes, parameters, variables, tables, functions } = model;
+  const all = [attributes, parameters, variables, tables, functions];
+  return all
+    .map((it) => {
+      if (!it) return 0;
+      // Nothing in the model is ever changed in place.
+      const old = versions.get(it) ?? ++count;
+      versions.set(it, old);
+      return old;
+    })
+    .join();
+}
+
 /** The same question is asked once. */
 function ask(typed: string, { model, ...of }: Use) {
   const question: ValueQuestion = { ...of, text: typed };
-  const { attributes, parameters } = model;
-  const key = JSON.stringify([question, attributes, parameters]);
+  const key = `${JSON.stringify(question)} ${wordsKey(model)}`;
   const old = known.get(key);
   if (old) return old;
   if (known.size > 500) known.clear();
@@ -66,7 +87,7 @@ function ask(typed: string, { model, ...of }: Use) {
 function useSpread(typed: string, use: Use): ValueSpread | null {
   const [spread, setSpread] = useState<ValueSpread | null>(null);
   const { model, dimension, whole, asksOrder } = use;
-  const { attributes, parameters } = model;
+  const words = wordsKey(model);
   useEffect(() => {
     let isOld = false;
     ask(typed, { model, dimension, whole, asksOrder }).then((it) => {
@@ -75,7 +96,7 @@ function useSpread(typed: string, use: Use): ValueSpread | null {
     return () => {
       isOld = true;
     };
-  }, [typed, attributes, parameters, dimension, whole, asksOrder]);
+  }, [typed, words, dimension, whole, asksOrder]);
   return spread;
 }
 
@@ -191,11 +212,14 @@ interface AskedProps {
   /** What an empty field means, if it can be empty. */
   blank?: string | undefined;
   tip?: { onFocus: () => void; onBlur: () => void } | undefined;
+  className?: string;
+  title?: string | undefined;
 }
 
 /** What is typed is taken over as soon as the engine finds it right. */
 function AskedInput(props: AskedProps) {
   const { value, use, whole, change, setWrong, id, label, blank, tip } = props;
+  const { className = "field", title } = props;
   const [draft, setDraft] = useState<string | null>(null);
   const [isWrong, setIsWrong] = useState(false);
   const latest = useRef<string | null>(null);
@@ -228,7 +252,8 @@ function AskedInput(props: AskedProps) {
   return (
     <input
       id={id}
-      className="field"
+      className={className}
+      title={title}
       autoComplete="off"
       spellCheck={false}
       aria-label={label}
@@ -252,6 +277,31 @@ function AskedInput(props: AskedProps) {
         tip?.onBlur();
         if (!tip) endStep();
       }}
+    />
+  );
+}
+
+/** A value in a table, where nothing shows how it varies. */
+export function ValueCell(props: {
+  label: string;
+  value: string;
+  model: ModelDocument;
+  dimension: Dimension;
+  whole?: boolean;
+  asksOrder?: boolean;
+  blank?: string | undefined;
+  help?: string;
+  change: (value: string | null) => void;
+}) {
+  const { label, value, blank, help, change, ...use } = props;
+  const [wrong, setWrong] = useState<string | null>(null);
+  return (
+    <AskedInput
+      {...{ label, value, blank, change, setWrong }}
+      className="cell"
+      title={wrong ?? help ?? value}
+      use={{ whole: false, asksOrder: false, ...use }}
+      whole={(typed) => typed}
     />
   );
 }
@@ -396,7 +446,10 @@ function startWith(
             ],
       );
     case "order": {
-      const [id, it] = Object.entries(model.attributes ?? {})[0] ?? [];
+      const [id, it] =
+        Object.entries(model.attributes ?? {}).find(([, it]) =>
+          hasFormula(it),
+        ) ?? [];
       const name = logicField(attributeKeys(model)[id ?? ""] ?? "");
       return followed(name, it?.measures, dimension, one);
     }
@@ -411,7 +464,7 @@ function startWith(
 /** A number of something needs a time for each. */
 const followed = (
   name: string,
-  measures: Dimension | undefined,
+  measures: Holds | undefined,
   dimension: Dimension,
   each: string,
 ) => (measures === dimension ? name : `${name} * ${each}`);
@@ -681,7 +734,7 @@ function VariationPicker(props: {
   );
 }
 
-const noModel = { schemaVersion: 2, name: "" };
+const noModel = { schemaVersion: 3, name: "" };
 
 function Tile(props: {
   kind: Kind;
@@ -739,7 +792,7 @@ function OwnValues(props: {
     try {
       const found = await pickTable();
       if (!found) return;
-      const next = valuesFrom(found, use);
+      const next = valuesFrom(found.rows, use);
       if (next.length === 0) return set({ notice: t.wrongCsv });
       change(written("values", next));
       endStep();

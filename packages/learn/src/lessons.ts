@@ -1,9 +1,14 @@
+import { DAY_SHIFT } from "@jamlong/document";
 import type { Logic, LogicStep, Quantity } from "@jamlong/schema-types";
 import type { Lesson } from "./lesson";
 
 const _minutes = (value: number): Quantity => ({ value, unit: "min" });
 const varies = (mean: number) => `exponential(${mean} min)`;
 const steady = (value: number) => `${value} min`;
+
+/** The day of the packers, with so many at 12:00. */
+const lunchWith = (level: number) =>
+  DAY_SHIFT.map((it) => (it.from === "12:00" ? { ...it, level } : it));
 
 const ifRush = (step: LogicStep): LogicStep[] => [
   { do: "if", test: "order.rush", yes: [step], no: [] },
@@ -323,21 +328,21 @@ export const lessons: Lesson[] = [
       {
         title: "Write down the shift",
         say: [
-          "People take breaks. Working hours have an object of their own: add a Schedule. It stands on the floor without links.",
-          "A Schedule is a list of times, and a number from each time on. This one begins with 2 at 08:00, 1 at 12:00 and 2 at 13:00: the packers have lunch one after the other.",
+          "People take breaks. Working hours are written down once, in the Definitions tab. Open it, choose Schedules, and press Add a schedule.",
+          "A schedule is a list of times, and a number from each time on. This one begins with 2 at 08:00, 1 at 12:00 and 2 at 13:00: the packers have lunch one after the other. The picture below the table shows the day.",
         ],
-        point: "schedule",
-        checks: [{ check: "object", kind: "schedule" }],
-        hint: "Schedule is in the Objects panel, under Timing and limits.",
-        solve: [{ do: "add", kind: "schedule" }],
+        point: "definitions",
+        checks: [{ check: "defined", kind: "schedule" }],
+        hint: "Definitions is at the top, beside Workspace. The key 2 opens it as well.",
+        solve: [{ do: "schedule" }],
         why: [
-          "A Schedule does nothing until another object follows it. Several objects can follow the same one.",
+          "A schedule does nothing until an object follows it. Several objects can follow the same one.",
         ],
       },
       {
         title: "Let Packing follow it",
         say: [
-          "Select Packing. In its Details, under Work, choose your Schedule at the setting Schedule. Then press Fast-forward.",
+          "Go back to the Workspace and select Packing. In its Details, under Work, choose your schedule at the setting Schedule. Then press Fast-forward.",
         ],
         point: "schedule",
         checks: [
@@ -345,7 +350,7 @@ export const lessons: Lesson[] = [
           { check: "level", at: "12:30", min: 1, max: 1 },
           { check: "finished" },
         ],
-        hint: "Click Packing on the floor, and look for Schedule in Details. The list names every Schedule on the floor.",
+        hint: "Click Packing on the floor, and look for Schedule in Details. The list names every schedule of the model.",
         solve: [
           { do: "name", kind: "service", key: "schedule", of: "schedule" },
           { do: "fastForward" },
@@ -383,28 +388,16 @@ export const lessons: Lesson[] = [
       {
         title: "Lunch together",
         say: [
-          "Select the Schedule, and change the number at 12:00 to 0. Then press Fast-forward.",
+          "Open Definitions again, and change the number at 12:00 to 0. Then press Fast-forward.",
         ],
-        point: "times",
+        point: "hours",
         checks: [
           { check: "level", at: "12:30", max: 0 },
           { check: "names", kind: "service", key: "schedule", of: "schedule" },
           { check: "finished" },
         ],
-        hint: "The list is in the Details of the Schedule. The second line is 12:00.",
-        solve: [
-          {
-            do: "set",
-            kind: "schedule",
-            key: "times",
-            value: [
-              { from: "08:00", level: 2 },
-              { from: "12:00", level: 0 },
-              { from: "13:00", level: 2 },
-            ],
-          },
-          { do: "fastForward" },
-        ],
+        hint: "The times are in Details, under Hours. The second line is 12:00.",
+        solve: [{ do: "schedule", times: lunchWith(0) }, { do: "fastForward" }],
         why: [
           "The chart shows the line of the lunch hour, and how long it takes to go away. Over 30 days, an order takes about 12 minutes: twice as long, with nearly the same hours of work.",
           "Whoever is packing at 12:00 finishes that order first. The setting At the end, at Packing, can change that.",
@@ -413,7 +406,7 @@ export const lessons: Lesson[] = [
       {
         title: "The label printer breaks",
         say: [
-          "Put the number at 12:00 back to 1. Now the printer: about every 2 hours it breaks down, and then nobody can pack for about 20 minutes.",
+          "Put the number at 12:00 back to 1, and go back to the Workspace. Now the printer: about every 2 hours it breaks down, and then nobody can pack for about 20 minutes.",
           "Add a Downtime. For Stops choose Packing, for Runs for 120 min, and for Takes 20 min, both with Variation at Often short. Then press Fast-forward.",
         ],
         point: "downtime",
@@ -436,18 +429,9 @@ export const lessons: Lesson[] = [
           },
           { check: "finished" },
         ],
-        hint: "Downtime is in the Objects panel, under Resources. Like the Schedule, it has no links.",
+        hint: "Downtime is in the Objects panel, under Resources. It has no links.",
         solve: [
-          {
-            do: "set",
-            kind: "schedule",
-            key: "times",
-            value: [
-              { from: "08:00", level: 2 },
-              { from: "12:00", level: 1 },
-              { from: "13:00", level: 2 },
-            ],
-          },
+          { do: "schedule", times: lunchWith(1) },
           { do: "add", kind: "downtime" },
           { do: "name", kind: "downtime", key: "stops", of: "service" },
           { do: "set", kind: "downtime", key: "every", value: varies(120) },
@@ -462,7 +446,7 @@ export const lessons: Lesson[] = [
       },
     ],
     learned: [
-      "A Schedule holds the working hours, and other objects follow it.",
+      "A schedule holds the working hours, and objects follow it.",
       "One hour without workers costs far more than its share of the day, because the line has to be worked away afterwards.",
       "Rare, long stops hurt more than their share of the time suggests.",
     ],

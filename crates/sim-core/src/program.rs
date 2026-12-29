@@ -1,6 +1,7 @@
 //! A model ready to run: flat lists and numbers in seconds and metres, made by
 //! `sim-compiler`. Blocks, links and pools refer to each other by position.
 
+use crate::engine::Shows;
 use crate::time::SimTime;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -24,13 +25,125 @@ pub struct Program {
     pub words: Words,
     /// Values of settings that no single sampler gives.
     pub formulas: Vec<Vec<Term>>,
+    /// The attributes of an entity without a type. If they are all 0, this can
+    /// be empty.
+    pub defaults: Vec<Sampler>,
+    /// For each variable in the words: its ID, and its value when a run starts.
+    pub variables: Vec<(String, Sampler)>,
+    /// What the model measures besides the results that every block has.
+    pub statistics: Vec<Statistic>,
+    /// What things cost. Empty if nothing costs anything.
+    pub costs: Vec<Cost>,
+    /// See [`Downtime::also`].
+    pub also_stops: Vec<Stops>,
+    /// Names that logic counts under, and that formulas of statistics ask for.
+    pub asked_names: Vec<String>,
 }
 
-/// What scripts know from the model.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Statistic {
+    /// ID in the document.
+    pub id: String,
+    pub measured: Measured,
+    /// Only entities of this type.
+    pub of: Option<u32>,
+    /// Says how many of the values are not above it.
+    pub target: Option<f64>,
+    /// Workers busy are always a share.
+    pub shows: Shows,
+}
+
+/// What one block, link or pool costs, in the currency of the model.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cost {
+    /// ID in the document.
+    pub id: String,
+    pub place: Place,
+    /// One worker for one hour, or 0.
+    pub hour: f64,
+    /// Nobody pays them while they have nothing to do.
+    pub only_at_work: bool,
+    /// Each entity once, or each stop. Never random.
+    pub each: Option<Sampler>,
+    /// One entity that is there for one hour, with the values that it has when it
+    /// goes. Never random.
+    pub keep: Option<Sampler>,
+    /// Planned for the whole run. Only for reports.
+    pub budget: Option<f64>,
+}
+
+/// A position in the program. Fleets have their costs at their pool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    Block(u32),
+    Link(u32),
+    Pool(u32),
+}
+
+/// Blocks and pools are positions in the program. Times are in seconds.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Measured {
+    /// From creation to a Sink.
+    InModel,
+    /// From the first time at one of the first blocks to the first time after
+    /// that at one of the others.
+    Between { from: Vec<u32>, to: Vec<u32> },
+    /// Each time that it waits there.
+    Waiting(Vec<u32>),
+    /// Each time that it is worked on, with all stops in between.
+    Work(Vec<u32>),
+    /// How many there are, on average over time.
+    There(Vec<u32>),
+    /// The share of the time that the workers of all these work.
+    Busy { blocks: Vec<u32>, pools: Vec<u32> },
+    /// What all of these rows of [`Program::costs`] cost together.
+    Cost(Vec<u32>),
+    /// What each entity that leaves at a Sink has cost.
+    CostOfEntity,
+    /// Works with the others.
+    Formula(Vec<Term>),
+    /// Something is wrong with it, which does not stop a run.
+    Nothing,
+}
+
+/// What a formula can ask about a statistic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asked {
+    Average,
+    Smallest,
+    Largest,
+    Orders,
+    Within,
+    /// Of a cost.
+    Total,
+}
+
+impl Program {
+    /// Everything that a Downtime stops.
+    pub fn stops(&self, downtime: &Downtime) -> impl Iterator<Item = Stops> {
+        let (from, to) = downtime.also;
+        let others = &self.also_stops[from as usize..to as usize];
+        std::iter::once(downtime.stops).chain(others.iter().copied())
+    }
+}
+
+/// What logic knows from the model.
+///
+/// Every value in a run is a number. Yes is 1 and no is 0, and a text is its
+/// position in `texts`.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Words {
-    /// What they call each attribute of the program.
+    /// What scripts call each attribute of the program.
     pub fields: Vec<String>,
+    /// What each of them holds. One that is not here is a number.
+    pub holds: Vec<Holds>,
+    /// The texts that the model has. The first one is empty.
+    pub texts: Vec<String>,
+    /// Names for numbers that stay the same during a run.
+    pub constants: Vec<(String, f64)>,
+    /// Values of the whole model that logic can change.
+    pub variables: Vec<(String, Holds)>,
+    pub tables: Vec<Table>,
     /// The name of each type of the program.
     pub types: Vec<String>,
     /// The names that states have. Those of different types may share one.
@@ -38,6 +151,48 @@ pub struct Words {
     /// What the arrows between states listen to.
     pub messages: Vec<String>,
     pub functions: Vec<SharedFunction>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Holds {
+    /// Also a time, in seconds.
+    #[default]
+    Number,
+    YesNo,
+    Text,
+    /// One of these texts.
+    Choice(Vec<u32>),
+}
+
+/// Rows that formulas look up by their key.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Table {
+    /// What formulas call it.
+    pub name: String,
+    pub columns: Vec<(String, Holds)>,
+    /// Which column is the key. Without one there is nothing to look up.
+    pub key: Option<u32>,
+    /// The value of each column in each row, one row after the other.
+    pub values: Vec<f64>,
+    /// The row of each key, by the bits of the number.
+    pub rows: BTreeMap<u64, u32>,
+}
+
+impl Table {
+    /// The values of the row with this key.
+    #[must_use]
+    pub fn row(&self, key: f64) -> Option<&[f64]> {
+        // There are two zeros, but only one key 0.
+        let row = *self.rows.get(&(key + 0.0).to_bits())? as usize;
+        let width = self.columns.len();
+        self.values.get(row * width..(row + 1) * width)
+    }
+
+    /// `key` is for people.
+    #[must_use]
+    pub fn no_row(&self, key: &str) -> String {
+        format!("There is no row {key} in {}", self.name)
+    }
 }
 
 /// Logic with a name, which every block can use.
@@ -219,6 +374,10 @@ pub enum AtStop {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Downtime {
     pub stops: Stops,
+    /// The other places of a group, which stop at the same time. They are in
+    /// [`Program::also_stops`], from the first of these positions up to the
+    /// second one.
+    pub also: (u32, u32),
     /// How many workers it takes away. Absent for all of them.
     pub units: Option<u32>,
     /// From the end of one to the start of the next.
@@ -652,6 +811,20 @@ pub struct Source {
     /// Says how many arrive in an hour. `every` then has a mean of 1, and says
     /// only how much the times vary.
     pub schedule: Option<u32>,
+    /// Exactly these arrive, one after the other, instead of all of the above
+    /// except `rush_share` and `stop_after`.
+    pub list: Option<Vec<Arrival>>,
+}
+
+/// One entity of a list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Arrival {
+    /// Seconds after the start of the run.
+    pub at: f64,
+    /// Position in the types of the program.
+    pub of: Option<u32>,
+    /// Attributes that differ from those of the type.
+    pub values: Vec<(u32, f64)>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -755,9 +928,17 @@ pub struct Flow {
 pub enum Op {
     Number(f64),
     Read(Field),
+    /// The name of its type or state, as a text.
+    Name(Field),
     /// Whether the entity is in a state with this name, or in one inside it.
     IsIn(u32),
     Local(u32),
+    /// The value of this column in this table, in the row with the key that is
+    /// on the stack.
+    Look {
+        table: u32,
+        column: u32,
+    },
     Not,
     Negate,
     Binary(Binary),
@@ -818,6 +999,8 @@ pub enum Field {
     /// In seconds, when work starts.
     WorkTime,
     Attribute(u32),
+    /// Not of the entity, but of the whole model: one of the variables.
+    Variable(u32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -837,9 +1020,12 @@ pub enum Binary {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Print {
+    /// One of the texts of the flow.
     Text(u32),
     Number,
     YesNo,
+    /// The text on the stack.
+    Word,
 }
 
 /// Entities that one arrival can bring.
@@ -932,6 +1118,16 @@ pub enum Term {
     Number(f64),
     /// What the entity has.
     Attribute(u32),
+    /// What a variable of the model is now.
+    Variable(u32),
+    /// The value of this column in this table, in the row with the key before it.
+    Look {
+        table: u32,
+        column: u32,
+    },
+    /// Something about one of the statistics. Those after the last one are
+    /// [`Program::asked_names`]. Only formulas of statistics have this.
+    Ask(Asked, u32),
     Negate,
     Binary(Binary),
     /// With this many values.

@@ -6,6 +6,7 @@ import {
   type Changeable,
   changeableOf,
   countingLayout,
+  currencyOf,
   type Doc,
   type Experiments,
   experimentsOf,
@@ -13,7 +14,9 @@ import {
   namesOf,
   numberOf,
   round,
+  showAmount,
   showDuration,
+  showHours,
   showQuantity,
   stepsBetween,
   titleOf,
@@ -27,6 +30,7 @@ import type {
   Measure,
   ModelTest,
   Quantity,
+  WeekHours,
   What,
 } from "@jamlong/schema-types";
 import { limitOf } from "./limits";
@@ -356,7 +360,12 @@ export function removeScenario(number: number) {
 
 /** The value of a setting in a scenario, as text. */
 export const sayValue = (of: Changeable, value: unknown, root: Doc) =>
-  showValue(value, of.spec, root);
+  of.hours
+    ? showHours(
+        { name: "", hours: value as WeekHours[] },
+        text.week.free[of.hours].toLowerCase(),
+      )
+    : showValue(value, of.spec, root);
 
 /* Results */
 
@@ -373,13 +382,21 @@ export function wordsOf(root: Doc) {
     ...(["utilisation", "blockUtilisation"] as const),
     ...(["poolUtilisation", "beltBlocked", "down"] as const),
     ...(["machinesBusy", "heldUp", "stateShare"] as const),
+    ...(["statisticShare", "statisticWithin"] as const),
   ];
   const times: What[] = [
     ...(["timeInSystem", "typeTime", "stateTime", "waitingTime"] as const),
     ...(["timed", "vehicleWait", "stayTime", "machineWait"] as const),
+    ...(["statisticTime", "statisticMostTime"] as const),
   ];
+  const amounts: What[] = [
+    ...(["statisticCost", "statisticMostCost"] as const),
+    ...(["totalCost", "costPerOrder", "idleCost", "costAt"] as const),
+  ];
+  const money = (value: number) => showAmount(value, currencyOf(root.model));
   const kindOf = ({ what, element, name }: Measure) => {
     if (shares.includes(what)) return "share";
+    if (amounts.includes(what)) return "money";
     const { path, id } = findIn(root, element ?? "");
     const floor = viewOf(root, path);
     const isTime =
@@ -388,7 +405,7 @@ export function wordsOf(root: Doc) {
     return isTime ? "time" : "plain";
   };
   const show = (of: Measure) =>
-    ({ share: percent, time: showDuration, plain })[kindOf(of)];
+    ({ share: percent, time: showDuration, money, plain })[kindOf(of)];
   const title = ({ what, element, name }: Measure) =>
     x.measures[what](
       element ? (names[element] ?? titleOf(root, element)) : "",

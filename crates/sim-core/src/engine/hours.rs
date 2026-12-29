@@ -122,12 +122,13 @@ pub(super) type Downtimes = BTreeMap<u32, Vec<u32>>;
 pub(super) fn downtimes(program: &Program) -> Downtimes {
     let mut all = Downtimes::new();
     for (i, block) in (0..).zip(&program.blocks) {
-        if let Kind::Downtime(Downtime {
-            stops: Stops::Block(stopped),
-            ..
-        }) = block.kind
-        {
-            all.entry(stopped).or_default().push(i);
+        let Kind::Downtime(downtime) = &block.kind else {
+            continue;
+        };
+        for stops in program.stops(downtime) {
+            if let Stops::Block(stopped) = stops {
+                all.entry(stopped).or_default().push(i);
+            }
         }
     }
     all
@@ -283,6 +284,7 @@ impl Simulation {
             length,
         });
         self.clock.cancel(event);
+        self.cost_free(entity);
         self.put_tool_back(block, entity);
         if let Some(watch) = &mut self.watch {
             watch.end(block, entity);
@@ -320,6 +322,7 @@ impl Simulation {
             length,
         } = state.paused.remove(at);
         state.working += 1;
+        self.cost_work(block, entity, false);
         self.take_tool(block, entity);
         self.note_job(block, entity, length, rest);
         let now = self.now();
@@ -403,7 +406,9 @@ impl Simulation {
         let downtime = self.downtime(block);
         let state = &mut self.blocks[block as usize];
         let stream = state.arrivals.as_mut().expect("a Downtime has a stream");
-        let drawn = self.program.draw(downtime.every, stream, &[]);
+        let drawn = self
+            .program
+            .draw(downtime.every, stream, &[], &self.variables);
         let left = duration(self.or_fail(block, drawn));
         self.blocks[block as usize].outage.left = left;
         if !downtime.while_working {
@@ -457,6 +462,7 @@ impl Simulation {
         if let Some(watch) = &mut self.watch {
             watch.say_alone(now, block, What::Breaks, 0.0);
         }
+        self.cost_once(block, None);
         self.take_away(downtime, true);
         if downtime.crew.is_none() {
             self.repair(block);
@@ -466,27 +472,30 @@ impl Simulation {
 
     fn take_away(&mut self, downtime: Downtime, away: bool) {
         let units = downtime.units.map_or(ALL, u64::from);
-        let place = match downtime.stops {
-            Stops::Block(block) => Place::Block(block),
-            Stops::Pool(pool) => Place::Pool(pool),
-        };
-        let hours = match place {
-            Place::Block(block) => &mut self.blocks[block as usize].hours,
-            Place::Pool(pool) => &mut self.pools[pool as usize].hours,
-        };
-        if away {
-            hours.out += units;
-        } else {
-            hours.out -= units;
+        let all: Vec<_> = self.program.stops(&downtime).collect();
+        for stops in all {
+            let (place, at_stop) = match stops {
+                Stops::Block(block) => (Place::Block(block), downtime.at_stop),
+                Stops::Pool(pool) => (Place::Pool(pool), AtStop::Finish),
+            };
+            let hours = match place {
+                Place::Block(block) => &mut self.blocks[block as usize].hours,
+                Place::Pool(pool) => &mut self.pools[pool as usize].hours,
+            };
+            if away {
+                hours.out += units;
+            } else {
+                hours.out -= units;
+            }
+            self.change_hours(place, at_stop);
         }
-        self.change_hours(place, downtime.at_stop);
     }
 
     fn repair(&mut self, block: u32) {
         let lasts = self.downtime(block).lasts;
         let state = &mut self.blocks[block as usize];
         let stream = state.work.as_mut().expect("a Downtime has a stream");
-        let drawn = self.program.draw(lasts, stream, &[]);
+        let drawn = self.program.draw(lasts, stream, &[], &self.variables);
         let seconds = self.or_fail(block, drawn);
         self.schedule(block, REPAIRED, 0, duration(seconds));
         let now = self.now();

@@ -119,6 +119,18 @@ specs.forEach((spec, order) => {
         ),
       ].join("\n\n"),
     ),
+    spec.costs.length > 0 &&
+      [
+        "### Costs",
+        table(
+          ["Amount", "What it is"],
+          spec.costs.map(({ label, help }) => [
+            `**${safe(label)}**`,
+            safe(help),
+          ]),
+        ),
+        "How they are added up: [Costs](../../costs/).",
+      ].join("\n\n"),
     "Every object also has a name, notes, a place and a size on the floor, and a colour.",
   ];
   const head = page(name, description, body.filter(Boolean).join("\n\n"));

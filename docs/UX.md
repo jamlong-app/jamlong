@@ -81,7 +81,7 @@ The agreed design is in `docs/design/`: pictures, the name and purpose of every 
 
 ```text
 +-------------------------------------------------------------------+
-| Jamlong   model name                                              |
+| Jamlong   Workspace  Definitions  Database             model name |
 | File  Edit  View  Insert  Run  Help  | Undo Redo      Search Cmd-K |
 +----------+-------------------------------------------+------------+
 | Objects  |  Floor                        [3D | Plan] | Details    |
@@ -97,6 +97,7 @@ The agreed design is in `docs/design/`: pictures, the name and purpose of every 
 +-------------------------------------------------------------------+
 ```
 
+- **Three tabs.** Workspace (key 1) is the floor. Definitions (2) has what the objects share, and Database (3) has tables. The run goes on behind all of them, and Details stays at the right.
 - **One screen for building and running.** Editing stays possible during a run.
 - **Every panel collapses** to a thin strip, resizes and remembers its state. The floor takes the space and refits.
 - **Experiment** (E) opens over the workspace from the Run menu. Its table has the model as it is on top and one scenario in each row, so the plan and its results are in one place. Verdicts are in words first ("Could be chance"), numbers second. It goes on when the window is closed, and the status bar shows how far it is. A lesson that needs it moves into it. Below the pictures are the **tests**: what people expect of the averages.
@@ -159,7 +160,7 @@ Every new object starts with a default model, so a model is readable before anyo
 | Routing | Diamond | Select, Hold, Gate, Exit, Enter |
 | Grouping | Hexagon | Batch, Unbatch, Split, Combine, Match, Assemble, Pick up, Drop off |
 | Resources | Circle | Resource pool, Fleet, Seize, Release, Send, Attach, Detach, Prepare, Wrap up, Downtime |
-| Timing and limits | Tag | Schedule, Start timer, Stop timer, Zone start, Zone end |
+| Timing and limits | Tag | Start timer, Stop timer, Zone start, Zone end |
 | Storage | House | Storage, Store, Retrieve |
 | Subsystems | Plate | Subsystem, Way in, Way out |
 
@@ -176,6 +177,7 @@ Sections, in this order:
 | Property | Name, notes, width, length, height, position. For a link: name, notes, line type |
 | Turning points | Only for a link: a list with the place of each, add, remove |
 | The object's own settings | Incoming, Work, Outgoing and so on, from its `BlockSpec`. For a link: Travel |
+| Costs | What a worker hour, each order and an order hour cost here, each with its currency. Closed, it says what is typed |
 | Nodes | Only for an object: where the IN and OUT nodes are, from its back left corner |
 | Visualization | Model, imported picture or 3D model, colour, how many waiting orders to draw in each area, show the notes on the floor. For a link: colour, lane width, notes |
 | Advanced logic | "Edit logic" button, and what the object has now |
@@ -187,6 +189,21 @@ Nothing in Visualization changes a result.
 - A dot marks a value changed from its default; the tooltip gives the default.
 - **Values that vary.** The field holds the function that the simulation uses, such as `lognormal(5 min, 2.5 min)`, and that text is all that is stored. It also takes a plain time, or a formula such as `1 min + exponential(4 min)`, with the same names as in Edit logic. The field is as wide as any other: at rest a long text ends in …, and while typing it moves along with the cursor. Pointing at the field or typing in it opens a tooltip right below, with a picture of the values that come out, the average, and the values below which half and 95% stay. **Variation** chooses a kind by picture, everyday name (Long tail) and name in statistics (Lognormal), and writes the function; the rows below it, such as Average and Spread, change the values inside it. So nobody has to type a function, and everybody can. Another kind keeps the average. A time is never below 0: such values are drawn again, or count as 0 in a longer formula, and the tooltip says how many.
 - Settings that point at another object ("From: Workers") are chosen from what exists, and filled in when there is only one choice.
+
+### Definitions and Database
+
+- Everything that is not an object on the floor lives here, so that Details stays short: Settings, Inputs, Order types, Attributes, Variables, Functions, Schedules, Arrival rates, Object groups, Statistics and Costs. A list at the left says how many there are of each.
+- Each is a table, in which cells are typed directly. The selected line has all of its settings in Details, with a formula that uses it and what uses it.
+- Something in use cannot be removed, and the message says who uses it. A new name is followed by formulas, logic and scripts.
+- A list that does not work yet is hidden, never shown as empty.
+
+### Costs
+
+- **Costs never change what happens.** So a new amount, rate or budget counts the last run again at once, with the same run ID. A mistake in an amount is a warning and never stops a run.
+- Amounts are typed in Details of the object, or for all objects in one table under Definitions. Nothing about money shows in Results and Runs until something costs money.
+- **Currencies.** An amount keeps the currency that it was typed in. Rates are typed too, never fetched, so a model gives the same result every time and works offline. Showing totals in another currency changes nothing in the model.
+- **Reports** begin with one sentence that says what was found, then a chart, then a table with the same numbers. Their names are the everyday ones, and the line below gives the name from textbooks (80/20, activity-based costing, variance analysis).
+- Four colours stand for the four kinds of cost, the same everywhere: at work, idle, orders, keeping. Amber is what might be saved.
 
 ### Running
 
@@ -247,7 +264,7 @@ WCAG 2.2 AA for all panels. The model has a keyboard-navigable outline that can 
 
 ## Learning
 
-- Templates, in order: single-server queue, call centre, production line, warehouse picking, epidemic (ABM), stock-and-flow, hybrid supply chain.
+- Templates, in order: single-server queue, call centre, production line, warehouse picking, three business cases (online shop, furniture workshop, support centre), epidemic (ABM), stock-and-flow, hybrid supply chain.
 - Interactive lessons, help panel and docs website: see `DOCUMENTATION.md`.
 - Empty states say what to do next.
 - All UI strings go through i18n from the first milestone. English ships first.

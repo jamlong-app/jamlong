@@ -1,10 +1,12 @@
 //! Runs a model many times and sums up the results. It does not decide where the
 //! runs happen: each host spreads the replications over its own threads or workers.
 
+mod costs;
 pub mod experiment;
 mod timing;
 mod watched;
 
+pub use costs::{CostReports, CostSummary, RunCosts, bridge, cost_reports, currency_of};
 pub use timing::{LogicPart, Timing, time_logic};
 pub use watched::{SAMPLES, Watched};
 
@@ -16,12 +18,12 @@ pub use sim_schema::tests::TestsDocument;
 use serde::Serialize;
 use sim_compiler::compile_text;
 use sim_core::engine::{
-    BeltReport, BlockReport, FleetReport, Phase, PoolReport, Report, RunError, RunKey, Simulation,
-    StateReport, StorageReport, TypeReport,
+    BeltReport, BlockReport, FleetReport, Phase, PoolReport, Report, RunError, RunKey, Shows,
+    Simulation, StateReport, StorageReport, TypeReport,
 };
 use sim_core::program::Program;
 use sim_schema::diagnostics::{Diagnostic, Severity};
-use sim_stats::{Observations, confidence_interval};
+use sim_stats::{Observations, Overview, confidence_interval};
 use std::collections::BTreeSet;
 
 /// Results across replications, the same in every host.
@@ -68,6 +70,36 @@ pub struct Summary {
     /// What logic counted and recorded. Absent without any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tallies: Vec<TallySummary>,
+    /// What the model measures under names of its own. Absent without any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub statistics: Vec<StatisticSummary>,
+    /// Absent if nothing in the model costs anything.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub costs: Option<CostSummary>,
+}
+
+/// Results of one statistic of the model.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatisticSummary {
+    pub id: String,
+    /// What the numbers are: seconds, a number, a share from 0 to 1, or money.
+    pub shows: &'static str,
+    /// The result, if it is a share or a formula. All that follows is absent then.
+    pub average: Kpi,
+    /// How many were measured.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub orders: Option<Kpi>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub smallest: Option<Kpi>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub largest: Option<Kpi>,
+    /// Half, 90% and 95% stay below these.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub below: Option<[Kpi; 3]>,
+    /// The share that stays within the target, from 0 to 1. Absent without one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub within: Option<Kpi>,
 }
 
 /// Results of one state. One with others inside counts all that are in them.
@@ -446,6 +478,8 @@ pub fn summarise(seed: u64, reports: &[Report]) -> Summary {
             })
             .collect(),
         tallies: tallies(reports),
+        statistics: statistics(reports),
+        costs: costs::summary(reports),
     }
 }
 
@@ -483,6 +517,40 @@ fn tallies(reports: &[Report]) -> Vec<TallySummary> {
         }
     };
     names.into_iter().map(summary).collect()
+}
+
+fn statistics(reports: &[Report]) -> Vec<StatisticSummary> {
+    let Some(first) = reports.first() else {
+        return Vec::new();
+    };
+    (first.statistics.iter().enumerate())
+        .map(|(i, statistic)| {
+            let of = |value: &dyn Fn(&Overview) -> Option<f64>| {
+                Kpi::new(reports.iter().map(|r| value(&r.statistics[i].found)))
+            };
+            let any = |value: &dyn Fn(&Overview) -> Option<f64>| {
+                let mut all = reports.iter();
+                (all.any(|r| value(&r.statistics[i].found).is_some())).then(|| of(value))
+            };
+            let is_many = any(&|it| it.smallest).is_some();
+            let below = |at: usize| of(&|it| it.below.map(|it| it[at]));
+            StatisticSummary {
+                id: statistic.id.clone(),
+                shows: match statistic.shows {
+                    Shows::Time => "time",
+                    Shows::Number => "number",
+                    Shows::Share => "share",
+                    Shows::Money => "money",
+                },
+                average: of(&|it| it.average),
+                orders: is_many.then(|| of(&|it| Some(it.count as f64))),
+                smallest: any(&|it| it.smallest),
+                largest: any(&|it| it.largest),
+                below: is_many.then(|| [below(0), below(1), below(2)]),
+                within: any(&|it| it.within),
+            }
+        })
+        .collect()
 }
 
 /// The text that every host prints, so that outputs can be compared.

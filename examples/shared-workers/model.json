@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Workers who stay with an order",
   "run": {
     "start": "08:00",

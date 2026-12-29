@@ -34,6 +34,14 @@ import {
   zoom,
   zoomToFit,
 } from "./commands";
+import { withLastCurrency } from "./costs";
+import {
+  copyDefinition,
+  focusSetting,
+  goPage,
+  pickedOf,
+  undefine,
+} from "./definitions";
 import {
   changeDrawn,
   choosePlan,
@@ -46,6 +54,8 @@ import { download, pickFile } from "./files";
 import { heatKinds } from "./heat";
 import { openTemplate, startLesson, templates } from "./lesson";
 import { offers } from "./offers";
+import { pages } from "./PageTabs";
+import { allOf } from "./parts";
 import { saveReport } from "./report";
 import {
   edit,
@@ -72,6 +82,8 @@ export interface Action {
   /** Starts a new group. */
   gap?: boolean;
   danger?: boolean;
+  /** It is about the floor, so it goes to the Workspace first. */
+  floor?: boolean;
 }
 
 const c = text.commands;
@@ -268,6 +280,43 @@ function drawnActions(id: string, { is, it }: FloorItem, at?: Point): Action[] {
   return list.filter((action) => action !== false && action !== undefined);
 }
 
+/** Commands for the line that is chosen in the Definitions tab. */
+export function definitionActions(): Action[] {
+  const { page, part: open, costTab } = get();
+  if (page !== "defs" || open === "props") return [];
+  // The amounts belong to objects, which stand in the Workspace.
+  if (open === "cost" && costTab !== "currencies") return [];
+  const part = open === "cost" ? "currency" : open;
+  const id = pickedOf(get(), part);
+  if (!id || !(id in allOf(get().root, part))) return [];
+  return [
+    { label: c.rename, keys: "F2", run: () => focusSetting("name") },
+    { label: c.property, keys: "/", run: () => focusSetting("name") },
+    part === "function" && {
+      ...{ label: c.editLogic, keys: "L" },
+      run: () => set({ popup: { type: "function", id } }),
+    },
+    {
+      ...{ label: c.duplicate, keys: "Ctrl+D", gap: true },
+      run: () => copyDefinition(part, id),
+    },
+    {
+      ...{ label: c.delete, keys: "Del", gap: true, danger: true },
+      run: () => undefine(part, id),
+    },
+  ].filter((it) => it !== false);
+}
+
+/** Goes to the Workspace before it does something there. */
+const onFloor = (action: Action): Action => ({
+  ...action,
+  floor: true,
+  run: () => {
+    goPage("work");
+    action.run();
+  },
+});
+
 const tools: Action[] = [
   { label: c.path, keys: "P", run: () => startTool("path") },
   { label: c.area, keys: "A", run: () => startTool("area") },
@@ -350,8 +399,10 @@ export type MenuName = keyof typeof text.menus;
 
 export function menus(): Record<MenuName, Action[]> {
   const { past, future, selected, clip, view, preferences, doc } = get();
-  const item = itemActions(selected);
-  const isBlock = selected !== null && selected in doc.model.blocks;
+  const { page } = get();
+  const isWork = page === "work";
+  const item = isWork ? itemActions(selected) : definitionActions();
+  const isBlock = isWork && selected !== null && selected in doc.model.blocks;
   const none = (label: string, keys: string): Action => ({
     ...{ label, keys, disabled: true },
     run: () => {},
@@ -366,7 +417,7 @@ export function menus(): Record<MenuName, Action[]> {
   const isEmpty = Object.keys(get().root.model.blocks).length === 0;
   return {
     file: [
-      { label: c.newModel, run: () => openDoc(emptyDoc()) },
+      { label: c.newModel, run: () => openDoc(withLastCurrency(emptyDoc())) },
       { label: c.starter, run: () => openDoc(starterDoc()) },
       ...templates.map((name) => ({
         label: c.template(text.templates[name]),
@@ -389,10 +440,14 @@ export function menus(): Record<MenuName, Action[]> {
       },
       { ...of(c.cut, "Ctrl+X"), gap: true },
       of(c.copy, "Ctrl+C"),
-      { label: c.paste, keys: "Ctrl+V", disabled: !clip, run: () => paste() },
+      {
+        ...{ label: c.paste, keys: "Ctrl+V", disabled: !clip || !isWork },
+        run: () => paste(),
+      },
       of(c.duplicate, "Ctrl+D"),
       {
-        ...{ label: c.selectAll, keys: "Ctrl+A" },
+        ...{ label: c.selectAll, keys: "Ctrl+A", disabled: !isWork },
+        floor: true,
         run: () => choose(Object.keys(get().doc.model.blocks)),
       },
       { ...of(c.rename, "F2"), gap: true },
@@ -408,20 +463,29 @@ export function menus(): Record<MenuName, Action[]> {
       of(c.delete, "Del"),
     ],
     view: [
-      { label: c.threeD, ticked: !view.plan, run: () => look({ plan: false }) },
-      { label: c.plan, ticked: view.plan, run: () => look({ plan: true }) },
-      { label: c.zoomIn, keys: "+", gap: true, run: () => zoom(1.25) },
-      { label: c.zoomOut, keys: "-", run: () => zoom(0.8) },
-      { label: c.fit, keys: "Shift+F", run: () => zoomToFit() },
+      ...pages.map((it, i) => ({
+        ...{ label: text.pages[it.page], keys: `${i + 1}` },
+        ticked: it.page === page,
+        run: () => goPage(it.page),
+      })),
+      ...[
+        {
+          ...{ label: c.threeD, ticked: !view.plan, gap: true },
+          run: () => look({ plan: false }),
+        },
+        { label: c.plan, ticked: view.plan, run: () => look({ plan: true }) },
+        { label: c.zoomIn, keys: "+", gap: true, run: () => zoom(1.25) },
+        { label: c.zoomOut, keys: "-", run: () => zoom(0.8) },
+        { label: c.fit, keys: "Shift+F", run: () => zoomToFit() },
+      ].map(onFloor),
       { ...of(c.zoomTo, "F") },
       { ...of(c.openCopy, "I"), gap: true },
-      {
+      onFloor({
         ...{ label: c.goOut, keys: "U", disabled: get().path.length === 0 },
         run: () => goOut(),
-      },
-      { ...panel("objects", true) },
-      ...(["details", "outline"] as const).map((name) => panel(name)),
-      ...tabs(),
+      }),
+      panel("details", true),
+      ...[panel("objects"), panel("outline"), ...tabs()].map(onFloor),
       { ...labels(), gap: true },
       {
         ...{ label: c.tiles, ticked: preferences.tiles },
@@ -445,7 +509,7 @@ export function menus(): Record<MenuName, Action[]> {
       })),
       { label: c.link, gap: true, run: () => set({ linking: {}, notice: "" }) },
       ...tools,
-    ],
+    ].map(onFloor),
     run: [
       ...Object.values(run),
       { ...{ label: c.experiment, keys: "E", gap: true }, run: openExperiment },

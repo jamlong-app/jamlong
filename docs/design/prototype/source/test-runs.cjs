@@ -1,7 +1,7 @@
 process.chdir(__dirname);
 const h=require('fs').readFileSync('../Main.dc.html','utf8');const js=h.split(/data-dc-script[^\n]*>\n/)[1].split('</script>')[0];
 global.DCLogic=class{constructor(p){this.props=p||{}}setState(u){const n=typeof u==='function'?u(this.state):u;if(n)this.state={...this.state,...n}}};
-global.window={};const X=new Function(js+';return {Component,places,lane,long,span,stamp,clock,ofDay,simulate,geo,camera,parts,day:()=>DAY}')();
+global.window={};const X=new Function(js+';return {Component,places,lane,long,span,stamp,ofDay,simulate,geo,camera,parts,day:()=>DAY}')();
 let bad=0;const ok=(n,c,x)=>{if(!c)bad++;console.log((c?'ok   ':'FAIL ')+n,x===undefined?'':x)};
 const el={clientWidth:900,clientHeight:560,offsetWidth:900,offsetHeight:560,getBoundingClientRect:()=>({left:0,top:0,width:900,height:560})};
 const mk=(p)=>{const c=new X.Component(p||{});c.ws.current=el;c.root.current={...el,focus(){},querySelector:()=>null};return c};

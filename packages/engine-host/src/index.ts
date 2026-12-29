@@ -114,6 +114,19 @@ export interface EngineHost {
   stopAt(stops: Stop[]): void;
   /** One order by its number. Null once it has left. */
   about(number: number): Promise<About | null>;
+  /** What the run measured up to now. Null without a run. */
+  statistics(): Promise<Measured | null>;
+  /** Every report on what it cost up to now. Null if nothing costs anything. */
+  costs(): Promise<CostReports | null>;
+  /**
+   * Where one run cost more or less than another. One unit of the money of the
+   * first is worth `worth` in that of the second.
+   */
+  compareCosts(
+    before: RunCosts,
+    after: RunCosts,
+    worth: number,
+  ): Promise<CostBridge | null>;
   /** The number of the order in a slot of `Motion`. 0 once it has left. */
   numberOf(slot: number, generation: number): Promise<number>;
   close(): void;
@@ -158,7 +171,8 @@ export interface About {
   rush: boolean;
   type: string | null;
   state: string | null;
-  attributes: Record<string, number>;
+  /** Yes or no is a boolean, and a text or a choice is a string. */
+  attributes: Record<string, number | boolean | string>;
   /** Null while it is part of a load. */
   seen: {
     element: string;
@@ -293,7 +307,7 @@ export interface LiveBlock {
   gaveUp: number;
   /** How many can work now. Null without a limit. */
   capacity: number | null;
-  /** The number of a Schedule now, or 1 while a Downtime goes on. */
+  /** The number of the schedule now, or 1 while a Downtime goes on. */
   level: number;
 }
 
@@ -441,6 +455,105 @@ export interface Results {
   states?: StateResults[];
   /** What logic counted and recorded. Absent without any. */
   tallies?: TallyResults[];
+  /** What the model measures under names of its own. Absent without any. */
+  statistics?: StatisticResults[];
+  /** Absent if nothing in the model costs anything. */
+  costs?: CostResults;
+}
+
+/** The kinds of cost, in the currency of the model. */
+export interface CostKinds<T> {
+  /** Workers at work. */
+  work: T;
+  /** Workers who are paid and have nothing to do. */
+  idle: T;
+  /** What each order or stop costs once. */
+  orders: T;
+  /** Orders for the time that they are there. */
+  keep: T;
+  total: T;
+}
+export type CostPart = keyof CostKinds<unknown>;
+
+export interface CostResults extends CostKinds<Kpi> {
+  /** For each order that left at a Sink. */
+  each: Kpi;
+  rows: (CostKinds<Kpi> & { id: string; budget?: number })[];
+}
+
+/** As in `sim_experiments::CostReports`. Shares are from 0 to 1. */
+export interface CostReports {
+  all: CostKinds<number>;
+  finished: number;
+  each: number | null;
+  rows: (CostKinds<number> & { id: string })[];
+  pareto: {
+    /** So many make up 80% of the cost. */
+    few: number;
+    rows: { id: string; cost: number; share: number; together: number }[];
+  };
+  serve: (CostKinds<number> & {
+    /** Null for orders without a type. */
+    id: string | null;
+    finished: number;
+    /** Where, without the idle time. */
+    at: { id: string; cost: number }[];
+  })[];
+  capacity: { rows: PaidHours[]; all: PaidHours; idleShare: number };
+  /** `time` is in seconds since the start. */
+  growth: (CostKinds<number> & { time: number })[];
+  budget: { rows: BudgetRow[]; all: BudgetRow } | null;
+}
+
+export interface PaidHours {
+  id: string;
+  /** Hours. */
+  paid: number;
+  worked: number;
+  share: number;
+  work: number;
+  idle: number;
+}
+
+export interface BudgetRow {
+  id: string;
+  budget: number;
+  cost: number;
+  difference: number;
+  /** Of the budget. Null if that is 0. */
+  share: number | null;
+}
+
+/** What a comparison needs of a run. */
+export interface RunCosts {
+  each: number | null;
+  rows: { id: string; total: number }[];
+}
+
+/** As in `sim_experiments::BridgeReport`. */
+export interface CostBridge {
+  rows: { id: string; before: number; after: number; change: number }[];
+  before: number;
+  after: number;
+  eachBefore: number | null;
+  eachAfter: number | null;
+}
+
+export type Measured = Pick<Results, "statistics" | "tallies">;
+
+export interface StatisticResults {
+  id: string;
+  /** Seconds, a number, a share from 0 to 1, or money. */
+  shows: "time" | "number" | "share" | "money";
+  /** The result, if it is a share or a formula. The others are absent then. */
+  average: Kpi;
+  orders?: Kpi;
+  smallest?: Kpi;
+  largest?: Kpi;
+  /** Half, 90% and 95% stay below these. */
+  below?: [Kpi, Kpi, Kpi];
+  /** The share that stays within the target. Absent without one. */
+  within?: Kpi;
 }
 
 export interface TallyResults {
@@ -585,6 +698,15 @@ export type ToWorker =
     }
   | { type: "stops"; stops: Stop[] }
   | { type: "about"; id: number; number: number }
+  | { type: "statistics"; id: number }
+  | { type: "costs"; id: number }
+  | {
+      type: "compare";
+      id: number;
+      before: string;
+      after: string;
+      worth: number;
+    }
   | { type: "number"; id: number; slot: number; generation: number }
   | { type: "command"; command: Command }
   | { type: "limits"; limits: EngineLimits }

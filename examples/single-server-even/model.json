@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Single server, busy but even",
   "run": {
     "start": "08:00",

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "tests": [
+    {
+      "id": "t1",
+      "measure": {
+        "what": "costPerOrder"
+      },
+      "max": 1.3
+    },
+    {
+      "id": "t2",
+      "measure": {
+        "what": "statisticWithin",
+        "element": "answerBusiness"
+      },
+      "min": 0.8
+    },
+    {
+      "id": "t3",
+      "scenario": "s1",
+      "measure": {
+        "what": "statisticWithin",
+        "element": "answer"
+      },
+      "min": 0.75
+    }
+  ]
+}

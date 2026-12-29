@@ -2,21 +2,37 @@
 
 The names to use for the parts of the studio, in code, documents, issues and requests to an agent. The rules behind them are in [UX.md](../UX.md); where the two differ, `UX.md` wins.
 
-The eight parts that are always on screen, and what they hold:
+The tabs Workspace, Definitions and Database share AppHeader, MenuBar, DetailsPanel, TimelineBar and StatusBar. What each part holds:
 
 ```text
-AppHeader
+AppHeader          PageTabs
 MenuBar            Menu
+
+In Workspace:
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool, FloorTools
 FloorView          ObjectModel, Link, Conveyor, Racks, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
                    AddButton, QuickAdd, PathBar, MessageBar, ShownNote, ViewControls, RenameField, EmptyFloor, StickyNote,
                    DrawnLabels, DrawnGrips, HeatPanel
 LessonPanel
-BottomPanel        ResultsTab, OutputTab > OutputPages, RunsTab
-DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, FunctionField, TimesField, CopySettings,
+BottomPanel        ResultsTab > CostsView, OutputTab > OutputPages, RunsTab
+
+In Definitions:
+DefinitionsList
+DefinitionsTable   OrderTypes, OrderAttributes, FunctionList; or SettingsTable, StatisticsTable, or
+                   CostsTable with CostReports and CurrencyTable;
+                   WeekPicture below Schedules and Arrival rates
+
+In Database:
+DatabaseTree       ConnectWindow
+ColumnsTable       or RowsTable
+
+On every tab:
+DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, FunctionField, CopySettings,
+                   DayHours > TimesField, SingleDays > DaysCalendar, ChoiceItems, GroupMembers,
+                   FormulaText, UsedBy, CopyOfTable,
                    VariationField > VariationPicker, OwnValues,
                    NodeFields, TurningPointList, VisualizationSection > LookFields, LogicSection,
-                   StopSection, StopList, FunctionList, DrawnDetails, PlanSection, or OrderPanel in place of all
+                   StopSection, StopList, DrawnDetails, PlanSection, or OrderPanel in place of all
 TimelineBar        RunControls, ClockField, RunPeriod > PeriodCalendar, SpeedControl
 StatusBar
 On top             AboutWindow, LimitsWindow, TimingWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
@@ -24,7 +40,7 @@ On top             AboutWindow, LimitsWindow, TimingWindow, ContextMenu, LogicEd
                    ExperimentWindow > ScenarioTable, ScenarioPictures, ExperimentTests, ScenarioDetails, RangeForm, ExperimentControls
 ```
 
-![The workspace with its eight parts named](component-map.jpg)
+![The Workspace with its eight parts named, before it had tabs](component-map.jpg)
 
 - Use these names for React components in `apps/studio`. Parts marked `packages/renderer` are drawn in the scene and have no React component.
 - Create a component when its milestone needs it. A new or changed part is designed in Claude Design and described here first ([README.md](README.md), "Changing the design").
@@ -37,12 +53,12 @@ The top of the window and the panel on the left.
 
 ### AppHeader
 
-Says which app and which model is open. Code: `apps/studio`.
+Says which app and which model is open, and switches between the three parts of the app. Code: `apps/studio`.
 
-- **On screen:** Jamlong, model name.
-- **Contains:** The Jamlong name from the brand guideline, 22 px high, and the model name.
+- **On screen:** Jamlong, Workspace, Definitions, Database, model name.
+- **Contains:** The Jamlong name from the brand guideline, 22 px high; PageTabs, which begin where the floor begins; the model name at the right end.
 - **States:** Still; once after opening, the dot travels along the J.
-- **Behaviour:** Nothing to click yet. Saving state will show here. The dot stays still when the system asks for less motion.
+- **Behaviour:** The tabs are the only thing to click. Saving state will show here. The dot stays still when the system asks for less motion.
 - **Data:** Model name.
 
 ### MenuBar
@@ -69,7 +85,7 @@ One drop-down list of commands. Code: `apps/studio`.
 
 The library of everything that can be placed on the floor. Code: `apps/studio`.
 
-- **On screen:** Objects.
+- **On screen:** Objects, in Workspace.
 - **Contains:** Search, expand or collapse all, seven ObjectGroups, one more for each pack, LinkTool, collapse to a strip.
 - **States:** Open (184 px wide), collapsed strip, searching, nothing found.
 - **Behaviour:** Search looks at names, descriptions and other words people use (wait, worker, split) and opens every group with a match.
@@ -368,19 +384,19 @@ The panel on the right. It is generated from the BlockSpec of the selected objec
 
 ### DetailsPanel
 
-Shows and changes everything about the selected object or link. Code: `apps/studio`.
+Shows and changes everything about what is selected: an object, a link, a definition, a table or a column. Code: `apps/studio`.
 
 - **On screen:** Details, or the name of the selection.
-- **Contains:** Header (name, type, duplicate, delete, collapse), LiveFacts, SettingsSections, LogicSection.
-- **States:** Object, link, nothing selected (the model: its name, OrderTypes, OrderAttributes and FunctionList), collapsed strip.
-- **Behaviour:** An edit takes effect at once and is one undo step. During a run, the same day is replayed with the new setting.
+- **Contains:** Header (name, type, duplicate, delete, collapse), LiveFacts, SettingsSections; LogicSection for an object; ChoiceItems, GroupMembers, FormulaText and UsedBy for a definition.
+- **States:** Object, link, definition, table, column, nothing selected, collapsed strip.
+- **Behaviour:** The same panel, in the same place, on all three tabs. Each tab remembers what was selected in it. An edit takes effect at once and is one undo step. During a run, the same day is replayed with the new setting.
 - **Data:** BlockSpec, settings of the selection, live values.
 
 ### OrderTypes
 
 The kinds of orders in the model. Code: `apps/studio`.
 
-- **On screen:** Types of orders, in Details while nothing is selected.
+- **On screen:** Order types, in DefinitionsTable. Until the tabs are built, it is in Details while nothing is selected.
 - **Contains:** For each type a name, a colour, a field for each attribute, a button for its states, and one that removes it; below them, Add a type.
 - **States:** Empty (a sentence says what a type is for), with types.
 - **Behaviour:** A value can vary like any other. Removing a type also takes it away from the objects that use it, in one undo step. The button for states opens StatesEditor.
@@ -390,7 +406,7 @@ The kinds of orders in the model. Code: `apps/studio`.
 
 What is known about each order. Code: `apps/studio`.
 
-- **On screen:** Attributes, below OrderTypes.
+- **On screen:** Attributes, in DefinitionsTable. Until the tabs are built, it is in Details while nothing is selected.
 - **Contains:** For each attribute a name, whether it is a number or a time, and a button that removes it; below them, Add an attribute.
 - **States:** Empty (a sentence says what an attribute is), with attributes.
 - **Behaviour:** Changing between number and time starts its values anew. Settings that follow from it change with it.
@@ -400,7 +416,7 @@ What is known about each order. Code: `apps/studio`.
 
 Logic with a name that every object can use. Code: `apps/studio`.
 
-- **On screen:** Functions, below OrderAttributes.
+- **On screen:** Functions, in DefinitionsTable. Until the tabs are built, it is in Details while nothing is selected.
 - **Contains:** For each function how to use it, such as `pack_time(lines)`, how many objects and functions do, and a button that removes it; below them, Add a function.
 - **States:** Empty (a sentence says what a function is), with functions.
 - **Behaviour:** A click opens it in LogicEditor. A function that something uses cannot be removed. A new one is in the model after Apply.
@@ -423,18 +439,48 @@ One group of settings that can be folded away. Code: `apps/studio`.
 - **On screen:** Property, Incoming, Work, Outgoing, Nodes…
 - **Contains:** Header with colour, name, summary and arrow; SettingRows.
 - **States:** Open, closed (the summary shows the main values).
-- **Behaviour:** A link whose object tells its links apart has an Exit or Entrance section with its number. Property comes first, then what the object does, then Nodes, Visualization and Advanced logic. Open or closed is remembered.
+- **Behaviour:** A link whose object tells its links apart has an Exit or Entrance section with its number. Property comes first, then what the object does, then Costs, Nodes, Visualization and Advanced logic. Every object and link has Costs, open at first. Its header says when it is closed what is typed in it, such as ฿75 an hour. Open or closed is remembered.
 - **Data:** One group of a BlockSpec.
+
+### DayHours
+
+The working hours of the week, for one group of weekdays or several. Code: `apps/studio`.
+
+- **On screen:** Hours, for a Schedule or an Arrival rate in Definitions.
+- **Contains:** For each group: a button for each weekday, TimesField, and a button that removes the group. Below them the days that are free, and Other hours for some days.
+- **States:** Every day the same (one group, all days on); several groups; free days (a sentence names them); a group without days, or a wrong time (a message says what to do).
+- **Behaviour:** Click a weekday to turn it on or off. A weekday belongs to one group at most, so turning it on takes it out of the other. A weekday in no group is free. Other hours for some days takes the free days, or Saturday and Sunday, and copies the times. Each click is one undo step.
+- **Data:** Groups of weekdays with their times. A Schedule in which every day is the same stays one list of times.
 
 ### TimesField
 
-The times of a Schedule. Code: `apps/studio`.
+The times of one group of days. Code: `apps/studio`.
 
-- **On screen:** Details of a Schedule, Every day.
-- **Contains:** For each time a line with the time of day, the number from then on, and a button that removes it; below them, Add a time.
-- **States:** Normal, invalid (a sentence below says what to enter).
-- **Behaviour:** Lines keep the order in which they were typed; a time earlier in the day may stand below. A new line is an hour after the last one, with the same number.
+- **On screen:** From, Number, or Orders an hour for an Arrival rate.
+- **Contains:** For each time a line with the time of day, the number from then on, and a button that removes it; below them Add a time, and From CSV.
+- **States:** Normal, wrong (red edge, and a sentence below says what to enter), empty.
+- **Behaviour:** Each number holds until the next time, also past midnight. Lines keep the order in which they were typed. A new line is an hour after the last one, with the same number. From CSV takes a time and a number on each line.
 - **Data:** A list of times and numbers.
+
+### SingleDays
+
+Holidays, and other days that differ from their weekday. Code: `apps/studio`.
+
+- **On screen:** Single days.
+- **Contains:** For each line: a field with its dates, a button that removes it, and the choice between Free and Own hours, with a TimesField for its own hours. Below them Add days.
+- **States:** None (a sentence says what it is for), free, own hours, wrong dates (refused with an example).
+- **Behaviour:** A single day goes before its weekday. Clicking the dates or Add days opens DaysCalendar; typing works too: 25/12/2026, or 24/12/2026 – 01/01/2027. The year can be left out. A date is in one line only. The night shift of the evening before still finishes on a free day.
+- **Data:** Dates, and the times that hold on them, or none for a free day.
+
+### DaysCalendar
+
+Chooses one or more dates. Code: `apps/studio`.
+
+- **On screen:** The calendar at the dates of Single days.
+- **Contains:** The month with an arrow to the one before and after; the days, from Monday; how many are chosen.
+- **States:** Chosen days are yellow, and the days of the run are darker.
+- **Behaviour:** Opens to the left of the panel. Each click adds a day or takes it back, and is one undo step. Enter, Escape or a click elsewhere closes it. If no day was chosen, nothing is added.
+- **Data:** The dates of one line of SingleDays.
 
 ### CopySettings
 
@@ -485,6 +531,16 @@ Shows every kind of variation as a picture, so nobody has to know its mathematic
 - **States:** For times: often used and special cases. For numbers of orders: None, Between two, By chance, Own values. From a table is grey until it is built.
 - **Behaviour:** Pointing at a tile or moving to it with Tab explains it. A click chooses it and closes the list, as one undo step. Escape or a click elsewhere closes it.
 - **Data:** The text of the function, which it reads and writes. The engine describes each kind and draws its curve.
+
+### CurrencyPicker
+
+Chooses the currency of one amount. Code: `apps/studio`.
+
+- **On screen:** THB, USD… behind an amount.
+- **Contains:** The code of the currency behind the amount. Its list has every currency of the model with its name, and a way to CurrencyTable.
+- **States:** Closed, open. In a table it shows once an amount is typed. In a model without currencies the list only offers to add one.
+- **Behaviour:** An amount follows the currency of the model until another one is chosen or typed with it. Choosing one never changes the number. Escape or a click elsewhere closes the list. The same list chooses the currency that totals are shown in, and the runs in CostReports.
+- **Data:** The currencies in CurrencyTable.
 
 ### OwnValues
 
@@ -546,6 +602,190 @@ The way into LogicEditor. Code: `apps/studio`.
 - **Behaviour:** Opens the pop-up. Objects without orders, such as a Resource pool, do not have it.
 - **Data:** Hooks of the object.
 
+## Definitions and Database
+
+The tabs next to the Workspace. Definitions holds what the model is made with, and Database holds its data. Details, the timeline and the status bar are the same on all three.
+
+### PageTabs
+
+The three parts of the app. Code: `apps/studio`.
+
+- **On screen:** Workspace, Definitions, Database.
+- **Contains:** For each tab a picture and a name. The open one has a yellow line below it.
+- **States:** Workspace (the floor, where the model is built and runs); Definitions (what the model is made with); Database (its data).
+- **Behaviour:** A click or the keys 1, 2 and 3 switch; the View menu has them too. Every tab opens as it was left, with the same thing selected. The run, the timeline and the status bar go on in all of them.
+- **Data:** Which tab is open. It is not part of the model.
+
+### DefinitionsList
+
+Chooses what kind of definition the table shows. Code: `apps/studio`.
+
+- **On screen:** Settings, Inputs, Order types, Attributes, Variables, Functions, Schedules, Arrival rates, Object groups, Statistics, Costs.
+- **Contains:** For each kind a picture, a name and how many the model has, below the headings Model, Orders, Logic, Work and Results.
+- **States:** One is always chosen.
+- **Behaviour:** Pointing at a kind says what it is for. Each kind remembers which line was selected. A kind that is not built yet is not listed.
+- **Data:** Counts from the model.
+
+### DefinitionsTable
+
+All definitions of one kind, one on each line. Code: `apps/studio`.
+
+- **On screen:** The table in the middle of Definitions.
+- **Contains:** Name of the kind, Find, a button that adds one; a header; a line for each definition with fields for its short values.
+- **States:** Empty (a sentence says what this kind is for), with lines, nothing found.
+- **Behaviour:** A click selects a line and shows all its settings in Details. Name, value and notes can be typed in the table itself. The table never scrolls sideways at 1280 px. What something uses cannot be removed; a message says where it is used.
+- **Data:** Columns by kind. Inputs: kind and value. Order types: colour and a value for each attribute. Attributes: kind and default. Variables: kind and what they start at. Functions: inputs and what they give back. Schedules and Arrival rates: number now, until when, hours. Object groups: their objects. Statistics: see StatisticsTable.
+
+### StatisticsTable
+
+What a run measures besides the usual results, with its numbers up to now. Code: `apps/studio`.
+
+- **On screen:** Statistics.
+- **Contains:** For each statistic what it measures, where, for which type of orders, how many orders, the average, what 95% of them stay below, and how many are within the target. After them the names that logic counts or records under.
+- **States:** Before a run (dashes), during a run, a formula with a mistake or a place not chosen yet (red words in the line).
+- **Behaviour:** Measures one of: time in the model, time between two places, time waiting, time at work, orders there, workers busy, the cost of a place, the cost of an order, a formula over other statistics. Where can be one object, a group or the whole model. Details also has the smallest, the largest, and what half and 90% stay below. What logic counts is listed by itself and leads to that logic. A mistake in a statistic is a warning, and the model still runs.
+- **Data:** Definitions of statistics, and results of the run up to the time of the clock. They are measures in experiments and tests too.
+
+### CostsTable
+
+What everything costs, and what the run costs up to now. Shows the costs of all objects together; the same amounts are in the Costs section in the Details of each object. Code: `apps/studio`.
+
+- **On screen:** Costs › Amounts, in Definitions.
+- **Contains:** Three tabs: Amounts, Reports (CostReports) and Currencies (CurrencyTable). A line for each object, with fields: Worker hour (one worker or machine for an hour), Paid for (all hours, or only at work), Each order (once), Order hour (keeping one order there for an hour), each with its currency (CurrencyPicker). After them Idle and Cost, and a last line with the whole model. Beside the title the total, also for each finished order. At the right the currency that totals are shown in.
+- **States:** No objects yet (a sentence), nothing typed, before a run (dashes), during a run, a mistake in an amount (red border).
+- **Behaviour:** A cell is empty where that cost does not exist. An amount is a number or a formula with inputs, so an experiment can try other wages. A currency can be typed with it, such as $6 or 6 USD. A change of an amount, a currency or a rate counts the run again at once, without a new run, because costs never change what happens. Details then shows only the costs of the selected object, and for the whole model its currency. A link is listed once it has a cost, which is typed in its Details. All hours follow the Schedule and include the time after a shift in which work is finished. Workers who are blocked count as idle.
+- **Data:** Every object and link has Each order and Order hour, except a Sink, which has only Each order. A Service and an Assemble also have Worker hour and Paid for. A Resource pool has Worker hour, Paid for and Each use; a Fleet has the same for its vehicles. A Downtime has Each stop. The amounts are added up in sim-stats. A load shares its cost among its orders, and an order that is built from parts takes over their cost.
+
+### CostReports
+
+The reports on costs that people know from accounting, ready to read. Code: `apps/studio`.
+
+- **On screen:** Costs › Reports, in Definitions.
+- **Contains:** Seven reports: Breakdown (each object by kind of cost), Pareto (80/20), Cost to serve (one order of each type at every step), Capacity (paid time that is used, and the cost of idle time), Over time (how the cost grows), Budget (planned and real), Compare runs (a bridge from one run to another). Each has one sentence with what it found, a chart, and a table with the same numbers. Save as CSV.
+- **States:** Nothing costs anything yet, before a run (both a sentence), during a run (follows the clock), finished. Compare runs needs two finished runs with different settings, and Budget needs an amount in its table.
+- **Behaviour:** Pointing at a report says what it is for. A click on a bar or a line selects the object. Charts show the eight largest at most, with the rest together as others; the table has all. A budget is typed in the report and is for the whole run. Compare runs begins with the two latest scenarios and can take any two finished ones. Idle time in Cost to serve is shared equally by all finished orders. Over time has a point for each hour, or for each day in a run over several days.
+- **Data:** All numbers come from sim-stats, the same as in CostsTable. They are in the report and the CSV of the run too, and the CLI prints them.
+
+### CurrencyTable
+
+The currencies of the model, and what each is worth. Code: `apps/studio`.
+
+- **On screen:** Costs › Currencies, in Definitions.
+- **Contains:** A line for each currency: code, sign, name, what one of it is worth in the currency of the model, the same the other way round, which objects use it, and notes such as where the rate is from. Add a currency.
+- **States:** None yet (amounts are plain numbers), the currency of the model (no rate), a rate missing (red border).
+- **Behaviour:** Add a currency offers the well-known ones, or your own code and sign. Rates are typed, never fetched, so a model gives the same result every time and works offline. Another currency for the model turns the rates round and changes no amount. The currency of the model cannot be deleted, and neither can one that an amount uses.
+- **Data:** A currency is a definition of the model. An amount remembers its own currency; without one it follows the currency of the model. A new model begins with the currency that was used last.
+
+### SettingsTable
+
+Every setting of the model and of every object in one list. Code: `apps/studio`.
+
+- **On screen:** Settings, in Definitions.
+- **Contains:** A header line for the model, for each object and for each link, which opens and closes; below it a line for each setting with its value and its section.
+- **States:** Objects open, links closed. While something is typed in Find, only the settings that match, under their object.
+- **Behaviour:** Find Workers and type in the numbers of all Services one below the other. A click on a header shows that object in Details. A choice, such as Goes first, is changed in Details. Size, position and looks stay in the Workspace.
+- **Data:** The settings of all BlockSpecs, as in Details.
+
+### WeekPicture
+
+Shows what the hours make of a week, with its single days and nights. Code: `apps/studio`.
+
+- **On screen:** The week, below Schedules and Arrival rates.
+- **Contains:** The week with an arrow to the one before and after, and Week of the clock; a line for each day from 0 to 24 h, with a block for each number; the current time; a sentence with the rule.
+- **States:** One line while every day is the same; a week; a day without anybody (Free, or No orders for an arrival rate); single days are bold; days outside the run are paler.
+- **Behaviour:** Always there while Schedules or Arrival rates is open, for the line that is selected. It never needs a click. Changing a single day shows its week.
+- **Data:** Computed from the hours by the same rules as the run.
+
+### ChoiceItems
+
+The values that the attribute can have, such as small, medium and large. Code: `apps/studio`.
+
+- **On screen:** Choices, for an attribute of the kind Choice.
+- **Contains:** A field for each choice, a button that removes it, and Add a choice.
+- **States:** With choices, empty.
+- **Behaviour:** The default, and the value of each order type, are then chosen from a list. They follow when a choice gets another word, and are empty when it is removed.
+- **Data:** Words, in the order in which they were added.
+
+### GroupMembers
+
+Which objects belong to the group. Code: `apps/studio`.
+
+- **On screen:** Objects, for an object group.
+- **Contains:** Every object on the floor with its type. The chosen ones are marked.
+- **States:** With objects, empty.
+- **Behaviour:** A click adds an object or takes it out. A setting offers a group only if all its objects fit there. An object that is removed from the floor leaves its groups.
+- **Data:** IDs of objects.
+
+### FormulaText
+
+How to write this in a formula or in logic. Code: `apps/studio`.
+
+- **On screen:** In a formula.
+- **Contains:** One line of text, such as order.lines, pick_time(lines), products[order.product].pick_time or average("Time to finish").
+- **States:** Always the same.
+- **Behaviour:** A click selects all of it, to copy.
+- **Data:** The name of the definition, table or column.
+
+### UsedBy
+
+Where a definition or a table is used. Code: `apps/studio`.
+
+- **On screen:** Used by.
+- **Contains:** A line for each object, definition or table that uses it, with its type.
+- **States:** Used, or not used yet (a sentence says where to choose it).
+- **Behaviour:** A click goes there: to the object on the floor, or to the other definition.
+- **Data:** IDs in settings, and names in formulas and logic.
+
+### DatabaseTree
+
+Everything that holds data, from database to table to column. Code: `apps/studio`.
+
+- **On screen:** In this model, and the names of the databases.
+- **Contains:** Find; In this model, with the tables that are saved with it; each connected database with its tables; below a table its columns with their data types, and a key at the column that tells rows apart; Connect a database.
+- **States:** Open or closed at each level, searching, nothing found.
+- **Behaviour:** The arrow opens and closes, a click on the name selects. Find looks at names of tables and columns.
+- **Data:** Tables of the model, and the tables that a database reports.
+
+### ColumnsTable
+
+The structure of a table. Code: `apps/studio`.
+
+- **On screen:** Columns.
+- **Contains:** For each column its name, data type, key, required, default, and Fills: what it gives an order.
+- **States:** A table made here (names and defaults can be typed), a copy (fixed, except for Fills), a table of a database (only to read; the last column says which type it gets in the model).
+- **Behaviour:** Fills makes rows into orders: one column gives the time of arrival, another the type of the order, others its attributes. A Source then chooses the table under From a table.
+- **Data:** Data types: text, whole number, number, time, date and time, time of day, yes or no.
+
+### RowsTable
+
+The data of a table. Code: `apps/studio`.
+
+- **On screen:** Rows.
+- **Contains:** A line for each row, with its number; the name and data type of each column.
+- **States:** Made here (every value can be typed), a copy or a table of a database (only to read).
+- **Behaviour:** Find looks in all columns. The first 200 rows are drawn; the header says how many there are.
+- **Data:** The rows. For a database, only the first ones are asked for until the table is copied.
+
+### CopyOfTable
+
+Says from which database a table was copied, and when. Code: `apps/studio`.
+
+- **On screen:** Copy of.
+- **Contains:** A condition for the rows to take, Copy again, Show the original.
+- **States:** Only for a table that is a copy.
+- **Behaviour:** Runs use the copy, so they give the same results every time, also without a connection. Copy again takes the rows anew and keeps what the columns fill. It is one undo step.
+- **Data:** Database, table, condition, time of the last copy.
+
+### ConnectWindow
+
+Connects to a database or a file with data. Code: `apps/studio`.
+
+- **On screen:** Connect a database.
+- **Contains:** The systems: PostgreSQL, MySQL or MariaDB, SQL Server, SQLite file, Excel or CSV files; name, server, port, database, user, password and Encrypted, or a button that chooses a file; Test, Cancel, Connect.
+- **States:** A server, a file, a field missing (a sentence says which), tested.
+- **Behaviour:** Jamlong only reads. The password stays on this computer and is never saved in the model, and opening a model never connects by itself. A database on a server needs the desktop app; files work in the browser too.
+- **Data:** Address of the database. In the model without the password.
+
 ## Run and results
 
 The bottom of the window: what happened, and when.
@@ -566,9 +806,19 @@ Shows how the most recent run went. Code: `apps/studio`.
 
 - **On screen:** Results.
 - **Contains:** Chart of orders waiting, being worked on and leaving; the four totals, under the scenario name and the ID of the run.
-- **States:** No run yet, running (the chart grows, no totals yet), finished.
+- **States:** No run yet, running (the chart grows, no totals yet), finished. Costs has a view of its own: see CostsView.
 - **Behaviour:** Follows the selection: nothing selected shows the whole model. One run only; earlier runs are in RunsTab.
 - **Data:** KPIs and time series from sim-stats.
+
+### CostsView
+
+Shows where the money goes in the most recent run. Code: `apps/studio`.
+
+- **On screen:** Costs, in Results.
+- **Contains:** A switch between Orders and Costs. A bar for each object, the dearest first, in up to four colours: At work, Idle, Orders and Keeping, with its cost at the end. Total cost, cost per finished order, paid while idle, and orders finished. The currency to show amounts in, and Reports….
+- **States:** The switch is hidden until something costs something. Before a run (a sentence), running (the bars grow, no totals yet), finished.
+- **Behaviour:** All bars have the same scale. Pointing at a bar says its amounts, and a click selects the object. The colours are checked for colour blindness, with a gap between them, and the words of a bar say the same. Reports… opens CostReports.
+- **Data:** The same numbers as CostsTable. Total cost, cost per finished order and paid while idle, and the cost of one object, are measures in experiments and tests too. They are in the CSV and in the report.
 
 ### OutputTab
 
@@ -623,7 +873,7 @@ Events at which the run stops by itself. Code: `apps/studio`.
 Lists every run, so an earlier one can be replayed. Code: `apps/studio`.
 
 - **On screen:** Runs.
-- **Contains:** One row per run, newest first: when it started (real date and time), ID, scenario, what changed since the run before, orders finished, average time, status. Rename and Replay act on the chosen row.
+- **Contains:** One row per run, newest first: when it started (real date and time), ID, scenario, what changed since the run before, orders finished, average time, cost per order (once something costs something), status. Rename and Replay act on the chosen row.
 - **States:** No run yet, rows, renaming. A run joins the list when it finishes or stops. A row reads Finished, Stopped at a time, or Replaying.
 - **Behaviour:** Click chooses a row; double-click or Rename changes the name of its scenario, in every run of it. Replay brings back the model and settings of that run and plays it from the start: same results, same ID, no new row. Undo returns to the model that was open.
 - **Data:** Per run: ID (seven random hex digits), start time, a copy of the model with its settings and seed, results.

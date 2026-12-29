@@ -66,11 +66,14 @@ export function OrderPanel({ number }: { number: number }) {
     ]);
     for (const [id, value] of Object.entries(about.attributes)) {
       const { name = id, measures } = attributes[id] ?? {};
-      const say =
-        measures === "time"
-          ? showDuration(value)
-          : `${round(Number(value.toPrecision(4)))}`;
-      facts.push([name, say]);
+      const say = () => {
+        if (typeof value === "string") return value || "–";
+        if (typeof value === "boolean")
+          return value ? f.yes : text.definitions.no;
+        if (measures === "time") return showDuration(value);
+        return `${round(Number(value.toPrecision(4)))}`;
+      };
+      facts.push([name, say()]);
     }
   }
   return (

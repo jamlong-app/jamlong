@@ -34,6 +34,12 @@ pub enum What {
     Name(String),
     /// Of the order.
     Field(String),
+    /// The value of a column in the row of a table that has this key.
+    Cell {
+        table: String,
+        key: Box<Expr>,
+        column: String,
+    },
     Not(Box<Expr>),
     Negate(Box<Expr>),
     And(Box<Expr>, Box<Expr>),
@@ -581,6 +587,17 @@ impl Reader {
                 return problem(self.line(), "Say what of the order, such as order.rush");
             }
             return Ok(What::Field(self.name("a name after order.")?));
+        }
+        if self.eat("[") {
+            let key = Box::new(self.expr(0, depth + 1)?);
+            self.need("]")?;
+            if !self.eat(".") {
+                let message = format!("Say which column of {name}, such as {name}[...].time");
+                return problem(self.line(), message);
+            }
+            let column = self.name("the name of a column")?;
+            let table = name;
+            return Ok(What::Cell { table, key, column });
         }
         while self.eat(".") {
             name = format!("{name}.{}", self.name("a name after the dot")?);

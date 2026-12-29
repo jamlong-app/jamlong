@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 2,
+  "name": "Hours",
+  "subsystems": {
+    "line": {
+      "name": "Line",
+      "settings": {
+        "hours": { "name": "Hours", "block": "work", "key": "schedule" },
+        "times": { "name": "Times", "block": "shift", "key": "times" }
+      },
+      "blocks": {
+        "in": { "name": "In", "settings": { "kind": "wayIn" } },
+        "shift": {
+          "name": "Shift of the line",
+          "settings": {
+            "kind": "schedule",
+            "times": [{ "from": "06:00", "level": 1 }]
+          }
+        },
+        "work": {
+          "name": "Work",
+          "settings": { "kind": "service", "schedule": "shift" }
+        }
+      }
+    }
+  },
+  "blocks": {
+    "both": {
+      "name": "Both",
+      "notes": "For orders and people",
+      "settings": {
+        "kind": "schedule",
+        "times": [
+          { "from": "08:00", "level": 3 },
+          { "from": "16:00", "level": 0 }
+        ]
+      }
+    },
+    "closed": {
+      "name": "Closed",
+      "off": true,
+      "settings": {
+        "kind": "schedule",
+        "times": [{ "from": "08:00", "level": 0 }]
+      }
+    },
+    "copy": {
+      "name": "Copy",
+      "settings": {
+        "kind": "subsystem",
+        "of": "line",
+        "values": {
+          "hours": "shift",
+          "times": [{ "from": "07:00", "level": 2 }]
+        }
+      }
+    },
+    "crew": {
+      "name": "Crew",
+      "settings": { "kind": "resourcePool", "schedule": "both" }
+    },
+    "door": {
+      "name": "Door",
+      "settings": { "kind": "gate", "schedule": "closed" }
+    },
+    "orders": {
+      "name": "Orders",
+      "settings": { "kind": "source", "schedule": "both" }
+    },
+    "shift": {
+      "name": "Shift",
+      "settings": {
+        "kind": "schedule",
+        "times": [{ "from": "08:00", "level": 2 }]
+      }
+    }
+  }
+}

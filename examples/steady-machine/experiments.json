@@ -8,7 +8,7 @@
       "key": "time"
     }
   ],
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "scenarios": [
     {
       "id": "s1",

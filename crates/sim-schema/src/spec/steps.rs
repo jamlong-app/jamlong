@@ -116,6 +116,7 @@ pub(super) fn select() -> BlockSpec {
         numbered_out: true,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -146,6 +147,7 @@ pub(super) fn hold() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -202,6 +204,7 @@ pub(super) fn gate() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -221,10 +224,10 @@ pub(super) fn exit() -> BlockSpec {
             "to",
             "Goes to",
             SettingKind::Reference {
-                kinds: &["enter"],
+                kinds: &["enter", "group"],
                 empty: None,
             },
-            "The Enter where orders come out.",
+            "The Enter where orders come out. With a group of them, each order goes to the one with the fewest orders.",
         )],
         defaults: defaults(&Settings::Exit(Exit::default())),
         live: &[LiveValue::Passed],
@@ -232,6 +235,7 @@ pub(super) fn exit() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -253,6 +257,7 @@ pub(super) fn enter() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -283,6 +288,7 @@ pub(super) fn batch() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -304,6 +310,7 @@ pub(super) fn unbatch() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -334,6 +341,7 @@ pub(super) fn split() -> BlockSpec {
         numbered_out: true,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -355,6 +363,7 @@ pub(super) fn combine() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -376,6 +385,7 @@ pub(super) fn match_() -> BlockSpec {
         numbered_out: true,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -429,6 +439,7 @@ pub(super) fn assemble() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnStart, Hook::OnFinish],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -459,6 +470,7 @@ pub(super) fn pick_up() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -480,6 +492,7 @@ pub(super) fn drop_off() -> BlockSpec {
         numbered_out: true,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -525,6 +538,7 @@ pub(super) fn seize() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -558,6 +572,7 @@ pub(super) fn release() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -579,6 +594,7 @@ pub(super) fn start_timer() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -612,6 +628,7 @@ pub(super) fn stop_timer() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -643,6 +660,7 @@ pub(super) fn zone_start() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }
 
@@ -676,5 +694,6 @@ pub(super) fn zone_end() -> BlockSpec {
         numbered_out: false,
         hooks: &[Hook::OnArrive, Hook::OnLeave],
         flow: Vec::new(),
+        costs: Vec::new(),
     }
 }

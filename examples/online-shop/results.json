@@ -1,0 +1,721 @@
+{
+  "seed": 42,
+  "replications": 30,
+  "created": {
+    "mean": 5958.2666666666655,
+    "halfWidth": 26.046282931522263
+  },
+  "left": {
+    "mean": 5835.366666666668,
+    "halfWidth": 28.686141105059537
+  },
+  "timeInSystem": {
+    "mean": 71019.39302611626,
+    "halfWidth": 1379.643443540354
+  },
+  "mostWaiting": {
+    "mean": 1312.4999999999998,
+    "halfWidth": 15.693401177864446
+  },
+  "utilisation": {
+    "mean": 0.6657464353939693,
+    "halfWidth": 0.013086820119439093
+  },
+  "blocks": [
+    {
+      "id": "courier",
+      "entered": {
+        "mean": 5835.366666666668,
+        "halfWidth": 28.686141105059537
+      },
+      "left": {
+        "mean": 5835.366666666668,
+        "halfWidth": 28.686141105059537
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "desk1",
+      "entered": {
+        "mean": 2188.0666666666666,
+        "halfWidth": 10.69314416702566
+      },
+      "left": {
+        "mean": 2187.0666666666666,
+        "halfWidth": 10.718294114687767
+      },
+      "averageWaiting": {
+        "mean": 1.7269970128252674,
+        "halfWidth": 0.07413461435291614
+      },
+      "mostWaiting": {
+        "mean": 4.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": 648.0078858232554,
+        "halfWidth": 28.18438324361859
+      },
+      "utilisation": {
+        "mean": 0.7551588422934415,
+        "halfWidth": 0.0035573939258488566
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "desk2",
+      "entered": {
+        "mean": 1975.8999999999999,
+        "halfWidth": 9.895129003554933
+      },
+      "left": {
+        "mean": 1975.1,
+        "halfWidth": 9.830292400820365
+      },
+      "averageWaiting": {
+        "mean": 1.6400946407622403,
+        "halfWidth": 0.07789969553269638
+      },
+      "mostWaiting": {
+        "mean": 4.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": 681.6673528832838,
+        "halfWidth": 33.35344811970165
+      },
+      "utilisation": {
+        "mean": 0.6802782856436781,
+        "halfWidth": 0.0034325033422492927
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "desk3",
+      "entered": {
+        "mean": 1673.7333333333333,
+        "halfWidth": 12.134236766584323
+      },
+      "left": {
+        "mean": 1673.4333333333332,
+        "halfWidth": 12.114706493428828
+      },
+      "averageWaiting": {
+        "mean": 1.2505723306117615,
+        "halfWidth": 0.09099009477907964
+      },
+      "mostWaiting": {
+        "mean": 4.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": 613.827111333357,
+        "halfWidth": 46.03586574299061
+      },
+      "utilisation": {
+        "mean": 0.5769747747665923,
+        "halfWidth": 0.0036834988231251365
+      },
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "door",
+      "entered": {
+        "mean": 5835.5,
+        "halfWidth": 28.6647240786758
+      },
+      "left": {
+        "mean": 5835.5,
+        "halfWidth": 28.6647240786758
+      },
+      "averageWaiting": {
+        "mean": 40.276741352273106,
+        "halfWidth": 0.3226886790893982
+      },
+      "mostWaiting": {
+        "mean": 397.4666666666666,
+        "halfWidth": 5.698306856216146
+      },
+      "waitingTime": {
+        "mean": 5665.1596252599165,
+        "halfWidth": 35.51717799851982
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "express",
+      "entered": {
+        "mean": 514.1666666666666,
+        "halfWidth": 8.59482338840874
+      },
+      "left": {
+        "mean": 514.1666666666666,
+        "halfWidth": 8.59482338840874
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    },
+    {
+      "id": "picking",
+      "entered": {
+        "mean": 5957.933333333334,
+        "halfWidth": 26.08796796949204
+      },
+      "left": {
+        "mean": 5837.8,
+        "halfWidth": 28.743893500479366
+      },
+      "averageWaiting": {
+        "mean": 457.07910543031085,
+        "halfWidth": 9.060653980630113
+      },
+      "mostWaiting": {
+        "mean": 1312.4999999999998,
+        "halfWidth": 15.693401177864446
+      },
+      "waitingTime": {
+        "mean": 64091.80608760712,
+        "halfWidth": 1365.4181157823614
+      },
+      "utilisation": {
+        "mean": 0.6639957001768025,
+        "halfWidth": 0.01901104111396522
+      },
+      "blocked": {
+        "mean": 0.20495280753395873,
+        "halfWidth": 0.0670123338987634
+      }
+    },
+    {
+      "id": "standard",
+      "entered": {
+        "mean": 5444.099999999999,
+        "halfWidth": 27.817154114324342
+      },
+      "left": {
+        "mean": 5444.099999999999,
+        "halfWidth": 27.817154114324342
+      },
+      "averageWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "mostWaiting": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "waitingTime": {
+        "mean": null,
+        "halfWidth": null
+      },
+      "utilisation": null,
+      "blocked": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      }
+    }
+  ],
+  "pools": [],
+  "outages": [
+    {
+      "id": "printer",
+      "count": {
+        "mean": 23.43333333333333,
+        "halfWidth": 1.0949685669913247
+      },
+      "down": {
+        "mean": 0.03509701926056726,
+        "halfWidth": 0.002146593114536849
+      }
+    }
+  ],
+  "types": [
+    {
+      "id": "expressType",
+      "created": {
+        "mean": 514.1666666666666,
+        "halfWidth": 8.59482338840874
+      },
+      "left": {
+        "mean": 514.1666666666666,
+        "halfWidth": 8.59482338840874
+      },
+      "timeInSystem": {
+        "mean": 6797.9058856148895,
+        "halfWidth": 99.5492290755379
+      }
+    },
+    {
+      "id": "standardType",
+      "created": {
+        "mean": 5444.099999999999,
+        "halfWidth": 27.817154114324342
+      },
+      "left": {
+        "mean": 5321.2,
+        "halfWidth": 31.011924424846452
+      },
+      "timeInSystem": {
+        "mean": 77230.65324635363,
+        "halfWidth": 1537.4219302423303
+      }
+    }
+  ],
+  "tallies": [
+    {
+      "block": "desk1",
+      "name": "Carton deliveries",
+      "count": {
+        "mean": 1.2666666666666668,
+        "halfWidth": 0.293092172217449
+      }
+    },
+    {
+      "block": "desk2",
+      "name": "Carton deliveries",
+      "count": {
+        "mean": 1.4666666666666672,
+        "halfWidth": 0.3763985634969748
+      }
+    },
+    {
+      "block": "desk3",
+      "name": "Carton deliveries",
+      "count": {
+        "mean": 1.2666666666666668,
+        "halfWidth": 0.32424534096105506
+      }
+    },
+    {
+      "block": "door",
+      "name": "Handed over late",
+      "count": {
+        "mean": 2252.4333333333334,
+        "halfWidth": 65.57568747768369
+      }
+    }
+  ],
+  "statistics": [
+    {
+      "id": "busy",
+      "shows": "share",
+      "average": {
+        "mean": 0.6708306660052261,
+        "halfWidth": 0.0032705770376818474
+      }
+    },
+    {
+      "id": "deskToDoor",
+      "shows": "time",
+      "average": {
+        "mean": 6448.453125369784,
+        "halfWidth": 55.804745214413636
+      },
+      "orders": {
+        "mean": 5835.366666666668,
+        "halfWidth": 28.686141105059537
+      },
+      "smallest": {
+        "mean": 66.9841451676,
+        "halfWidth": 1.0488993964502433
+      },
+      "largest": {
+        "mean": 153214.29685123402,
+        "halfWidth": 77.97726249388171
+      },
+      "below": [
+        {
+          "mean": 6031.08845542515,
+          "halfWidth": 54.32603898828574
+        },
+        {
+          "mean": 11660.924382334018,
+          "halfWidth": 25.412373576124324
+        },
+        {
+          "mean": 12407.772664233915,
+          "halfWidth": 15.874882844847226
+        }
+      ]
+    },
+    {
+      "id": "each",
+      "shows": "money",
+      "average": {
+        "mean": 70.96400382262003,
+        "halfWidth": 0.6087833208648731
+      },
+      "orders": {
+        "mean": 5835.366666666668,
+        "halfWidth": 28.686141105059537
+      },
+      "smallest": {
+        "mean": 33.31027457961181,
+        "halfWidth": 0.037665427046498334
+      },
+      "largest": {
+        "mean": 302.9583336152697,
+        "halfWidth": 25.695825124004298
+      },
+      "below": [
+        {
+          "mean": 61.86168134940261,
+          "halfWidth": 1.6416780250275458
+        },
+        {
+          "mean": 107.7628107149126,
+          "halfWidth": 0.4289916011140764
+        },
+        {
+          "mean": 118.51869136028957,
+          "halfWidth": 0.5240783823829789
+        }
+      ],
+      "within": {
+        "mean": 0.5778115490571298,
+        "halfWidth": 0.01160987708780007
+      }
+    },
+    {
+      "id": "packingCost",
+      "shows": "money",
+      "average": {
+        "mean": 43091.03232006905,
+        "halfWidth": 122.40560136841088
+      }
+    },
+    {
+      "id": "pickWait",
+      "shows": "time",
+      "average": {
+        "mean": 64091.80608760712,
+        "halfWidth": 1365.4181157823614
+      },
+      "orders": {
+        "mean": 5839.8,
+        "halfWidth": 28.743893500479366
+      },
+      "smallest": {
+        "mean": 0.0,
+        "halfWidth": 0.0
+      },
+      "largest": {
+        "mean": 205555.6035126785,
+        "halfWidth": 1367.6295654017704
+      },
+      "below": [
+        {
+          "mean": 62385.57693541626,
+          "halfWidth": 1916.9308219255124
+        },
+        {
+          "mean": 148747.6741631339,
+          "halfWidth": 1337.2183561381553
+        },
+        {
+          "mean": 158592.33087542065,
+          "halfWidth": 1449.942439038162
+        }
+      ]
+    },
+    {
+      "id": "share",
+      "shows": "money",
+      "average": {
+        "mean": 7.385056063968972,
+        "halfWidth": 0.0197813205629075
+      }
+    },
+    {
+      "id": "ship",
+      "shows": "time",
+      "average": {
+        "mean": 77230.65324635363,
+        "halfWidth": 1537.4219302423303
+      },
+      "orders": {
+        "mean": 5321.2,
+        "halfWidth": 31.011924424846452
+      },
+      "smallest": {
+        "mean": 199.0713725993,
+        "halfWidth": 4.035688620238359
+      },
+      "largest": {
+        "mean": 219289.34743402305,
+        "halfWidth": 1221.9191160505436
+      },
+      "below": [
+        {
+          "mean": 74948.66937229576,
+          "halfWidth": 1982.0623735833271
+        },
+        {
+          "mean": 156906.0810183216,
+          "halfWidth": 1590.7290419013002
+        },
+        {
+          "mean": 166042.09153443103,
+          "halfWidth": 1664.3553556338445
+        }
+      ],
+      "within": {
+        "mean": 0.576356873276181,
+        "halfWidth": 0.013675747045740169
+      }
+    },
+    {
+      "id": "shipExpress",
+      "shows": "time",
+      "average": {
+        "mean": 6797.9058856148895,
+        "halfWidth": 99.5492290755379
+      },
+      "orders": {
+        "mean": 514.1666666666666,
+        "halfWidth": 8.59482338840874
+      },
+      "smallest": {
+        "mean": 207.29116291056667,
+        "halfWidth": 4.022465706436868
+      },
+      "largest": {
+        "mean": 61801.87164213632,
+        "halfWidth": 24588.033998174815
+      },
+      "below": [
+        {
+          "mean": 6944.716816335384,
+          "halfWidth": 92.54965358576415
+        },
+        {
+          "mean": 12000.935240145269,
+          "halfWidth": 35.195501389476334
+        },
+        {
+          "mean": 12552.927035588884,
+          "halfWidth": 38.65712345151334
+        }
+      ],
+      "within": {
+        "mean": 0.9990960343603686,
+        "halfWidth": 0.0005547211721777141
+      }
+    }
+  ],
+  "costs": {
+    "total": {
+      "mean": 438705.48455794976,
+      "halfWidth": 3192.113233823598
+    },
+    "each": {
+      "mean": 75.1957582812612,
+      "halfWidth": 0.7082484064657931
+    },
+    "work": {
+      "mean": 32481.69493353447,
+      "halfWidth": 147.5521090904078
+    },
+    "idle": {
+      "mean": 16456.858393349805,
+      "halfWidth": 1137.5802301898862
+    },
+    "orders": {
+      "mean": 389766.9312310655,
+      "halfWidth": 2863.5597473196995
+    },
+    "keep": {
+      "mean": 0.0,
+      "halfWidth": 0.0
+    },
+    "rows": [
+      {
+        "id": "courier",
+        "total": {
+          "mean": 357856.87223106576,
+          "halfWidth": 2793.2554625584835
+        },
+        "work": {
+          "mean": 0.0,
+          "halfWidth": 0.0
+        },
+        "idle": {
+          "mean": 0.0,
+          "halfWidth": 0.0
+        },
+        "orders": {
+          "mean": 357856.87223106576,
+          "halfWidth": 2793.2554625584835
+        },
+        "keep": {
+          "mean": 0.0,
+          "halfWidth": 0.0
+        }
+      },
+      {
+        "id": "desk1",
+        "total": {
+          "mean": 15366.41850644656,
+          "halfWidth": 47.9145995004532
+        },
+        "work": {
+          "mean": 4881.158584347825,
+          "halfWidth": 22.75166343402914
+        },
+        "idle": {
+          "mean": 1582.6039220987873,
+          "halfWidth": 23.08808051585601
+        },
+        "orders": {
+          "mean": 8902.655999999946,
+          "halfWidth": 48.50782287113291
+        },
+        "keep": {
+          "mean": 0.0,
+          "halfWidth": 0.0
+        },
+        "budget": 14500.0
+      },
+      {
+        "id": "desk2",
+        "total": {
+          "mean": 14484.535666128364,
+          "halfWidth": 41.09731699208092
+        },
+        "work": {
+          "mean": 4395.246903222126,
+          "halfWidth": 22.176964380497882
+        },
+        "idle": {
+          "mean": 2065.7080962397417,
+          "halfWidth": 22.18697909311892
+        },
+        "orders": {
+          "mean": 8023.580666666496,
+          "halfWidth": 40.867173283456054
+        },
+        "keep": {
+          "mean": 0.0,
+          "halfWidth": 0.0
+        },
+        "budget": 14500.0
+      },
+      {
+        "id": "desk3",
+        "total": {
+          "mean": 13240.078147494127,
+          "halfWidth": 55.92318547272042
+        },
+        "work": {
+          "mean": 3726.061562525776,
+          "halfWidth": 23.8723134251117
+        },
+        "idle": {
+          "mean": 2731.8609183018034,
+          "halfWidth": 23.73992875963278
+        },
+        "orders": {
+          "mean": 6782.155666666551,
+          "halfWidth": 55.82775966297837
+        },
+        "keep": {
+          "mean": 0.0,
+          "halfWidth": 0.0
+        },
+        "budget": 14500.0
+      },
+      {
+        "id": "picking",
+        "total": {
+          "mean": 29555.91334014822,
+          "halfWidth": 1119.8287896941852
+        },
+        "work": {
+          "mean": 19479.227883438747,
+          "halfWidth": 89.54221500657019
+        },
+        "idle": {
+          "mean": 10076.685456709476,
+          "halfWidth": 1126.2758465044258
+        },
+        "orders": {
+          "mean": 0.0,
+          "halfWidth": 0.0
+        },
+        "keep": {
+          "mean": 0.0,
+          "halfWidth": 0.0
+        },
+        "budget": 30000.0
+      },
+      {
+        "id": "printer",
+        "total": {
+          "mean": 8201.666666666664,
+          "halfWidth": 383.2389984469637
+        },
+        "work": {
+          "mean": 0.0,
+          "halfWidth": 0.0
+        },
+        "idle": {
+          "mean": 0.0,
+          "halfWidth": 0.0
+        },
+        "orders": {
+          "mean": 8201.666666666664,
+          "halfWidth": 383.2389984469637
+        },
+        "keep": {
+          "mean": 0.0,
+          "halfWidth": 0.0
+        },
+        "budget": 8000.0
+      }
+    ]
+  }
+}

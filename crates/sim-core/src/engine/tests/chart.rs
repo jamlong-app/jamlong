@@ -103,7 +103,7 @@ fn with_states(mut program: Program, states: Vec<State>) -> Program {
         types: vec!["T".into()],
         states: (0..program.states.len()).map(|i| format!("S{i}")).collect(),
         messages: vec!["one".into(), "two".into()],
-        functions: vec![],
+        ..Words::default()
     };
     for block in &mut program.blocks {
         if let Kind::Source(source) = &mut block.kind {
@@ -122,6 +122,7 @@ fn some(count: u32, every: Sampler) -> Kind {
         stop_after: Some(count),
         of: None,
         schedule: None,
+        list: None,
     })
 }
 

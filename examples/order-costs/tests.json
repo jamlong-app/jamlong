@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "tests": [
+    {
+      "id": "t1",
+      "measure": {
+        "what": "costPerOrder"
+      },
+      "min": 11.3,
+      "max": 12.4
+    },
+    {
+      "id": "t2",
+      "scenario": "s1",
+      "measure": {
+        "what": "costPerOrder"
+      },
+      "min": 15.7,
+      "max": 17.6
+    }
+  ]
+}

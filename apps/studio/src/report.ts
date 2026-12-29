@@ -4,6 +4,7 @@
 import {
   allFloors,
   changeableOf,
+  currencyOf,
   type Doc,
   experimentsOf,
   isShown,
@@ -11,6 +12,7 @@ import {
   periodOf,
   round,
   settingOf,
+  showAmount,
   showDuration,
   showMetres,
   showQuantity,
@@ -278,9 +280,11 @@ function oneRun(): string {
   const write = (value: number, unit: string) =>
     unit === "time"
       ? showDuration(value)
-      : unit === "share"
-        ? `${round(Math.round(value * 1000) / 10)}%`
-        : `${round(Number(value.toPrecision(4)))}`;
+      : unit === "money"
+        ? showAmount(value, currencyOf(run.doc.model))
+        : unit === "share"
+          ? `${round(Math.round(value * 1000) / 10)}%`
+          : `${round(Number(value.toPrecision(4)))}`;
   const rows = totalsOf(run.doc, run.results).map(([of, what, kpi, unit]) =>
     [of || text.csv.model, what, write(kpi.mean ?? 0, unit)].map(safe),
   );

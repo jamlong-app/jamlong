@@ -2,11 +2,13 @@
 
 use super::convert::{body_of, to_body};
 use super::states::{Parts, messages, names};
-use super::{Context, about, keys, lower_function, types, words};
+use super::{Context, about, lower_function, types, words};
+use crate::data;
 use sim_core::engine::{check_function, is_taken};
 use sim_core::program::{self, Words};
 use sim_schema::diagnostics::Diagnostic;
 use sim_schema::model::{FunctionLogic, LogicStep, ModelDocument};
+use std::cell::RefCell;
 
 /// The functions of a model that have a name, in the order of their IDs.
 pub struct Functions {
@@ -14,6 +16,8 @@ pub struct Functions {
     steps: Vec<Option<Vec<LogicStep>>>,
     /// After those with a name come the scripts of states.
     words: Words,
+    /// Texts that logic has besides those in the words.
+    texts: RefCell<Vec<String>>,
 }
 
 /// A function as the logic of a block sees it.
@@ -49,26 +53,48 @@ impl Functions {
         &self.words
     }
 
+    /// The number that stands for a text during a run.
+    pub(crate) fn text(&self, text: &str) -> u32 {
+        let known = &self.words.texts;
+        if let Some(at) = known.iter().position(|it| it == text) {
+            return at as u32;
+        }
+        let mut more = self.texts.borrow_mut();
+        let at = more.iter().position(|it| it == text);
+        let at = at.unwrap_or_else(|| {
+            more.push(text.to_owned());
+            more.len() - 1
+        });
+        (known.len() + at) as u32
+    }
+
+    /// The names that logic can set without making a helper value.
+    pub(super) fn variables(&self) -> Vec<String> {
+        self.words.variables.iter().map(|it| it.0.clone()).collect()
+    }
+
     #[must_use]
     pub fn into_words(self) -> Words {
-        self.words
+        let mut words = self.words;
+        words.texts.append(&mut self.texts.into_inner());
+        words
     }
 }
 
 /// The functions of a model, and what is wrong with them.
 #[must_use]
 pub fn functions(model: &ModelDocument) -> (Functions, Vec<Diagnostic>) {
+    let (words, mut problems) = data::words(model);
     let mut all = Functions {
         steps: Vec::new(),
         words: Words {
-            fields: keys(model),
             types: types(model),
             states: names(model),
             messages: messages(model),
-            functions: Vec::new(),
+            ..words
         },
+        texts: RefCell::default(),
     };
-    let mut problems = Vec::new();
     let mut ids = Vec::new();
     for (id, function) in &model.functions {
         if let Err((setting, message)) = has_good_names(model, id) {
@@ -116,6 +142,13 @@ pub fn functions(model: &ModelDocument) -> (Functions, Vec<Diagnostic>) {
     (all, problems)
 }
 
+/// Whether it is the name of something that logic can change or use.
+fn means_something(model: &ModelDocument, name: &str) -> bool {
+    model.functions.values().any(|it| it.name == name)
+        || model.variables.values().any(|it| it.name == name)
+        || model.tables.values().any(|it| it.name == name)
+}
+
 /// The setting that is wrong, and why.
 fn has_good_names(model: &ModelDocument, id: &str) -> Result<(), (&'static str, String)> {
     const HOW: &str = "Use letters, digits and _, such as walk_time";
@@ -140,7 +173,7 @@ fn has_good_names(model: &ModelDocument, id: &str) -> Result<(), (&'static str, 
     for (i, input) in function.inputs.iter().enumerate() {
         let message = if !words::is_name(input) {
             format!("\"{input}\" cannot be the name of an input. {HOW}")
-        } else if is_taken(input) || model.functions.values().any(|it| it.name == *input) {
+        } else if is_taken(input) || means_something(model, input) {
             format!("{input} already means something else")
         } else if function.inputs[..i].contains(input) {
             format!("There are two inputs with the name {input}")
@@ -168,7 +201,8 @@ fn body(model: &ModelDocument, id: &str, all: &Functions) -> (Option<String>, Ve
                 })
                 .collect();
             let is_good = wrong.iter().all(|it| it.is_warning);
-            let body = is_good.then(|| body_of(&function.inputs, steps).ok());
+            let known = [all.variables(), function.inputs.clone()].concat();
+            let body = is_good.then(|| body_of(known, steps).ok());
             (body.flatten(), problems)
         }
         FunctionLogic::Script(source) => {

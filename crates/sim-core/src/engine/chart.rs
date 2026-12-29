@@ -507,7 +507,8 @@ impl Simulation {
             let charts = self.charts.as_mut().expect("the caller looked");
             let stream = charts.streams[state as usize][arrow as usize].as_mut();
             let stream = stream.expect("it has one");
-            let drawn = (self.program).draw(sampler, stream, self.entities.all(entity));
+            let drawn =
+                (self.program).draw(sampler, stream, self.entities.all(entity), &self.variables);
             let delay = duration(self.or_fail(self.first_state() + state, drawn));
             timer.due = SimTime(self.clock.now().0.saturating_add(delay.0));
             timer.event = Some(self.clock.schedule(delay, 0, event));

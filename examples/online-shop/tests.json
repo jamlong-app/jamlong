@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "tests": [
+    {
+      "id": "t1",
+      "measure": {
+        "what": "costPerOrder"
+      },
+      "min": 70,
+      "max": 80
+    },
+    {
+      "id": "t2",
+      "measure": {
+        "what": "statisticWithin",
+        "element": "shipExpress"
+      },
+      "min": 0.95
+    },
+    {
+      "id": "t3",
+      "scenario": "s1",
+      "measure": {
+        "what": "statisticWithin",
+        "element": "ship"
+      },
+      "min": 0.65
+    }
+  ]
+}

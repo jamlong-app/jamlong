@@ -113,6 +113,7 @@ fn three_calls(next: NextCall, rush: f64) -> Vec<(f64, What, u64)> {
             stop_after: Some(1),
             of: None,
             schedule: None,
+            list: None,
         })
     };
     let kinds = vec![
@@ -160,6 +161,7 @@ fn the_vehicle_that_should_goes() {
             stop_after: Some(1),
             of: None,
             schedule: None,
+            list: None,
         })
     };
     let metres = |sends, goes_home| {

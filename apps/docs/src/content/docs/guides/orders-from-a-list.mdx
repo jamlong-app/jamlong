@@ -1,0 +1,56 @@
+---
+title: Run the model with your own order list
+description: Bring orders and products from a spreadsheet, look up their times, and see how many are done in time.
+---
+import Live from "../../../components/Live.astro";
+
+Random arrivals are good for planning. To see how a real day would have gone, let the model work off the orders of that day.
+
+This shop packs 97 orders of one Monday. Each order names a product, and a second table knows how long each product takes.
+
+<Live
+  example="order-list"
+  description="Orders from a list are picked, and packed at one of two tables. Express orders go first, and one label printer serves both tables."
+  controls={[
+    { block: "picking", setting: "workers", label: "Pickers", min: 1, max: 4 },
+  ]}
+/>
+
+## Bring in the orders
+
+1. Save the list as CSV. The first line needs the names of the columns:
+
+   ```text
+   arrives;type;product;pieces
+   08:05;Normal;Chair;1
+   08:11;Express;Lamp;2
+   ```
+
+2. Open the **Database** tab (3), and press **From CSV**. The studio finds out by itself that *arrives* is a time of day and *pieces* a whole number.
+3. Under **Columns**, click *arrives*, and set **Fills** to **Arrival time**. Let *type* fill the **Order type**.
+4. In the **Definitions** tab (2), add the attributes *Product*, a **Text**, and *Pieces*, a **Number**. Then let the other two columns fill them.
+5. In the Workspace (1), select the Source, and choose the table under **From a table**.
+
+Each row is now one order. A type in the list must have the name of one of your **Order types**.
+
+## Look up how long each product takes
+
+1. Bring in a second table, *products*, with the columns *product*, *pick_time* and *pack_time*. Times have their unit, such as `3 min`.
+2. Set **Key** at *product*. Each product may be there only once.
+3. Select the Service, and type this in **Time each**:
+
+   ```text
+   products[order.product].pack_time * order.pieces
+   ```
+
+When a product takes longer from now on, change it in the table. No object needs to change.
+
+## See what was done in time
+
+In **Definitions**, open **Statistics** and add one. It measures the **Time in the model** by itself. Type `45 min` under **Target**, and the table shows how many orders stay within it.
+
+Then add an **Object group** with both tables, and a statistic for the **Time waiting** in this group. If it is short, a third table will not help much.
+
+:::caution
+A list has no luck in it: the same orders come in every run. What still varies here is only the label printer. For a decision about next month, use an [arrival rate](../shifts-and-breakdowns/) and [times that vary](../values-that-vary/).
+:::

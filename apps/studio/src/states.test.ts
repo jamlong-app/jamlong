@@ -1,7 +1,8 @@
-import { emptyDoc } from "@jamlong/document";
+import { emptyDoc, usersOf } from "@jamlong/document";
 import type { State } from "@jamlong/schema-types";
-import { beforeEach, expect, test } from "vitest";
-import { addType, openDoc, usesOf } from "./commands";
+import { beforeEach, expect, test, vi } from "vitest";
+import { openDoc } from "./commands";
+import { define, renameTo } from "./definitions";
 import {
   arrowsOf,
   boxesOf,
@@ -25,9 +26,11 @@ import {
 import { get, undo } from "./store";
 
 let of = "";
+vi.stubGlobal("requestAnimationFrame", () => 0);
+
 beforeEach(() => {
   openDoc(emptyDoc());
-  addType();
+  define("otype");
   of = Object.keys(get().root.model.entityTypes ?? {})[0] ?? "";
 });
 const type = () => {
@@ -203,9 +206,12 @@ test("a function that a state uses is in use", () => {
   addState(of);
   const a = idOf("State");
   addArrow(of, a, a);
-  expect(usesOf(get().root, "is_old")).toBe(0);
+  define("function");
+  const id = Object.keys(get().root.model.functions ?? {})[0] ?? "";
+  expect(renameTo("function", id, "is_old")).toBeNull();
+  expect(usersOf(get().root, id)).toHaveLength(0);
   changeArrow(of, a, 0, (it) => {
     it.test = "is_old(order.age)";
   });
-  expect(usesOf(get().root, "is_old")).toBe(1);
+  expect(usersOf(get().root, id)).toHaveLength(1);
 });

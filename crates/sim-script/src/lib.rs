@@ -127,6 +127,25 @@ pub struct Record {
     fields: Vec<mlua::LuaString>,
 }
 
+impl Record {
+    fn fill(&self, lua: &Lua, values: &[Value]) -> mlua::Result<()> {
+        for (field, value) in self.fields.iter().zip(values) {
+            self.table.raw_set(field, to_lua(lua, value)?)?;
+        }
+        Ok(())
+    }
+
+    fn take(&self, values: &mut [Value]) -> mlua::Result<()> {
+        for (field, value) in self.fields.iter().zip(values) {
+            *value = from_lua(&self.table.raw_get(field)?)?;
+        }
+        Ok(())
+    }
+}
+
+/// What Luau says when a script changes a name that is not its own.
+const READ_ONLY: &str = "attempt to modify a readonly table";
+
 /// A compiled script. Use it only with the host that compiled it.
 pub struct Script(mlua::Function);
 
@@ -143,6 +162,8 @@ struct Budget {
 
 pub struct ScriptHost {
     lua: Lua,
+    /// Names that scripts can also change, and nothing else can be added.
+    own: Option<Record>,
     limits: Limits,
     budget: Rc<Budget>,
     random: Rc<RefCell<Option<Random>>>,
@@ -158,6 +179,7 @@ impl ScriptHost {
         prepare(&lua, limits, functions, &budget, &random).map_err(|e| describe(&e))?;
         Ok(Self {
             lua,
+            own: None,
             limits,
             budget,
             random,
@@ -169,12 +191,13 @@ impl ScriptHost {
     /// `name` appears in error messages.
     pub fn compile(&self, name: &str, source: &str) -> Result<Script, ScriptError> {
         self.guard(|| {
-            self.lua
-                .load(source)
+            let mut chunk = (self.lua.load(source))
                 .set_name(format!("={name}"))
-                .set_mode(ChunkMode::Text)
-                .into_function()
-                .map(Script)
+                .set_mode(ChunkMode::Text);
+            if let Some(own) = &self.own {
+                chunk = chunk.set_environment(own.table.clone());
+            }
+            chunk.into_function().map(Script)
         })
     }
 
@@ -202,6 +225,91 @@ impl ScriptHost {
                 .collect::<mlua::Result<_>>()?;
             Ok(Record { table, fields })
         })
+    }
+
+    /// From now on every script knows this name, and cannot change it.
+    pub fn constant(&self, name: &str, value: &Value) -> Result<(), ScriptError> {
+        self.guard(|| self.set_global(name, to_lua(&self.lua, value)?))
+    }
+
+    /// From now on scripts can write `name[key].column`. `find` gives the values
+    /// of a row in the order of the columns, or says why it has none.
+    pub fn table(
+        &self,
+        name: &str,
+        columns: &[&str],
+        find: impl Fn(&Value) -> Result<Vec<Value>, String> + 'static,
+    ) -> Result<(), ScriptError> {
+        self.guard(|| {
+            let columns: Vec<_> = (columns.iter())
+                .map(|it| self.lua.create_string(it))
+                .collect::<mlua::Result<_>>()?;
+            let is_fixed = {
+                let name = name.to_owned();
+                (self.lua).create_function(move |_, _: MultiValue| {
+                    Err::<(), _>(mlua::Error::runtime(format!(
+                        "The table {name} cannot be changed"
+                    )))
+                })?
+            };
+            let row_guard = self.lua.create_table()?;
+            let known = name.to_owned();
+            let unknown = move |_: &Lua, (_, column): (mlua::Value, mlua::Value)| {
+                let column = column.to_string()?;
+                Err::<(), _>(mlua::Error::runtime(format!(
+                    "There is no column {column} in {known}"
+                )))
+            };
+            row_guard.set("__index", self.lua.create_function(unknown)?)?;
+            row_guard.set("__metatable", false)?;
+            row_guard.set_readonly(true);
+            let index =
+                (self.lua).create_function(move |lua, (_, key): (mlua::Value, mlua::Value)| {
+                    let values = find(&from_lua(&key)?).map_err(mlua::Error::runtime)?;
+                    let row = lua.create_table()?;
+                    for (column, value) in columns.iter().zip(&values) {
+                        row.raw_set(column, to_lua(lua, value)?)?;
+                    }
+                    row.set_metatable(Some(row_guard.clone()))?;
+                    row.set_readonly(true);
+                    Ok(row)
+                })?;
+            let guard = self.lua.create_table()?;
+            guard.set("__index", index)?;
+            guard.set("__newindex", is_fixed)?;
+            guard.set("__metatable", false)?;
+            let table = self.lua.create_table()?;
+            table.set_metatable(Some(guard))?;
+            self.set_global(name, mlua::Value::Table(table))
+        })
+    }
+
+    fn set_global(&self, name: &str, value: mlua::Value) -> mlua::Result<()> {
+        let globals = self.lua.globals();
+        globals.set_readonly(false);
+        let result = globals.raw_set(name, value);
+        globals.set_readonly(true);
+        result
+    }
+
+    /// Names that every script compiled from now on can read and change. Their
+    /// values come after those of the record in each call.
+    pub fn variables(&mut self, names: &[&str]) -> Result<(), ScriptError> {
+        let own = self.guard(|| {
+            let table = self.lua.create_table()?;
+            let guard = self.lua.create_table()?;
+            guard.set("__index", self.lua.globals())?;
+            let refuse = |_: &Lua, _: MultiValue| Err::<(), _>(mlua::Error::runtime(READ_ONLY));
+            guard.set("__newindex", self.lua.create_function(refuse)?)?;
+            guard.set("__metatable", false)?;
+            table.set_metatable(Some(guard))?;
+            let fields = (names.iter())
+                .map(|name| self.lua.create_string(name))
+                .collect::<mlua::Result<_>>()?;
+            Ok(Record { table, fields })
+        })?;
+        self.own = Some(own);
+        Ok(())
     }
 
     /// Compiles source text that holds functions with some of these names, and
@@ -243,15 +351,13 @@ impl ScriptHost {
         let script = self.compile(name, &text)?;
         self.guard(|| {
             let function = script.0.call::<mlua::Function>(&record.table)?;
-            let globals = self.lua.globals();
-            globals.set_readonly(false);
-            let result = globals.raw_set(name, &function);
-            globals.set_readonly(true);
-            result.map(|()| Script(function))
+            self.set_global(name, mlua::Value::Function(function.clone()))?;
+            Ok(Script(function))
         })
     }
 
     /// Calls a script with a record, and brings `values` up to date with it.
+    /// After the values of the record come those of the variables.
     pub fn call_with_record(
         &self,
         script: &Script,
@@ -285,12 +391,15 @@ impl ScriptHost {
         run: impl FnOnce() -> mlua::Result<T>,
     ) -> Result<T, ScriptError> {
         self.guard(|| {
-            for (field, value) in record.fields.iter().zip(values.iter()) {
-                record.table.raw_set(field, to_lua(&self.lua, value)?)?;
+            let (first, rest) = values.split_at_mut(record.fields.len().min(values.len()));
+            record.fill(&self.lua, first)?;
+            if let Some(own) = &self.own {
+                own.fill(&self.lua, rest)?;
             }
             let result = run()?;
-            for (field, value) in record.fields.iter().zip(values.iter_mut()) {
-                *value = from_lua(&record.table.raw_get(field)?)?;
+            record.take(first)?;
+            if let Some(own) = &self.own {
+                own.take(rest)?;
             }
             Ok(result)
         })

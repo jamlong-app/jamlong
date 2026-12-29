@@ -3,6 +3,7 @@ import { canRunEngine, oldBrowserMessage } from "./browser-support";
 import init, {
   checkExperiment,
   checkModel,
+  compareCosts,
   describeFunction,
   describeLogic,
   describePart,
@@ -186,6 +187,16 @@ function answer(data: ToWorker, why: string | null) {
   } else if (data.type === "about") {
     const answer = run ? JSON.parse(run.about(data.number)) : null;
     reply({ type: "answer", id: data.id, answer });
+  } else if (data.type === "statistics") {
+    const answer = run ? JSON.parse(run.statistics()) : null;
+    reply({ type: "answer", id: data.id, answer });
+  } else if (data.type === "costs") {
+    const answer = run ? JSON.parse(run.costs()) : null;
+    reply({ type: "answer", id: data.id, answer });
+  } else if (data.type === "compare") {
+    const { id, before, after, worth } = data;
+    const say = () => JSON.parse(compareCosts(before, after, worth));
+    reply({ type: "answer", id, answer: why ? null : say() });
   } else if (data.type === "number") {
     const answer = run?.number(data.slot, data.generation) ?? 0;
     reply({ type: "answer", id: data.id, answer });

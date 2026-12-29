@@ -1,12 +1,13 @@
 //! `model.json`: what the simulation does.
 
+use crate::costs::{Costs, Currency};
 use crate::units::{Dimension, Quantity, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Current version of the document format.
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// A stable ID of a block, connection or parameter. Names can change; IDs do not.
 pub type Id = String;
@@ -21,6 +22,12 @@ pub struct ModelDocument {
     pub schema_version: u32,
     /// Name shown to the user.
     pub name: String,
+    /// Who made it. For people.
+    #[serde(default, rename = "madeBy", skip_serializing_if = "String::is_empty")]
+    pub made_by: String,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
     #[serde(default)]
     pub run: RunPeriod,
     #[serde(default)]
@@ -37,6 +44,34 @@ pub struct ModelDocument {
     /// Logic with a name, which every block can use.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub functions: BTreeMap<Id, SharedFunction>,
+    /// Working hours, which Services, Resource pools and Gates can follow.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub schedules: BTreeMap<Id, Schedule>,
+    /// Values of the whole model that logic changes during a run.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub variables: BTreeMap<Id, Variable>,
+    /// Data that formulas look up, and that Sources take their entities from.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tables: BTreeMap<Id, Table>,
+    /// Blocks that belong together, to measure, stop or choose as one.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub groups: BTreeMap<Id, ObjectGroup>,
+    /// Results that the model asks for under a name of its own.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub statistics: BTreeMap<Id, Statistic>,
+    /// The currency of the model. All others are converted to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub currency: Option<Id>,
+    /// Those that amounts can be in, with the one of the model.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub currencies: BTreeMap<Id, Currency>,
+    /// How many entities come in an hour, which Sources can follow.
+    #[serde(
+        default,
+        rename = "arrivalRates",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub arrival_rates: BTreeMap<Id, Schedule>,
     /// Parts of a model that can be used many times.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub subsystems: BTreeMap<Id, Subsystem>,
@@ -79,6 +114,9 @@ impl Default for RunPeriod {
 #[serde(deny_unknown_fields)]
 pub struct Parameter {
     pub name: String,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
     pub value: Quantity,
 }
 
@@ -87,8 +125,204 @@ pub struct Parameter {
 #[serde(deny_unknown_fields)]
 pub struct Attribute {
     pub name: String,
-    /// What it measures: a number or a time.
-    pub measures: Dimension,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    pub measures: Kind,
+    /// If it is a choice: what it can be.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<String>,
+    /// The value of an entity when nothing else sets it. Absent means 0, no, the
+    /// first choice or an empty text. A choice, a text, `yes` and `no` are
+    /// written as they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<Varying>,
+}
+
+/// What a value is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Kind {
+    Number,
+    Time,
+    YesNo,
+    /// One of a few texts.
+    Choice,
+    Text,
+}
+
+impl Kind {
+    /// What a formula for it has to give, if it is a number.
+    #[must_use]
+    pub const fn dimension(self) -> Option<Dimension> {
+        match self {
+            Self::Number => Some(Dimension::Number),
+            Self::Time => Some(Dimension::Time),
+            Self::YesNo | Self::Choice | Self::Text => None,
+        }
+    }
+}
+
+/// A value of the whole model that logic changes during a run.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Variable {
+    /// What formulas call it: letters, digits and `_`.
+    pub name: String,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    pub measures: Kind,
+    /// If it is a choice: what it can be.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<String>,
+    /// The value when a run starts, written like the default of an attribute.
+    pub start: Varying,
+}
+
+/// Blocks of the model that belong together.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ObjectGroup {
+    pub name: String,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<Id>,
+}
+
+/// Something that every run measures. A mistake in it never stops a run.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Statistic {
+    /// What formulas of other statistics call it, in quotes.
+    pub name: String,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    pub measures: Measures,
+    /// Measures only entities of this type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<Id>,
+    /// Of a time, or of the cost of an entity in the currency of the model: the
+    /// results say how many entities stay within it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<Quantity>,
+}
+
+/// `at`, `from` and `to` are a block or a group. Without `at`, it is the whole
+/// model.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum Measures {
+    /// From creation to a Sink.
+    TimeInModel {},
+    /// From the first time that an entity comes to `from` to the first time
+    /// after that it comes to `to`.
+    TimeBetween {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<Id>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<Id>,
+    },
+    TimeWaiting {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Id>,
+    },
+    TimeAtWork {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Id>,
+    },
+    /// How many are there, on average over time.
+    OrdersThere {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Id>,
+    },
+    /// The share of the time that the workers work.
+    WorkersBusy {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Id>,
+    },
+    /// What it cost in the run.
+    Cost {
+        /// Also a link, or a copy of a subsystem.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Id>,
+    },
+    /// What each entity that left at a Sink had cost.
+    CostOfOrder {},
+    /// Calculates with others: `average("Time to finish") / 2`.
+    Formula { formula: Formula },
+}
+
+/// Rows of data that formulas and Sources read.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Table {
+    /// What formulas call it: letters, digits and `_`.
+    pub name: String,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    pub columns: Vec<Column>,
+    /// Each has a text for every column. An empty one means that there is none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rows: Vec<Vec<String>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Column {
+    /// No two columns of a table have the same.
+    pub id: Id,
+    /// What formulas call it: letters, digits and `_`.
+    pub name: String,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    pub holds: ColumnKind,
+    /// Each row has its own value here, so formulas look a row up by it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub key: bool,
+    /// No row may leave it empty.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub required: bool,
+    /// The value of a new row.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub default: String,
+    /// What it gives an entity when a Source takes its entities from the table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fills: Option<Fills>,
+}
+
+/// How the texts in a column are written, and what formulas read from them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum ColumnKind {
+    Text,
+    /// Without a fraction.
+    Whole,
+    Number,
+    /// `40 s`. Formulas read seconds.
+    Time,
+    /// `2026-01-05 08:12`. Formulas read the seconds since the run started.
+    DateTime,
+    /// `08:12`. Formulas read the seconds since midnight, like `time_of_day()`.
+    TimeOfDay,
+    /// `yes` or `no`.
+    YesNo,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Fills {
+    /// When it arrives.
+    Arrival,
+    /// The name of its type.
+    Type,
+    /// This attribute, by its ID.
+    Attribute(Id),
 }
 
 /// Entities of one type look the same, and get their attributes in the same way.
@@ -96,10 +330,13 @@ pub struct Attribute {
 #[serde(deny_unknown_fields)]
 pub struct EntityType {
     pub name: String,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
     /// `#rrggbb`.
     #[schemars(regex(pattern = r"^#[0-9a-fA-F]{6}$"))]
     pub color: String,
-    /// By the ID of the attribute. One that is not here is 0.
+    /// By the ID of the attribute. One that is not here has its default.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub values: BTreeMap<Id, Varying>,
     /// What each of them can be in, such as fresh and spoiled, and how it goes
@@ -223,6 +460,8 @@ pub struct Block {
     /// What the user added to what it does by itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logic: Option<Logic>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub costs: Option<Costs>,
 }
 
 /// The form that the user applied last. The other one is made from it.
@@ -392,6 +631,9 @@ pub enum Settings {
     Storage(Storage),
     Store(Store),
     Retrieve(Retrieve),
+    /// Never in a file: the compiler puts the schedules and arrival rates of the
+    /// model here, so that they have a place among the blocks of the engine.
+    #[serde(skip)]
     Schedule(Schedule),
     Downtime(Downtime),
     Subsystem(SubsystemCopy),
@@ -441,9 +683,12 @@ pub struct Source {
     /// The type of the entities. Absent means none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub entity_type: Option<Id>,
-    /// The Schedule that says how many arrive in an hour, instead of `every`. Absent means the same all day.
+    /// The arrival rate that says how many arrive in an hour, instead of `every`. Absent means the same all day.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub schedule: Option<Id>,
+    /// Each row of this table is one entity, instead of `every`, `at_a_time`, `start_after` and `schedule`. Absent means none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub table: Option<Id>,
     pub route: Route,
 }
 
@@ -472,6 +717,7 @@ impl Default for Source {
             stop_after: None,
             entity_type: None,
             schedule: None,
+            table: None,
             route: Route::default(),
         }
     }
@@ -647,12 +893,82 @@ pub enum AtStop {
     Again,
 }
 
-/// A number that changes during the day. Other blocks follow it.
+/// A number that changes during the week. Each number holds until the next time,
+/// also past midnight. A day without hours is free: the number is 0 from the
+/// first time that the day before has.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct Schedule {
-    /// In any order. Before the first time, the number of the last one holds,
-    /// because every day is the same.
+    pub name: String,
+    /// For people. Never changes a result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    /// A weekday is in one of them at most.
+    pub hours: Vec<WeekHours>,
+    /// Holidays, and days with other hours. They come before the weekday.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub singles: Vec<SingleDays>,
+}
+
+impl Schedule {
+    /// Of all days, in no order.
+    pub fn times(&self) -> impl Iterator<Item = &ScheduleTime> {
+        let singles = self.singles.iter().flat_map(|it| &it.times);
+        self.hours.iter().flat_map(|it| &it.times).chain(singles)
+    }
+}
+
+/// Weekdays with the same hours.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WeekHours {
+    /// Absent means every day.
+    #[serde(default = "every_day", skip_serializing_if = "is_every_day")]
+    pub days: Vec<Weekday>,
+    /// In any order.
+    pub times: Vec<ScheduleTime>,
+}
+
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum Weekday {
+    Mon,
+    Tue,
+    Wed,
+    Thu,
+    Fri,
+    Sat,
+    Sun,
+}
+
+pub const WEEK: [Weekday; 7] = [
+    Weekday::Mon,
+    Weekday::Tue,
+    Weekday::Wed,
+    Weekday::Thu,
+    Weekday::Fri,
+    Weekday::Sat,
+    Weekday::Sun,
+];
+
+fn every_day() -> Vec<Weekday> {
+    WEEK.to_vec()
+}
+
+fn is_every_day(days: &[Weekday]) -> bool {
+    WEEK.iter().all(|day| days.contains(day))
+}
+
+/// Dates that are not like other days of the week.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SingleDays {
+    /// Each as `yyyy-mm-dd`.
+    pub dates: Vec<String>,
+    /// Absent means that these days are free.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub times: Vec<ScheduleTime>,
 }
 
@@ -663,20 +979,6 @@ pub struct ScheduleTime {
     pub from: String,
     /// The number from then on.
     pub level: f64,
-}
-
-impl Default for Schedule {
-    fn default() -> Self {
-        let times = [("08:00", 2.0), ("12:00", 1.0), ("13:00", 2.0)];
-        Self {
-            times: (times.into_iter())
-                .map(|(from, level)| ScheduleTime {
-                    from: from.to_owned(),
-                    level,
-                })
-                .collect(),
-        }
-    }
 }
 
 /// When the time to the next stop runs.
@@ -693,7 +995,8 @@ pub enum Counts {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct Downtime {
-    /// The block that stops: a Service, Delay, Assemble or Resource pool.
+    /// The block that stops: a Service, Delay, Assemble or Resource pool. With a
+    /// group of them, all stop at the same time.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stops: Option<Id>,
     /// How many of its workers stop. Absent means all of them.
@@ -975,7 +1278,8 @@ impl Default for Gate {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct Exit {
-    /// The Enter where they come out.
+    /// The Enter where they come out. With a group of them, each entity goes to
+    /// the one with the fewest.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub to: Option<Id>,
 }
@@ -1470,6 +1774,8 @@ pub struct Connection {
     /// The same for the links into an object.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub entrance_order: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub costs: Option<Costs>,
 }
 
 /// What makes a link a conveyor. Entities stay in order, and wait on it until

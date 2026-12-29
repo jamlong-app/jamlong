@@ -2,6 +2,8 @@
 
 mod belt;
 mod clock_time;
+mod costs;
+mod data;
 mod entities;
 mod expand;
 mod fleet;
@@ -11,14 +13,16 @@ pub mod logic;
 mod roads;
 pub mod route;
 mod states;
+mod statistics;
 mod steps;
 mod storage;
 pub mod value;
 
-use clock_time::{is_date, parse_clock_time};
+use clock_time::{date_number, parse_clock_time};
 use expand::MOST_BLOCKS;
 use fleet::Plan;
 use geometry::Place;
+use hours::Follows;
 use sim_core::engine::grouped;
 use sim_core::program::{
     self, Kind, MOST_AT_ONCE, Program, Roads, Sampler, Term, Waiting, Workers,
@@ -80,6 +84,21 @@ fn compile_up_to(model: &ModelDocument, layout: &LayoutDocument, most: usize) ->
     if model.blocks.len() > most {
         return too_large();
     }
+    let with_hours;
+    let model = if model.schedules.is_empty() && model.arrival_rates.is_empty() {
+        model
+    } else {
+        match hours::among_blocks(model) {
+            Ok(model) => with_hours = model,
+            Err(problem) => {
+                return Compiled {
+                    program: None,
+                    diagnostics: vec![problem],
+                };
+            }
+        }
+        &with_hours
+    };
     if expand::is_plain(model, layout) {
         return compile_plain(model, layout, &BTreeMap::new(), Roads::default());
     }
@@ -114,8 +133,10 @@ fn compile_plain(
     fleets: &BTreeMap<String, Plan>,
     roads: Roads,
 ) -> Compiled {
+    let (functions, problems) = logic::functions(model);
     let mut compiler = Compiler {
         model,
+        functions: &functions,
         layout,
         fleets,
         specs: model
@@ -123,35 +144,35 @@ fn compile_plain(
             .iter()
             .map(|(id, block)| (id.as_str(), spec_of(&block.settings)))
             .collect(),
-        diagnostics: Vec::new(),
+        diagnostics: problems,
         uses_attributes: false,
-        names: Names::of(model),
+        names: Names::of(model, functions.words()),
         formulas: Vec::new(),
+        also_stops: Vec::new(),
         run: (SimTime(0), SimTime(0)),
     };
-    let (functions, problems) = logic::functions(model);
-    compiler.diagnostics.extend(problems);
+    let program = compiler.program(&functions);
+    let Compiler {
+        diagnostics,
+        formulas,
+        ..
+    } = compiler;
     let program = Program {
         roads,
-        ..compiler.program(&functions)
-    };
-    let program = Program {
         words: functions.into_words(),
-        formulas: std::mem::take(&mut compiler.formulas),
+        formulas,
         ..program
     };
-    let failed = compiler
-        .diagnostics
-        .iter()
-        .any(|d| d.severity == Severity::Error);
+    let failed = diagnostics.iter().any(|d| d.severity == Severity::Error);
     Compiled {
         program: (!failed).then_some(program),
-        diagnostics: compiler.diagnostics,
+        diagnostics,
     }
 }
 
 struct Compiler<'a> {
     model: &'a ModelDocument,
+    functions: &'a logic::Functions,
     layout: &'a LayoutDocument,
     fleets: &'a BTreeMap<String, Plan>,
     specs: BTreeMap<&'a str, BlockSpec>,
@@ -159,9 +180,11 @@ struct Compiler<'a> {
     /// Whether a block asks for an attribute of an entity.
     uses_attributes: bool,
     /// What values of settings can use.
-    names: Names,
+    names: Names<'a>,
     /// See `Program::formulas`.
     formulas: Vec<Vec<Term>>,
+    /// See `Program::also_stops`.
+    also_stops: Vec<program::Stops>,
     /// When the run starts, and how long it lasts.
     run: (SimTime, SimTime),
 }
@@ -207,7 +230,12 @@ impl<'a> Compiler<'a> {
                     id: (*id).clone(),
                     size: pool.size,
                     workers: true,
-                    schedule: self.follows(id, pool.schedule.as_deref(), true, schedules),
+                    schedule: self.follows(
+                        id,
+                        pool.schedule.as_deref(),
+                        Follows::Workers,
+                        schedules,
+                    ),
                 }
             })
             .collect();
@@ -267,6 +295,8 @@ impl<'a> Compiler<'a> {
             links[i].entrance = u32::from(!entered.insert(links[i].to));
         }
         self.jumps(&block_at, &mut compiled, &mut links);
+        let costs = self.costs(&block_at, &pool_at, &links);
+        let (statistics, asked_names) = self.statistics(&block_at, &pool_at, &costs);
         let program = Program {
             start,
             length,
@@ -275,7 +305,13 @@ impl<'a> Compiler<'a> {
             pools,
             attributes: model.attributes.keys().cloned().collect(),
             types: self.types(),
+            defaults: self.defaults(),
+            variables: self.variables(),
             states: self.states(functions),
+            statistics,
+            costs,
+            asked_names,
+            also_stops: std::mem::take(&mut self.also_stops),
             ..Program::default()
         };
         self.check_flow(&program);
@@ -308,7 +344,7 @@ impl<'a> Compiler<'a> {
             self.diagnostics.push(error);
         };
         if let Some(date) = &run.date
-            && !is_date(date)
+            && date_number(date).is_none()
         {
             let message = format!("\"{date}\" is not a date. Write it like 2026-01-05");
             error("date", message);
@@ -352,8 +388,9 @@ impl<'a> Compiler<'a> {
                     };
                     self.error(at, "A share is a percentage from 0 to 100");
                 }
-                let schedule = self.follows(id, s.schedule.as_deref(), false, blocks);
+                let schedule = self.follows(id, s.schedule.as_deref(), Follows::Rate, blocks);
                 let mut every = self.alone(id, "every", &s.every, Dimension::Time);
+                let list = (s.table.as_deref()).and_then(|it| self.arrivals(id, it));
                 if schedule.is_some() {
                     // The schedule says how many, and chance says when.
                     every = Sampler::Exponential { mean: 1.0 };
@@ -372,6 +409,7 @@ impl<'a> Compiler<'a> {
                         .as_deref()
                         .and_then(|it| self.entity_type(id, it)),
                     schedule,
+                    list,
                 };
                 (Kind::Source(source), s.route)
             }
@@ -649,7 +687,7 @@ impl<'a> Compiler<'a> {
             asks_order: false,
         };
         let terms = value::read(text, &self.names, wanted).unwrap_or_default();
-        let all = (!terms.is_empty()).then(|| value::samples(&terms, 1000));
+        let all = (!terms.is_empty()).then(|| value::samples(&terms, self.names.known(), 1000));
         if all
             .flatten()
             .is_some_and(|it| it.iter().all(|&it| it == 0.0))
@@ -665,9 +703,9 @@ impl<'a> Compiler<'a> {
             asks_order: false,
         };
         if let Ok(terms) = value::read(text, &self.names, wanted) {
-            if let Err(message) = value::check_count(&terms) {
+            if let Err(message) = value::check_count(&terms, self.names.known()) {
                 self.error(At { element, setting }, message);
-            } else if let Some(all) = value::samples(&terms, 1000) {
+            } else if let Some(all) = value::samples(&terms, self.names.known(), 1000) {
                 let most = all.into_iter().fold(1.0, f64::max);
                 self.entities_at_once(element, setting, most.round() as u32);
             }

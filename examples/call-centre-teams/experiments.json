@@ -1,12 +1,12 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "replications": 50,
   "seed": 42,
   "factors": [
     {
       "id": "f1",
       "block": "supportShift",
-      "key": "times"
+      "key": "hours"
     }
   ],
   "scenarios": [
@@ -16,24 +16,28 @@
       "values": {
         "f1": [
           {
-            "from": "08:00",
-            "level": 2
-          },
-          {
-            "from": "10:00",
-            "level": 5
-          },
-          {
-            "from": "12:00",
-            "level": 4
-          },
-          {
-            "from": "13:00",
-            "level": 5
-          },
-          {
-            "from": "17:00",
-            "level": 2
+            "times": [
+              {
+                "from": "08:00",
+                "level": 2
+              },
+              {
+                "from": "10:00",
+                "level": 5
+              },
+              {
+                "from": "12:00",
+                "level": 4
+              },
+              {
+                "from": "13:00",
+                "level": 5
+              },
+              {
+                "from": "17:00",
+                "level": 2
+              }
+            ]
           }
         ]
       }

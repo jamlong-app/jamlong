@@ -31,11 +31,11 @@ pub fn parse_clock_time(text: &str) -> Option<SimTime> {
     (total <= 86_400_000).then_some(SimTime(total * 1_000_000))
 }
 
-/// Whether this is a day of the calendar, as `yyyy-mm-dd`.
-pub fn is_date(text: &str) -> bool {
+/// The days from 1970-01-01 to a day of the calendar, as `yyyy-mm-dd`.
+pub fn date_number(text: &str) -> Option<i64> {
     let parts: Vec<&str> = text.split('-').collect();
     let [year, month, day] = parts[..] else {
-        return false;
+        return None;
     };
     let number = |digits: &str, size: usize| {
         let valid = digits.len() == size && digits.bytes().all(|b| b.is_ascii_digit());
@@ -43,16 +43,27 @@ pub fn is_date(text: &str) -> bool {
     };
     let (Some(year), Some(month), Some(day)) = (number(year, 4), number(month, 2), number(day, 2))
     else {
-        return false;
+        return None;
     };
     let is_leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
     let last = match month {
         2 => 28 + u32::from(is_leap),
         4 | 6 | 9 | 11 => 30,
         1..=12 => 31,
-        _ => return false,
+        _ => return None,
     };
-    (1..=last).contains(&day)
+    if !(1..=last).contains(&day) {
+        return None;
+    }
+    // A year that begins in March has its leap day at the end.
+    let (year, month) = if month > 2 {
+        (i64::from(year), month - 3)
+    } else {
+        (i64::from(year) - 1, month + 9)
+    };
+    let leap_days = year.div_euclid(4) - year.div_euclid(100) + year.div_euclid(400);
+    let in_year = i64::from((153 * month + 2) / 5 + day - 1);
+    Some(year * 365 + leap_days + in_year - 719_468)
 }
 
 #[cfg(test)]
@@ -62,7 +73,7 @@ mod tests {
     #[test]
     fn knows_the_days_of_the_calendar() {
         for good in ["2026-01-05", "2028-02-29", "2000-02-29", "2026-12-31"] {
-            assert!(is_date(good), "{good}");
+            assert!(date_number(good).is_some(), "{good}");
         }
         for bad in [
             "",
@@ -76,7 +87,22 @@ mod tests {
             "5 Jan 2026",
             "2026-01-05-1",
         ] {
-            assert!(!is_date(bad), "{bad}");
+            assert_eq!(date_number(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn counts_the_days() {
+        for (date, number) in [
+            ("1970-01-01", 0),
+            ("1969-12-31", -1),
+            ("1970-03-01", 59),
+            ("2000-02-29", 11_016),
+            ("2000-03-01", 11_017),
+            ("2026-01-05", 20_458),
+            ("2026-12-31", 20_818),
+        ] {
+            assert_eq!(date_number(date), Some(number), "{date}");
         }
     }
 

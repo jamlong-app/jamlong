@@ -5,7 +5,7 @@ import type { ModelDocument } from "@jamlong/schema-types";
 import { attributeKeys, logicField, shortName } from "./logic";
 
 /** The version of the format that the studio reads and writes. */
-export const VERSION = 2;
+export const VERSION = 3;
 
 type Json = Record<string, unknown>;
 const isObject = (it: unknown): it is Json =>
@@ -26,13 +26,18 @@ interface Files {
 export function upgrade<F extends Files>(files: F): F {
   const { model } = files;
   const known = knownIn(model);
+  let hours: Moved = new Map();
   const next = Object.entries(files).map(([name, file]) => {
     const isOld = isObject(file) && Number(file.schemaVersion) < VERSION;
     if (!isOld) return [name, file];
     const copy = structuredClone(file);
     if (Number(file.schemaVersion) < 2) to2(copy, model, known);
+    if (Number(file.schemaVersion) < 3 && file === model) hours = to3(copy);
     return [name, { ...copy, schemaVersion: VERSION }];
   });
+  for (const [name, file] of next) {
+    if (name === "experiments" && isObject(file)) followHours(file, hours);
+  }
   return Object.fromEntries(next) as F;
 }
 
@@ -164,4 +169,168 @@ function rewrite(value: unknown, known: Known): unknown {
     rewrite(it, known),
   ]);
   return Object.fromEntries(next);
+}
+
+/** What a block takes from a schedule. */
+type Follower = "rate" | "hours";
+const followerOf = (settings: Json): Follower | null => {
+  if (settings.kind === "source") return "rate";
+  const others = ["service", "resourcePool", "gate"];
+  return others.includes(`${settings.kind}`) ? "hours" : null;
+};
+
+/** The new IDs of schedules, by the floor and the ID that they had. */
+type Moved = Map<string, Partial<Record<Follower, string>>>;
+
+interface Floor {
+  /** The subsystem, or an empty name for the floor of the model. */
+  of: string;
+  floor: Json;
+}
+
+const sorted = (it: Json) =>
+  Object.entries(it).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+const settingsOf = (block: unknown) => inside(block, "settings");
+const isSchedule = (block: unknown) => settingsOf(block).kind === "schedule";
+
+/**
+ * A schedule was a block on the floor. Now the model has them in two lists:
+ * working hours, and the arrival rates that Sources follow.
+ */
+function to3(model: Json): Moved {
+  const floors: Floor[] = [
+    { of: "", floor: model },
+    ...sorted(inside(model, "subsystems")).map(([of, floor]) => ({
+      ...{ of, floor: floor as Json },
+    })),
+  ];
+  const shown = shownSchedules(floors);
+  const key = (...parts: string[]) => JSON.stringify(parts);
+
+  /** Every place that names a schedule, and what it is for. */
+  const names: { of: string; at: Json; key: string; follower: Follower }[] = [];
+  for (const { of, floor } of floors) {
+    for (const [, block] of sorted(inside(floor, "blocks"))) {
+      const settings = settingsOf(block);
+      const follower = followerOf(settings);
+      if (follower && typeof settings.schedule === "string") {
+        names.push({ of, at: settings, key: "schedule", follower });
+      }
+      const values = inside(settings, "values");
+      for (const id of Object.keys(values)) {
+        const what = shown.get(key(`${settings.of}`, id));
+        if (what === "times") delete values[id];
+        else if (what) names.push({ of, at: values, key: id, follower: what });
+      }
+    }
+  }
+
+  const blocks = inside(model, "blocks");
+  const lists = "connections attributes entityTypes functions parameters";
+  const taken = new Set([
+    ...Object.keys(blocks).filter((id) => !isSchedule(blocks[id])),
+    ...lists.split(" ").flatMap((list) => Object.keys(inside(model, list))),
+  ]);
+  const free = (id: string) => {
+    let name = id;
+    for (let n = 2; taken.has(name); n++) name = `${id}-${n}`;
+    taken.add(name);
+    return name;
+  };
+  const all: Record<Follower, Json> = { hours: {}, rate: {} };
+  /** The new IDs. None for one that was turned off. */
+  const found: Moved = new Map();
+  for (const { of, floor } of floors) {
+    for (const [id, block] of sorted(inside(floor, "blocks"))) {
+      if (!isSchedule(block)) continue;
+      const { name, notes, off } = block as Json;
+      const { times = USUAL } = settingsOf(block);
+      const it = { name, ...(notes ? { notes } : {}), hours: [{ times }] };
+      const has = (follower: Follower) =>
+        names.some(
+          (at) =>
+            at.of === of && at.at[at.key] === id && at.follower === follower,
+        );
+      const ids: Partial<Record<Follower, string>> = {};
+      if (has("hours") || !has("rate")) ids.hours = free(id);
+      if (has("rate")) ids.rate = free(ids.hours ? `${id}-rate` : id);
+      for (const [follower, id] of Object.entries(ids)) {
+        all[follower as Follower][id] = structuredClone(it);
+      }
+      found.set(key(of, id), off ? {} : ids);
+    }
+  }
+  for (const { of, at, key: name, follower } of names) {
+    const ids = found.get(key(of, `${at[name]}`));
+    if (ids) at[name] = ids[follower] ?? null;
+  }
+  for (const { of, floor } of floors) {
+    const settings = inside(floor, "settings");
+    for (const [id, it] of Object.entries(settings)) {
+      if (found.has(key(of, `${(it as Json).block}`))) delete settings[id];
+    }
+    const blocks = inside(floor, "blocks");
+    for (const id of Object.keys(blocks)) {
+      if (found.has(key(of, id))) delete blocks[id];
+    }
+  }
+  if (Object.keys(all.hours).length > 0) model.schedules = all.hours;
+  if (Object.keys(all.rate).length > 0) model.arrivalRates = all.rate;
+  return found;
+}
+
+/** Scenarios change the hours of the week, where they had the times of a day. */
+function followHours(experiments: Json, moved: Moved) {
+  const factors = (experiments.factors ?? []) as Json[];
+  const scenarios = (experiments.scenarios ?? []) as Json[];
+  experiments.factors = factors.flatMap((factor) => {
+    const { id, block, subsystem } = factor;
+    const ids = moved.get(JSON.stringify([subsystem ?? "", block]));
+    if (!ids || factor.key !== "times") return [factor];
+    for (const scenario of scenarios) {
+      const values = inside(scenario, "values");
+      const times = values[`${id}`];
+      if (!times) continue;
+      delete values[`${id}`];
+      for (const follower of Object.keys(ids)) {
+        values[`${id}-${follower}`] = [{ times }];
+      }
+    }
+    return Object.entries(ids).map(([follower, block]) => ({
+      ...{ id: `${id}-${follower}`, block, key: "hours" },
+    }));
+  });
+}
+
+/** What a schedule had if its file did not say it. */
+const USUAL = [
+  { from: "08:00", level: 2 },
+  { from: "12:00", level: 1 },
+  { from: "13:00", level: 2 },
+];
+
+/** Shown settings that name a schedule, or that are the times of one inside. */
+function shownSchedules(floors: Floor[]) {
+  const found = new Map<string, Follower | "times">();
+  for (let before = -1; before !== found.size; ) {
+    before = found.size;
+    for (const { of, floor } of floors) {
+      if (!of) continue;
+      for (const [id, it] of Object.entries(inside(floor, "settings"))) {
+        const { block, key } = it as { block: string; key: string };
+        const settings = settingsOf(inside(floor, "blocks")[block]);
+        const what =
+          settings.kind === "schedule"
+            ? "times"
+            : settings.kind === "subsystem"
+              ? found.get(JSON.stringify([`${settings.of}`, key]))
+              : key === "schedule"
+                ? followerOf(settings)
+                : null;
+        if (what) found.set(JSON.stringify([of, id]), what);
+      }
+    }
+  }
+  return found;
 }

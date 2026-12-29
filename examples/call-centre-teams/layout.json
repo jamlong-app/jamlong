@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "blocks": {
     "salesCalls": {
       "x": 0,
@@ -28,22 +28,6 @@
     "done": {
       "x": 62,
       "y": 5
-    },
-    "salesDemand": {
-      "x": 1,
-      "y": -8
-    },
-    "salesShift": {
-      "x": 19,
-      "y": -8
-    },
-    "supportDemand": {
-      "x": 1,
-      "y": 18
-    },
-    "supportShift": {
-      "x": 19,
-      "y": 18
     }
   },
   "connections": {},

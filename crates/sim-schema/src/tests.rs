@@ -108,4 +108,25 @@ pub enum What {
     Count,
     /// The average of what logic recorded under a name.
     Recorded,
+    /// Of a statistic of the model: its average or its result, as a number, in
+    /// seconds, or as a share.
+    Statistic,
+    StatisticTime,
+    StatisticShare,
+    /// 95% stay below this: a number, or in seconds.
+    StatisticMost,
+    StatisticMostTime,
+    /// The share that stays within its target.
+    StatisticWithin,
+    /// The same as [`Self::Statistic`] and [`Self::StatisticMost`], for money.
+    StatisticCost,
+    StatisticMostCost,
+    /// All money of the run, in the currency of the model.
+    TotalCost,
+    /// The same for each entity that left at a Sink.
+    CostPerOrder,
+    /// Of that, what is paid for workers who have nothing to do.
+    IdleCost,
+    /// Of a block, pool or link.
+    CostAt,
 }

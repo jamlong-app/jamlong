@@ -94,6 +94,7 @@ fn block_engine(c: &mut Criterion) {
                 stop_after: None,
                 of: None,
                 schedule: None,
+                list: None,
             }),
             Kind::Queue(waiting),
             Kind::Service {

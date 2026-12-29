@@ -11,6 +11,8 @@ pub enum Dimension {
     Speed,
     /// Without a unit.
     Number,
+    /// In the currency of the model. Amounts have no unit in a document.
+    Money,
 }
 
 impl Dimension {
@@ -22,6 +24,7 @@ impl Dimension {
             Self::Length => "a length, such as 20 m",
             Self::Speed => "a speed, such as 1.2 m/s",
             Self::Number => "a number without a unit, such as 3",
+            Self::Money => "an amount without a unit, such as 12.50",
         }
     }
 }

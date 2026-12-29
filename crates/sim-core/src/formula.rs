@@ -2,47 +2,85 @@
 //! formula such as `1 min + exponential(4 min)`.
 
 use crate::engine::{binary, evaluate, finite};
-use crate::program::{Function, Program, Sampler, Term};
+use crate::program::{Function, Holds, Program, Sampler, Table, Term};
 use crate::random::Stream;
 
 /// Above this, `exp(-mean)` gets close to 0.
 const MOST_POISSON: f64 = 500.0;
 const MOST_STEPS: f64 = 50.0;
 
+/// What a formula can ask for.
+#[derive(Clone, Copy, Default)]
+pub struct Known<'a> {
+    /// The attributes of the entity, if there is one.
+    pub order: &'a [f64],
+    /// The variables of the model, now.
+    pub variables: &'a [f64],
+    pub tables: &'a [Table],
+    /// See [`crate::program::Words::texts`].
+    pub texts: &'a [String],
+}
+
+impl Known<'_> {
+    pub(crate) fn look(&self, table: u32, column: u32, key: f64) -> Result<f64, String> {
+        let table = &self.tables[table as usize];
+        let row = table.row(key).ok_or_else(|| {
+            let at = table.key.map(|it| &table.columns[it as usize].1);
+            let text = match at {
+                Some(Holds::Text | Holds::Choice(_)) => self.texts.get(key as usize),
+                _ => None,
+            };
+            table.no_row(&text.map_or_else(|| format!("{key}"), |it| format!("\"{it}\"")))
+        })?;
+        Ok(row[column as usize])
+    }
+}
+
 impl Program {
-    /// The next value of a setting. It is never below 0. `values` are those of
-    /// the entity, if there is one.
+    /// The next value of a setting. It is never below 0. `order` has the values
+    /// of the entity, if there is one, and `variables` those of the model.
     pub(crate) fn draw(
         &self,
         sampler: Sampler,
         stream: &mut Stream,
-        values: &[f64],
+        order: &[f64],
+        variables: &[f64],
     ) -> Result<f64, String> {
         match sampler {
-            Sampler::Attribute { attribute, times } => Ok(values[attribute as usize] * times),
-            Sampler::Formula(at) => work_out(&self.formulas[at as usize], values, stream),
+            Sampler::Attribute { attribute, times } => Ok(order[attribute as usize] * times),
+            Sampler::Formula(at) => {
+                let known = Known {
+                    order,
+                    variables,
+                    tables: &self.words.tables,
+                    texts: &self.words.texts,
+                };
+                work_out(&self.formulas[at as usize], known, stream)
+            }
             other => Ok(stream.draw(other)),
         }
     }
 
-    /// What a new entity of this type has. Each value has its own stream.
+    /// What a new entity of this type has, or one without a type. Each value has
+    /// its own stream.
     pub(crate) fn draw_values(
         &self,
-        of: u32,
+        of: Option<u32>,
         streams: &mut [Stream],
         values: &mut [f64],
+        variables: &[f64],
     ) -> Result<(), String> {
-        let samplers = &self.types[of as usize].values;
+        let samplers = of.map_or(&self.defaults, |of| &self.types[of as usize].values);
         for (value, (stream, sampler)) in values.iter_mut().zip(streams.iter_mut().zip(samplers)) {
-            *value = self.draw(*sampler, stream, &[])?;
+            *value = self.draw(*sampler, stream, &[], variables)?;
         }
         Ok(())
     }
 }
 
 /// The result of a formula, or 0 where that is below 0.
-pub fn work_out(terms: &[Term], values: &[f64], stream: &mut Stream) -> Result<f64, String> {
-    let result = finite(raw(terms, values, stream)?)?;
+pub fn work_out(terms: &[Term], known: Known, stream: &mut Stream) -> Result<f64, String> {
+    let result = finite(raw(terms, known, stream)?)?;
     if result < 1e10 {
         Ok(result.max(0.0))
     } else {
@@ -51,13 +89,16 @@ pub fn work_out(terms: &[Term], values: &[f64], stream: &mut Stream) -> Result<f
 }
 
 /// Like [`work_out`], but it can be below 0.
-pub fn raw(terms: &[Term], values: &[f64], stream: &mut Stream) -> Result<f64, String> {
+pub fn raw(terms: &[Term], known: Known, stream: &mut Stream) -> Result<f64, String> {
     let mut all: Vec<f64> = Vec::with_capacity(8);
     for term in terms {
         let mut take = || all.pop().expect("the compiler puts them there");
         let next = match *term {
             Term::Number(number) => number,
-            Term::Attribute(at) => values[at as usize],
+            Term::Attribute(at) => known.order[at as usize],
+            Term::Variable(at) => known.variables[at as usize],
+            Term::Look { table, column } => known.look(table, column, take())?,
+            Term::Ask(..) => return Err("This works only in a statistic".into()),
             Term::Negate => -take(),
             Term::Binary(op) => {
                 let right = take();

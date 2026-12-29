@@ -1,9 +1,32 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Packing in shifts",
   "run": {
     "start": "08:00",
     "stop": "16:00"
+  },
+  "schedules": {
+    "schedule": {
+      "name": "Shift",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "08:00",
+              "level": 2
+            },
+            {
+              "from": "12:00",
+              "level": 1
+            },
+            {
+              "from": "13:00",
+              "level": 2
+            }
+          ]
+        }
+      ]
+    }
   },
   "blocks": {
     "orders": {
@@ -41,26 +64,6 @@
       "name": "Shipped",
       "settings": {
         "kind": "sink"
-      }
-    },
-    "schedule": {
-      "name": "Shift",
-      "settings": {
-        "kind": "schedule",
-        "times": [
-          {
-            "from": "08:00",
-            "level": 2
-          },
-          {
-            "from": "12:00",
-            "level": 1
-          },
-          {
-            "from": "13:00",
-            "level": 2
-          }
-        ]
       }
     }
   },

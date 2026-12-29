@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "blocks": {
     "calls": {
       "x": 0,
@@ -12,14 +12,6 @@
     "done": {
       "x": 28,
       "y": 0
-    },
-    "demand": {
-      "x": 0,
-      "y": -7
-    },
-    "staff": {
-      "x": 12,
-      "y": -7
     }
   },
   "connections": {}

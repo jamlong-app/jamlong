@@ -134,7 +134,7 @@ mod tests {
             terms.push(Term::Call(function, values.len() as u32));
             let mut stream = stream();
             let mut all: Vec<_> = (0..COUNT)
-                .map(|_| work_out(&terms, &[], &mut stream).unwrap())
+                .map(|_| work_out(&terms, crate::formula::Known::default(), &mut stream).unwrap())
                 .collect();
             let n = COUNT as f64;
             let found: sim_stats::Observations = all.iter().copied().collect();

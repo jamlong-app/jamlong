@@ -1,8 +1,22 @@
 import { floorItem } from "@jamlong/document";
 import { useEffect, useRef } from "react";
-import { itemActions, keysOf, menus, runActions } from "./actions";
+import {
+  definitionActions,
+  itemActions,
+  keysOf,
+  menus,
+  runActions,
+} from "./actions";
 import { BottomPanel } from "./BottomPanel";
-import { chosen, move, openDoc, paste, readClipboard } from "./commands";
+import {
+  chosen as allChosen,
+  move,
+  openDoc,
+  paste,
+  readClipboard,
+} from "./commands";
+import { DatabasePage, DatabaseTree } from "./Database";
+import { DefinitionsList, DefinitionsTable } from "./Definitions";
 import { DetailsPanel } from "./DetailsPanel";
 import { placeDrawn, useToolHere } from "./drawing";
 import { ExperimentWindow } from "./ExperimentWindow";
@@ -17,6 +31,7 @@ import { Logo } from "./Logo";
 import { openAddress } from "./lesson";
 import { ContextMenu, MenuBar } from "./MenuBar";
 import { ObjectsPanel, OutlinePanel } from "./ObjectsPanel";
+import { PageTabs } from "./PageTabs";
 import { connect } from "./run";
 import { StatesWindow } from "./StatesWindow";
 import { get, set, useStudio } from "./store";
@@ -32,7 +47,7 @@ const arrowKeys: Record<string, [number, number]> = {
 };
 
 function onKeyDown(event: KeyboardEvent) {
-  const { selected, popup } = get();
+  const { selected, popup, page } = get();
   const target = event.target as Element;
   const typing = target.matches(
     "input:not([type=range], [type=checkbox]), textarea, select",
@@ -56,14 +71,14 @@ function onKeyDown(event: KeyboardEvent) {
   const isWindow = ["about", "limits", "timing"].includes(popup?.type ?? "");
   if (isWindow || target.closest("[role=menu], [role=menubar]")) return;
   const step = arrowKeys[event.key];
-  if (step && selected && !target.matches("[type=range]")) {
+  if (step && selected && page === "work" && !target.matches("[type=range]")) {
     event.preventDefault();
     const [x, y] = step;
     const { floor } = get().doc.layout;
     if (floor && floorItem(get().doc, selected)) {
       return placeDrawn(selected, floor, { x, y });
     }
-    return move(chosen(), x, y, `arrows.${selected}`);
+    return move(allChosen(), x, y, `arrows.${selected}`);
   }
   if (event.key === "Enter" && get().tool && !target.closest("button, a")) {
     return useToolHere();
@@ -75,8 +90,12 @@ function onKeyDown(event: KeyboardEvent) {
     if (!run.disabled) run.run();
     return;
   }
-  const all = [...itemActions(selected), ...Object.values(menus()).flat()];
-  const action = all.find((it) => it.keys === keys);
+  const chosen = page === "work" ? itemActions(selected) : definitionActions();
+  const all = [...chosen, ...Object.values(menus()).flat()];
+  // What draws on the floor or looks at it has no key while it is out of sight.
+  const action = all.find(
+    (it) => it.keys === keys && (page === "work" || !it.floor),
+  );
   // The browser reports a paste by itself, with what is on the clipboard.
   if (!action || keys === "Ctrl+V") return;
   event.preventDefault();
@@ -86,6 +105,7 @@ function onKeyDown(event: KeyboardEvent) {
 function onPaste(event: ClipboardEvent) {
   const target = event.target as Element;
   if (target.closest("input, textarea, dialog")) return;
+  if (get().page !== "work") return;
   readClipboard(event.clipboardData?.getData("text") ?? "");
   paste();
 }
@@ -93,6 +113,7 @@ function onPaste(event: ClipboardEvent) {
 export function App() {
   const { dark } = useStudio((s) => s.preferences);
   const name = useStudio((s) => s.doc.model.name);
+  const page = useStudio((s) => s.page);
   useEffect(() => {
     const saved = loadAutosave();
     if (saved) {
@@ -122,14 +143,20 @@ export function App() {
     <div className="app">
       <header className="header">
         <Logo height={22} />
-        <span className="mute">{name}</span>
+        <PageTabs />
+        <span className="mute cut">{name}</span>
       </header>
       <MenuBar />
       <div className="workspace">
-        <ObjectsPanel />
-        <OutlinePanel />
+        {page === "work" && <ObjectsPanel />}
+        {page === "work" && <OutlinePanel />}
+        {page === "defs" && <DefinitionsList />}
+        {page === "data" && <DatabaseTree />}
         <LessonPanel />
-        <div className="centre">
+        {page === "defs" && <DefinitionsTable />}
+        {page === "data" && <DatabasePage />}
+        {/* The floor stays, so that it is as it was left. */}
+        <div className="centre" hidden={page !== "work"}>
           <FloorView />
           <BottomPanel />
         </div>

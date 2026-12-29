@@ -7,11 +7,11 @@
 use crate::{Kpi, busy_workers, prepare, share_that_ends};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sim_core::engine::{Report, RunError, RunKey, Simulation};
+use sim_core::engine::{Report, RunError, RunKey, Shows, Simulation};
 use sim_core::program::Program;
 use sim_core::time::SimTime;
 use sim_schema::diagnostics::{Diagnostic, Severity};
-use sim_schema::experiments::ExperimentsDocument;
+use sim_schema::experiments::{ExperimentsDocument, Factor};
 use sim_schema::tests::TestsDocument;
 pub use sim_schema::tests::{Measure, What};
 use sim_schema::units::Dimension;
@@ -64,6 +64,11 @@ pub fn scenario_model(
         let Some(value) = scenario.values.get(&factor.id) else {
             continue;
         };
+        // What several objects use is in a list of its own.
+        if let Some(it) = definition_in(&mut model, factor) {
+            it.insert(factor.key.clone(), value.clone());
+            continue;
+        }
         let floor = match &factor.subsystem {
             Some(id) => (model.get_mut("subsystems")).and_then(|all| all.get_mut(id)),
             None => Some(&mut model),
@@ -88,6 +93,19 @@ pub fn scenario_model(
         }
     }
     Ok(model.to_string())
+}
+
+fn definition_in<'a>(
+    model: &'a mut Value,
+    factor: &Factor,
+) -> Option<&'a mut serde_json::Map<String, Value>> {
+    let lists: &[&str] = match factor.key.as_str() {
+        "value" => &["parameters"],
+        "hours" => &["schedules", "arrivalRates"],
+        _ => return None,
+    };
+    let list = (lists.iter()).find(|&&list| model[list].get(&factor.block).is_some())?;
+    model[*list][&factor.block].as_object_mut()
 }
 
 impl Prepared {
@@ -271,6 +289,27 @@ fn values(report: &Report) -> Vec<(Measure, f64)> {
             let name = Some(&tally.name);
             add(What::Count, id, name, Some(tally.count as f64));
             add(What::Recorded, id, name, tally.values.mean());
+        }
+    }
+    for it in &report.statistics {
+        let id = Some(&it.id);
+        let (average, most) = match it.shows {
+            Shows::Time => (What::StatisticTime, What::StatisticMostTime),
+            Shows::Share => (What::StatisticShare, What::StatisticMost),
+            Shows::Number => (What::Statistic, What::StatisticMost),
+            Shows::Money => (What::StatisticCost, What::StatisticMostCost),
+        };
+        add(average, id, None, it.found.average);
+        add(most, id, None, it.found.below.map(|it| it[2]));
+        add(What::StatisticWithin, id, None, it.found.within);
+    }
+    if let Some(costs) = &report.costs {
+        let sum = costs.all();
+        add(What::TotalCost, None, None, Some(sum.total()));
+        add(What::CostPerOrder, None, None, costs.each());
+        add(What::IdleCost, None, None, Some(sum.idle));
+        for row in &costs.rows {
+            add(What::CostAt, Some(&row.id), None, Some(row.parts.total()));
         }
     }
     for belt in &report.belts {

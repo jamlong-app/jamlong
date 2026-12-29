@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "blocks": {
+    "standardOrders": {
+      "x": 0,
+      "y": 0
+    },
+    "rushOrders": {
+      "x": 0,
+      "y": 10
+    },
+    "picking": {
+      "x": 14,
+      "y": 5
+    },
+    "shelf": {
+      "x": 28,
+      "y": 5
+    },
+    "packing": {
+      "x": 42,
+      "y": 5
+    },
+    "courier": {
+      "x": 56,
+      "y": 5
+    }
+  },
+  "connections": {}
+}

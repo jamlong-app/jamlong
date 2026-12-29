@@ -7,15 +7,16 @@ import {
   contains,
   DEFAULT_HEIGHT,
   type Doc,
+  dimensionIn,
   dimensionOf,
   examples,
   floorItem,
+  hasFormula,
   isShown,
   linkLength,
   linksAt,
   nodeOf,
   numbersOf,
-  parseClock,
   parseCount,
   parseMetres,
   parsePercent,
@@ -26,16 +27,12 @@ import {
   STANDARD_ROOM,
   STANDARD_SPEED,
   settingOf,
-  showClock,
   showDuration,
   shownOf,
   showQuantity,
-  signature,
   specOf,
-  standardUnits,
   stateName,
   stepsOf,
-  timesFrom,
   titleOf,
   usualOf,
   waysOf,
@@ -46,49 +43,54 @@ import type {
   BlockSpec,
   Connection,
   Dimension,
-  EntityType,
   Line,
   Quantity,
-  ScheduleTime,
   SettingSpec,
   Settings,
   WhenBlocked,
 } from "@jamlong/schema-types";
 import { type ReactNode, useId, useState } from "react";
+import { CostFacts, CostSection, CurrencyField } from "./Costs";
 import {
-  addAttribute,
   addFleetFor,
   addTurn,
-  addType,
   changeCopy,
   changeLayout,
   changeLinkLayout,
-  changeMeasure,
   duplicate,
   fleetsOf,
   moveBy,
   moveOnBelt,
-  newFunction,
-  oneOf,
   remove,
-  removeFromAll,
-  removeFunction,
   removeSubsystem,
   removeTurn,
   renumber,
   setTyped,
   toggleShown,
-  usesOf,
 } from "./commands";
+import { DatabaseDetails } from "./Database";
+import { DefinitionDetails, HeadButton, SidePanel } from "./DefinitionDetails";
 import { DrawnDetails, PlanSection } from "./Drawings";
+import { define, oneOf } from "./definitions";
 import { smallest } from "./FloorView";
-import { pickTable } from "./files";
 import { hasStop, kindsFor, sayStop, stopAt, toggleStop } from "./follow";
+import { groupsFor } from "./groups";
+import { kindOfValue } from "./KindFields";
 import { LookFields } from "./LookFields";
 import { Arrow, arrows, CollapseButton, SideButton } from "./ObjectsPanel";
 import { OrderPanel } from "./OrderPanel";
+import { allOf } from "./parts";
+import { setModel } from "./SettingsTable";
 import { useLive } from "./scope";
-import { edit, editAll, endStep, set, toggleFold, useStudio } from "./store";
+import {
+  edit,
+  editAll,
+  endStep,
+  get,
+  set,
+  toggleFold,
+  useStudio,
+} from "./store";
 import { text } from "./strings";
 import { ValueSetting } from "./ValueFields";
 
@@ -96,12 +98,36 @@ const t = text.details;
 
 export function DetailsPanel() {
   const { doc, path, selected, preferences, followed } = useStudio();
+  const { page, part, costTab } = useStudio();
   const open = path.at(-1)?.of;
   const name = text.panels.details;
   if (!preferences.panels.details) return <SideButton panel="details" />;
+  const isCosts = page === "defs" && part === "cost";
+  if (isCosts && costTab === "currencies") {
+    return <DefinitionDetails kind="currency" />;
+  }
+  if (page === "defs" && part !== "props" && part !== "cost") {
+    return <DefinitionDetails kind={part} />;
+  }
+  if (page === "data") return <DatabaseDetails />;
+  if (page === "defs" && !selected) {
+    return <ModelDetails {...{ isCosts }} />;
+  }
   if (followed !== null) return <OrderPanel number={followed} />;
   const block = selected ? doc.model.blocks[selected] : undefined;
   const link = selected ? doc.model.connections[selected] : undefined;
+  if (isCosts && selected) {
+    const it = block ?? link;
+    return (
+      <SidePanel
+        title={titleOf(doc, selected)}
+        type={block ? specOf(block.settings.kind).name : text.link.type}
+      >
+        <CostFacts id={selected} />
+        {it && <CostSection key={selected} id={selected} it={it} />}
+      </SidePanel>
+    );
+  }
   const drawn = floorItem(doc, selected);
   const type = block
     ? specOf(block.settings.kind).name
@@ -110,31 +136,6 @@ export function DetailsPanel() {
       : drawn
         ? text.drawing.types[drawn.is]
         : "";
-  const d = {
-    copy: "M5 5h8v8H5zM11 5V3H3v8h2",
-    remove: "M3 4.5h10M6 4V2.5h4V4M4.5 4.5l.7 9h5.6l.7-9",
-  };
-  const button = (label: string, path: string, run: () => void) => (
-    <button
-      type="button"
-      className="button"
-      aria-label={label}
-      title={label}
-      onClick={run}
-    >
-      <svg
-        aria-hidden="true"
-        width="15"
-        height="15"
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      >
-        <path d={path} />
-      </svg>
-    </button>
-  );
   return (
     <aside className="panel details" aria-label={name}>
       <div className="panel-head">
@@ -144,8 +145,20 @@ export function DetailsPanel() {
           </span>
           <span className="mute">{type}</span>
         </h2>
-        {block && button(text.commands.duplicate, d.copy, duplicate)}
-        {selected && button(text.commands.delete, d.remove, () => remove())}
+        {block && (
+          <HeadButton
+            label={text.commands.duplicate}
+            icon="copy"
+            run={duplicate}
+          />
+        )}
+        {selected && (
+          <HeadButton
+            label={text.commands.delete}
+            icon="remove"
+            run={() => remove()}
+          />
+        )}
         <CollapseButton panel="details" d={arrows.right} />
       </div>
       {!selected && open && (
@@ -164,23 +177,13 @@ export function DetailsPanel() {
           <TextField
             label={t.model}
             value={doc.model.name}
-            change={(value) => {
-              const name = value.trim();
-              if (name) {
-                edit(({ model }) => {
-                  model.name = name;
-                }, "model.name");
-              }
-              return null;
-            }}
+            change={(typed) => setModel("name", typed)}
           />
-          <p className="mute">{t.nothing}</p>
+          <p className="mute">{text.definitions.nothing.work}</p>
         </div>
       )}
       {!selected && !open && <StopList />}
       {!selected && !open && <SubsystemList />}
-      {!selected && !open && <OrderDetails doc={doc} />}
-      {!selected && !open && <FunctionList />}
       {selected && <LiveFacts id={selected} />}
       {selected && drawn && <DrawnDetails key={selected} id={selected} />}
       {!selected && <PlanSection />}
@@ -191,6 +194,32 @@ export function DetailsPanel() {
         <LinkDetails key={selected} id={selected} doc={doc} />
       )}
     </aside>
+  );
+}
+
+/** What is written about the model itself, beside its settings. */
+function ModelDetails({ isCosts }: { isCosts: boolean }) {
+  const model = useStudio((s) => s.root.model);
+  const field = (key: "name" | "madeBy", label: string, help?: string) => (
+    <TextField
+      {...{ label, help, field: key }}
+      value={model[key] ?? ""}
+      change={(typed) => setModel(key, typed)}
+    />
+  );
+  return (
+    <SidePanel title={model.name} type={t.model}>
+      {isCosts && <CostFacts id={null} />}
+      <Section name={text.definitions.general}>
+        {field("name", t.name)}
+        {field("madeBy", text.definitions.madeBy, text.definitions.byTip)}
+        <CurrencyField />
+        <Notes
+          value={model.notes ?? ""}
+          change={(value) => setModel("notes", value)}
+        />
+      </Section>
+    </SidePanel>
   );
 }
 
@@ -216,9 +245,7 @@ function LiveFacts({ id }: { id: string }) {
     if (timed !== null) list.push([f.timed, showDuration(timed)]);
     if (busyShare !== null) list.push([f.busy, percent(busyShare)]);
     if (blockedShare !== null) list.push([f.blocked, percent(blockedShare)]);
-    if (kind === "schedule") list.push([f.now, `${live.level}`]);
-    else if (kind === "downtime")
-      list.push([f.now, live.level ? f.down : f.up]);
+    if (kind === "downtime") list.push([f.now, live.level ? f.down : f.up]);
     else if (kind === "source") list.push([f.created, `${live.passed}`]);
     else if (kind === "sink") list.push([f.finished, `${live.passed}`]);
     else if (kind === "fleet") {
@@ -278,6 +305,8 @@ function StopList() {
 export function Section(props: {
   name: string;
   color?: string;
+  /** What is in it, shown while it is closed. */
+  short?: string;
   children: ReactNode;
 }) {
   const { folded } = useStudio((s) => s.preferences);
@@ -295,7 +324,12 @@ export function Section(props: {
           className="swatch"
           style={{ background: props.color ?? "var(--line)" }}
         />
-        <strong className="grow">{props.name}</strong>
+        <strong className={props.short ? undefined : "grow"}>
+          {props.name}
+        </strong>
+        {props.short && (
+          <span className="mute cut grow short">{!open && props.short}</span>
+        )}
         <Arrow d={open ? arrows.up : arrows.down} />
       </button>
       {open && <div className="rows">{props.children}</div>}
@@ -536,6 +570,18 @@ export function MetresField(props: {
   );
 }
 
+const NEW = "new";
+
+/** What a setting names, if it is not an object. */
+const hoursOf = (names: readonly string[]) =>
+  names.includes("schedule")
+    ? "schedule"
+    : names.includes("arrivalRate")
+      ? "rate"
+      : names.includes("table")
+        ? "table"
+        : null;
+
 /** Changes one setting of a block. Each field is a step of its own. */
 function changeSetting(id: string, key: string, value: unknown) {
   edit(({ model }) => {
@@ -615,14 +661,6 @@ export function BlockSetting(props: {
           }}
         />
       );
-    case "times":
-      return (
-        <TimesSetting
-          {...{ label, help, change }}
-          field={key}
-          value={value as ScheduleTime[]}
-        />
-      );
     case "percent":
       return (
         <TextField
@@ -650,7 +688,8 @@ export function BlockSetting(props: {
       );
     case "attributeValue": {
       const by = settingOf(settings, type.attribute) as string | null;
-      const measures = doc.model.attributes?.[by ?? ""]?.measures;
+      const it = doc.model.attributes?.[by ?? ""];
+      const measures = it && hasFormula(it) && dimensionIn(kindOfValue(it));
       return measures ? (
         <QuantityField
           {...{ ...common, change }}
@@ -660,18 +699,23 @@ export function BlockSetting(props: {
       ) : null;
     }
     case "attribute": {
-      const all = Object.entries(doc.model.attributes ?? {});
+      const all = Object.entries(doc.model.attributes ?? {}).filter(([, it]) =>
+        hasFormula(it),
+      );
       return (
         <ChoiceField
           {...common}
           value={(value as string | null) ?? ""}
           options={[
-            ["", all.length > 0 ? t.choose : t.noAttribute],
+            ["", t.choose],
             ...all.map(([key, it]): [string, string] => [key, it.name]),
+            [NEW, t.newOne.attribute],
           ]}
           change={(next) => {
+            if (next === NEW) return change(define("attribute"));
             change(next || null);
-            const measures = doc.model.attributes?.[next]?.measures;
+            const it = doc.model.attributes?.[next];
+            const measures = it && dimensionIn(kindOfValue(it));
             for (const other of specOf(settings.kind).settings) {
               if (other.type.type !== "attributeValue" || !measures) continue;
               const old = settingOf(settings, other.key) as Quantity;
@@ -693,8 +737,11 @@ export function BlockSetting(props: {
             ...Object.entries(doc.model.entityTypes ?? {}).map(
               ([key, it]): [string, string] => [key, it.name],
             ),
+            [NEW, t.newOne.otype],
           ]}
-          change={(next) => change(next || null)}
+          change={(next) =>
+            change(next === NEW ? define("otype") : next || null)
+          }
         />
       );
     case "state":
@@ -716,118 +763,35 @@ export function BlockSetting(props: {
     case "shown":
       return null;
     case "reference": {
-      const fits = Object.entries(doc.model.blocks).filter(([, b]) =>
-        type.kinds.includes(b.settings.kind),
-      );
+      // Hours are definitions, and everything else stands on the floor.
+      const hours = hoursOf(type.kinds);
+      const fits: [string, string][] = hours
+        ? Object.entries(allOf(doc, hours)).map(([key, it]) => [key, it.name])
+        : Object.entries(doc.model.blocks)
+            .filter(([, b]) => type.kinds.includes(b.settings.kind))
+            .map(([key, it]) => [key, it.name]);
+      // The groups are of the floor of the model.
+      if (type.kinds.includes("group") && get().path.length === 0) {
+        fits.unshift(
+          ...groupsFor(doc.model, (it) => type.kinds.includes(it.kind)),
+        );
+      }
       return (
         <ChoiceField
           {...common}
           value={(value as string | null) ?? ""}
           options={[
             ["", own ? text.subsystem.asInside : (type.empty ?? t.choose)],
-            ...fits.map(([key, b]): [string, string] => [key, b.name]),
+            ...fits,
+            ...(hours ? [[NEW, t.newOne[hours]] as [string, string]] : []),
           ]}
-          change={(next) => change(next || null)}
+          change={(next) =>
+            change(next === NEW && hours ? define(hours) : next || null)
+          }
         />
       );
     }
   }
-}
-
-/** Times of the day, and the number that holds from each on. */
-function TimesSetting(props: {
-  label: string;
-  help: string;
-  field: string;
-  value: ScheduleTime[];
-  change: (value: ScheduleTime[]) => void;
-}) {
-  const { label, help, field, value, change } = props;
-  const [wrong, setWrong] = useState<string | null>(null);
-  const put = (i: number, part: Partial<ScheduleTime>) =>
-    change(value.map((it, at) => (at === i ? { ...it, ...part } : it)));
-  const add = () => {
-    // An hour after the last one, unless the day is over.
-    const last = value.at(-1);
-    const next = ((last && parseClock(last.from)) ?? 7 * 3600) + 3600;
-    const from = showClock(next % 86400, false);
-    change([...value, { from, level: last?.level ?? 1 }]);
-    endStep();
-  };
-  const read = async () => {
-    try {
-      const rows = await pickTable();
-      if (!rows) return;
-      const times = timesFrom(rows);
-      if (times.length === 0) return set({ notice: t.wrongTable });
-      change(times);
-      endStep();
-    } catch (error) {
-      set({ notice: (error as Error).message });
-    }
-  };
-  return (
-    <>
-      <SettingRow {...{ label, help, wrong, field }}>
-        {(id, tip) => (
-          <div className="times">
-            {value.map((time, i) => (
-              <div key={i}>
-                <DraftInput
-                  id={i === 0 ? id : undefined}
-                  label={t.timeFrom(i + 1)}
-                  value={time.from}
-                  {...{ setWrong, tip }}
-                  change={(typed) => {
-                    const clock = parseClock(typed);
-                    if (clock === null || clock >= 86400) return t.wrongClock;
-                    put(i, { from: typed.trim() });
-                    return null;
-                  }}
-                />
-                <DraftInput
-                  label={t.timeLevel(i + 1)}
-                  value={`${time.level}`}
-                  {...{ setWrong, tip }}
-                  change={(typed) => {
-                    const level = Number(typed);
-                    if (!typed.trim() || !(level >= 0 && level < 1e9)) {
-                      return t.wrongLevel;
-                    }
-                    put(i, { level });
-                    return null;
-                  }}
-                />
-                <button
-                  type="button"
-                  className="button"
-                  aria-label={t.removeTime(i + 1)}
-                  title={t.removeTime(i + 1)}
-                  onClick={() => {
-                    change(value.filter((_, at) => at !== i));
-                    endStep();
-                  }}
-                >
-                  ×
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </SettingRow>
-      <button type="button" className="button soft" onClick={add}>
-        {t.addTime}
-      </button>
-      <button
-        type="button"
-        className="button soft"
-        title={t.importTip}
-        onClick={read}
-      >
-        {t.importTimes}
-      </button>
-    </>
-  );
 }
 
 /** A field without its own row. What is typed stays until it loses the focus. */
@@ -868,15 +832,17 @@ export function DraftInput(props: {
   );
 }
 
-function Notes({
+export function Notes({
   value,
   change,
+  help = text.tips.notes,
 }: {
   value: string;
+  help?: string | undefined;
   change: (value: string) => void;
 }) {
   return (
-    <SettingRow label={t.notes} help={text.tips.notes}>
+    <SettingRow label={t.notes} help={help}>
       {(id, tip) => (
         <textarea
           id={id}
@@ -938,150 +904,6 @@ export function ColorField(props: {
     </div>
   );
 }
-
-/** Kinds of orders, and what is known about each of them. */
-function OrderDetails({ doc }: { doc: Doc }) {
-  const { entityTypes = {}, attributes = {} } = doc.model;
-  const change = (id: string, key: string, recipe: (it: EntityType) => void) =>
-    edit(({ model }) => {
-      const it = model.entityTypes?.[id];
-      if (it) recipe(it);
-    }, `${id}.${key}`);
-  return (
-    <>
-      <Section name={t.types} color="var(--in)">
-        {Object.keys(entityTypes).length === 0 && (
-          <p className="mute">{t.noTypes}</p>
-        )}
-        {Object.entries(entityTypes).map(([id, type]) => (
-          // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser.
-          <div
-            key={id}
-            className="rows part"
-            role="group"
-            aria-label={type.name}
-          >
-            <TextField
-              label={t.name}
-              field={`${id}-name`}
-              value={type.name}
-              change={(value) => {
-                const name = value.trim();
-                if (name) {
-                  change(id, "name", (it) => {
-                    it.name = name;
-                  });
-                }
-                return null;
-              }}
-            />
-            <ColorField
-              value={type.color}
-              change={(color) =>
-                change(id, "color", (it) => {
-                  if (color) it.color = color;
-                })
-              }
-            />
-            {Object.entries(attributes).map(([key, attribute]) => (
-              <ValueSetting
-                key={key}
-                label={attribute.name}
-                help={text.tips.typeValue}
-                field={`${id}-${key}`}
-                dimension={attribute.measures}
-                asksOrder={false}
-                value={type.values?.[key] ?? nothing(attribute.measures)}
-                usual={nothing(attribute.measures)}
-                model={doc.model}
-                change={(value) =>
-                  change(id, key, (it) => {
-                    it.values ??= {};
-                    if (value) it.values[key] = value;
-                  })
-                }
-              />
-            ))}
-            <div className="row">
-              <span className="label">{text.states.section}</span>
-              <button
-                type="button"
-                className="button soft"
-                onClick={() => set({ popup: { type: "states", of: id } })}
-              >
-                {Object.keys(type.states ?? {}).length > 0
-                  ? text.states.count(Object.keys(type.states ?? {}).length)
-                  : text.states.first}
-              </button>
-            </div>
-            <button
-              type="button"
-              className="button"
-              onClick={() => removeFromAll(id)}
-            >
-              {t.removeType(type.name)}
-            </button>
-          </div>
-        ))}
-        <button type="button" className="button soft" onClick={addType}>
-          {t.addType}
-        </button>
-      </Section>
-      <Section name={t.attributes} color="var(--in)">
-        {Object.keys(attributes).length === 0 && (
-          <p className="mute">{t.noAttributes}</p>
-        )}
-        {Object.entries(attributes).map(([id, attribute]) => (
-          // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser.
-          <div
-            key={id}
-            className="rows part"
-            role="group"
-            aria-label={attribute.name}
-          >
-            <TextField
-              label={t.name}
-              field={`${id}-name`}
-              value={attribute.name}
-              change={(value) => {
-                const name = value.trim();
-                if (name) {
-                  edit(({ model }) => {
-                    const it = model.attributes?.[id];
-                    if (it) it.name = name;
-                  }, `${id}.name`);
-                }
-                return null;
-              }}
-            />
-            <ChoiceField
-              label={t.measures}
-              help={text.tips.measures}
-              field={`${id}-measures`}
-              value={attribute.measures}
-              options={Object.entries(t.measure)}
-              change={(to) => changeMeasure(id, to as Dimension)}
-            />
-            <button
-              type="button"
-              className="button"
-              onClick={() => removeFromAll(id)}
-            >
-              {t.removeType(attribute.name)}
-            </button>
-          </div>
-        ))}
-        <button type="button" className="button soft" onClick={addAttribute}>
-          {t.addAttribute}
-        </button>
-      </Section>
-    </>
-  );
-}
-
-/** What a type has while nobody said anything else. */
-const nothing = (dimension: Dimension) =>
-  `0 ${standardUnits[dimension]}`.trim();
 
 function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
   const block = doc.model.blocks[id];
@@ -1222,6 +1044,7 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
           )}
         </Section>
       ))}
+      <CostSection {...{ id }} it={block} />
       {(spec.hasIn || spec.hasOut) && !place.ways && (
         <Section name={t.nodes}>
           {spec.hasIn && node("inNode", "x", t.inAcross)}
@@ -1504,49 +1327,6 @@ function SubsystemList() {
           </div>
         );
       })}
-    </Section>
-  );
-}
-
-/** Logic with a name, for every object. */
-function FunctionList() {
-  const { root } = useStudio();
-  const f = text.functions;
-  return (
-    <Section name={f.all} color="var(--plum)">
-      {Object.keys(root.model.functions ?? {}).length === 0 && (
-        <p className="mute">{f.none}</p>
-      )}
-      {Object.entries(root.model.functions ?? {}).map(([id, it]) => {
-        const count = usesOf(root, it.name);
-        return (
-          <div key={id} className="function-row">
-            <button
-              type="button"
-              className="button soft grow cut mono"
-              title={it.notes || f.edit(it.name)}
-              aria-label={f.edit(it.name)}
-              onClick={() => set({ popup: { type: "function", id } })}
-            >
-              {signature(it)}
-            </button>
-            <span className="mute">{f.count(count)}</span>
-            <button
-              type="button"
-              className="button"
-              aria-label={f.remove(it.name)}
-              title={count > 0 ? f.inUse : f.remove(it.name)}
-              disabled={count > 0}
-              onClick={() => removeFunction(id)}
-            >
-              ×
-            </button>
-          </div>
-        );
-      })}
-      <button type="button" className="button soft" onClick={newFunction}>
-        {f.add}
-      </button>
     </Section>
   );
 }
@@ -1852,6 +1632,7 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
           </>
         )}
       </Section>
+      <CostSection {...{ id }} it={link} />
       <Section name={t.visual}>
         <ColorField
           value={layout.color ?? null}

@@ -23,6 +23,26 @@ impl Observations {
         self.max = self.max.max(value);
     }
 
+    /// As if all of the others had been added here as well (Chan, Golub and
+    /// LeVeque, 1979).
+    pub fn merge(&mut self, others: &Self) {
+        if others.count == 0 {
+            return;
+        }
+        if self.count == 0 {
+            *self = *others;
+            return;
+        }
+        let (ours, theirs) = (self.count as f64, others.count as f64);
+        let apart = others.mean - self.mean;
+        let all = ours + theirs;
+        self.mean += apart * theirs / all;
+        self.squares += others.squares + apart * apart * ours * theirs / all;
+        self.count += others.count;
+        self.min = self.min.min(others.min);
+        self.max = self.max.max(others.max);
+    }
+
     #[must_use]
     pub fn count(&self) -> u64 {
         self.count
@@ -72,6 +92,18 @@ mod tests {
         assert_eq!(all.variance(), Some(32.0 / 7.0));
         assert_eq!((all.min(), all.max()), (Some(2.0), Some(9.0)));
         assert_eq!(Observations::default().mean(), None);
+    }
+
+    #[test]
+    fn two_parts_merge_into_the_whole() {
+        let parts = [&[2.0, 4.0, 4.0][..], &[4.0, 5.0, 5.0, 7.0, 9.0], &[]];
+        let mut all = Observations::default();
+        for part in parts {
+            all.merge(&part.iter().copied().collect());
+        }
+        assert_eq!((all.count(), all.mean()), (8, Some(5.0)));
+        assert!((all.variance().unwrap() - 32.0 / 7.0).abs() < 1e-12);
+        assert_eq!((all.min(), all.max()), (Some(2.0), Some(9.0)));
     }
 
     #[test]

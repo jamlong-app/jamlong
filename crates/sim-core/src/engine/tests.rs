@@ -28,6 +28,7 @@ fn source(every: Sampler) -> Kind {
         stop_after: None,
         of: None,
         schedule: None,
+        list: None,
     })
 }
 
@@ -79,6 +80,12 @@ fn program(seconds: f64, kinds: Vec<Kind>, links: &[(u32, u32, f64)]) -> Program
         formulas: Vec::new(),
         roads: Roads::default(),
         words: program::Words::default(),
+        defaults: Vec::new(),
+        statistics: Vec::new(),
+        also_stops: Vec::new(),
+        asked_names: Vec::new(),
+        costs: Vec::new(),
+        variables: Vec::new(),
         start: SimTime(0),
         length: duration(seconds),
         blocks,
@@ -430,6 +437,7 @@ fn queue_orders_and_routes() {
             stop_after: Some(4),
             of: None,
             schedule: None,
+            list: None,
         };
         source.start_after = 1.0;
         vec![Kind::Source(source), Kind::Queue(waiting)]
@@ -740,6 +748,7 @@ fn select_uses_the_exit_it_says() {
             stop_after: None,
             of: None,
             schedule: None,
+            list: None,
         };
         first.at_a_time = Sampler::Constant(5.0);
         let kinds = vec![
@@ -1049,6 +1058,7 @@ fn four_of(of: u32) -> Kind {
         stop_after: Some(4),
         of: Some(of),
         schedule: None,
+        list: None,
     })
 }
 
@@ -1204,6 +1214,7 @@ fn any_downtime() -> impl Strategy<Value = (prop::sample::Index, Downtime)> {
     )
         .prop_map(|(at, units, every, lasts, while_working, at_stop, crew)| {
             let downtime = Downtime {
+                also: (0, 0),
                 stops: Stops::Pool(0),
                 units,
                 every: Sampler::Exponential { mean: every.into() },
@@ -1501,6 +1512,7 @@ fn any_program() -> impl Strategy<Value = Program> {
                             stop_after: None,
                             of: None,
                             schedule: None,
+                            list: None,
                         })
                     })
                     .collect();

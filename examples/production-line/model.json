@@ -1,9 +1,55 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Production line with three stations",
   "run": {
     "start": "06:00",
     "stop": "22:00"
+  },
+  "schedules": {
+    "shifts": {
+      "name": "Machines that run",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "06:00",
+              "level": 2
+            },
+            {
+              "from": "10:00",
+              "level": 1
+            },
+            {
+              "from": "10:15",
+              "level": 2
+            },
+            {
+              "from": "18:00",
+              "level": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "arrivalRates": {
+    "plan": {
+      "name": "Parts in an hour",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "06:00",
+              "level": 20
+            },
+            {
+              "from": "18:00",
+              "level": 9
+            }
+          ]
+        }
+      ]
+    }
   },
   "subsystems": {
     "station": {
@@ -81,22 +127,6 @@
         "schedule": "plan"
       }
     },
-    "plan": {
-      "name": "Parts in an hour",
-      "settings": {
-        "kind": "schedule",
-        "times": [
-          {
-            "from": "06:00",
-            "level": 20
-          },
-          {
-            "from": "18:00",
-            "level": 9
-          }
-        ]
-      }
-    },
     "cut": {
       "name": "Cut",
       "settings": {
@@ -151,30 +181,6 @@
       "name": "Scrapped",
       "settings": {
         "kind": "sink"
-      }
-    },
-    "shifts": {
-      "name": "Machines that run",
-      "settings": {
-        "kind": "schedule",
-        "times": [
-          {
-            "from": "06:00",
-            "level": 2
-          },
-          {
-            "from": "10:00",
-            "level": 1
-          },
-          {
-            "from": "10:15",
-            "level": 2
-          },
-          {
-            "from": "18:00",
-            "level": 1
-          }
-        ]
       }
     }
   },

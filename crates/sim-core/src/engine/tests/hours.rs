@@ -11,6 +11,7 @@ fn once(at: f64) -> Source {
         stop_after: Some(1),
         of: None,
         schedule: None,
+        list: None,
     }
 }
 
@@ -20,6 +21,7 @@ fn schedule(steps: &[(f64, f64)]) -> Kind {
 
 fn downtime(stops: Stops, every: f64, lasts: f64) -> Downtime {
     Downtime {
+        also: (0, 0),
         stops,
         units: None,
         every: fixed(every),
@@ -240,6 +242,7 @@ fn arrivals_follow_a_schedule_by_hand() {
     let coming = Source {
         stop_after: None,
         schedule: Some(1),
+        list: None,
         ..once(1.0)
     };
     let steps = schedule(&[(0.0, 3600.0), (10.0, 0.0), (20.0, 1800.0)]);
@@ -270,6 +273,7 @@ fn scheduled_arrivals_match_theory() {
         every: Sampler::Exponential { mean: 1.0 },
         stop_after: None,
         schedule: Some(1),
+        list: None,
         ..once(1.0)
     };
     let steps = schedule(&[(0.0, 360.0), (5000.0, 1080.0)]);

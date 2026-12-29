@@ -4,9 +4,10 @@ use serde::Deserialize;
 use serde_json::json;
 use sim_compiler::{compile_text_up_to, logic, value};
 use sim_core::engine::{Limits, RunError, RunKey, Stop, Where, grouped};
-use sim_core::program::Kind;
+use sim_core::program::{Holds, Kind};
 use sim_core::time::SimTime;
-use sim_experiments::{Watched, prepare, summarise, time_logic, to_json};
+use sim_experiments::{RunCosts, Watched, bridge, cost_reports};
+use sim_experiments::{prepare, summarise, time_logic, to_json};
 use sim_schema::diagnostics::Diagnostic;
 use sim_schema::load::load_model;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -511,6 +512,12 @@ impl StudioRun {
                     "slot": seen.slot, "generation": seen.generation & 0xff_ffff,
                 })
             });
+            let words = &program.words;
+            let holds = |at: usize, value: f64| match words.holds.get(at) {
+                Some(Holds::YesNo) => json!(value != 0.0),
+                Some(Holds::Text | Holds::Choice(_)) => json!(words.texts.get(value as usize)),
+                _ => json!(value),
+            };
             let attributes = program.attributes.iter().zip(&it.attributes);
             json!({
                 "number": it.number,
@@ -519,7 +526,8 @@ impl StudioRun {
                 "rush": it.rush,
                 "type": it.of.map(|of| &program.types[of as usize].id),
                 "state": it.state.map(|state| &program.states[state as usize].id),
-                "attributes": attributes.map(|(id, v)| (id.clone(), json!(v)))
+                "attributes": (attributes.enumerate())
+                    .map(|(at, (id, v))| (id.clone(), holds(at, *v)))
                     .collect::<serde_json::Map<_, _>>(),
                 "seen": seen,
             })
@@ -586,11 +594,37 @@ impl StudioRun {
         counts.iter().flatten().map(|&n| n as f64).collect()
     }
 
+    /// The statistics of the model and what logic counted, up to now, as JSON.
+    #[must_use]
+    pub fn statistics(&self) -> String {
+        let all = summarise(self.seed, &[self.run.simulation().report()]);
+        json!({"statistics": all.statistics, "tallies": all.tallies}).to_string()
+    }
+
+    /// Every report on what the run cost up to now, as JSON. "null" if nothing in
+    /// the model costs anything.
+    #[must_use]
+    pub fn costs(&self) -> String {
+        let costs = self.run.simulation().costs();
+        json!(costs.as_ref().map(cost_reports)).to_string()
+    }
+
     /// The same JSON as `jamlong run --json` with one replication, up to now.
     #[must_use]
     pub fn report(&self) -> String {
         to_json(&summarise(self.seed, &[self.run.simulation().report()]))
     }
+}
+
+/// Where one run cost more or less than another, as JSON. Both are JSON with the
+/// cost for each entity in `each` and `rows` with `id` and `total`. One unit of
+/// the money of the first is worth this much in that of the second.
+#[wasm_bindgen(js_name = compareCosts)]
+pub fn compare_costs(before: &str, after: &str, worth: f64) -> Result<String, String> {
+    let read = |text: &str| -> Result<RunCosts, String> {
+        serde_json::from_str(text).map_err(|e| e.to_string())
+    };
+    Ok(json!(bridge(&read(before)?, &read(after)?, worth)).to_string())
 }
 
 /// As in `sim_core::engine::Stop`, with the ID of the element.

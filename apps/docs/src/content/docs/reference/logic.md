@@ -50,7 +50,17 @@ Steps that let time pass are only possible when the order arrives, at objects wi
 | `order.work_time` | Seconds that the work takes, without setup. Only before work starts | Yes |
 | `order.lines` | Your attribute *Lines* | Yes |
 
-An attribute with spaces has underscores: *Number of lines* is `order.number_of_lines`. Other names stand in brackets: `order["น้ำหนัก"]`. When you rename an attribute, a type or a state, your logic follows.
+An attribute holds a number, a time, yes or no, a text or one of its choices. An attribute with spaces has underscores: *Number of lines* is `order.number_of_lines`. Other names stand in brackets: `order["น้ำหนัก"]`. When you rename an attribute, a type or a state, your logic follows.
+
+## The model
+
+| Value | What it is | Can change |
+| :-- | :-- | :-- |
+| `cartons` | Your [variable](../definitions/#attributes-and-variables) *cartons*. All objects see the same one | Yes |
+| `walk_time` | Your input *Walk time* | No |
+| `products["Chair"].pack_time` | A value of your [table](../definitions/#tables) *products*, in the row with this key | No |
+
+A run stops when a table has no row with the key, and the message says which key it was.
 
 ## Functions
 
@@ -88,7 +98,7 @@ A number divided by 0 stops the run. A diagram stops at the step that did it. A 
 
 ## Functions of your own
 
-A function is logic with a name that every object of the model can use. You find them in Details while nothing is selected.
+A function is logic with a name that every object of the model can use. You find them in the **Definitions** tab.
 
 | Part | Rules |
 | :-- | :-- |
@@ -104,4 +114,4 @@ A diagram can use a function that is a script, and the other way round. Both for
 
 ## Limits of scripts
 
-Scripts are [Luau](https://luau.org/), a kind of Lua. A model can come from anybody, so scripts cannot open files, use the network or run without end. One script that runs for too long stops the run, and the message names its line. A script cannot keep values from one order to the next: put them into an attribute of the order.
+Scripts are [Luau](https://luau.org/), a kind of Lua. A model can come from anybody, so scripts cannot open files, use the network or run without end. One script that runs for too long stops the run, and the message names its line. To keep a value from one order to the next, use a [variable](../definitions/#attributes-and-variables).

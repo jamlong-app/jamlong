@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "A small warehouse with forklifts on a path",
   "run": {
     "start": "08:00",

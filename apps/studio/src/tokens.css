@@ -13,6 +13,11 @@
   --warn: #8a5a00;
   --plum: #7d3a5c;
   --pick: #e3e3db;
+  /* The kinds of cost. Checked for colour blindness, in this order. */
+  --c1: #2c6b3b;
+  --c2: #c98a1b;
+  --c3: #1f5a94;
+  --c4: #7d3a5c;
   --track: #1d1f1b;
   --accent: #f2b90f;
   --accent-hover: #ffcb2e;
@@ -53,5 +58,9 @@
   --warn: #e8b64c;
   --plum: #dd9fc0;
   --pick: #34372f;
+  --c1: #4fa066;
+  --c2: #c98a1b;
+  --c3: #4a8fd0;
+  --c4: #c065a0;
   --track: #6b6f63;
 }

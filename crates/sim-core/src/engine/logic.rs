@@ -4,15 +4,15 @@
 
 use super::{ANY_EXIT, GOES_ON, Handle, NEAREST, NO_TYPE, Role, RunError, RunKey, SHORTEST};
 use super::{Simulation, What, duration, seconds_between};
-use crate::formula::check;
-use crate::program::{self, Binary, Field, Flow, Function, Hook, Op, Print};
+use crate::formula::{Known, check};
+use crate::program::{self, Binary, Field, Flow, Function, Holds, Hook, Op, Print};
 use crate::program::{SharedFunction, Words};
 use crate::random::{Stream, StreamKey};
 use crate::time::SimTime;
 use sim_script::{HostFunction, Limits, Record, ScriptError, ScriptHost, Value, random_number};
 use sim_stats::Observations;
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 
 /// Marks a block on the lists of pools when its timed steps ask, because the
@@ -26,6 +26,8 @@ const LIMITS: Limits = Limits {
 /// Of one block. A script that makes up names would fill the results.
 const MOST_NAMES: usize = 100;
 const MOST_LETTERS: usize = 200;
+/// Scripts could make up new ones without end.
+const MOST_TEXTS: usize = 100_000;
 /// Of an entity that scripts know besides its attributes.
 const FIELDS: [&str; 6] = ["rush", "age", "number", "type", "work_time", "state"];
 const OWN: usize = FIELDS.len();
@@ -271,13 +273,23 @@ impl Host {
             };
             Ok(Value::Bool(source.borrow().states.contains(&(at as u32))))
         }));
-        let scripts = ScriptHost::new(LIMITS, &functions).expect("our own functions are right");
+        let mut scripts = ScriptHost::new(LIMITS, &functions).expect("our own functions are right");
         let source = Rc::clone(&context);
         scripts.set_random(Box::new(move || {
             let context = source.borrow();
             // Outside of a function there is no order whose luck it could be.
             context.stream.as_ref().map_or(0, |s| s.borrow_mut().bits())
         }));
+        let ours = "their names are ours";
+        for (name, value) in &words.constants {
+            let made = scripts.constant(name, &Value::Number(*value));
+            made.expect(ours);
+        }
+        add_tables(&scripts, words);
+        if !words.variables.is_empty() {
+            let names: Vec<_> = words.variables.iter().map(|it| it.0.as_str()).collect();
+            scripts.variables(&names).expect(ours);
+        }
         let mut fields = FIELDS.to_vec();
         fields.extend(words.fields.iter().map(String::as_str));
         let order = scripts
@@ -299,6 +311,58 @@ impl Host {
             shared,
             asks_exits: words.functions.iter().any(|it| asks_exits(&it.body)),
         })
+    }
+}
+
+/// Lets scripts look rows up. They keep their own copy of what is in them.
+fn add_tables(scripts: &ScriptHost, words: &Words) {
+    if words.tables.is_empty() {
+        return;
+    }
+    let texts: Rc<[String]> = words.texts.as_slice().into();
+    let at: BTreeMap<String, u32> = texts.iter().cloned().zip(0..).collect();
+    let at = Rc::new(at);
+    for table in &words.tables {
+        let columns: Vec<_> = table.columns.iter().map(|it| it.0.as_str()).collect();
+        let (texts, at, own) = (Rc::clone(&texts), Rc::clone(&at), table.clone());
+        let find = move |key: &Value| {
+            let number = match key {
+                Value::Number(number) => Some(*number),
+                Value::Bool(yes) => Some(yes_no(*yes)),
+                Value::Text(text) => at.get(text).copied().map(f64::from),
+                Value::Nil => None,
+            };
+            // A text is a number here as well, and must not find another key.
+            let kind = own.key.map(|it| &own.columns[it as usize].1);
+            let fits = match key {
+                Value::Text(_) => matches!(kind, Some(Holds::Text | Holds::Choice(_))),
+                Value::Bool(_) => matches!(kind, Some(Holds::YesNo)),
+                _ => matches!(kind, Some(Holds::Number)),
+            };
+            let row = number.filter(|_| fits).and_then(|key| own.row(key));
+            let row = row.ok_or_else(|| {
+                own.no_row(&match key {
+                    Value::Text(text) => format!("\"{text}\""),
+                    other => show(other),
+                })
+            })?;
+            Ok((own.columns.iter().zip(row))
+                .map(|(column, &value)| to_script(&column.1, value, &texts))
+                .collect())
+        };
+        let made = scripts.table(&table.name, &columns, find);
+        made.expect("their names are ours");
+    }
+}
+
+/// What a script sees of a value.
+fn to_script(holds: &Holds, value: f64, texts: &[String]) -> Value {
+    match holds {
+        Holds::Number => Value::Number(value),
+        Holds::YesNo => Value::Bool(value != 0.0),
+        Holds::Text | Holds::Choice(_) => {
+            Value::Text(texts.get(value as usize).cloned().unwrap_or_default())
+        }
     }
 }
 
@@ -360,6 +424,62 @@ fn problem(error: &ScriptError, here: &str) -> Wrong {
 }
 
 impl Simulation {
+    /// Before anything asks for them.
+    pub(super) fn set_up_values(&mut self, key: RunKey) {
+        let texts = &mut self.program.words.texts;
+        if texts.is_empty() {
+            texts.push(String::new());
+        }
+        self.text_at = texts.iter().cloned().zip(0..).collect();
+        for at in 0..self.program.variables.len() {
+            let (id, start) = &self.program.variables[at];
+            let mut stream = Stream::new(StreamKey {
+                seed: key.seed,
+                replication: key.replication,
+                element: id,
+                purpose: "start",
+            });
+            let drawn = self.program.draw(*start, &mut stream, &[], &self.variables);
+            let drawn = drawn.unwrap_or_else(|message| {
+                self.failed.get_or_insert(RunError {
+                    elements: vec![id.clone()],
+                    message,
+                    line: None,
+                });
+                0.0
+            });
+            self.variables.push(drawn);
+        }
+    }
+
+    /// The number that stands for a text.
+    fn text_number(&mut self, text: &str) -> Result<f64, String> {
+        if let Some(&at) = self.text_at.get(text) {
+            return Ok(at.into());
+        }
+        let texts = &mut self.program.words.texts;
+        if texts.len() >= MOST_TEXTS {
+            return Err(format!(
+                "The orders have more than {} different texts",
+                super::grouped(MOST_TEXTS as u64)
+            ));
+        }
+        let at = texts.len() as u32;
+        texts.push(text.to_owned());
+        self.text_at.insert(text.to_owned(), at);
+        Ok(at.into())
+    }
+
+    /// What an attribute or a variable holds. Nothing for other fields.
+    fn holds(&self, field: Field) -> Option<&Holds> {
+        let words = &self.program.words;
+        match field {
+            Field::Attribute(at) => words.holds.get(at as usize),
+            Field::Variable(at) => words.variables.get(at as usize).map(|it| &it.1),
+            _ => None,
+        }
+    }
+
     pub(super) fn set_up_logic(&mut self, key: RunKey) {
         let mut host: Option<Rc<Host>> = None;
         let mut host = |words: &Words| match &host {
@@ -646,10 +766,33 @@ impl Simulation {
                 Op::Number(value) => stack.push(value),
                 Op::Local(at) => stack.push(state.locals[at as usize]),
                 Op::Read(field) => stack.push(self.read(entity, field, *work_time)),
+                Op::Name(field) => {
+                    let at = self.read(entity, field, *work_time);
+                    let words = &self.program.words;
+                    let names = if field == Field::State {
+                        &words.states
+                    } else {
+                        &words.types
+                    };
+                    // Without one it is -1, which is no position.
+                    let name = names.get(at as usize).filter(|_| at >= 0.0);
+                    let name = name.cloned().unwrap_or_default();
+                    stack.push(self.text_number(&name)?);
+                }
                 Op::IsIn(name) => {
                     let charts = self.charts.as_ref();
                     let is_in = charts.is_some_and(|it| it.names(entity).any(|it| it == name));
                     stack.push(yes_no(is_in));
+                }
+                Op::Look { table, column } => {
+                    let key = pop();
+                    let words = &self.program.words;
+                    let known = Known {
+                        tables: &words.tables,
+                        texts: &words.texts,
+                        ..Known::default()
+                    };
+                    stack.push(known.look(table, column, key)?);
                 }
                 Op::Not => {
                     let value = pop();
@@ -733,6 +876,7 @@ impl Simulation {
                         Print::Text(at) => flow.texts[at as usize].clone(),
                         Print::Number => show(&Value::Number(pop())),
                         Print::YesNo => show(&Value::Bool(pop() != 0.0)),
+                        Print::Word => self.program.words.texts[pop() as usize].clone(),
                     };
                     self.perform(block, hook, entity, Effect::Print(text))?;
                 }
@@ -768,6 +912,7 @@ impl Simulation {
             return false;
         }
         self.entities.extra(entity).taken.push(wants);
+        self.cost_use(block, entity, wants, false, true);
         true
     }
 
@@ -795,6 +940,7 @@ impl Simulation {
         for (at, entity, wants) in wanted {
             if self.take_workers(block | IN_STEPS, Some(wants)) {
                 self.entities.extra(entity).taken.push(wants);
+                self.cost_use(block, entity, wants, false, true);
                 self.resume(block, at);
                 return true;
             }
@@ -929,8 +1075,15 @@ impl Simulation {
                 Value::Text(name.cloned().unwrap_or_default())
             },
         ];
-        let attributes = self.entities.values(entity).iter();
-        values.extend(attributes.map(|&value| Value::Number(value)));
+        let words = &self.program.words;
+        let attributes = self.entities.all(entity).iter();
+        values.extend(attributes.enumerate().map(|(at, &value)| {
+            let holds = words.holds.get(at).unwrap_or(&Holds::Number);
+            to_script(holds, value, &words.texts)
+        }));
+        let after = values.len();
+        let variables = self.variables.iter().zip(&words.variables);
+        values.extend(variables.map(|(&value, (_, holds))| to_script(holds, value, &words.texts)));
         let before = values.clone();
         let result = run(&mut values);
         // A move takes about 0.2 microseconds, a call 1, and 75 checks 1.
@@ -953,6 +1106,7 @@ impl Simulation {
             let field = match at {
                 0 => Field::Rush,
                 4 => Field::WorkTime,
+                _ if at >= after => Field::Variable((at - after) as u32),
                 OWN.. => Field::Attribute((at - OWN) as u32),
                 _ => {
                     let name = FIELDS[at];
@@ -962,8 +1116,10 @@ impl Simulation {
             let value = match (value, field) {
                 (Value::Bool(rush), Field::Rush) => yes_no(*rush),
                 (_, Field::Rush) => return Err((None, "order.rush is true or false".into())),
-                (Value::Number(number), _) => *number,
-                _ => return Err((None, "A value of an order must be a number".into())),
+                _ => {
+                    let given = self.left_by_script(field, value);
+                    given.map_err(|message| (None, message))?
+                }
             };
             let written = self.write(entity, field, value, work_time);
             written.map_err(|message| (None, message))?;
@@ -973,6 +1129,37 @@ impl Simulation {
             performed.map_err(|message| (None, message))?;
         }
         Ok(result)
+    }
+
+    /// The number for what a script has left in an attribute or a variable.
+    fn left_by_script(&mut self, field: Field, value: &Value) -> Result<f64, String> {
+        let wants = match (self.holds(field), value) {
+            (None | Some(Holds::Number), Value::Number(number)) => return Ok(*number),
+            (Some(Holds::YesNo), Value::Bool(yes)) => return Ok(yes_no(*yes)),
+            (Some(Holds::Text | Holds::Choice(_)), Value::Text(text)) => {
+                return self.text_number(text);
+            }
+            (None | Some(Holds::Number), _) => "a number",
+            (Some(Holds::YesNo), _) => "true or false",
+            (Some(_), _) => "a text",
+        };
+        Err(match self.name_of(field) {
+            Some(name) => format!("{name} must be {wants}"),
+            None => format!("A value of an order must be {wants}"),
+        })
+    }
+
+    /// What formulas call an attribute or a variable.
+    fn name_of(&self, field: Field) -> Option<String> {
+        let words = &self.program.words;
+        match field {
+            Field::Attribute(at) => {
+                let name = words.fields.get(at as usize)?;
+                Some(format!("order.{name}"))
+            }
+            Field::Variable(at) => words.variables.get(at as usize).map(|it| it.0.clone()),
+            _ => None,
+        }
     }
 
     fn read(&mut self, entity: Handle, field: Field, work_time: f64) -> f64 {
@@ -991,6 +1178,7 @@ impl Simulation {
             }
             Field::WorkTime => work_time,
             Field::Attribute(at) => self.entities.value(entity, at),
+            Field::Variable(at) => self.variables[at as usize],
         }
     }
 
@@ -1002,7 +1190,23 @@ impl Simulation {
         work_time: &mut f64,
     ) -> Result<(), String> {
         let value = finite(value)?;
+        if let Some(Holds::Choice(choices)) = self.holds(field)
+            && !choices.contains(&(value as u32))
+        {
+            let texts = &self.program.words.texts;
+            let list: Vec<_> = (choices.iter())
+                .map(|&it| format!("\"{}\"", texts[it as usize]))
+                .collect();
+            let name = self.name_of(field).unwrap_or_default();
+            let (last, others) = list.split_last().ok_or("There are no choices")?;
+            return Err(if others.is_empty() {
+                format!("{name} can only be {last}")
+            } else {
+                format!("{name} can only be {} or {last}", others.join(", "))
+            });
+        }
         match field {
+            Field::Variable(at) => self.variables[at as usize] = value,
             Field::Rush => {
                 let rush = &mut self.entities.get(entity).rush;
                 if std::mem::replace(rush, value != 0.0) != *rush {

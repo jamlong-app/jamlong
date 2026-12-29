@@ -17,7 +17,8 @@ import type { Floor } from "@jamlong/renderer";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { loadAssets, saveAssets } from "./assets";
 import { dropUnused } from "./drawing";
-import { showValue } from "./runs";
+import { sayValue } from "./experiment";
+import { allOf, kinds } from "./parts";
 import { get, set, useStudio } from "./store";
 import { text } from "./strings";
 
@@ -162,13 +163,14 @@ function check(
     for (const { values } of scenarios) {
       for (const factor of factors) {
         const found = changeableOf(doc, factor);
-        if (found) showValue(values[factor.id], found.spec, doc);
+        if (found) sayValue(found, values[factor.id] ?? found.now, doc);
       }
     }
     const names = [
       ...scenarios,
       ...floors.flatMap((it) => Object.values(it.model.blocks)),
       ...Object.values(model.subsystems ?? {}),
+      ...kinds.flatMap((kind) => Object.values(allOf(doc, kind))),
       doc.model,
     ].map((it) => it.name);
     if (
@@ -231,9 +233,12 @@ async function pick(accept: string): Promise<File | null> {
   return file ?? null;
 }
 
-export async function pickTable(): Promise<string[][] | null> {
+export async function pickTable(): Promise<{
+  name: string;
+  rows: string[][];
+} | null> {
   const file = await pick(".csv,.txt,.tsv");
-  return file && parseCsv(await file.text());
+  return file && { name: file.name, rows: parseCsv(await file.text()) };
 }
 
 /** More would only fill the storage of the browser. */
