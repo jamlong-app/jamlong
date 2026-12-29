@@ -13,6 +13,19 @@ At the end of a shift, workers finish the order that they have. At a Service, **
 
 **Workers busy** compares the work with the hours on the schedule. Overtime counts on both sides.
 
+## Run several days
+
+Click **Stop at** in the bottom bar, and choose the last day in the calendar. **Start at** sets the first day in the same way, and the stop moves along. The date then stands before every time in the output and the list of runs.
+
+You can type too: `09/01/2026 16:00` as the stop, or `7/1 9:15` in the clock to go there.
+
+**Nights are part of the run.** Without a Schedule, people work and orders come through the night. A Schedule comes back every day: give it a time with 0 people, such as 0 from 16:00, and they go home. Every day is the same, so for now a run through a weekend works on Saturday and Sunday too.
+
+<Live
+  example="shifts-week"
+  description="Orders come in day and night, and two packers work from 8:00 to 16:00. Each morning begins with the orders of the night."
+/>
+
 ## Let more orders come at busy hours
 
 At a Source, choose a Schedule too. Its numbers are orders in an hour, and orders come at random, more often in the busy hours.

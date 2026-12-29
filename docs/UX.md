@@ -91,7 +91,8 @@ The agreed design is in `docs/design/`: pictures, the name and purpose of every 
 |  Link    +-------------------------------------------+            |
 |          | Results | Output | Runs                   |            |
 +----------+-------------------------------------------+------------+
-| Run Pause Stop Fast-forward Step  11:34:00.000  08:00 ==o-- 16:00  x1 |
+| |>  Stop     Fast-forward  05/01/2026  ==o--   Start at 05/01 08:00  x1 |
+|     Restart  Step          11:34:00             Stop at  05/01 16:00     |
 | Model  Scenario  run ID                                    status |
 +-------------------------------------------------------------------+
 ```
@@ -189,19 +190,20 @@ Nothing in Visualization changes a result.
 
 ### Running
 
-- The bottom bar has the run controls, the clock, the start and stop time with the timeline between them, and the speed.
+- The bottom bar has two rows: the run controls, the clock, the timeline, Start at above Stop at, and the speed.
 
 | Control | What it does |
 | :-- | :-- |
-| Run | Plays at the chosen speed. Reads "Continue" after a pause |
-| Pause | Holds the run. Everything can still be edited |
-| Stop | Ends the run where it is. The floor stays readable, and the next Run begins at the start time |
+| Play button, only a symbol | Plays at the chosen speed. While the model runs it shows two bars and holds the run; everything can still be edited. The tooltip says Run, Pause or Continue, and Space does the same |
+| Stop | Ends the run where it is. The floor stays readable, and the next run begins at the start time |
+| Restart, under Stop | Gives up the run, which stays in the list, and plays a new one from the start time |
 | Fast-forward | Computes to the stop time as fast as the computer can, without animation, and says how long that took |
-| Step | Goes to the next event |
+| Step, under Fast-forward | Goes to the next event |
 
-- **Clock.** Shows the simulation time as `hh:mm:ss.mmm`. Typing a time (`9:15`, `9:15:30` or `9:15:30.250`) and pressing Enter jumps to it. A time outside the run is refused with the allowed range.
+- **Clock.** Shows the date and time of the simulation as `dd/mm/yyyy hh:mm:ss.mmm`. Typing a time (`9:15`, `9:15:30.250`) and pressing Enter jumps to it on the same day; a date can stand before it: `06/01/2026 9:15`, `6/1 9:15`, `Wed 9:15`. A time outside the run is refused with the allowed range.
+- **Dates.** Every run has them. A model without a date begins on Monday 05/01/2026. Clicking Start at or Stop at opens a calendar with the time below it and the length of the run, at most 366 days; typing works too. A new start date moves the stop along. In a run of several days, or one that passes midnight, the date stands before every time: the output, the list of runs and messages. In a run of one day, lists and charts show only the time. The timeline and the charts have a line at every midnight, and a name for each day, or a date for each week in a long run. Nights are part of the run; a Schedule comes back every day and can close them.
 - **Start and stop time** are part of the model, because they change the results. A stop time at or before the start is on the next day. Changing one clears the current run and is one undo step.
-- **Speed.** x0.1, x0.25, x0.5, x1, x1.5, x2, x5, or any typed value. **x1 is real time**: one simulated second each second, so an 8-hour day takes 8 hours. The speed list says that x60 shows a minute each second. Speed belongs to the person, not the model, and never changes a result.
+- **Speed.** x0.1, x0.25, x0.5, x1, x1.5, x2, x5, x60, x600, x3600, or any typed value. **x1 is real time**: one simulated second each second, so an 8-hour day takes 8 hours. The speed list says that x60 shows a minute each second and x3600 an hour. Speed belongs to the person, not the model, and never changes a result.
 - Changing a setting during a run shows its effect without a manual reset. How: see the open decision in `ROADMAP.md`.
 - **Output**, a tab beside Results just above the timeline, lists what the model did up to the current time, newest at the bottom: events, calculations (a drawn work time, a chosen exit), logic, text written by logic, warnings and errors. Each kind can be hidden, and the list can be searched or limited to the selected object. Clicking a line goes to that moment and selects the object. Problems that stop the model from running are listed first, and the tab shows how many errors there are. When a run is too fast to read, the lines wait until it pauses or ends; then all of them are there, page by page.
 - **Results** shows the most recent run only. A single run is always labelled as one simulated run, not a forecast.

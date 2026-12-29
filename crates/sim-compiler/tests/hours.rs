@@ -55,6 +55,27 @@ fn kind(program: &Program, id: &str) -> Kind {
     found.unwrap().kind.clone()
 }
 
+/// A run of five days from 8:00 to 16:00 has the same changes on each day.
+#[test]
+fn hours_come_back_every_day() {
+    let run = json!({ "start": "08:00", "stop": "16:00", "days": 5 });
+    let program = compile_with(&[("/run", run)]).program.unwrap();
+    let Kind::Schedule(steps) = kind(&program, "hours") else {
+        panic!("no schedule")
+    };
+    let steps: Vec<_> = steps
+        .iter()
+        .map(|(at, level)| (at.as_seconds() / 3600.0, *level))
+        .collect();
+    let mut expected = vec![(0.0, 2.0), (6.0, 3.0)];
+    for day in 0..4 {
+        let midnight = 16.0 + 24.0 * f64::from(day);
+        let next = [(-2.0, 0.0), (6.0, 2.0), (14.0, 3.0)];
+        expected.extend(next.map(|(at, level)| (midnight + at, level)));
+    }
+    assert_eq!(steps, expected);
+}
+
 #[test]
 fn hours_compile() {
     let compiled = compile_with(&[]);

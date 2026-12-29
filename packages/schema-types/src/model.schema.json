@@ -1927,15 +1927,32 @@
       ]
     },
     "RunPeriod": {
-      "description": "The simulated period, in time of day.",
+      "description": "The simulated period: times of day, on one day or several.",
       "type": "object",
       "properties": {
+        "date": {
+          "description": "The date of day 1, as `yyyy-mm-dd`. 2026-01-05, a Monday, if it is absent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "days": {
+          "description": "The day of the stop, where 1 is the day of the start. At most 366.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "maximum": 366,
+          "minimum": 1
+        },
         "start": {
           "description": "`hh:mm`, `hh:mm:ss` or `hh:mm:ss.mmm`.",
           "type": "string"
         },
         "stop": {
-          "description": "A stop time at or before the start is on the next day.",
+          "description": "Without `days`, a stop time at or before the start is on the next day.",
           "type": "string"
         }
       },

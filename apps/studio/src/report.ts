@@ -11,10 +11,10 @@ import {
   periodOf,
   round,
   settingOf,
-  showClock,
   showDuration,
   showMetres,
   showQuantity,
+  showTime,
   specOf,
   titleOf,
   toFloorData,
@@ -274,7 +274,7 @@ function tests(root: Doc, results: Evaluation): string {
 function oneRun(): string {
   const run = shownRun();
   if (!run) return "";
-  const { start } = periodOf(run.doc.model.run);
+  const period = periodOf(run.doc.model.run);
   const write = (value: number, unit: string) =>
     unit === "time"
       ? showDuration(value)
@@ -289,7 +289,7 @@ function oneRun(): string {
     say(r.one),
     run.stopped === undefined
       ? ""
-      : say(r.stopped(showClock(start + run.stopped, false))),
+      : say(r.stopped(showTime(period, run.stopped, false))),
     table([text.csv.object, text.csv.result, text.csv.value], rows),
   );
 }
@@ -344,6 +344,8 @@ tbody th{font-weight:500}.floor{width:100%;max-height:420px;background:#ecece6}
 /** The whole page. `root` is the model as it is now. */
 export function reportOf(root: Doc, results: Evaluation | null, now: Date) {
   const { name, run } = root.model;
+  const period = periodOf(run);
+  const at = (time: number) => showTime(period, time, false);
   const date = now.toLocaleString("en-GB", {
     dateStyle: "long",
     timeStyle: "short",
@@ -351,7 +353,7 @@ export function reportOf(root: Doc, results: Evaluation | null, now: Date) {
   const hasRuns = results?.scenarios.some(({ runs }) => runs > 0);
   const one = oneRun();
   const parts = [
-    section(r.floor, say(r.period(run.start, run.stop)), drawFloor(root)),
+    section(r.floor, say(r.period(at(0), at(period.length))), drawFloor(root)),
     ...(hasRuns && results
       ? [comparison(root, results), tests(root, results)]
       : []),

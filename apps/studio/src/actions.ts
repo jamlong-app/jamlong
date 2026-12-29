@@ -318,20 +318,22 @@ export const itemActions = (id: string | null, at?: Point): Action[] => {
 export function runActions() {
   const { status } = get().frame;
   const ready = canRun();
-  const begun = status === "running" || status === "paused";
+  const isRunning = status === "running";
+  const isPaused = status === "paused";
   return {
+    /** One button: it plays, holds the run and goes on. */
     run: {
-      ...{ label: status === "paused" ? c.continue : c.run, keys: "Space" },
-      ...{ disabled: !ready || status === "running" },
-      run: () => engine.send({ do: "run" }),
-    },
-    pause: {
-      ...{ label: c.pause, disabled: status !== "running" },
-      run: () => engine.send({ do: "pause" }),
+      ...{ label: isRunning ? c.pause : isPaused ? c.continue : c.run },
+      ...{ keys: "Space", disabled: !ready && !isRunning },
+      run: () => engine.send({ do: isRunning ? "pause" : "run" }),
     },
     stop: {
-      ...{ label: c.stop, disabled: !begun },
+      ...{ label: c.stop, disabled: !isRunning && !isPaused },
       run: () => engine.send({ do: "stop" }),
+    },
+    restart: {
+      ...{ label: c.restart, disabled: !ready || status === "ready" },
+      run: () => engine.runAgain(),
     },
     fastForward: {
       ...{ label: c.fastForward, disabled: !ready },

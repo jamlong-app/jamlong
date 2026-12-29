@@ -54,7 +54,7 @@ The UI is designed in Claude Design before it is built. This holds for new featu
 
    It also writes `COMPONENTS.md` again, without the parts and changes that milestones 1.5 to 4.2 added there by hand. Until those are in `parts.mjs`, restore the file and copy only the new sections into it.
 
-   Then run the four `test-*.cjs` files, and `look.mjs`, which reports missing values and text that does not fit. If it records a new page height, build once more.
+   Then run the five `test-*.cjs` files, and `look.mjs`, which reports missing values and text that does not fit. If it records a new page height, build once more.
 4. Update the design in Claude Design with the new pages, and get the owner's agreement there. Keep the online `canvas.json` and change only page sizes in it, because it can hold artboards that are not in this folder.
 5. Update `UX.md`, and the pictures with `pictures.mjs`. Commit all of it together.
 6. Only then build it in the studio.

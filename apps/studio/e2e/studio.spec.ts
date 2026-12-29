@@ -109,7 +109,7 @@ test("run controls, step, jump and an edit during the run", async ({
   await expect(status(page)).toHaveText("Ready");
   const clock = page.getByLabel("Simulation time. Type a time");
   await page.getByRole("button", { name: "Step" }).click();
-  await expect(clock).not.toHaveValue("08:00:00.000");
+  await expect(clock).not.toHaveValue("05/01/2026 08:00:00.000");
   await expect(status(page)).toHaveText("Paused");
 
   // On a button, Space presses it. Clicking the floor leaves the button.
@@ -122,11 +122,11 @@ test("run controls, step, jump and an edit during the run", async ({
 
   await clock.fill("9:15:30.250");
   await clock.press("Enter");
-  await expect(clock).toHaveValue("09:15:30.250");
+  await expect(clock).toHaveValue("05/01/2026 09:15:30.250");
   await clock.fill("7:00");
   await clock.press("Enter");
   await expect(
-    page.getByText("Enter a time from 08:00 to 16:00"),
+    page.getByText("Enter a time from 05/01/2026 08:00 to 05/01/2026 16:00"),
   ).toBeVisible();
   await clock.press("Escape");
 
@@ -134,7 +134,7 @@ test("run controls, step, jump and an edit during the run", async ({
   await plate(page, "Packing").click();
   await page.getByLabel("Workers").fill("2");
   await expect(plate(page, "Packing")).toContainText("/2");
-  await expect(clock).toHaveValue("09:15:30.250");
+  await expect(clock).toHaveValue("05/01/2026 09:15:30.250");
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(status(page)).toHaveText("Stopped");
   await expect(

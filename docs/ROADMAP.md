@@ -292,9 +292,9 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 **3.8** Real input data: what an analyst needs to put their own numbers into a model. Found by comparing with AnyLogic and Simio, which both have most of it.
 
 - Tasks:
-  - [ ] Design in Claude Design, agreed before the UI is built. Agreed for distributions; the rest is open
+  - [ ] Design in Claude Design, agreed before the UI is built. Agreed for distributions, for runs over several days and for the bottom bar with its calendar; the rest is open
   - [x] Distributions: normal, lognormal, gamma, Erlang, Weibull, Poisson, and a list of the user's own values with how often each occurs. Times cannot be negative. A setting holds the function as text, or a formula with several, and the Details form reads and writes it
-  - [ ] Runs over several days: the start and stop of a run have a day, and the clock, timeline, results and output show it
+  - [x] Runs over several days: the start and stop of a run have a day, and the clock, timeline, results and output show it
   - [ ] Schedules for a week, and exceptions for single days such as holidays. A Schedule in which every day is the same stays as simple as now
   - [ ] Tables inside the model, filled by hand or from CSV, with lookup in settings, logic flows and scripts
   - [ ] Arrivals from a table: each row is an order, with its time, type and attributes

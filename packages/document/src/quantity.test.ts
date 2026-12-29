@@ -7,7 +7,6 @@ import {
   parseMetres,
   parsePercent,
   parseQuantity,
-  periodOf,
   showClock,
   showQuantity,
 } from "./quantity";
@@ -47,8 +46,6 @@ test("reads and shows times of day, also over midnight", () => {
   expect(parseClock("24:01")).toBeNull();
   expect(showClock(33330.25)).toBe("09:15:30.250");
   expect(showClock(86400 + 60, false)).toBe("00:01");
-  expect(periodOf({ start: "22:00", stop: "06:00" }).length).toBe(8 * 3600);
-  expect(periodOf({ start: "08:00", stop: "08:00" }).length).toBe(86400);
 });
 
 test("knows the standard speed of the schema", () => {

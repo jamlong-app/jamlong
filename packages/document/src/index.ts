@@ -5,6 +5,7 @@ export * from "./document";
 export * from "./experiments";
 export * from "./floor";
 export * from "./logic";
+export * from "./period";
 export * from "./quantity";
 export * from "./states";
 export * from "./subsystems";

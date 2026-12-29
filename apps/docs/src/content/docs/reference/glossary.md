@@ -53,7 +53,7 @@ description: The words of the studio and of simulation.
 
 **Resource.** Someone or something that is needed for work and can be busy elsewhere, such as a forklift.
 
-**Run.** One simulated day, from the start time to the stop time.
+**Run.** One simulated period, from the start time to the stop time, on one day or several.
 
 **Scenario.** A model with its settings. Two runs of the same model belong to one scenario. In an experiment, a scenario is the model with some settings changed.
 

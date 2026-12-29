@@ -118,13 +118,6 @@ export function showClock(seconds: number, precise = true): string {
     : text;
 }
 
-/** Length of the simulated period. A stop at or before the start is a day later. */
-export function periodOf(run: { start: string; stop: string }) {
-  const start = parseClock(run.start) ?? 0;
-  const stop = parseClock(run.stop) ?? 0;
-  return { start, length: stop > start ? stop - start : stop + 86400 - start };
-}
-
 export function showDuration(seconds: number | null): string {
   if (seconds === null) return "–";
   if (seconds < 60) return `${seconds.toFixed(1)} s`;

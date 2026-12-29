@@ -1,13 +1,14 @@
 import {
   asDrawn,
   type Doc,
+  dayMarks,
   findIn,
   findState,
   periodOf,
   prefixOf,
   round,
-  showClock,
   showDuration,
+  showTime,
   titleOf,
   viewOf,
 } from "@jamlong/document";
@@ -227,7 +228,7 @@ function ResultsTab() {
         ),
       ]
     : [];
-  const { start } = periodOf(doc.model.run);
+  const period = periodOf(doc.model.run);
   return (
     <div className="results-body">
       {history && history.count > 1 ? (
@@ -253,7 +254,7 @@ function ResultsTab() {
             <p className="mute">
               {run.stopped === undefined
                 ? r.one
-                : r.stopped(showClock(start + run.stopped, false))}
+                : r.stopped(showTime(period, run.stopped, false))}
             </p>
           </>
         ) : (
@@ -351,7 +352,8 @@ function Chart(props: {
     const back = bottom.map((v, i) => `L${i} ${y(v)}`).reverse();
     return `M0 ${y(top[0] ?? 0)}${steps(top, 0).join("")}${back.join("")}Z`;
   };
-  const { start, length } = periodOf(doc.model.run);
+  const period = periodOf(doc.model.run);
+  const marks = dayMarks(period);
   const last = SAMPLES - 1;
   return (
     <figure className="chart grow">
@@ -383,18 +385,39 @@ function Chart(props: {
               fill={`var(${layer.color})`}
             />
           ))}
+          <path
+            d={marks
+              .filter(
+                ({ from, isWeek }) => from > 0 && (isWeek || period.days <= 14),
+              )
+              .map(({ from }) => `M${(from * last).toFixed(2)} 0V${HEIGHT}`)
+              .join("")}
+            className="midnight"
+          />
           {props.time && (
             <path
-              d={`M${(frame.time / length) * last} 0V${HEIGHT}`}
+              d={`M${(frame.time / period.length) * last} 0V${HEIGHT}`}
               className="now"
             />
           )}
         </svg>
-        <div className="axis mute">
-          {[0, 0.5, 1].map((share) => (
-            <span key={share}>{showClock(start + length * share, false)}</span>
-          ))}
-        </div>
+        {period.days > 1 ? (
+          <div className="day-names mute">
+            {marks.map(({ day, from, name }) => (
+              <span key={day} style={{ left: `${from * 100}%` }}>
+                {name}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className="axis mute">
+            {[0, 0.5, 1].map((share) => (
+              <span key={share}>
+                {showTime(period, period.length * share, false)}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </figure>
   );
@@ -608,7 +631,7 @@ function OutputTab() {
       (!only || p.element === only || p.element?.startsWith(`${only}/`)) &&
       p.message.toLowerCase().includes(word),
   );
-  const { start } = periodOf(doc.model.run);
+  const period = periodOf(doc.model.run);
   const row = (
     key: string,
     time: string,
@@ -650,7 +673,7 @@ function OutputTab() {
   const list = (
     <div
       ref={box}
-      className="output code"
+      className={`output code ${period.days > 1 ? "with-day" : ""}`}
       role="log"
       aria-label={text.panels.output}
       aria-live="off"
@@ -659,7 +682,7 @@ function OutputTab() {
       {visible.map((line) =>
         row(
           `${line.line}`,
-          showClock(start + line.time),
+          showTime(period, line.time),
           kindOf(line.kind),
           nameOf(line.element),
           describe(line),
@@ -818,8 +841,8 @@ function RunsTab() {
       (frame.status === "running" || frame.status === "paused");
     if (isLive) return r.replayingNow;
     if (run.stopped === undefined) return text.status.finished;
-    const { start } = periodOf(run.doc.model.run);
-    return r.stoppedAt(showClock(start + run.stopped, false));
+    const period = periodOf(run.doc.model.run);
+    return r.stoppedAt(showTime(period, run.stopped, false));
   };
   return (
     <div className="output">

@@ -25,7 +25,7 @@ A run pauses at 1,000,000 orders in the model, or after 100,000,000 events. The 
 
 Look at that object first. A line that grows without end nearly always means that more orders arrive than the workers can serve. Add workers, or let fewer orders arrive. See [Waiting and load](../../concepts/waiting-and-load/).
 
-If the model is right, press **Continue** or **Fast-forward** to go on. At 5,000,000 orders the run ends with an error, because the memory of a browser ends soon after.
+If the model is right, press the yellow button or **Fast-forward** to go on. At 5,000,000 orders the run ends with an error, because the memory of a browser ends soon after.
 
 ## The engine stops or does not answer
 

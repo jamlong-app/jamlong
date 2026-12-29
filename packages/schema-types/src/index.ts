@@ -1995,15 +1995,23 @@ export interface Parameter {
   value: Quantity;
 }
 /**
- * The simulated period, in time of day.
+ * The simulated period: times of day, on one day or several.
  */
 export interface RunPeriod {
+  /**
+   * The date of day 1, as `yyyy-mm-dd`. 2026-01-05, a Monday, if it is absent.
+   */
+  date?: string | null;
+  /**
+   * The day of the stop, where 1 is the day of the start. At most 366.
+   */
+  days?: number | null;
   /**
    * `hh:mm`, `hh:mm:ss` or `hh:mm:ss.mmm`.
    */
   start: string;
   /**
-   * A stop time at or before the start is on the next day.
+   * Without `days`, a stop time at or before the start is on the next day.
    */
   stop: string;
 }

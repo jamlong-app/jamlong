@@ -1,4 +1,4 @@
-//! Times of day: `8:00`, `08:00:30` or `08:00:30.250`.
+//! Times of day, as `8:00`, `08:00:30` or `08:00:30.250`, and dates.
 
 use sim_core::time::SimTime;
 
@@ -31,9 +31,54 @@ pub fn parse_clock_time(text: &str) -> Option<SimTime> {
     (total <= 86_400_000).then_some(SimTime(total * 1_000_000))
 }
 
+/// Whether this is a day of the calendar, as `yyyy-mm-dd`.
+pub fn is_date(text: &str) -> bool {
+    let parts: Vec<&str> = text.split('-').collect();
+    let [year, month, day] = parts[..] else {
+        return false;
+    };
+    let number = |digits: &str, size: usize| {
+        let valid = digits.len() == size && digits.bytes().all(|b| b.is_ascii_digit());
+        valid.then(|| digits.parse::<u32>().ok()).flatten()
+    };
+    let (Some(year), Some(month), Some(day)) = (number(year, 4), number(month, 2), number(day, 2))
+    else {
+        return false;
+    };
+    let is_leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let last = match month {
+        2 => 28 + u32::from(is_leap),
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => return false,
+    };
+    (1..=last).contains(&day)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knows_the_days_of_the_calendar() {
+        for good in ["2026-01-05", "2028-02-29", "2000-02-29", "2026-12-31"] {
+            assert!(is_date(good), "{good}");
+        }
+        for bad in [
+            "",
+            "2026-1-5",
+            "2026-02-29",
+            "2100-02-29",
+            "2026-04-31",
+            "2026-13-01",
+            "2026-00-10",
+            "2026-01-00",
+            "5 Jan 2026",
+            "2026-01-05-1",
+        ] {
+            assert!(!is_date(bad), "{bad}");
+        }
+    }
 
     #[test]
     fn reads_times_of_day() {

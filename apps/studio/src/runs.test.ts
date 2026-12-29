@@ -34,6 +34,24 @@ test("says what changed between two runs, by hand", () => {
   expect(changes(emptyDoc(), was)[0]).toBe("Added Orders arrive");
 });
 
+test("says what changed in the days of a run", () => {
+  const was = starterDoc();
+  const days = change(({ model }) => {
+    model.run.days = 5;
+  });
+  expect(changes(was, days)).toEqual([
+    "Stop time 05/01/2026 16:00 → 09/01/2026 16:00",
+  ]);
+  const dated = change(({ model }) => {
+    model.run.days = 5;
+    model.run.date = "2026-01-07";
+  });
+  expect(changes(days, dated)).toEqual([
+    "Start time 05/01/2026 08:00 → 07/01/2026 08:00",
+    "Stop time 09/01/2026 16:00 → 11/01/2026 16:00",
+  ]);
+});
+
 test("the name of a model does not make another scenario", () => {
   const renamed = change(({ model }) => {
     model.name = "Something else";

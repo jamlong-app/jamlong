@@ -89,6 +89,8 @@ test("a run stops at an event, and one order can be followed", async ({
 });
 
 test("a run stops at a step of the logic", async ({ page }) => {
+  // On a lower floor, the name of the order check waits for a closer look.
+  await page.setViewportSize({ width: 1280, height: 752 });
   await open(page, "rush-orders");
   await plate(page, "Check the order").click();
   await page.keyboard.press("l");

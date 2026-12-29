@@ -37,6 +37,8 @@ const results = (page: Page) =>
 test("rush orders to the shortest line, the others to the nearest", async ({
   page,
 }) => {
+  // On a lower floor, the name of the order check waits for a closer look.
+  await page.setViewportSize({ width: 1280, height: 752 });
   await open(page, "rush-orders", "check");
   // Each run has an ID of its own, so this never reads the one before.
   const id = results(page).locator(".run-name .code");

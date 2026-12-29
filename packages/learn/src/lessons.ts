@@ -101,7 +101,7 @@ export const lessons: Lesson[] = [
       {
         title: "Watch it work",
         say: [
-          "Press Run, or the space bar. The clock at the bottom starts at 08:00, and each second shows a minute of the working day.",
+          "Press the yellow play button at the bottom, or the space bar. The clock beside it starts at 08:00, and each second shows a minute of the working day.",
           "The first order can take a few minutes to arrive. Speed, at the bottom right, makes the day go faster.",
         ],
         point: "run",
@@ -969,7 +969,7 @@ export const lessons: Lesson[] = [
       {
         title: "Look at it",
         say: [
-          "Press 3D above the floor, on the right. Then press Run, and watch for a while.",
+          "Press 3D above the floor, on the right. Then press the yellow play button, and watch for a while.",
         ],
         point: "run",
         checks: [{ check: "in3d" }, { check: "started" }],

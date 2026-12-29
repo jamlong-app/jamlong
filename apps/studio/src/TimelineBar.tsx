@@ -1,189 +1,109 @@
-import { parseClock, periodOf, showClock } from "@jamlong/document";
+import { periodOf, showMoment, timeOf } from "@jamlong/document";
 import { useState } from "react";
-import { type Action, runActions } from "./actions";
+import { runActions } from "./actions";
+import { CommitField } from "./CommitField";
 import { openExperiment } from "./experiment";
 import { Arrow, arrows } from "./ObjectsPanel";
+import { RunPeriod } from "./RunPeriod";
 import { keyOf, scenarioOf } from "./runs";
-import { edit, engine, prefer, set, showTab, useStudio } from "./store";
+import { engine, prefer, set, showTab, useStudio } from "./store";
 import { text } from "./strings";
 
 const t = text.run;
 
-/** A field that takes its value over on Enter or when it loses the focus. */
-function CommitField(props: {
-  label: string;
-  className: string;
-  value: string;
-  disabled?: boolean;
-  id?: string;
-  /** False if the value is wrong. */
-  commit: (value: string) => boolean;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const [wrong, setWrong] = useState(false);
-  const done = () => {
-    if (draft !== null && draft !== props.value && !props.commit(draft)) {
-      setWrong(true);
-      return;
-    }
-    setDraft(null);
-    setWrong(false);
-  };
-  return (
-    <input
-      id={props.id}
-      className={`field ${props.className}`}
-      aria-label={props.label}
-      title={props.label}
-      aria-invalid={wrong}
-      autoComplete="off"
-      spellCheck={false}
-      disabled={props.disabled}
-      value={draft ?? props.value}
-      onFocus={(event) => {
-        setDraft(event.target.value);
-        event.target.select();
-      }}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => {
-        done();
-        setDraft(null);
-        setWrong(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") done();
-        if (event.key === "Escape") {
-          setDraft(null);
-          setWrong(false);
-        }
-      }}
-    />
-  );
-}
-
-const icons: Record<string, string> = {
-  run: "M2.5 1l8 5-8 5z",
-  pause: "M2 1h3v10H2zM7 1h3v10H7z",
-  stop: "M1.5 1.5h9v9h-9z",
-  fastForward: "M0 1l5 5-5 5zM5 1l5 5-5 5zM10 1h2v10h-2z",
-};
-const tips: Record<string, string> = {
-  stop: t.stopTip,
-  fastForward: t.fastTip,
-  step: t.stepTip,
-};
+const play = "M2.5 1l8 5-8 5z";
+const pause = "M2 1h3v10H2zM7 1h3v10H7z";
+/** The buttons beside the large one, in columns of two. */
+const others = [
+  ["stop", t.stopTip, "M1.5 1.5h9v9h-9z"],
+  ["restart", t.restartTip, "M2 2v3.5h3.5M2.3 5.3A4.3 4.3 0 1 1 2 8"],
+  ["fastForward", t.fastTip, "M0 1l5 5-5 5zM5 1l5 5-5 5zM10 1h2v10h-2z"],
+  ["step", t.stepTip, "M1.5 1h2.4v10H1.5zM5 1l6 5-6 5z"],
+] as const;
 
 function RunControls() {
-  return Object.entries(runActions()).map(
-    ([name, action]: [string, Action]) => (
+  // The actions read the state themselves, so this only follows its changes.
+  const { frame } = useStudio();
+  const actions = runActions();
+  const { run } = actions;
+  return (
+    <div className="run-controls">
       <button
-        key={name}
         type="button"
-        className={`button ${name === "run" ? "main" : ""}`}
-        data-tour={name === "fastForward" ? "fast-forward" : name}
-        title={tips[name] ?? action.label}
-        disabled={action.disabled ?? false}
-        onClick={action.run}
+        className="button main"
+        data-tour="run"
+        aria-label={run.label}
+        title={`${run.label} (${run.keys})`}
+        disabled={run.disabled}
+        onClick={run.run}
       >
-        {icons[name] && (
+        <svg aria-hidden="true" viewBox="0 0 12 12" fill="currentColor">
+          <path d={frame.status === "running" ? pause : play} />
+        </svg>
+      </button>
+      {others.map(([name, tip, icon]) => (
+        <button
+          key={name}
+          type="button"
+          className="button"
+          data-tour={name === "fastForward" ? "fast-forward" : name}
+          title={tip}
+          disabled={actions[name].disabled}
+          onClick={actions[name].run}
+        >
           <svg
             aria-hidden="true"
-            width="12"
-            height="12"
             viewBox="0 0 12 12"
-            fill="currentColor"
+            {...(name === "restart"
+              ? { fill: "none", stroke: "currentColor", strokeWidth: 1.7 }
+              : { fill: "currentColor" })}
           >
-            <path d={icons[name]} />
+            <path d={icon} />
           </svg>
-        )}
-        {action.label}
-      </button>
-    ),
+          {actions[name].label}
+        </button>
+      ))}
+    </div>
   );
 }
 
 export function TimelineBar() {
-  const { doc, frame } = useStudio();
-  const { run } = doc.model;
-  const { start, length } = periodOf(run);
-  const cannot = runActions().step.disabled;
+  return (
+    <footer className="timeline">
+      <RunControls />
+      <ClockField />
+      <RunPeriod />
+      <SpeedControl />
+    </footer>
+  );
+}
 
-  const setPeriod = (key: "start" | "stop", value: string) => {
-    if (parseClock(value) === null) {
-      set({ notice: t.wrongTime });
-      return false;
-    }
-    set({ notice: "" });
-    edit(({ model }) => {
-      model.run[key] = value.trim();
-    });
-    return true;
-  };
+function ClockField() {
+  const { doc, frame } = useStudio();
+  const period = periodOf(doc.model.run);
   const jump = (value: string) => {
-    const typed = parseClock(value);
-    // After midnight, a time belongs to the second day.
-    const time =
-      typed === null
-        ? -1
-        : typed >= start
-          ? typed - start
-          : typed + 86400 - start;
-    if (time < 0 || time > length) {
-      const from = showClock(start, false);
-      set({ notice: t.outside(from, showClock(start + length, false)) });
+    const time = timeOf(value, period, frame.time);
+    if (time === null) {
+      const at = (time: number) => showMoment(period, time, false);
+      set({ notice: t.outside(at(0), at(period.length)) });
       return false;
     }
     set({ notice: "" });
     engine.send({ do: "jump", time });
     return true;
   };
-
   return (
-    <footer className="timeline">
-      <RunControls />
-      <CommitField
-        label={t.clock}
-        className="clock"
-        value={showClock(start + frame.time)}
-        disabled={cannot}
-        commit={jump}
-      />
-      <label htmlFor="start-at">{t.startAt}</label>
-      <CommitField
-        id="start-at"
-        label={t.startAt}
-        className="time-of-day"
-        value={run.start}
-        commit={(value) => setPeriod("start", value)}
-      />
-      <input
-        type="range"
-        className="slider"
-        aria-label={t.timeline}
-        aria-valuetext={showClock(start + frame.time)}
-        min={0}
-        max={length}
-        step="any"
-        value={Math.min(frame.goal ?? frame.time, length)}
-        disabled={cannot}
-        onChange={(event) =>
-          engine.send({ do: "jump", time: Number(event.target.value) })
-        }
-      />
-      <label htmlFor="stop-at">{t.stopAt}</label>
-      <CommitField
-        id="stop-at"
-        label={t.stopAt}
-        className="time-of-day"
-        value={run.stop}
-        commit={(value) => setPeriod("stop", value)}
-      />
-      <SpeedControl />
-    </footer>
+    <CommitField
+      label={t.clock}
+      className="clock"
+      value={showMoment(period, frame.time)}
+      disabled={runActions().step.disabled}
+      commit={jump}
+    />
   );
 }
 
-const speeds = [0.1, 0.25, 0.5, 1, 1.5, 2, 5, 60, 600];
+const speeds = [0.1, 0.25, 0.5, 1, 1.5, 2, 5, 60, 600, 3600];
 
 function SpeedControl() {
   const { speed } = useStudio((s) => s.preferences);

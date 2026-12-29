@@ -71,9 +71,8 @@ function onKeyDown(event: KeyboardEvent) {
   if (keys === "Space") {
     if (target.closest("button, input")) return;
     event.preventDefault();
-    const { run, pause } = runActions();
-    const action = pause.disabled ? run : pause;
-    if (!action.disabled) action.run();
+    const { run } = runActions();
+    if (!run.disabled) run.run();
     return;
   }
   const all = [...itemActions(selected), ...Object.values(menus()).flat()];

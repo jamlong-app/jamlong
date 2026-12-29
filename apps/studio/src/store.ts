@@ -410,6 +410,8 @@ export const engine: {
   send: (command: Command) => void;
   /** Forgets the run, but not the list of runs. */
   clear: () => void;
+  /** Gives up the run, keeps it in the list and plays a new one. */
+  runAgain: () => void;
   log: (query: LogQuery) => Promise<LogLine[]>;
   readLog: (
     query: LogQuery,
@@ -458,6 +460,7 @@ export const engine: {
 } = {
   send: () => {},
   clear: () => {},
+  runAgain: () => {},
   log: async () => [],
   readLog: async () => false,
   cancelReading: () => {},

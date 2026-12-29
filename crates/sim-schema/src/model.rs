@@ -46,14 +46,21 @@ pub struct ModelDocument {
     pub connections: BTreeMap<Id, Connection>,
 }
 
-/// The simulated period, in time of day.
+/// The simulated period: times of day, on one day or several.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RunPeriod {
     /// `hh:mm`, `hh:mm:ss` or `hh:mm:ss.mmm`.
     pub start: String,
-    /// A stop time at or before the start is on the next day.
+    /// Without `days`, a stop time at or before the start is on the next day.
     pub stop: String,
+    /// The day of the stop, where 1 is the day of the start. At most 366.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1, max = 366))]
+    pub days: Option<u32>,
+    /// The date of day 1, as `yyyy-mm-dd`. 2026-01-05, a Monday, if it is absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
 }
 
 impl Default for RunPeriod {
@@ -61,6 +68,8 @@ impl Default for RunPeriod {
         Self {
             start: "08:00".to_owned(),
             stop: "16:00".to_owned(),
+            days: None,
+            date: None,
         }
     }
 }

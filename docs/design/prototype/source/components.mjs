@@ -1,7 +1,7 @@
 // Cuts the component sheets out of the workspace and writes COMPONENTS.md. Called by build.mjs.
 import fs from 'fs'; import { BOARDS } from './parts.mjs';
 const T = fs.readFileSync('b3.part', 'utf8').split('\n'), head = fs.readFileSync('h3.part', 'utf8'), rd = (f) => fs.readFileSync(f, 'utf8');
-const app = ['models.js', 'about.js', 'spread.js', 'spec.js', 'logic.js', 'sim.part', 'app.js', 'ui.js'].map(rd).join('').replace('class Component extends DCLogic', 'class App extends DCLogic').replace('Object.assign(Component.prototype', 'Object.assign(App.prototype');
+const app = ['models.js', 'about.js', 'days.js', 'spread.js', 'spec.js', 'logic.js', 'sim.part', 'app.js', 'ui.js'].map(rd).join('').replace('class Component extends DCLogic', 'class App extends DCLogic').replace('Object.assign(Component.prototype', 'Object.assign(App.prototype');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const cut = (p, cuts) => { let src = cuts.map(([a, b]) => T.slice(a - 1, b).join('\n')).join('\n'), loops = new Set([...src.matchAll(/ as="(\w+)"/g)].map((m) => m[1]));
   const n = (t) => [(src.match(new RegExp('<' + t + '[\\s>]', 'g')) || []).length, (src.match(new RegExp('</' + t + '>', 'g')) || []).length]; for (;;) { const m = /<\/([\w-]+)>\s*$/.exec(src); if (!m) break; const [a, b] = n(m[1]); if (b <= a) break; src = src.slice(0, m.index); } for (const t of ['div', 'section', 'aside', 'main', 'header', 'footer', 'button', 'span', 'sc-if', 'sc-for', 'nav', 'table']) { const [a, b] = n(t); if (a !== b) throw new Error(p + ' ' + t + ' ' + a + '/' + b); }
@@ -30,10 +30,10 @@ for (const b of BOARDS) {
 }
 // The map: the whole window with its regions named, and the tree of all components.
 {
-  const W = 1376, H = 800, A = [['AppHeader', 0, 0, W, 34], ['MenuBar', 0, 34, W, 33], ['ObjectsPanel', 0, 67, 184, 665], ['FloorView', 185, 67, 934, 493], ['BottomPanel', 185, 561, 934, 171], ['DetailsPanel', 1120, 67, 256, 665], ['TimelineBar', 0, 732, W, 44], ['StatusBar', 0, 776, W, 24]];
+  const W = 1376, H = 800, A = [['AppHeader', 0, 0, W, 34], ['MenuBar', 0, 34, W, 33], ['ObjectsPanel', 0, 67, 184, 633], ['FloorView', 185, 67, 934, 461], ['BottomPanel', 185, 529, 934, 171], ['DetailsPanel', 1120, 67, 256, 633], ['TimelineBar', 0, 700, W, 76], ['StatusBar', 0, 776, W, 24]];
   const at = { AppHeader: 'right: 4px; top: 5px', MenuBar: 'right: 4px; top: 5px', ObjectsPanel: 'left: 8px; bottom: 52px', FloorView: 'left: 8px; top: 8px', BottomPanel: 'right: 50px; top: 5px', DetailsPanel: 'left: 8px; bottom: 8px', TimelineBar: 'left: 40%; top: -12px', StatusBar: 'left: 40%; top: -1px' };
   const marks = A.map(([n, x, y, w, h]) => `<div aria-hidden="true" style="position: absolute; left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px; box-sizing: border-box; border: 2px solid #1f5a94; pointer-events: none"><span style="position: absolute; ${at[n]}; background: #1f5a94; color: #fff; font-size: 13px; font-weight: 600; line-height: 22px; padding: 0 8px">${n}</span></div>`).join('');
-  const list = [{ name: 'Whole', cut: [[2, 115]], w: W, h: H }], col = BOARDS.map((b) => `<section><h2 style="margin: 0 0 6px; font-size: 16px; font-weight: 600">${b.title.replace('Components: ', '').replace(/^./, (c) => c.toUpperCase())}</h2>${b.parts.map((p) => `<p style="margin: 0 0 6px"><strong style="font-weight: 600">${p.name}</strong><br>${esc(p.what)}</p>`).join('')}</section>`).join('');
+  const list = [{ name: 'Whole', cut: [[2, 111]], w: W, h: H }], col = BOARDS.map((b) => `<section><h2 style="margin: 0 0 6px; font-size: 16px; font-weight: 600">${b.title.replace('Components: ', '').replace(/^./, (c) => c.toUpperCase())}</h2>${b.parts.map((p) => `<p style="margin: 0 0 6px"><strong style="font-weight: 600">${p.name}</strong><br>${esc(p.what)}</p>`).join('')}</section>`).join('');
   fs.writeFileSync('../Parts.dc.html', top('component map') + `<div class="jl" data-theme="light" style="box-sizing: border-box; min-height: 100vh; padding: 44px 32px 30px; background: #e9e9e3; color: #1d1f1b; font-family: Barlow, 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums">\n<h1 style="margin: 0; font-size: 26px; line-height: 1.2; font-weight: 600">Component map</h1>\n<p style="margin: 4px 0 18px; font-size: 15px; max-width: 860px; color: #4d5048">The names to use in code, documents and requests. Blue frames mark the eight parts that are always on screen. The other sheets on this page show every component on its own.</p>\n<div style="position: relative; width: ${W}px; height: ${H}px">${frame(list[0])}${marks}</div>\n<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px; margin-top: 28px">${col}</div>\n</div>` + foot(heights.Parts || 1800, host(list)));
 }
 // Index
@@ -55,7 +55,7 @@ FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, Re
 BottomPanel        ResultsTab, OutputTab, RunsTab
 DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip,
                    NodeFields, TurningPointList, VisualizationSection, LogicSection
-TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
+TimelineBar        RunControls, ClockField, RunPeriod > PeriodCalendar, SpeedControl
 StatusBar
 On top             AboutWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
 \`\`\`

@@ -4,8 +4,10 @@
 import {
   countingLayout,
   type Doc,
+  periodOf,
   settingOf,
   shownOf,
+  showPeriod,
   showQuantity,
   specOf,
   titleOf,
@@ -190,9 +192,22 @@ function changesOn(was: Doc, is: Doc): string[] {
   const arrow = (a: unknown, b: unknown) => `${a} → ${b}`;
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-  for (const key of ["start", "stop"] as const) {
-    const [a, b] = [was.model.run[key], is.model.run[key]];
-    if (a !== b) list.push(`${c[key]} ${arrow(a, b)}`);
+  const [before, now] = [was, is].map(({ model }) => periodOf(model.run));
+  if (before && now) {
+    // Only another date or number of days is worth the dates.
+    const isDated = before.date !== now.date || before.days !== now.days;
+    const starts = [was, is].map(({ model }) =>
+      isDated ? showPeriod(model.run)[0] : model.run.start,
+    );
+    const stops = [was, is].map(({ model }) =>
+      isDated ? showPeriod(model.run)[1] : model.run.stop,
+    );
+    for (const [name, [a, b]] of [
+      [c.start, starts],
+      [c.stop, stops],
+    ] as const) {
+      if (a !== b) list.push(`${name} ${arrow(a, b)}`);
+    }
   }
   if (!same(was.model.parameters, is.model.parameters)) list.push(c.parameters);
   for (const key of ["entityTypes", "attributes", "functions"] as const) {

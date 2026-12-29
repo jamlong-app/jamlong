@@ -17,7 +17,7 @@ DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, FunctionF
                    VariationField > VariationPicker, OwnValues,
                    NodeFields, TurningPointList, VisualizationSection > LookFields, LogicSection,
                    StopSection, StopList, FunctionList, DrawnDetails, PlanSection, or OrderPanel in place of all
-TimelineBar        RunControls, ClockField, RunPeriod, SpeedControl
+TimelineBar        RunControls, ClockField, RunPeriod > PeriodCalendar, SpeedControl
 StatusBar
 On top             AboutWindow, LimitsWindow, TimingWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
                    StatesEditor > StateForm, ArrowForm
@@ -633,7 +633,7 @@ Lists every run, so an earlier one can be replayed. Code: `apps/studio`.
 Runs the model and moves through time. Code: `apps/studio`.
 
 - **On screen:** The bottom bar.
-- **Contains:** RunControls, ClockField, RunPeriod, a short status, SpeedControl.
+- **Contains:** RunControls, ClockField, RunPeriod and SpeedControl, in a bar of two rows.
 - **States:** Ready, running, paused, stopped, finished, blocked (the model has a problem).
 - **Behaviour:** Always visible, at the same place.
 - **Data:** Simulation clock, start and stop time, speed.
@@ -642,40 +642,50 @@ Runs the model and moves through time. Code: `apps/studio`.
 
 Starts and ends a run. Code: `apps/studio`.
 
-- **On screen:** Run, Pause, Stop, Fast-forward, Step.
-- **Contains:** Five buttons.
-- **States:** Run reads Continue after a pause. Pause works only while running; Stop only after a run has begun.
-- **Behaviour:** Run plays at the chosen speed. Pause holds; edits stay possible. Stop ends the run where it is, and the next Run begins at the start time. Fast-forward computes to the stop time as fast as the computer can, without animation, and reports how long that took. Step goes to the next event. Space runs and pauses.
+- **On screen:** A play button, Stop, Restart, Fast-forward, Step.
+- **Contains:** A large play button with only a symbol. Beside it Stop above Restart, and Fast-forward above Step, each with a symbol and a word.
+- **States:** The play button shows two bars while the model runs. Stop works only after a run has begun, Restart once there is a run.
+- **Behaviour:** The play button plays at the chosen speed, holds the run and goes on; edits stay possible. The tooltip says which: Run, Pause or Continue. Stop ends the run where it is, and the next run begins at the start time. Restart does both at once: it gives up the run and plays a new one from the start time. Fast-forward computes to the stop time as fast as the computer can, without animation; the status bar says how long that took. Step goes to the next event. Space runs and pauses.
 - **Data:** Run state.
 
 ### ClockField
 
-Shows the simulation time to the millisecond, and jumps to a typed time. Code: `apps/studio`.
+Shows the date and time of the simulation to the millisecond, and jumps to a typed time. Code: `apps/studio`.
 
-- **On screen:** 11:34:00.000.
-- **Contains:** One field, hh:mm:ss.mmm.
+- **On screen:** 06/01/2026 17:20:00.000.
+- **Contains:** One field, dd/mm/yyyy hh:mm:ss.mmm.
 - **States:** Showing, typing, wrong (outside the run).
-- **Behaviour:** Click, type 9:15, 9:15:30 or 9:15:30.250 and press Enter. Escape drops it. The state at that time is computed exactly; it is not an animation frame.
-- **Data:** Simulation clock (whole nanoseconds in the engine, milliseconds on screen).
+- **Behaviour:** Click, type 9:15, 9:15:30.250 or 06/01/2026 9:15 and press Enter. A time alone stays on the day that shows. 6/1 9:15 and Wed 9:15 work too. Escape drops it. The state at that time is computed exactly; it is not an animation frame.
+- **Data:** Simulation clock (whole nanoseconds in the engine, milliseconds on screen) and the date of the first day.
 
 ### RunPeriod
 
 Sets when the simulated period begins and ends, and moves within it. Code: `apps/studio`.
 
-- **On screen:** Start, timeline, Stop.
-- **Contains:** Start time, stop time, and between them a line with a yellow dot at the current time.
-- **States:** Normal; a wrong time is refused with a message.
-- **Behaviour:** Drag the slider to any time, also during a run. A stop time earlier than the start is on the next day. Changing either clears the run and is one undo step.
-- **Data:** Start and stop time, saved with the model because they change the results.
+- **On screen:** The timeline, Start at, Stop at.
+- **Contains:** A line with a yellow dot at the current time; beside it Start at above Stop at, each with its date and time. In a run of several days, the line has a mark at every midnight, day names below it and lighter weekends.
+- **States:** One day, several days, long (a date each week), narrow (no names), pointed at (a tooltip with the day and time); a wrong time is refused with a message.
+- **Behaviour:** Drag the slider to any time, also during a run. Clicking a date and time opens PeriodCalendar; typing works too: 09/01/2026 16:00, or 16:00 for the same day. A new start date moves the stop along. A stop time earlier than the start is on the next day. Changing either clears the run and is one undo step.
+- **Data:** Start and stop time, number of days and first date, saved with the model because they change the results. A model without a date begins on Monday 05/01/2026.
+
+### PeriodCalendar
+
+Chooses the date and time at which the run starts or stops. Code: `apps/studio`.
+
+- **On screen:** The calendar at Start at and Stop at.
+- **Contains:** The month with an arrow to the one before and after; the days, from Monday; a field for the time; how long the run is.
+- **States:** For the start or for the stop. The chosen day is yellow and the days of the run are darker. Days on which the run cannot stop are pale. A line says that nights count, until the model has a Schedule.
+- **Behaviour:** Opens above the field that was clicked, and leaves both fields free to type in. A click on a day chooses it and leaves the calendar open. Each choice is one undo step and clears the run. Enter or a click elsewhere closes it; Escape drops what was typed.
+- **Data:** As RunPeriod. 1 to 366 days.
 
 ### SpeedControl
 
 Sets how fast a run plays. Code: `apps/studio`.
 
 - **On screen:** Speed x1.
-- **Contains:** Button with the speed; list of x0.1, x0.25, x0.5, x1, x1.5, x2 and x5; field for any other speed.
+- **Contains:** Button with the speed; list of x0.1, x0.25, x0.5, x1, x1.5, x2, x5, x60, x600 and x3600; field for any other speed.
 - **States:** Closed, open, wrong number.
-- **Behaviour:** x1 is real time: one simulated second each second. For a long period, type a higher speed such as 60, or use Fast-forward. Can be changed during a run and never changes the results.
+- **Behaviour:** x1 is real time: one simulated second each second. x60 plays a minute each second, x3600 an hour, for runs of several days. Can be changed during a run and never changes the results.
 - **Data:** Kept per person, not in the model.
 
 ### StatusBar
@@ -683,7 +693,7 @@ Sets how fast a run plays. Code: `apps/studio`.
 Says what is open, what is being run, and whether the model can run. Code: `apps/studio`.
 
 - **On screen:** The line under the timeline.
-- **Contains:** Left: model name; scenario name and run ID; the progress of an experiment, which opens its window. Right: status with a symbol.
+- **Contains:** Left: model name; scenario name and run ID. Right: how long Fast-forward took, and the status with a symbol.
 - **States:** Ready, Running, Paused, Stopped, Finished, No objects yet; or the number of errors and warnings, which comes first.
 - **Behaviour:** Clicking the scenario opens RunsTab; clicking the status opens OutputTab, where the problems are listed. A changed model that has not run yet reads "not run yet" in place of an ID.
 - **Data:** Model name, current run, problems from the compiler and errors from scripts.

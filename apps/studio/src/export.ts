@@ -6,6 +6,7 @@ import {
   type Doc,
   experimentsOf,
   periodOf,
+  showTimeInTable,
   titleOf,
   toCsv,
 } from "@jamlong/document";
@@ -154,13 +155,8 @@ export function saveRuns(
   ]);
 }
 
-const pad = (n: number) => `${n}`.padStart(2, "0");
-/** Hours go on after midnight, so that rows sort by time. */
-const clock = (doc: Doc, time: number) => {
-  const all = periodOf(doc.model.run).start + time;
-  const whole = Math.floor(all);
-  return `${pad(Math.floor(whole / 3600))}:${pad(Math.floor(whole / 60) % 60)}:${pad(whole % 60)}`;
-};
+const clock = (doc: Doc, time: number) =>
+  showTimeInTable(periodOf(doc.model.run), time);
 
 /** Every line of the run that fits the filters, however many there are. */
 export async function saveOutput(query: LogQuery) {

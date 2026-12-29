@@ -30,7 +30,7 @@ const SPEC = {
   seize: S_('seize', [['Incoming', 'in', [FULL, FIRST]], set('Seize', [POOL('The pool to take from.'), ['need', 'How many', 'count', 'Each order waits until this many are free.']]), OUT], { cap: '', order: 'fifo', pool: '', need: '1', route: 'short' }), release: S_('release', [set('Release', [POOL('The pool to give back to.')]), OUT], { pool: '', route: 'short' }),
   send: inert('send'), attach: inert('attach'), detach: inert('detach'), prepare: inert('prepare'), finish: inert('finish'),
   downtime: S_('downtime', [set('Downtime', [['target', 'Stops', 'ref', 'The object that stops. Work already started is finished first.', ['service', 'assemble', 'delay']], ['every', 'Every', 'time', 'Time from one stop to the next. ' + TIMES], ['lasts', 'For', 'time', 'How long each stop lasts.']])], { target: '', every: '2 h', lasts: '15 min' }),
-  schedule: S_('schedule', [set('Change', [['target', 'Changes', 'ref', 'The object whose number of workers changes.', ['service', 'assemble', 'pool']], ['from', 'From', 'clock', 'Time of day, between the start and stop time of the run.'], ['until', 'Until', 'clock', 'Time of day, between the start and stop time of the run.'], ['level', 'Workers', 'number', 'How many are on during this time. 0 is allowed.']])], { target: '', from: '12:00', until: '13:00', level: '1' }),
+  schedule: S_('schedule', [set('Change', [['target', 'Changes', 'ref', 'The object whose number of workers changes.', ['service', 'assemble', 'pool']], ['from', 'From', 'clock', 'Time of day. In a run of several days, it comes back every day.'], ['until', 'Until', 'clock', 'Time of day. In a run of several days, it comes back every day.'], ['level', 'Workers', 'number', 'How many are on during this time. 0 is allowed.']])], { target: '', from: '12:00', until: '13:00', level: '1' }),
   measureStart: S_('measureStart', [OUT], { route: 'short' }), measureEnd: S_('measureEnd', [set('Timer', [['pair', 'Since', 'ref', 'The Start timer to measure from.', ['measureStart']]]), OUT], { pair: '', route: 'short' }),
   zoneStart: S_('zoneStart', [WAIT, set('Limit', [['need', 'Max inside', 'count', 'Orders wait here while this many are inside.']]), OUT], { cap: '', need: '3', route: 'short' }), zoneEnd: S_('zoneEnd', [set('Zone', [['pair', 'Ends', 'ref', 'The Zone start this belongs to.', ['zoneStart']]]), OUT], { pair: '', route: 'short' }),
   storage: S_('storage', [set('Storage', [['size', 'Slots', 'slots', 'One slot keeps one order.']])], { size: '20' }), store: S_('store', [WAIT, set('Store', [['pool', 'In', 'ref', 'The storage to use. Orders wait while it is full.', ['storage']]]), OUT], { cap: '', pool: '', route: 'short' }), retrieve: S_('retrieve', [set('Retrieve', [['pool', 'From', 'ref', 'The storage to take from.', ['storage']]]), OUT], { pool: '', route: 'short' }),
@@ -38,8 +38,8 @@ const SPEC = {
 };
 const SAY = { ...Object.fromEntries(Object.entries(VARIES).map(([k, [name]]) => [k, name.toLowerCase()])), fixed: 'no variation', fifo: 'first come', rush: 'rush first', lifo: 'newest first', prio: 'highest priority first', straight: 'straight', grid: 'right angles', curve: 'curved', short: 'shortest queue', turns: 'take turns', space: 'first with space', chance: 'by chance', drawn: 'from the floor', typed: 'typed' };
 const PICKS = ['spread', 'order', 'route', 'measure', 'rule', 'line'];
-// Minutes after the start, for a time of day within the run.
-const clock = (s) => { let t = ofDay(s) - OPEN; if (t < 0) t += 1440; return t <= DAY + 1e-9 ? Math.min(t, DAY) : NaN; };
+// Minutes after the start, for a time of day within the run. With several days, a time of day comes back every day.
+const clock = (s) => { let t = ofDay(s) - OPEN; if (MANY) return t; if (t < 0) t += 1440; return t <= DAY + 1e-9 ? Math.min(t, DAY) : NaN; };
 const hidden = (x, f) => (f === 'dist' && x.v.mode !== 'typed') || (f === 'share' && x.v.rule !== 'chance');
 const unit = (s, table) => { const m = /^\s*(\d+\.?\d*|\.\d+)\s*([a-z/]+)\s*$/i.exec(s); return m && table[m[2].toLowerCase()] ? +m[1] * table[m[2].toLowerCase()] : NaN; };
 const mins = (s) => unit(s, { s: 1 / 60, sec: 1 / 60, min: 1, h: 60 }), metres = (s) => unit(s, { m: 1, cm: 0.01, km: 1000, ft: 0.3048 }), perMin = (s) => unit(s, { 'm/s': 60, 'km/h': 1000 / 60, 'm/min': 1 });
@@ -60,7 +60,7 @@ function fieldError(type, x, low) {
   if (type === 'limit' && x.trim() && !(/^\s*\d+\s*$/.test(x) && +x >= 1)) return 'Enter 1 or more, or leave empty.';
   if (type === 'percent' && !(/^\s*\d+(\.\d+)?\s*%?\s*$/.test(x) && parseFloat(x) <= 100)) return 'Enter 0% to 100%.';
   if (type === 'few' && !/^\s*[1-5]\s*$/.test(x)) return 'Enter 1 to 5.';
-  if (type === 'clock' && !(clock(x) >= 0)) return 'Enter a time from ' + stamp(0, 1) + ' to ' + stamp(DAY, 1) + '.';
+  if (type === 'clock' && (MANY ? !(ofDay(x) >= 0) : !(clock(x) >= 0))) return MANY ? 'Enter a time of the day, such as 8:00.' : 'Enter a time from ' + stamp(0, 1) + ' to ' + stamp(DAY, 1) + '.';
   if (type === 'number' && !(/^\s*\d+\s*$/.test(x) && +x <= 50)) return 'Enter 0 to 50.';
   if (type === 'slots' && !(/^\s*\d+\s*$/.test(x) && +x >= 1 && +x <= 999)) return 'Enter 1 to 999.';
   if (type === 'place' && !METRES.test(x)) return 'Enter metres, such as 12.';

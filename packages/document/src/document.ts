@@ -22,6 +22,7 @@ import type {
   ModelDocument,
   Point,
   Quantity,
+  RunPeriod,
   ScheduleTime,
   SettingSpec,
   Settings,
@@ -45,7 +46,7 @@ export interface Doc {
   model: ModelDocument & {
     blocks: Record<string, Block>;
     connections: Record<string, Connection>;
-    run: { start: string; stop: string };
+    run: RunPeriod;
   };
   layout: LayoutDocument & {
     blocks: Record<string, BlockLayout>;

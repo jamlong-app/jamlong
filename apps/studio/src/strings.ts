@@ -65,6 +65,7 @@ const english = {
     continue: "Continue",
     pause: "Pause",
     stop: "Stop",
+    restart: "Restart",
     fastForward: "Fast-forward",
     experiment: "Experiment…",
     timing: "Time of the logic…",
@@ -544,15 +545,30 @@ const english = {
   run: {
     startAt: "Start at",
     stopAt: "Stop at",
-    clock: "Simulation time. Type a time to jump to it",
+    clock:
+      "Simulation time. Type a time to jump to it. The date can be left out",
     timeline: "Simulation time",
-    wrongTime: "Enter a time such as 8:00 or 16:30.",
+    /** The names of the calendar, by what it sets. */
+    calendar: { start: "Start", stop: "Stop" },
+    timeOf: { start: "Start time", stop: "Stop time" },
+    monthBefore: "Month before",
+    monthAfter: "Month after",
+    runsFor: (span: string) => `Runs for ${span}.`,
+    nights: "Nights count too. A Schedule can close them.",
+    /** Why a start or a stop is refused. */
+    wrong: {
+      start: "Enter a date and time such as 05/01/2026 08:00, or only 08:00.",
+      stop: "Enter a date and time such as 09/01/2026 16:00, or only 16:00.",
+      days: "A run has at most 366 days.",
+      order: "The stop must be after the start.",
+    },
     outside: (from: string, to: string) =>
-      `Enter a time from ${from} to ${to}.`,
+      `Enter a time from ${from} to ${to}. The date can be left out.`,
     speed: "Speed",
-    realTime: "x1 is real time. x60 shows a minute each second.",
+    realTime: "x1 is real time. x60 shows a minute each second, x3600 an hour.",
     otherSpeed: "Other: x",
     use: "Use",
+    restartTip: "Starts again from the start time",
     stopTip: "Ends this run. Run starts again from the start time.",
     fastTip: "Computes the rest at full speed, without animation",
     stepTip: "Goes to the next event",

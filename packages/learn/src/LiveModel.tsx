@@ -6,9 +6,9 @@ import {
   periodOf,
   putBack,
   settingOf,
-  showClock,
   showDuration,
   showQuantity,
+  showTime,
   toDoc,
   toFloorData,
   viewOf,
@@ -189,7 +189,7 @@ export function LiveModel({
     setDoc(putBack(doc, path, next));
   };
 
-  const { start: begins } = periodOf(doc.model.run);
+  const period = periodOf(doc.model.run);
   const blocks = Object.values(frame?.blocks ?? {});
   const waiting = blocks.reduce((sum, block) => sum + block.waiting, 0);
   const { results } = frame ?? {};
@@ -204,7 +204,7 @@ export function LiveModel({
         ["Orders finished", `${results.left.mean}`],
       ]
     : [
-        ["Clock", showClock(begins + (frame?.time ?? 0), false)],
+        ["Clock", showTime(period, frame?.time ?? 0, false)],
         ["Orders waiting", `${waiting}`],
       ];
 

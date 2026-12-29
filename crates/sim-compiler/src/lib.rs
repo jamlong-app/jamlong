@@ -15,7 +15,7 @@ mod steps;
 mod storage;
 pub mod value;
 
-use clock_time::parse_clock_time;
+use clock_time::{is_date, parse_clock_time};
 use expand::MOST_BLOCKS;
 use fleet::Plan;
 use geometry::Place;
@@ -288,6 +288,8 @@ impl<'a> Compiler<'a> {
 
     fn period(&mut self) -> (SimTime, SimTime) {
         const DAY: u64 = 24 * 3600 * 1_000_000_000;
+        /// A year, also a leap year.
+        const MOST_DAYS: u32 = 366;
         let mut read = |setting: &str, text: &str| {
             parse_clock_time(text).unwrap_or_else(|| {
                 self.diagnostics.push(Diagnostic::error(
@@ -300,8 +302,32 @@ impl<'a> Compiler<'a> {
         };
         let start = read("start", &self.model.run.start);
         let stop = read("stop", &self.model.run.stop);
-        let next_day = if stop > start { 0 } else { DAY };
-        (start, SimTime(stop.0 + next_day - start.0))
+        let run = &self.model.run;
+        let mut error = |setting: &str, message: String| {
+            let error = Diagnostic::error(None, Some(setting), message);
+            self.diagnostics.push(error);
+        };
+        if let Some(date) = &run.date
+            && !is_date(date)
+        {
+            let message = format!("\"{date}\" is not a date. Write it like 2026-01-05");
+            error("date", message);
+        }
+        let next_day = if stop > start { 1 } else { 2 };
+        let day = match run.days {
+            Some(days) if !(1..=MOST_DAYS).contains(&days) => {
+                error("days", format!("A run has 1 to {MOST_DAYS} days"));
+                next_day
+            }
+            Some(1) if stop <= start => {
+                let message = "On day 1, the stop time must be after the start time";
+                error("stop", message.to_owned());
+                next_day
+            }
+            days => days.unwrap_or(next_day),
+        };
+        let midnight = u64::from(day - 1) * DAY;
+        (start, SimTime(midnight + stop.0 - start.0))
     }
 
     fn block(

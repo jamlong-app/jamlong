@@ -20,6 +20,8 @@ export function connect(): () => void {
   let timer = 0;
   /** False until a run is loaded for the first time. A replay keeps its ID. */
   let isLoaded = false;
+  /** Until the results of the run that was given up have come. */
+  let isRestarting = false;
   const hasError = () => get().problems.some((p) => p.severity === "error");
 
   /** Gives the engine the model as it is now, if it can run. */
@@ -39,6 +41,7 @@ export function connect(): () => void {
   const clear = () => {
     loaded = null;
     isLoaded = false;
+    isRestarting = false;
     host.command({ do: "clear" });
     set({ frame: noFrame, current: null });
   };
@@ -55,6 +58,12 @@ export function connect(): () => void {
   };
 
   engine.clear = clear;
+  engine.runAgain = () => {
+    const { status } = get().frame;
+    isRestarting = status === "running" || status === "paused";
+    if (isRestarting) host.command({ do: "stop" });
+    else engine.send({ do: "run" });
+  };
   engine.log = (query) => host.log(query);
   engine.readLog = (...of) => host.readLog(...of);
   engine.cancelReading = () => host.cancelReading();
@@ -112,6 +121,10 @@ export function connect(): () => void {
       record(frame);
       const { history } = get();
       if (history?.run === frame.run) set({ ended: history });
+      if (isRestarting) {
+        clear();
+        engine.send({ do: "run" });
+      }
     }
   });
   const stopDocs = useStudio.subscribe((now, before) => {

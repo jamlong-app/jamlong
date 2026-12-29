@@ -105,7 +105,7 @@ Every feature the project owner has asked for in the studio, from the design ses
 
 | Done | Feature | Part | Milestone |
 | :-: | :-- | :-- | :-: |
-| [x] | Run, Pause, Stop, and Fast-forward to the end as fast as the computer can | `RunControls` | 1.4 |
+| [x] | Run and pause with one button, Stop, Restart, and Fast-forward to the end as fast as the computer can | `RunControls` | 1.4 |
 | [x] | Start time and stop time can be set | `RunPeriod` | 1.4 |
 | [x] | Timeline that can be dragged | `RunPeriod` | 1.5 |
 | [x] | Speed x0.1, x0.25, x0.5, x1, x1.5, x2, x5 or typed; x1 is real time | `SpeedControl` | 1.5 |
@@ -134,7 +134,7 @@ Agreed on 28 December 2026, after a comparison with AnyLogic and Simio. The firs
 | [x] | More kinds of random values, each with a picture and an everyday name. Choosing one writes the function | `VariationField`, `VariationPicker` | 3.8 |
 | [x] | The user's own list of values, typed or from CSV | `OwnValues` | 3.8 |
 | [ ] | Values that vary as measured in a table of the model, which many objects can share | `VariationPicker` (grey until then) | 5.3 |
-| [ ] | Runs over several days, with the day in the clock and the timeline | to design | 3.8 |
+| [x] | Runs over several days, chosen in a calendar, with the date in the clock, the timeline, the charts and the output | `PeriodCalendar`, `RunPeriod`, `ClockField` | 3.8 |
 | [ ] | Working hours for a week, and exceptions for single days | to design | 3.8 |
 | [ ] | Tables inside the model, filled by hand or from CSV | to design | 3.8 |
 | [ ] | Orders that arrive from a table | to design | 3.8 |
