@@ -29,7 +29,7 @@ import type {
   ValueDescription,
   ValueQuestion,
 } from "@jamlong/engine-host";
-import type { View } from "@jamlong/renderer";
+import { standardView, type View } from "@jamlong/renderer";
 import type {
   Block,
   BlockLayout,
@@ -191,6 +191,8 @@ export interface Studio {
   heat: HeatKind | null;
   notice: string;
   view: View;
+  /** Where it glides to. */
+  viewTo: View | null;
   size: { width: number; height: number };
   clip: Clip | null;
   problems: Diagnostic[];
@@ -276,7 +278,8 @@ export const useStudio = create<Studio>(() => ({
   ...{ costTab: "amounts", report: "parts", pair: {}, showIn: null },
   resultsView: "orders",
   ...{ turned: [], week: null },
-  view: { plan: true, turn: 14, zoom: 24, x: 60, y: 120 },
+  view: { plan: true, ...standardView, zoom: 24, x: 60, y: 120 },
+  viewTo: null,
   size: { width: 0, height: 0 },
   ...{ current: null, runs: [], scenarios: {}, picked: null },
   naming: null,

@@ -1,7 +1,7 @@
 //! Turns documents of an old version into the next one. The studio does the same
 //! with what it opens, because it cannot wait for the engine (`upgrade.ts`).
 
-use crate::names::{keys, reference, short};
+use crate::names::{field, keys_beside, short};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
@@ -114,11 +114,8 @@ impl Known {
             all
         };
         let attributes = named("attributes");
-        let keys = keys(
-            attributes
-                .iter()
-                .map(|it| it.1["name"].as_str().unwrap_or("")),
-        );
+        let names = (attributes.iter()).map(|it| it.1["name"].as_str().unwrap_or(""));
+        let keys = keys_beside("rush", names);
         let attributes = attributes.into_iter().zip(keys);
         let parameters = named("parameters").into_iter().filter_map(|(id, it)| {
             let name = short(it["name"].as_str()?);
@@ -126,9 +123,7 @@ impl Known {
             Some((id, name.or_else(|| quantity(&it["value"]))?))
         });
         Self {
-            attributes: attributes
-                .map(|((id, _), key)| (id, reference(&key)))
-                .collect(),
+            attributes: attributes.map(|((id, _), key)| (id, order(&key))).collect(),
             parameters: parameters.collect(),
         }
     }
@@ -154,7 +149,7 @@ impl Known {
             ("attribute", 2 | 3) => {
                 let id = id()?;
                 let known = self.attributes.get(id).cloned();
-                let name = known.unwrap_or_else(|| reference(id));
+                let name = known.unwrap_or_else(|| order(id));
                 match it.get("each") {
                     Some(each) if !each.is_null() => Some(format!("{name} * {}", quantity(each)?)),
                     _ => Some(name),
@@ -163,6 +158,11 @@ impl Known {
             _ => None,
         }
     }
+}
+
+/// An attribute, as formulas had it before version 4.
+fn order(key: &str) -> String {
+    format!("order{}", field(key))
 }
 
 /// `5 min`, from a number with its unit.

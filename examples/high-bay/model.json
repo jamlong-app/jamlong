@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "name": "High-bay warehouse",
   "run": {
     "start": "08:00",

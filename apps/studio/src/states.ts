@@ -337,7 +337,7 @@ export function sayArrow({ when, test }: Arrow, doc: Doc): string {
 export const valuesFor = (doc: Doc, isLasting: boolean) =>
   valuesAt({ doc, around: ["", ""] }, "state").filter(
     ({ formula }) =>
-      !isLasting || !["order.age", "time_of_day()"].includes(formula),
+      !isLasting || !["entity.age", "time_of_day()"].includes(formula),
   );
 
 function sayTime(time: string): string {

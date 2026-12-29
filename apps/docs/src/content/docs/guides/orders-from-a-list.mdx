@@ -27,29 +27,29 @@ This shop packs 97 orders of one Monday. Each order names a product, and a secon
    ```
 
 2. Open the **Database** tab (3), and press **From CSV**. The studio finds out by itself that *arrives* is a time of day and *pieces* a whole number.
-3. Under **Columns**, click *arrives*, and set **Fills** to **Arrival time**. Let *type* fill the **Order type**.
+3. Under **Columns**, click *arrives*, and set **Fills** to **Arrival time**. Let *type* fill the **Entity type**.
 4. In the **Definitions** tab (2), add the attributes *Product*, a **Text**, and *Pieces*, a **Number**. Then let the other two columns fill them.
 5. In the Workspace (1), select the Source, and choose the table under **From a table**.
 
-Each row is now one order. A type in the list must have the name of one of your **Order types**.
+Each row is now one entity: here, an order. A type in the list must have the name of one of your **Entity types**.
 
 ## Look up how long each product takes
 
 1. Bring in a second table, *products*, with the columns *product*, *pick_time* and *pack_time*. Times have their unit, such as `3 min`.
 2. Set **Key** at *product*. Each product may be there only once.
-3. Select the Service, and type this in **Time each**:
+3. Select the Service, and type this in **Processing time**:
 
    ```text
-   products[order.product].pack_time * order.pieces
+   products[entity.product].pack_time * entity.pieces
    ```
 
 When a product takes longer from now on, change it in the table. No object needs to change.
 
 ## See what was done in time
 
-In **Definitions**, open **Statistics** and add one. It measures the **Time in the model** by itself. Type `45 min` under **Target**, and the table shows how many orders stay within it.
+In **Definitions**, open **Statistics** and add one. It measures the **Time in system** by itself. Type `45 min` under **Target**, and the table shows how many orders stay within it.
 
-Then add an **Object group** with both tables, and a statistic for the **Time waiting** in this group. If it is short, a third table will not help much.
+Then add an **Object group** with both tables, and a statistic for the **Waiting time** in this group. If it is short, a third table will not help much.
 
 :::caution
 A list has no luck in it: the same orders come in every run. What still varies here is only the label printer. For a decision about next month, use an [arrival rate](../shifts-and-breakdowns/) and [times that vary](../values-that-vary/).

@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 3.8.** Then 3.8b (outside databases), 3.9, release 0.5 beta, and 4.3. Phases 1 to 3, 4.1 and 4.2 are built, except for 3.8, 3.8b and 3.9, which were added in the last days of December 2026. What else is left needs other computers or other people: measurements on real machines (0.4, 0.5, 1.5, 3.7), three people who try lesson 1 (1.6), somebody new who compares fleets in the warehouse (3.7), and release 0.1 alpha. Update this line when a milestone closes.
+**Current milestone: 3.8.** With 3.8c, which came in between. Then 3.8b (outside databases), 3.9, release 0.5 beta, and 4.3. Phases 1 to 3, 4.1 and 4.2 are built, except for 3.8, 3.8b and 3.9, which were added in the last days of December 2026. What else is left needs other computers or other people: measurements on real machines (0.4, 0.5, 1.5, 3.7), three people who try lesson 1 (1.6), somebody new who compares fleets in the warehouse (3.7), and release 0.1 alpha. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -295,7 +295,7 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
   - [x] Design in Claude Design, agreed before the UI is built: for distributions, runs over several days, the bottom bar with its calendar, and the three tabs Workspace, Definitions and Database with everything in them, and costs with currencies and reports
   - [x] Distributions: normal, lognormal, gamma, Erlang, Weibull, Poisson, and a list of the user's own values with how often each occurs. Times cannot be negative. A setting holds the function as text, or a formula with several, and the Details form reads and writes it
   - [x] Runs over several days: the start and stop of a run have a day, and the clock, timeline, results and output show it
-  - [x] Three tabs. What a model is made with moves out of Details into Definitions: Settings, Inputs, Order types, Attributes, Variables, Functions, Schedules, Arrival rates, Object groups and Statistics
+  - [x] Three tabs. What a model is made with moves out of Details into Definitions: Settings, Inputs (now Parameters), Order types (now Entity types), Attributes, Variables, Functions, Schedules, Arrival rates, Object groups and Statistics
   - [x] Schedules and arrival rates for a week, with single days such as holidays, in the format and the engine. They belong to the model and are no longer objects on the floor
   - [x] Attributes that are a time, a yes or no, one of several choices or a text, with a default
   - [x] Inputs in logic, and as something that an experiment varies. Variables that logic changes during a run
@@ -318,6 +318,16 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
   - [ ] The tree with databases, tables and columns, and a copy of a table in the model, with a condition and "Copy again"
 - Done when: a table of a database becomes orders in a run, the run gives the same trace without the connection, and nothing in the model file holds a password.
 
+**3.8c** A smoother studio for any process. Asked for by the owner on 29 December 2026, who agreed the design the same day.
+
+- Tasks:
+  - [x] Design in Claude Design, agreed before the UI is built, with a list of all words and movements in `design/prototype/Terms.dc.html`
+  - [x] The words of simulation in settings, results, formulas and reference pages: entity, ranking rule, capacity, utilisation. Format version 4: `order.` became `entity.` in formulas and scripts, and older models are changed when they are opened. No result and no golden hash changed
+  - [x] Every location is one field, (x, y)
+  - [x] The 3D view turns and tilts freely, with a compass
+  - [x] Small animations, none of them when the system asks for less motion
+- Done when: every example gives the same results as before, a model of version 3 opens and runs the same, and the whole studio works by keyboard and with reduced motion.
+
 **3.9** Objects of the default library that are still missing: Send, Attach, Detach, Prepare and Wrap up.
 
 - Tasks:
@@ -338,7 +348,7 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
   - [x] The time of the logic of each object, in the studio and in the CLI, measured in a run of its own
   - [x] Checks of both forms against each other on random functions, an example and a guide
 - The logic-flow steps for agents (messages, neighbours, movement) moved to 4.3, where there are agents that can use them.
-- Functions are given numbers only. A text such as a type is asked for with `order.type`. There is no way yet to keep functions outside of a model, other than to copy an object that uses them.
+- Functions are given numbers only. A text such as a type is asked for with `entity.type`. There is no way yet to keep functions outside of a model, other than to copy an object that uses them.
 - The list of functions, their editor and the window for the times were built before a design in Claude Design.
 
 **4.2** Statecharts: editor, compiler, live state highlighting.
@@ -346,7 +356,7 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
 - Tasks:
   - [x] States of a type of orders, with states inside states, a way back to the last one, and arrows after a time, by chance, on a condition and on a message
   - [x] Steps on entering, on leaving and on the way, as a diagram or a script, with the same trace
-  - [x] `order.state`, `is_in` and `message` in logic; Select chooses by state
+  - [x] `entity.state`, `is_in` and `message` in logic; Select chooses by state
   - [x] An editor with `@xyflow/react`: drag to connect, to add and to group; undo; problems that lead to their place
   - [x] Live: orders in each state, how often each arrow was taken, the state of the followed order, colours on the floor, stops at a state
   - [x] Results of each state in the studio, the CSV file and the CLI, and measures for experiments and tests

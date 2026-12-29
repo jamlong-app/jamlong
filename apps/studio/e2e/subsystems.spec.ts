@@ -48,7 +48,7 @@ test("objects become a block of their own, used twice", async ({ page }) => {
   await expect(plate(page, "Way in")).toBeVisible();
   await plate(page, "Packing").click();
   await details
-    .getByRole("button", { name: "Let each copy set Packing, workers" })
+    .getByRole("button", { name: "Let each copy set Packing, capacity" })
     .click();
   await shot(page, "inside");
   await path.getByRole("button", { name: "One table" }).click();
@@ -56,7 +56,7 @@ test("objects become a block of their own, used twice", async ({ page }) => {
 
   await table.click();
   await page.keyboard.press("Control+d");
-  await details.getByLabel("Packing, workers").fill("2");
+  await details.getByLabel("Packing, capacity").fill("2");
   await plate(page, "Subsystem 2").press("k");
   await plate(page, "Shipped").click();
   await plate(page, "Orders arrive").click();

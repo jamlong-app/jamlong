@@ -22,9 +22,9 @@ test("logic follows new names", () => {
     const [block] = Object.values(model.blocks);
     if (!block) throw new Error();
     block.logic = {
-      script: `order.lines = 1 -- order.lines
-print("order.lines")
-if "Big" == order.type then end`,
+      script: `entity.lines = 1 -- entity.lines
+print("entity.lines")
+if "Big" == entity.type then end`,
     };
     return model;
   };
@@ -36,9 +36,9 @@ if "Big" == order.type then end`,
   });
   const [block] = Object.values(now?.blocks ?? {});
   expect(block?.logic).toEqual({
-    script: `order["น้ำหนัก"] = 1 -- order.lines
-print("order.lines")
-if "Very \\"big\\"" == order.type then end`,
+    script: `entity["น้ำหนัก"] = 1 -- entity.lines
+print("entity.lines")
+if "Very \\"big\\"" == entity.type then end`,
   });
   expect(followNames(before, { ...before })).toBeNull();
 });

@@ -30,6 +30,7 @@ import { LogicEditor } from "./LogicEditor";
 import { Logo } from "./Logo";
 import { openAddress } from "./lesson";
 import { ContextMenu, MenuBar } from "./MenuBar";
+import { watchPopups } from "./motion";
 import { ObjectsPanel, OutlinePanel } from "./ObjectsPanel";
 import { PageTabs } from "./PageTabs";
 import { connect } from "./run";
@@ -139,8 +140,11 @@ export function App() {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
 
+  const app = useRef<HTMLDivElement>(null);
+  useEffect(() => (app.current ? watchPopups(app.current) : undefined), []);
+
   return (
-    <div className="app">
+    <div className="app" ref={app}>
       <header className="header">
         <Logo height={22} />
         <PageTabs />

@@ -32,6 +32,7 @@ import {
   type Spot,
   type Steps,
 } from "./logic";
+import { SlidingMark } from "./motion";
 import type { ScriptHandle } from "./ScriptView";
 import { BuiltInDetails, StepDetails } from "./StepDetails";
 import { fullId } from "./scope";
@@ -442,7 +443,7 @@ function Editor(props: { subject: Subject; line?: number | undefined }) {
       <header>
         <h2 className="cut">{title}</h2>
         {/* biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser. */}
-        <div className="chips" role="group" aria-label={l.views}>
+        <div className="chips" data-slide role="group" aria-label={l.views}>
           {(["diagram", "script"] as const).map((view) => (
             <button
               key={view}
@@ -454,6 +455,7 @@ function Editor(props: { subject: Subject; line?: number | undefined }) {
               {l[view]}
             </button>
           ))}
+          <SlidingMark at={draft.view} />
         </div>
         <button
           type="button"

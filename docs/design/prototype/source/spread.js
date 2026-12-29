@@ -1,20 +1,20 @@
 // How values vary. A setting holds a function, such as lognormal(5 min, 2.5 min), and that text is all that is stored.
 // "Variation" and the settings below it only read and rewrite the text. The numbers are a stand-in for the samplers of sim-core.
-const AVG = ['Average', 'time', 'The average of all values.'], SD = ['Spread', 'time', 'About two of three are within this much of the average. This is the standard deviation.'], LO = ['Shortest', 'time0', 'Nothing is below this.'], HI = ['Longest', 'time0', 'Nothing is above this.'];
+const AVG = ['Mean', 'time', 'The average of all values.'], SD = ['Standard deviation', 'time', 'About two of three values are within this much of the mean.'], LO = ['Minimum', 'time0', 'Nothing is below this.'], HI = ['Maximum', 'time0', 'Nothing is above this.'];
 // Name, name in statistics, when to use it, function, its settings.
 const VARIES = {
-  fixed: ['None', 'Constant', 'Always the same.', '', []],
-  random: ['Often short', 'Exponential', 'Mostly quick, with a few long ones. Right for time between arrivals when people come on their own.', 'exponential', [AVG]],
-  even: ['Between two', 'Uniform', 'Everything between the two is equally likely. Good when only the limits are known.', 'uniform', [LO, HI]],
-  near: ['Mostly near', 'Triangular', 'Between two limits, and mostly near the usual one. Good for an estimate from someone who does the work.', 'triangular', [LO, ['Usual', 'time0', 'What comes up most often.'], HI]],
-  bell: ['Bell shape', 'Normal', 'As often above the average as below it. Good for machines and practised work.', 'normal', [AVG, SD]],
-  tail: ['Long tail', 'Lognormal', 'Close to the average, but now and then one takes far longer. Fits most work done by people.', 'lognormal', [AVG, SD]],
-  own: ['Own values', 'From a list', 'Only the values in your list come up, each as often as you say.', 'values', []],
-  steps: ['Several steps', 'Erlang', 'A number of short steps, one after the other. More steps vary less.', 'erlang', [AVG, ['Steps', 'count', 'How many short steps follow each other. With 1 it is the same as often short.']]],
-  flex: ['Adjustable', 'Gamma', 'Goes from often short to around the average, depending on the spread.', 'gamma', [AVG, SD]],
-  wear: ['Until it fails', 'Weibull', 'For breakdowns. Ageing says whether old parts fail more often than new ones.', 'weibull', [AVG, ['Ageing', 'shape', '1: fails at any time. Above 1: old ones fail more often. Below 1: mostly new ones fail.']]],
-  whole: ['Between two', 'Uniform', 'Every whole number between the two is equally likely.', 'math.random', [['Fewest', 'number', 'Nothing is below this.'], ['Most', 'number', 'Nothing is above this.']]],
-  pois: ['By chance', 'Poisson', 'Whole numbers around the average, as when many people decide on their own.', 'poisson', [['Average', 'mean', 'The average of all numbers.']]],
+  fixed: ['Constant', 'One value', 'Always the same.', '', []],
+  random: ['Exponential', 'Often short', 'Mostly quick, with a few long ones. Right for time between arrivals when people come on their own.', 'exponential', [AVG]],
+  even: ['Uniform', 'Between two', 'Everything between the two is equally likely. Good when only the limits are known.', 'uniform', [LO, HI]],
+  near: ['Triangular', 'Mostly near one', 'Between two limits, and mostly near the mode. Good for an estimate from someone who does the work.', 'triangular', [LO, ['Mode', 'time0', 'The value that comes up most often.'], HI]],
+  bell: ['Normal', 'Bell shape', 'As often above the mean as below it. Good for machines and practised work.', 'normal', [AVG, SD]],
+  tail: ['Lognormal', 'Long tail', 'Close to the mean, but now and then one takes far longer. Fits most work done by people.', 'lognormal', [AVG, SD]],
+  own: ['Empirical', 'From a list', 'Only the values in your list come up, each as often as you say.', 'values', []],
+  steps: ['Erlang', 'Several phases', 'The sum of several exponential phases, one after the other. More phases vary less.', 'erlang', [AVG, ['Phases', 'count', 'How many phases follow each other. With 1 it is the same as exponential.']]],
+  flex: ['Gamma', 'Adjustable', 'Goes from exponential to nearly normal, depending on the standard deviation.', 'gamma', [AVG, SD]],
+  wear: ['Weibull', 'Until it fails', 'For the time until something fails. The shape says whether old parts fail more often than new ones.', 'weibull', [AVG, ['Shape', 'shape', '1: the failure rate is constant. Above 1: it grows with age. Below 1: it falls with age.']]],
+  whole: ['Uniform, whole', 'Between two', 'Every whole number between the two is equally likely.', 'math.random', [['Minimum', 'number', 'Nothing is below this.'], ['Maximum', 'number', 'Nothing is above this.']]],
+  pois: ['Poisson', 'Random count', 'Whole numbers around the mean, as when many arrivals happen on their own.', 'poisson', [['Mean', 'mean', 'The average of all numbers.']]],
   calc: ['Formula', '', 'Worked out from the function that you typed.', '', []],
   table: ['From a table', 'Comes later', 'Takes the values from a table of the model, so that many objects can share the same measured times. Not available yet.', '', []],
 };
@@ -46,7 +46,7 @@ function readFn(text) {
       if (eat('(')) { const a = sum(); if (!eat(')')) no('Add a closing bracket.'); return a; }
       const t = T[i]; if (!t || t.o) no(t ? 'Something is missing before “' + t.o + '”.' : 'Something is missing at the end.'); i++;
       if (t.n !== undefined) return con(t.n, t.d);
-      if (!is('(')) no(t.w.startsWith('order') ? 'Values of the order work in the studio, not in this prototype.' : '“' + t.w + '” is not known here.');
+      if (!is('(')) no(t.w.startsWith('entity') ? 'Attributes of the entity work in the studio, not in this prototype.' : '“' + t.w + '” is not known here.');
       i++; const a = []; if (!is(')')) do a.push(sum()); while (eat(',')); if (!eat(')')) no('Add a closing bracket.');
       return call(t.w, a);
     };
@@ -75,10 +75,10 @@ function readFn(text) {
 const mainOf = (v, pre) => (pre ? 'batch' : 'work' in v ? 'work' : 'gap');
 // A setting as it is shown: f is a stored one, or f.how, f.own and f.0, f.1 for what the function is made of.
 const partOf = (f) => { const m = /^(work|gap|batch)\.(\w+)$/.exec(f); return m && { main: m[1], part: m[2], pre: m[1] === 'batch' ? 'b_' : '' }; };
-function valueOf(x, f) { const p = partOf(f); if (!p) return x.v[f]; const text = x.v[p.main]; if (p.part === 'how') return kindIn(text); const a = (shapeIn(text) || { args: [] }).args; return p.part === 'own' ? keepOwn(Array.from({ length: Math.ceil(a.length / 2) }, (_, i) => ({ x: a[2 * i], p: a[2 * i + 1] || '' })).filter((q) => q.x || q.p || a.length > 1)) : a[+p.part] || ''; }
-function withPart(v, f, value) { const p = partOf(f); if (!p) return { [f]: value }; const q = shapeIn(v[p.main]); if (!q) return {}; const clean = (s) => s.replace(/,/g, '.'); if (p.part === 'own') return { [p.main]: written('own', readOwn(value).flatMap((o) => [clean(o.x), clean(o.p)])) }; const a = VARIES[q.how][4].map((_, i) => q.args[i] || ''); a[+p.part] = clean(value); return { [p.main]: written(q.how, a) }; }
+function valueOf(x, f) { const P = x.kind && !DEFS.includes(x.kind) && POINTS[f]; if (P) return f !== 'xy' && !P.some((k) => (x.v[k] || '').trim()) ? '' : pointText(...P.map((k, i) => ((x.v[k] || '').trim() ? x.v[k] : f === 'in' ? [0, geo(x).l / 2][i] : [geo(x).w, geo(x).l / 2][i]))); const p = partOf(f); if (!p) return x.v[f]; const text = x.v[p.main]; if (p.part === 'how') return kindIn(text); const a = (shapeIn(text) || { args: [] }).args; return p.part === 'own' ? keepOwn(Array.from({ length: Math.ceil(a.length / 2) }, (_, i) => ({ x: a[2 * i], p: a[2 * i + 1] || '' })).filter((q) => q.x || q.p || a.length > 1)) : a[+p.part] || ''; }
+function withPart(v, f, value) { if (POINTS[f] && 'x' in v) { const q = readPoint(value), [a, b] = POINTS[f]; return f === 'xy' ? (q ? { [a]: q.x, [b]: q.y } : {}) : q ? { [a]: q.x + ' m', [b]: q.y + ' m' } : value.trim() ? {} : { [a]: '', [b]: '' }; } const p = partOf(f); if (!p) return { [f]: value }; const q = shapeIn(v[p.main]); if (!q) return {}; const clean = (s) => s.replace(/,/g, '.'); if (p.part === 'own') return { [p.main]: written('own', readOwn(value).flatMap((o) => [clean(o.x), clean(o.p)])) }; const a = VARIES[q.how][4].map((_, i) => q.args[i] || ''); a[+p.part] = clean(value); return { [p.main]: written(q.how, a) }; }
 // A function setting, followed by its variation and the settings of that kind.
-const grow = (x, fs) => fs.flatMap((r) => { if (r[2] !== 'fn') return [r]; const [f] = r, how = kindIn(x.v[f]); return [r, [f + '.how', 'Variation', 'spread', f === 'batch' ? 'Whether each arrival has the same number of orders.' : SPREAD], ...(how === 'own' ? [[f + '.own', 'Values', 'own', '']] : VARIES[how][4].map(([label, type, help], i) => [f + '.' + i, label, type, help]))]; });
+const grow = (x, fs) => fs.flatMap((r) => { if (r[2] !== 'fn') return [r]; const [f] = r, how = kindIn(x.v[f]); return [r, [f + '.how', 'Distribution', 'spread', f === 'batch' ? 'The probability distribution of the number of entities in each arrival.' : SPREAD], ...(how === 'own' ? [[f + '.own', 'Values', 'own', '']] : VARIES[how][4].map(([label, type, help], i) => [f + '.' + i, label, type, help]))]; });
 const tell = (m) => { const r = (x) => String(+x.toPrecision(x >= 100 ? 4 : 3)); return m < 0.9995 ? r(m * 60) + ' s' : m < 90 ? r(m) + ' min' : r(m / 60) + ' h'; };
 const readOwn = (s) => (s || '').split(';').filter((q) => q.length).map((q) => { const [x, p] = q.split('|'); return { x, p: p || '' }; }), keepOwn = (list) => list.map((q) => q.x.replace(/[|;]/g, '') + '|' + q.p.replace(/[|;%]/g, '')).join(';');
 const lgamma = (x) => { if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgamma(1 - x); const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.001208650973866179, -0.000005395239384953]; let y = x, s = 1.000000000190015; const t = x + 5.5; c.forEach((k) => { s += k / ++y; }); return (x + 0.5) * Math.log(t) - t + Math.log(2.5066282746310005 * s / x); };
@@ -145,7 +145,7 @@ function wrongAt(x, f, type, low) {
     const text = x.v[f], pre = f === 'batch' ? 'b_' : '', q = shapeIn(text); if (!pre && bare(text)) return fieldError('time', text);
     const e = readFn(text); if (e.err) return q && grow(x, [[f, '', 'fn']]).slice(2).some(([k, , t]) => wrongAt(x, k, t)) && (q.how === 'own' || q.args.length === VARIES[q.how][4].length) ? '' : e.err;
     if (e.d !== (pre ? 0 : 1)) return pre ? 'Enter a number, without a unit.' : 'The result needs a unit, such as min.';
-    const s = spreadOf(x.v, pre); if (!s) return 'The result cannot be below 0.'; if (pre) return !e.rnd ? (s.avg % 1 === 0 ? fieldError('count', String(s.avg)) : 'Enter a whole number.') : s.avg > 50 ? 'The average can be at most 50.' : s.avg > 0 ? '' : 'The average must be above 0.';
+    const s = spreadOf(x.v, pre); if (!s) return 'The result cannot be below 0.'; if (pre) return !e.rnd ? (s.avg % 1 === 0 ? fieldError('count', String(s.avg)) : 'Enter a whole number.') : s.avg > 50 ? 'The mean can be at most 50.' : s.avg > 0 ? '' : 'The mean must be above 0.';
     return s.avg >= 0.05 ? '' : 'Enter at least 3 s.';
   }
   const p = partOf(f); if (!p) return fieldError(type, x.v[f], low); const text = valueOf(x, f);
@@ -156,7 +156,7 @@ function wrongAt(x, f, type, low) {
   if (type === 'shape' && !(v >= 0.5 && v <= 10)) return 'Enter 0.5 to 10.'; if (type === 'mean' && !(v > 0 && v <= 50)) return 'Enter more than 0, up to 50.'; if (type === 'count' && !(v % 1 === 0 && v >= 1 && v <= 50)) return 'Enter 1 to 50.'; if (type === 'number' && !(v % 1 === 0 && v >= 0 && v <= 50)) return 'Enter 0 to 50.';
   const { how, args } = shapeIn(x.v[p.main]), n = args.map(num), last = +p.part === VARIES[how][4].length - 1;
   if (['even', 'near', 'whole'].includes(how) && last && v <= n[0]) return 'Enter more than ' + args[0] + '.'; if (how === 'near' && p.part === '1' && (v < n[0] || v > n[2])) return 'Enter ' + args[0] + ' to ' + args[2] + '.';
-  if (['bell', 'tail', 'flex'].includes(how) && last && v > 5 * n[0]) return 'Enter at most 5 times the average.';
+  if (['bell', 'tail', 'flex'].includes(how) && last && v > 5 * n[0]) return 'Enter at most 5 times the mean.';
   return '';
 }
 // The function for a kind that was just chosen, so that the average stays the same.

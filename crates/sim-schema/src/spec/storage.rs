@@ -35,17 +35,17 @@ const NEXT_JOBS: &[ChoiceOption] = &[
     option("takeTurns", "In and out in turn"),
 ];
 const TAKES_OUT: &[ChoiceOption] = &[
-    option("forOrders", "An order asks"),
+    option("forOrders", "An entity asks"),
     option("byItself", "There is space"),
 ];
 const WANTS: &[ChoiceOption] = &[
-    option("any", "Any order"),
+    option("any", "Any entity"),
     option("sameType", "Its own type"),
     option("type", "A certain type"),
 ];
 const GOES_ON: &[ChoiceOption] = &[
-    option("order", "The order that asks"),
-    option("stored", "The stored order"),
+    option("order", "The entity that asks"),
+    option("stored", "The stored entity"),
 ];
 
 const LENGTH: SettingKind = SettingKind::Quantity {
@@ -70,7 +70,7 @@ pub(super) fn storage() -> BlockSpec {
     BlockSpec {
         kind: "storage",
         name: "Storage",
-        description: "Racks with places for orders. A Store fills them, a Retrieve empties them.",
+        description: "Racks with places for entities. A Store fills them, a Retrieve empties them.",
         search: &[
             "rack",
             "warehouse",
@@ -129,7 +129,7 @@ pub(super) fn storage() -> BlockSpec {
                 "put",
                 "Puts in",
                 SettingKind::Choice { options: PUT_AT },
-                "Which free place an order gets. The nearest is the fastest to reach from the front.",
+                "Which free place an entity gets. The nearest is the fastest to reach from the front.",
             ),
             setting(
                 PLACES,
@@ -138,37 +138,37 @@ pub(super) fn storage() -> BlockSpec {
                 SettingKind::Choice {
                     options: TAKE_FIRST,
                 },
-                "Which order comes out first, if several would do.",
+                "Which entity comes out first, if several would do.",
             ),
             setting(
                 START,
                 "stock",
                 "In stock",
                 SettingKind::Count { min: 0 },
-                "Orders that are there when the run starts.",
+                "Entities that are there when the run starts.",
             ),
             setting(
                 START,
                 "stockType",
-                "Of type",
+                "Entity type",
                 SettingKind::EntityType {
                     empty: Some("All types, in turn"),
                 },
-                "The type of the orders in stock.",
+                "The type of the entities in stock.",
             ),
             setting(
                 MACHINES,
                 "movedBy",
                 "Moved by",
                 SettingKind::Choice { options: STORED_BY },
-                "Who brings orders to their places and back to the front. Nobody means that it takes no time.",
+                "Who brings entities to their places and back to the front. Nobody means that it takes no time.",
             ),
             machine(
                 MACHINES,
                 "machines",
                 "How many",
                 SettingKind::Count { min: 1 },
-                "Cranes or trucks in the aisle. Each carries one order, and they pass each other.",
+                "Cranes or trucks in the aisle. Each carries one entity, and they pass each other.",
             ),
             machine(MACHINES, "speed", "Speed", SPEED, "Along the aisle."),
             machine(
@@ -188,7 +188,7 @@ pub(super) fn storage() -> BlockSpec {
             machine(
                 MACHINES,
                 "next",
-                "Goes next to",
+                "Dispatching rule",
                 SettingKind::Choice { options: NEXT_JOBS },
                 "What a free machine does, if there is something to put away and something to fetch.",
             ),
@@ -222,9 +222,9 @@ fn waiting() -> SettingSpec {
     setting(
         INCOMING,
         "maxWaiting",
-        "Max waiting",
+        "Queue capacity",
         limit(1),
-        "When it is full, orders wait at the object before.",
+        "The most entities that can wait here. When it is full, they wait at the object before.",
     )
 }
 
@@ -232,7 +232,7 @@ pub(super) fn store() -> BlockSpec {
     BlockSpec {
         kind: "store",
         name: "Store",
-        description: "Orders are put away in a Storage, and stay there.",
+        description: "Entities are put away in a Storage, and stay there.",
         search: &[
             "put away",
             "putaway",
@@ -254,7 +254,7 @@ pub(super) fn store() -> BlockSpec {
             gives_up_to(),
             from_storage(
                 "Puts into",
-                "The Storage for these orders. They come out of it at a Retrieve.",
+                "The Storage for these entities. They come out of it at a Retrieve.",
             ),
         ],
         defaults: defaults(&Settings::Store(Store::default())),
@@ -268,13 +268,13 @@ pub(super) fn store() -> BlockSpec {
 }
 
 pub(super) fn retrieve() -> BlockSpec {
-    const ORDERS: &str = "Orders";
+    const ORDERS: &str = "Entities";
     // Nothing comes in where it does everything by itself.
     let asked = |setting| when_one_of(setting, "when", &["forOrders"]);
     BlockSpec {
         kind: "retrieve",
         name: "Retrieve",
-        description: "Takes orders out of a Storage.",
+        description: "Takes entities out of a Storage.",
         search: &[
             "pick",
             "fetch",
@@ -300,22 +300,22 @@ pub(super) fn retrieve() -> BlockSpec {
                 "when",
                 "Takes out when",
                 SettingKind::Choice { options: TAKES_OUT },
-                "One for each order that comes in, or by itself as long as there is space in OUT.",
+                "One for each entity that comes in, or by itself as long as there is space in OUT.",
             ),
             setting(
                 ORDERS,
                 "wants",
                 "What",
                 SettingKind::Choice { options: WANTS },
-                "An order that asks for its own type waits until there is one.",
+                "An entity that asks for its own type waits until there is one.",
             ),
             when_one_of(
                 setting(
                     ORDERS,
                     "entityType",
-                    "Type",
+                    "Entity type",
                     SettingKind::EntityType { empty: None },
-                    "Only orders of this type come out.",
+                    "Only entities of this type come out.",
                 ),
                 "wants",
                 &["type"],
@@ -330,9 +330,9 @@ pub(super) fn retrieve() -> BlockSpec {
             setting(
                 OUTGOING,
                 "maxFinished",
-                "Max waiting",
+                "Buffer capacity",
                 limit(1),
-                "How many are on their way out or wait in OUT. The others stay in the Storage.",
+                "The most entities that are on their way out or wait in OUT. The others stay in the Storage.",
             ),
             route(),
         ],

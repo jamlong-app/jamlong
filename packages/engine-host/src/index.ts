@@ -137,7 +137,7 @@ export interface Stop {
   /** A block or a link. */
   element?: string;
   kinds: LogKind[];
-  /** Of an order. */
+  /** Of an entity. */
   number?: number;
   /** In the diagram of the block. Then `kinds` does not matter. */
   step?: number;
@@ -189,14 +189,14 @@ export interface ValueQuestion {
   dimension: Dimension;
   /** Whether it is a number of orders. */
   whole: boolean;
-  /** Whether it can depend on an order. */
+  /** Whether it can depend on an entity. */
   asksOrder: boolean;
 }
 
 /** As in `sim_compiler::value::Description`. */
 export interface ValueDescription {
   problem: string | null;
-  /** Null if it is always the same, or if it depends on the order. */
+  /** Null if it is always the same, or if it depends on the entity. */
   spread: ValueSpread | null;
 }
 
@@ -231,7 +231,7 @@ export interface LogicDescription<
   why: string | null;
   hasComments: boolean;
   problems: Diagnostic[];
-  /** What formulas can read, such as `order.lines`. */
+  /** What formulas can read, such as `entity.lines`. */
   fields: string[];
 }
 
@@ -360,7 +360,7 @@ export interface LogQuery {
   element: string | null;
   /** Only lines with this text, or the name of their object. */
   find: string;
-  /** Only about this order. */
+  /** Only about this entity. */
   number?: number | undefined;
   most: number;
   /** Only lines before this one. */

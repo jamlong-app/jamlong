@@ -32,7 +32,7 @@ pub enum What {
     YesNo(bool),
     /// A helper value.
     Name(String),
-    /// Of the order.
+    /// Of the entity.
     Field(String),
     /// The value of a column in the row of a table that has this key.
     Cell {
@@ -262,8 +262,8 @@ pub fn script(source: &str) -> Result<Script, Problem> {
         }
         reader.need("(")?;
         if !reader.eat(")") {
-            if reader.name("order")? != "order" {
-                return problem(line, format!("Write {name}(order)"));
+            if reader.name("entity")? != "entity" {
+                return problem(line, format!("Write {name}(entity)"));
             }
             reader.need(")")?;
         }
@@ -574,19 +574,22 @@ impl Reader {
     }
 
     fn named(&mut self, mut name: String, depth: usize) -> Result<What, Problem> {
-        if name == "order" {
+        if name == "entity" {
             if self.eat("[") {
                 let Token::Text(key) = self.token().clone() else {
-                    return problem(self.line(), "Expected a name in quotes after order[");
+                    return problem(self.line(), "Expected a name in quotes after entity[");
                 };
                 self.at += 1;
                 self.need("]")?;
                 return Ok(What::Field(key));
             }
             if !self.eat(".") {
-                return problem(self.line(), "Say what of the order, such as order.rush");
+                return problem(
+                    self.line(),
+                    "Say what of the entity, such as entity.high_priority",
+                );
             }
-            return Ok(What::Field(self.name("a name after order.")?));
+            return Ok(What::Field(self.name("a name after entity.")?));
         }
         if self.eat("[") {
             let key = Box::new(self.expr(0, depth + 1)?);

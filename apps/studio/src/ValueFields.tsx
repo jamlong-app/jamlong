@@ -734,7 +734,7 @@ function VariationPicker(props: {
   );
 }
 
-const noModel = { schemaVersion: 3, name: "" };
+const noModel = { schemaVersion: 4, name: "" };
 
 function Tile(props: {
   kind: Kind;

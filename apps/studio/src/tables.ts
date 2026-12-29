@@ -163,7 +163,7 @@ export function sayFills({ root }: { root: Doc }, { fills }: Column): string {
   if (!fills) return "";
   if (typeof fills !== "object") return t.fills[fills];
   const name = root.model.attributes?.[fills.attribute]?.name;
-  return `order.${name ?? t.gone}`;
+  return `entity.${name ?? t.gone}`;
 }
 
 /* Rows */

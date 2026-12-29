@@ -5,6 +5,8 @@ export interface View {
   plan: boolean;
   /** Degrees around the vertical, in 3D. */
   turn: number;
+  /** Degrees that the camera is above the floor, in 3D. From straight above it is 90. */
+  tilt: number;
   /** Pixels per metre. */
   zoom: number;
   /** Where the origin of the floor is on screen, in pixels. */
@@ -12,18 +14,27 @@ export interface View {
   y: number;
 }
 
-/** How far the 3D camera looks down, in radians. */
-const TILT = 0.86;
+type Size = { width: number; height: number };
+
+/** How 3D begins, and what a reset returns to. */
+export const standardView = { turn: 14, tilt: (0.86 * 180) / Math.PI };
+/** Lower than this, the floor is too thin to work on. */
+export const tiltLimits = { min: 15, max: 90 };
 export const zoomLimits = { min: 3, max: 90 };
 
-export function angles({ plan, turn }: View) {
+/** The same direction, from -180 to 180 degrees. */
+export const wrapTurn = (turn: number) =>
+  ((((turn + 180) % 360) + 360) % 360) - 180;
+
+export function angles({ plan, turn, tilt }: View) {
   const a = plan ? 0 : (turn * Math.PI) / 180;
+  const above = plan || tilt >= 90 ? null : (tilt * Math.PI) / 180;
   return {
     cos: Math.cos(a),
     sin: Math.sin(a),
     /** Share of a floor distance, and of a height, that shows on screen. */
-    down: plan ? 1 : Math.sin(TILT),
-    up: plan ? 0 : Math.cos(TILT),
+    down: above === null ? 1 : Math.sin(above),
+    up: above === null ? 0 : Math.cos(above),
   };
 }
 
@@ -55,12 +66,52 @@ export function zoomAt(view: View, factor: number, at: Point): View {
   };
 }
 
-/** Shows all these places, with a margin for labels. */
-export function fit(
+/** The plan is 3D from straight above, so the camera can go on from there. */
+export const openView = (view: View): View =>
+  view.plan ? { ...view, plan: false, turn: 0, tilt: tiltLimits.max } : view;
+
+/** Moves the view until a place on the floor is in the middle of the screen. */
+export function centreOn(view: View, at: Point, size: Size): View {
+  const { x, y } = toScreen({ ...view, x: 0, y: 0 }, at);
+  return { ...view, x: size.width / 2 - x, y: size.height / 2 - y };
+}
+
+export const centreOf = (view: View, { width, height }: Size) =>
+  toFloor(view, { x: width / 2, y: height / 2 });
+
+/** Turns and tilts around the middle of what is seen. */
+export function swing(
   view: View,
-  points: Point[],
-  size: { width: number; height: number },
+  { turn, tilt }: { turn: number; tilt: number },
+  size: Size,
+  around = centreOf(view, size),
 ): View {
+  const { min, max } = tiltLimits;
+  const next = {
+    ...{ ...view, plan: false, turn: wrapTurn(turn) },
+    tilt: Math.max(min, Math.min(max, tilt)),
+  };
+  return centreOn(next, around, size);
+}
+
+/** A view on the way from one to another, at a part from 0 to 1. It turns the shorter way. */
+export function between(from: View, to: View, part: number, size: Size): View {
+  if (part >= 1) return to;
+  const [a, b] = [openView(from), openView(to)];
+  const [start, end] = [centreOf(a, size), centreOf(b, size)];
+  const mix = (p: number, q: number) => p + (q - p) * part;
+  const view = {
+    ...a,
+    turn: wrapTurn(a.turn + wrapTurn(b.turn - a.turn) * part),
+    tilt: mix(a.tilt, b.tilt),
+    zoom: a.zoom * (b.zoom / a.zoom) ** part,
+  };
+  const middle = { x: mix(start.x, end.x), y: mix(start.y, end.y) };
+  return centreOn(view, middle, size);
+}
+
+/** Shows all these places, with a margin for labels. */
+export function fit(view: View, points: Point[], size: Size): View {
   const all =
     points.length > 0
       ? points

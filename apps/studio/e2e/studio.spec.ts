@@ -72,7 +72,7 @@ test("builds M/M/1 from an empty floor, runs it, and undoes and redoes it all", 
   await details.getByLabel("Interarrival time").fill("exponential(300 s)");
   await plate(page, "Service").click();
   await details.getByLabel("Name").fill("Packing");
-  await details.getByLabel("Time each").fill("exponential(240 s)");
+  await details.getByLabel("Processing time").fill("exponential(240 s)");
   await expect(plate(page, "Packing")).toBeVisible();
 
   // 24 h, computed at once.
@@ -81,7 +81,7 @@ test("builds M/M/1 from an empty floor, runs it, and undoes and redoes it all", 
   await page.getByRole("button", { name: "Fast-forward" }).click();
   await expect(status(page)).toHaveText(/^Finished/);
   const results = page.getByRole("region", { name: /^Results/ });
-  const row = results.locator("dl div").filter({ hasText: "Workers busy" });
+  const row = results.locator("dl div").filter({ hasText: "Utilisation" });
   const busy = Number.parseFloat((await row.locator("dd").textContent()) ?? "");
   expect(busy).toBeGreaterThan(55);
   expect(busy).toBeLessThan(100);
@@ -95,7 +95,7 @@ test("builds M/M/1 from an empty floor, runs it, and undoes and redoes it all", 
     steps++;
   }
   expect(steps).toBeGreaterThanOrEqual(7);
-  await expect(page.getByText("Where do orders come from?")).toBeVisible();
+  await expect(page.getByText("Where do entities come from?")).toBeVisible();
   while (await redo.isEnabled()) await redo.click();
   await expect(status(page)).toHaveText("Ready");
   await page.waitForTimeout(500);
@@ -141,7 +141,7 @@ test("run controls, step, jump and an edit during the run", async ({
 
   // The same period is replayed with one more worker.
   await plate(page, "Packing").click();
-  await page.getByLabel("Workers").fill("2");
+  await page.getByLabel("Capacity", { exact: true }).fill("2");
   await expect(plate(page, "Packing")).toContainText("/2");
   await expect(clock).toHaveValue("05/01/2026 09:15:30.250");
   await page.getByRole("button", { name: "Stop", exact: true }).click();

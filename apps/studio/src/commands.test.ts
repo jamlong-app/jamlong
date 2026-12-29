@@ -249,8 +249,8 @@ test("what an object uses cannot be removed", () => {
     Object.assign(model.blocks[source]?.settings ?? {}, { entityType: type });
     Object.assign(model.blocks[service]?.settings ?? {}, {
       ...{ order: "highestFirst", orderBy: lines },
-      time: "order.attribute * 1 min",
-      patience: "2 * order.attribute * 1 min",
+      time: "entity.attribute * 1 min",
+      patience: "2 * entity.attribute * 1 min",
     });
     const values = { [lines]: "3" };
     Object.assign(model.entityTypes?.[type] ?? {}, { values });
@@ -260,7 +260,7 @@ test("what an object uses cannot be removed", () => {
   changeMeasure(lines, "time");
   // A longer formula stays, and shows what is wrong with it.
   expect(now(service)).toMatchObject({
-    ...{ time: "order.attribute", patience: "2 * order.attribute * 1 min" },
+    ...{ time: "entity.attribute", patience: "2 * entity.attribute * 1 min" },
   });
   expect(get().doc.model.entityTypes?.[type]?.values).toEqual({});
 
@@ -485,7 +485,7 @@ test("a copied object brings the functions that it uses", () => {
       c: { name: "three", logic: { script: "return one()" } },
     };
     Object.assign(model.blocks[id] ?? {}, {
-      logic: { script: "function on_arrive(order) print(three()) end" },
+      logic: { script: "function on_arrive(entity) print(three()) end" },
     });
   });
   copy();

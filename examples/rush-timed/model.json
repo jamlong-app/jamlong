@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "name": "One line, and how long rush orders take",
   "run": {
     "start": "08:00",
@@ -32,12 +32,12 @@
           "on_arrive": [
             {
               "do": "if",
-              "test": "order.rush",
+              "test": "entity.high_priority",
               "yes": [
                 {
                   "do": "record",
                   "name": "Rush orders",
-                  "value": "order.age"
+                  "value": "entity.age"
                 }
               ],
               "no": []

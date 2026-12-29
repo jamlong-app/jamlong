@@ -1,8 +1,8 @@
 ## When to use it
 
-Use a Seize when a worker stays with an order for more than one job: a nurse who walks a patient through three rooms, or a picker who also packs.
+Use a Seize when a worker stays with an entity for more than one job: a nurse who walks a patient through three rooms, or a picker who also packs.
 
-The order waits until enough workers are free in the [Resource pool](../resourcepool/). It keeps them until a [Release](../release/). If the workers are needed for one job only, let a [Service](../service/) take them from the pool.
+The entity waits until enough workers are free in the [Resource pool](../resourcepool/). It keeps them until a [Release](../release/). If the workers are needed for one job only, let a [Service](../service/) take them from the pool.
 
 <Live
   example="shared-workers"
@@ -12,4 +12,4 @@ The order waits until enough workers are free in the [Resource pool](../resource
   ]}
 />
 
-An order that has taken workers and then waits for more can block everybody. Take all that it needs at once.
+An entity that has taken workers and then waits for more can block everybody. Take all that it needs at once.

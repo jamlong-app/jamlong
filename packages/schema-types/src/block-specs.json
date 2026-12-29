@@ -2,13 +2,14 @@
   {
     "kind": "source",
     "name": "Source",
-    "description": "Where orders come from.",
+    "description": "Where entities come from.",
     "search": [
       "arrive",
       "start",
       "create",
       "customer",
       "order",
+      "entity",
       "in"
     ],
     "group": "flow",
@@ -28,7 +29,7 @@
         "key": "table",
         "section": "Arrivals",
         "label": "From a table",
-        "help": "Each row of the table is one order, in place of the times below. Make tables in the Database tab.",
+        "help": "Each row of the table is one entity, in place of the times below. Make tables in the Database tab.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -42,7 +43,7 @@
         "key": "schedule",
         "section": "Arrivals",
         "label": "Arrival rate",
-        "help": "How many orders come in an hour, through the day and the week, instead of the interarrival time. Make arrival rates in Definitions.",
+        "help": "How many entities come in an hour, through the day and the week, instead of the interarrival time. Make arrival rates in Definitions.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -85,8 +86,8 @@
       {
         "key": "atATime",
         "section": "Arrivals",
-        "label": "At a time",
-        "help": "Orders in each arrival.",
+        "label": "Entities per arrival",
+        "help": "How many entities arrive together.",
         "type": {
           "type": "value",
           "dimension": "number",
@@ -104,8 +105,8 @@
       {
         "key": "rushShare",
         "section": "Arrivals",
-        "label": "Rush share",
-        "help": "Rush orders are purple. Objects can serve them first.",
+        "label": "High-priority share",
+        "help": "How many of the entities have high priority. They are purple, and a ranking rule can serve them first.",
         "type": {
           "type": "percent"
         },
@@ -114,8 +115,8 @@
       {
         "key": "entityType",
         "section": "Arrivals",
-        "label": "Type",
-        "help": "What kind of orders these are. Make types in Definitions.",
+        "label": "Entity type",
+        "help": "The type of these entities. Make types in Definitions.",
         "type": {
           "type": "entityType",
           "empty": "None"
@@ -125,8 +126,8 @@
       {
         "key": "startAfter",
         "section": "Arrivals",
-        "label": "Start after",
-        "help": "Time before the first arrival.",
+        "label": "First arrival",
+        "help": "The time from the start of the run to the first arrival.",
         "type": {
           "type": "quantity",
           "dimension": "time"
@@ -142,8 +143,8 @@
       {
         "key": "stopAfter",
         "section": "Arrivals",
-        "label": "Stop after",
-        "help": "Total orders to create.",
+        "label": "Maximum arrivals",
+        "help": "The source stops after this many entities.",
         "type": {
           "type": "limit",
           "min": 1,
@@ -153,9 +154,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -165,11 +166,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -196,7 +197,7 @@
     ],
     "flow": [
       {
-        "name": "Create an order",
+        "name": "Create an entity",
         "settings": [
           "table",
           "every",
@@ -216,14 +217,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each new order costs, such as its material.",
+        "label": "Cost per entity",
+        "help": "What each new entity costs, such as its material.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -231,7 +232,7 @@
   {
     "kind": "sink",
     "name": "Sink",
-    "description": "Where orders leave the model.",
+    "description": "Where entities leave the model.",
     "search": [
       "end",
       "exit",
@@ -264,7 +265,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -277,8 +278,8 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each finished order costs, such as its delivery.",
+        "label": "Cost per entity",
+        "help": "What each completed entity costs, such as its delivery.",
         "when": []
       }
     ]
@@ -286,7 +287,7 @@
   {
     "kind": "queue",
     "name": "Queue",
-    "description": "Orders wait here until the next object has space.",
+    "description": "Entities wait here until the next object has space.",
     "search": [
       "wait",
       "line",
@@ -308,9 +309,9 @@
     "settings": [
       {
         "key": "maxWaiting",
-        "section": "Waiting",
-        "label": "Max waiting",
-        "help": "When it is full, orders wait at the object before.",
+        "section": "Queue",
+        "label": "Queue capacity",
+        "help": "The most entities that can wait here. When it is full, they wait at the object before.",
         "type": {
           "type": "limit",
           "min": 0,
@@ -320,31 +321,31 @@
       },
       {
         "key": "order",
-        "section": "Waiting",
-        "label": "Goes first",
-        "help": "Who goes next.",
+        "section": "Queue",
+        "label": "Ranking rule",
+        "help": "Which waiting entity is served next.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "firstCome",
-              "label": "First come"
+              "label": "FIFO (first in, first out)"
             },
             {
               "value": "newestFirst",
-              "label": "Newest first"
+              "label": "LIFO (last in, first out)"
             },
             {
               "value": "rushFirst",
-              "label": "Rush first"
+              "label": "High priority first"
             },
             {
               "value": "highestFirst",
-              "label": "Highest value"
+              "label": "Largest attribute value"
             },
             {
               "value": "lowestFirst",
-              "label": "Lowest value"
+              "label": "Smallest attribute value"
             }
           ]
         },
@@ -352,9 +353,9 @@
       },
       {
         "key": "orderBy",
-        "section": "Waiting",
-        "label": "Value of",
-        "help": "The attribute that decides who goes first.",
+        "section": "Queue",
+        "label": "Attribute",
+        "help": "The attribute that the ranking rule compares.",
         "type": {
           "type": "attribute"
         },
@@ -371,9 +372,9 @@
       },
       {
         "key": "patience",
-        "section": "Waiting",
-        "label": "Give up after",
-        "help": "Orders that have waited this long stop waiting.",
+        "section": "Queue",
+        "label": "Renege after",
+        "help": "An entity that has waited this long leaves the queue.",
         "type": {
           "type": "value",
           "dimension": "time",
@@ -384,9 +385,9 @@
       },
       {
         "key": "givesUpTo",
-        "section": "Waiting",
-        "label": "Then go to",
-        "help": "The Enter where orders go when they give up.",
+        "section": "Queue",
+        "label": "Renege to",
+        "help": "The Enter where entities go when they renege.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -404,9 +405,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -416,11 +417,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -441,12 +442,12 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
       {
-        "name": "Wait for space ahead",
+        "name": "Wait for space downstream",
         "settings": [
           "maxWaiting",
           "order",
@@ -465,14 +466,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it comes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it comes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -480,7 +481,7 @@
   {
     "kind": "service",
     "name": "Service",
-    "description": "Workers or machines work on each order.",
+    "description": "Workers or machines process each entity.",
     "search": [
       "work",
       "worker",
@@ -504,9 +505,9 @@
     "settings": [
       {
         "key": "maxWaiting",
-        "section": "Incoming",
-        "label": "Max waiting",
-        "help": "When it is full, orders wait at the object before.",
+        "section": "Input queue",
+        "label": "Queue capacity",
+        "help": "The most entities that can wait here. When it is full, they wait at the object before.",
         "type": {
           "type": "limit",
           "min": 0,
@@ -516,31 +517,31 @@
       },
       {
         "key": "order",
-        "section": "Incoming",
-        "label": "Goes first",
-        "help": "Who goes next.",
+        "section": "Input queue",
+        "label": "Ranking rule",
+        "help": "Which waiting entity is served next.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "firstCome",
-              "label": "First come"
+              "label": "FIFO (first in, first out)"
             },
             {
               "value": "newestFirst",
-              "label": "Newest first"
+              "label": "LIFO (last in, first out)"
             },
             {
               "value": "rushFirst",
-              "label": "Rush first"
+              "label": "High priority first"
             },
             {
               "value": "highestFirst",
-              "label": "Highest value"
+              "label": "Largest attribute value"
             },
             {
               "value": "lowestFirst",
-              "label": "Lowest value"
+              "label": "Smallest attribute value"
             }
           ]
         },
@@ -548,9 +549,9 @@
       },
       {
         "key": "orderBy",
-        "section": "Incoming",
-        "label": "Value of",
-        "help": "The attribute that decides who goes first.",
+        "section": "Input queue",
+        "label": "Attribute",
+        "help": "The attribute that the ranking rule compares.",
         "type": {
           "type": "attribute"
         },
@@ -567,9 +568,9 @@
       },
       {
         "key": "patience",
-        "section": "Incoming",
-        "label": "Give up after",
-        "help": "Orders that have waited this long stop waiting.",
+        "section": "Input queue",
+        "label": "Renege after",
+        "help": "An entity that has waited this long leaves the queue.",
         "type": {
           "type": "value",
           "dimension": "time",
@@ -580,9 +581,9 @@
       },
       {
         "key": "givesUpTo",
-        "section": "Incoming",
-        "label": "Then go to",
-        "help": "The Enter where orders go when they give up.",
+        "section": "Input queue",
+        "label": "Renege to",
+        "help": "The Enter where entities go when they renege.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -600,23 +601,23 @@
       },
       {
         "key": "interrupts",
-        "section": "Incoming",
-        "label": "Interrupt work",
-        "help": "Whether an order that goes first stops work on one that does not.",
+        "section": "Input queue",
+        "label": "Preemption",
+        "help": "Whether an entity that ranks higher interrupts the processing of one that ranks lower.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "never",
-              "label": "No"
+              "label": "None"
             },
             {
               "value": "goOn",
-              "label": "Yes, go on later"
+              "label": "Resume later"
             },
             {
               "value": "again",
-              "label": "Yes, begin again later"
+              "label": "Restart later"
             }
           ]
         },
@@ -634,8 +635,8 @@
       },
       {
         "key": "time",
-        "section": "Work",
-        "label": "Time each",
+        "section": "Processing",
+        "label": "Processing time",
         "help": "Use any unit: 90 s, 1.5 min or 1 h.",
         "type": {
           "type": "value",
@@ -647,9 +648,9 @@
       },
       {
         "key": "setup",
-        "section": "Work",
-        "label": "Setup",
-        "help": "Extra time before an order.",
+        "section": "Processing",
+        "label": "Setup time",
+        "help": "Extra time before each entity is processed.",
         "type": {
           "type": "quantity",
           "dimension": "time"
@@ -658,15 +659,15 @@
       },
       {
         "key": "setupWhen",
-        "section": "Work",
+        "section": "Processing",
         "label": "Setup for",
-        "help": "With Another type, a worker needs no setup for the same type as before.",
+        "help": "With Another type, no setup is needed after an entity of the same type.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "always",
-              "label": "Each order"
+              "label": "Each entity"
             },
             {
               "value": "typeChanges",
@@ -678,9 +679,9 @@
       },
       {
         "key": "pool",
-        "section": "Work",
-        "label": "From",
-        "help": "The pool that its workers come from. Empty means that it has its own.",
+        "section": "Processing",
+        "label": "Resource pool",
+        "help": "The pool that its capacity comes from. Empty means that it has its own.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -692,9 +693,9 @@
       },
       {
         "key": "workers",
-        "section": "Work",
-        "label": "Workers",
-        "help": "Each worker handles one order at a time.",
+        "section": "Processing",
+        "label": "Capacity",
+        "help": "How many entities are processed at the same time, one for each worker or machine.",
         "type": {
           "type": "count",
           "min": 1
@@ -709,9 +710,9 @@
       },
       {
         "key": "perOrder",
-        "section": "Work",
-        "label": "Per order",
-        "help": "Workers from the pool needed for each order.",
+        "section": "Processing",
+        "label": "Units to seize",
+        "help": "How many units of the pool each entity needs. It waits until they are all free.",
         "type": {
           "type": "count",
           "min": 1
@@ -726,9 +727,9 @@
       },
       {
         "key": "schedule",
-        "section": "Work",
+        "section": "Processing",
         "label": "Schedule",
-        "help": "The working hours that say how many workers are there, instead of Workers. Make schedules in Definitions.",
+        "help": "A schedule that sets the capacity through the day and the week, instead of Capacity. Make schedules in Definitions.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -746,23 +747,23 @@
       },
       {
         "key": "atEnd",
-        "section": "Work",
+        "section": "Processing",
         "label": "At the end",
-        "help": "What workers do with their order when their shift ends.",
+        "help": "What happens to work in progress when capacity goes down.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "finish",
-              "label": "Finish it first"
+              "label": "Finish first"
             },
             {
               "value": "goOn",
-              "label": "Go on later"
+              "label": "Resume later"
             },
             {
               "value": "again",
-              "label": "Begin again later"
+              "label": "Restart later"
             }
           ]
         },
@@ -781,9 +782,9 @@
       },
       {
         "key": "maxFinished",
-        "section": "Outgoing",
-        "label": "Max waiting",
-        "help": "When it is full, workers are blocked and the light turns red.",
+        "section": "Output",
+        "label": "Buffer capacity",
+        "help": "The most entities that can wait in OUT. When it is full, processing is blocked and the light turns red.",
         "type": {
           "type": "limit",
           "min": 0,
@@ -793,9 +794,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -805,11 +806,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -842,7 +843,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -856,7 +857,7 @@
         "hook": null
       },
       {
-        "name": "Take a free worker",
+        "name": "Wait for free capacity",
         "settings": [
           "workers",
           "pool",
@@ -865,7 +866,7 @@
         "hook": "on_start"
       },
       {
-        "name": "Work",
+        "name": "Processing",
         "settings": [
           "time",
           "setup"
@@ -890,8 +891,8 @@
     "costs": [
       {
         "key": "workerHour",
-        "label": "Worker hour",
-        "help": "What one worker or machine costs for one hour. A number, or a formula with inputs.",
+        "label": "Cost per hour",
+        "help": "What one unit of capacity costs for one hour. A number, or a formula with parameters.",
         "when": [
           {
             "key": "pool",
@@ -902,14 +903,14 @@
       },
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when work on it starts, such as a box and tape.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when work on it starts, such as a box and tape.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -917,7 +918,7 @@
   {
     "kind": "delay",
     "name": "Delay",
-    "description": "Orders stay here for a time, without a worker.",
+    "description": "Entities stay here for a time, without a worker.",
     "search": [
       "time",
       "dry",
@@ -940,9 +941,9 @@
     "settings": [
       {
         "key": "maxWaiting",
-        "section": "Incoming",
-        "label": "Max waiting",
-        "help": "When it is full, orders wait at the object before.",
+        "section": "Input queue",
+        "label": "Queue capacity",
+        "help": "The most entities that can wait here. When it is full, they wait at the object before.",
         "type": {
           "type": "limit",
           "min": 0,
@@ -952,31 +953,31 @@
       },
       {
         "key": "order",
-        "section": "Incoming",
-        "label": "Goes first",
-        "help": "Who goes next.",
+        "section": "Input queue",
+        "label": "Ranking rule",
+        "help": "Which waiting entity is served next.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "firstCome",
-              "label": "First come"
+              "label": "FIFO (first in, first out)"
             },
             {
               "value": "newestFirst",
-              "label": "Newest first"
+              "label": "LIFO (last in, first out)"
             },
             {
               "value": "rushFirst",
-              "label": "Rush first"
+              "label": "High priority first"
             },
             {
               "value": "highestFirst",
-              "label": "Highest value"
+              "label": "Largest attribute value"
             },
             {
               "value": "lowestFirst",
-              "label": "Lowest value"
+              "label": "Smallest attribute value"
             }
           ]
         },
@@ -984,9 +985,9 @@
       },
       {
         "key": "orderBy",
-        "section": "Incoming",
-        "label": "Value of",
-        "help": "The attribute that decides who goes first.",
+        "section": "Input queue",
+        "label": "Attribute",
+        "help": "The attribute that the ranking rule compares.",
         "type": {
           "type": "attribute"
         },
@@ -1003,9 +1004,9 @@
       },
       {
         "key": "patience",
-        "section": "Incoming",
-        "label": "Give up after",
-        "help": "Orders that have waited this long stop waiting.",
+        "section": "Input queue",
+        "label": "Renege after",
+        "help": "An entity that has waited this long leaves the queue.",
         "type": {
           "type": "value",
           "dimension": "time",
@@ -1016,9 +1017,9 @@
       },
       {
         "key": "givesUpTo",
-        "section": "Incoming",
-        "label": "Then go to",
-        "help": "The Enter where orders go when they give up.",
+        "section": "Input queue",
+        "label": "Renege to",
+        "help": "The Enter where entities go when they renege.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -1037,7 +1038,7 @@
       {
         "key": "time",
         "section": "Delay",
-        "label": "Time each",
+        "label": "Delay time",
         "help": "Use any unit: 90 s, 1.5 min or 1 h.",
         "type": {
           "type": "value",
@@ -1050,8 +1051,8 @@
       {
         "key": "atOnce",
         "section": "Delay",
-        "label": "At once",
-        "help": "How many orders it can keep at the same time.",
+        "label": "Capacity",
+        "help": "How many entities can be delayed at the same time.",
         "type": {
           "type": "limit",
           "min": 1,
@@ -1061,9 +1062,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -1073,11 +1074,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -1102,7 +1103,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -1116,7 +1117,7 @@
         "hook": "on_start"
       },
       {
-        "name": "Stay here",
+        "name": "Delay",
         "settings": [
           "time"
         ],
@@ -1133,14 +1134,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it starts here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it starts here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -1148,7 +1149,7 @@
   {
     "kind": "select",
     "name": "Select",
-    "description": "Sends each order down one of its exits.",
+    "description": "Sends each entity down one of its exits.",
     "search": [
       "decision",
       "branch",
@@ -1171,9 +1172,9 @@
     "settings": [
       {
         "key": "maxWaiting",
-        "section": "Incoming",
-        "label": "Max waiting",
-        "help": "When it is full, orders wait at the object before.",
+        "section": "Input queue",
+        "label": "Queue capacity",
+        "help": "The most entities that can wait here. When it is full, they wait at the object before.",
         "type": {
           "type": "limit",
           "min": 1,
@@ -1184,18 +1185,18 @@
       {
         "key": "rule",
         "section": "Decision",
-        "label": "Choose by",
-        "help": "How each order picks its exit. The numbers on the links show which exit is which.",
+        "label": "Routing rule",
+        "help": "How each entity gets its exit. The numbers on the links show which exit is which.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "rush",
-              "label": "Rush or not"
+              "label": "High priority"
             },
             {
               "value": "type",
-              "label": "Type of order"
+              "label": "Entity type"
             },
             {
               "value": "attribute",
@@ -1207,7 +1208,7 @@
             },
             {
               "value": "chance",
-              "label": "Chance"
+              "label": "Probability"
             },
             {
               "value": "shortestQueue",
@@ -1215,11 +1216,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -1228,8 +1229,8 @@
       {
         "key": "share",
         "section": "Decision",
-        "label": "Exit 1 share",
-        "help": "How many orders take exit 1. The rest share the other exits.",
+        "label": "Exit 1 probability",
+        "help": "The probability that an entity takes exit 1. The other exits share the rest.",
         "type": {
           "type": "percent"
         },
@@ -1247,7 +1248,7 @@
         "key": "entityType",
         "section": "Decision",
         "label": "Exit 1 type",
-        "help": "Orders of this type take exit 1, all others exit 2.",
+        "help": "Entities of this type take exit 1, all others exit 2.",
         "type": {
           "type": "entityType",
           "empty": null
@@ -1265,8 +1266,8 @@
       {
         "key": "attribute",
         "section": "Decision",
-        "label": "Value of",
-        "help": "The attribute that decides which exit an order takes.",
+        "label": "Attribute",
+        "help": "The attribute that decides which exit an entity takes.",
         "type": {
           "type": "attribute"
         },
@@ -1284,7 +1285,7 @@
         "key": "atLeast",
         "section": "Decision",
         "label": "Exit 1 from",
-        "help": "Orders with this value or more take exit 1, all others exit 2.",
+        "help": "Entities with this value or more take exit 1, all others exit 2.",
         "type": {
           "type": "attributeValue",
           "attribute": "attribute"
@@ -1303,7 +1304,7 @@
         "key": "state",
         "section": "Decision",
         "label": "Exit 1 state",
-        "help": "Orders that are in this state when they leave take exit 1, all others exit 2.",
+        "help": "Entities that are in this state when they leave take exit 1, all others exit 2.",
         "type": {
           "type": "state"
         },
@@ -1337,7 +1338,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -1369,14 +1370,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -1384,7 +1385,7 @@
   {
     "kind": "hold",
     "name": "Hold",
-    "description": "Keeps orders back until enough are waiting.",
+    "description": "Keeps entities back until enough are waiting.",
     "search": [
       "stop",
       "release",
@@ -1408,7 +1409,7 @@
         "key": "releaseAt",
         "section": "Hold",
         "label": "Release at",
-        "help": "Orders wait until this many are here, then all of them go.",
+        "help": "Entities wait until this many are here, then all of them go.",
         "type": {
           "type": "count",
           "min": 1
@@ -1417,9 +1418,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -1429,11 +1430,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -1455,7 +1456,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -1482,14 +1483,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -1519,9 +1520,9 @@
     "settings": [
       {
         "key": "maxWaiting",
-        "section": "Incoming",
-        "label": "Max waiting",
-        "help": "When it is full, orders wait at the object before.",
+        "section": "Input queue",
+        "label": "Queue capacity",
+        "help": "The most entities that can wait here. When it is full, they wait at the object before.",
         "type": {
           "type": "limit",
           "min": 1,
@@ -1579,9 +1580,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -1591,11 +1592,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -1624,7 +1625,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -1655,14 +1656,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -1670,7 +1671,7 @@
   {
     "kind": "exit",
     "name": "Exit",
-    "description": "Sends orders to an Enter, without a link.",
+    "description": "Sends entities to an Enter, without a link.",
     "search": [
       "jump",
       "leave",
@@ -1692,8 +1693,8 @@
       {
         "key": "to",
         "section": "Jump",
-        "label": "Goes to",
-        "help": "The Enter where orders come out. With a group of them, each order goes to the one with the fewest orders.",
+        "label": "Destination",
+        "help": "The Enter where entities come out. With a group of them, each entity goes to the one with the fewest entities.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -1716,12 +1717,12 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
       {
-        "name": "Wait for space ahead",
+        "name": "Wait for space downstream",
         "settings": [],
         "hook": null
       },
@@ -1736,14 +1737,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -1751,7 +1752,7 @@
   {
     "kind": "enter",
     "name": "Enter",
-    "description": "Where orders from an Exit come back in.",
+    "description": "Where entities from an Exit come back in.",
     "search": [
       "jump",
       "arrive",
@@ -1772,9 +1773,9 @@
     "settings": [
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -1784,11 +1785,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -1807,12 +1808,12 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
       {
-        "name": "Wait for space ahead",
+        "name": "Wait for space downstream",
         "settings": [],
         "hook": null
       },
@@ -1827,14 +1828,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -1842,7 +1843,7 @@
   {
     "kind": "batch",
     "name": "Batch",
-    "description": "Packs several orders into one load.",
+    "description": "Groups several entities into one batch.",
     "search": [
       "pallet",
       "group",
@@ -1864,9 +1865,9 @@
     "settings": [
       {
         "key": "size",
-        "section": "Load",
-        "label": "Orders in one",
-        "help": "Waits for this many orders, then packs them into one load.",
+        "section": "Batch",
+        "label": "Batch size",
+        "help": "Waits for this many entities, then groups them into one batch.",
         "type": {
           "type": "count",
           "min": 1
@@ -1875,9 +1876,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -1887,11 +1888,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -1913,7 +1914,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -1940,14 +1941,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each load costs once, such as a pallet.",
+        "label": "Cost per entity",
+        "help": "What each batch costs once, such as a pallet.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -1955,7 +1956,7 @@
   {
     "kind": "unbatch",
     "name": "Unbatch",
-    "description": "Unpacks a load into its orders.",
+    "description": "Takes a batch apart into its entities.",
     "search": [
       "unpack",
       "pallet",
@@ -1976,9 +1977,9 @@
     "settings": [
       {
         "key": "maxWaiting",
-        "section": "Incoming",
-        "label": "Max waiting",
-        "help": "When it is full, orders wait at the object before.",
+        "section": "Input queue",
+        "label": "Queue capacity",
+        "help": "The most entities that can wait here. When it is full, they wait at the object before.",
         "type": {
           "type": "limit",
           "min": 1,
@@ -1988,9 +1989,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -2000,11 +2001,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -2025,7 +2026,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -2052,14 +2053,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -2067,7 +2068,7 @@
   {
     "kind": "split",
     "name": "Split",
-    "description": "Makes copies of an order.",
+    "description": "Makes copies of an entity.",
     "search": [
       "copy",
       "duplicate",
@@ -2088,9 +2089,9 @@
     "settings": [
       {
         "key": "maxWaiting",
-        "section": "Incoming",
-        "label": "Max waiting",
-        "help": "When it is full, orders wait at the object before.",
+        "section": "Input queue",
+        "label": "Queue capacity",
+        "help": "The most entities that can wait here. When it is full, they wait at the object before.",
         "type": {
           "type": "limit",
           "min": 1,
@@ -2102,7 +2103,7 @@
         "key": "copies",
         "section": "Copies",
         "label": "Copies",
-        "help": "The order takes exit 1. Its copies take exit 2, or exit 1 if there is no other.",
+        "help": "The entity takes exit 1. Its copies take exit 2, or exit 1 if there is no other.",
         "type": {
           "type": "count",
           "min": 1
@@ -2124,7 +2125,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -2151,14 +2152,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -2166,7 +2167,7 @@
   {
     "kind": "combine",
     "name": "Combine",
-    "description": "Merges one order from each link into one.",
+    "description": "Merges one entity from each link into one.",
     "search": [
       "merge",
       "join"
@@ -2186,9 +2187,9 @@
     "settings": [
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -2198,11 +2199,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -2223,7 +2224,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -2248,14 +2249,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -2263,7 +2264,7 @@
   {
     "kind": "match",
     "name": "Match",
-    "description": "Holds two orders until both are here.",
+    "description": "Holds two entities until both are here.",
     "search": [
       "pair",
       "sync",
@@ -2295,7 +2296,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -2318,14 +2319,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -2333,7 +2334,7 @@
   {
     "kind": "assemble",
     "name": "Assemble",
-    "description": "Workers build one order from several parts.",
+    "description": "Workers or machines build one entity from several parts.",
     "search": [
       "build",
       "parts",
@@ -2356,8 +2357,8 @@
       {
         "key": "parts",
         "section": "Parts",
-        "label": "From link 2",
-        "help": "Parts needed from link 2 for each order from link 1.",
+        "label": "Parts per entity",
+        "help": "How many parts from link 2 go into each entity from link 1.",
         "type": {
           "type": "count",
           "min": 1
@@ -2366,8 +2367,8 @@
       },
       {
         "key": "time",
-        "section": "Work",
-        "label": "Time each",
+        "section": "Processing",
+        "label": "Processing time",
         "help": "Use any unit: 90 s, 1.5 min or 1 h.",
         "type": {
           "type": "value",
@@ -2379,9 +2380,9 @@
       },
       {
         "key": "workers",
-        "section": "Work",
-        "label": "Workers",
-        "help": "Each worker builds one at a time.",
+        "section": "Processing",
+        "label": "Capacity",
+        "help": "How many are built at the same time, one for each worker or machine.",
         "type": {
           "type": "count",
           "min": 1
@@ -2390,9 +2391,9 @@
       },
       {
         "key": "maxFinished",
-        "section": "Outgoing",
-        "label": "Max waiting",
-        "help": "When it is full, workers are blocked and the light turns red.",
+        "section": "Output",
+        "label": "Buffer capacity",
+        "help": "The most entities that can wait in OUT. When it is full, processing is blocked and the light turns red.",
         "type": {
           "type": "limit",
           "min": 0,
@@ -2402,9 +2403,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -2414,11 +2415,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -2446,7 +2447,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -2456,14 +2457,14 @@
         "hook": null
       },
       {
-        "name": "Take a free worker",
+        "name": "Wait for free capacity",
         "settings": [
           "workers"
         ],
         "hook": "on_start"
       },
       {
-        "name": "Work",
+        "name": "Processing",
         "settings": [
           "time"
         ],
@@ -2487,20 +2488,20 @@
     "costs": [
       {
         "key": "workerHour",
-        "label": "Worker hour",
-        "help": "What one worker or machine costs for one hour. A number, or a formula with inputs.",
+        "label": "Cost per hour",
+        "help": "What one unit of capacity costs for one hour. A number, or a formula with parameters.",
         "when": []
       },
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when work on it starts, such as a box and tape.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when work on it starts, such as a box and tape.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -2508,7 +2509,7 @@
   {
     "kind": "pickUp",
     "name": "Pick up",
-    "description": "An order collects others as it passes.",
+    "description": "An entity collects others as it passes.",
     "search": [
       "load",
       "collect",
@@ -2530,8 +2531,8 @@
       {
         "key": "most",
         "section": "Pick up",
-        "label": "Up to",
-        "help": "Each order from link 1 takes up to this many waiting from link 2. It does not wait for more.",
+        "label": "Maximum quantity",
+        "help": "Each entity from link 1 takes up to this many waiting from link 2. It does not wait for more.",
         "type": {
           "type": "count",
           "min": 1
@@ -2540,9 +2541,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -2552,11 +2553,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -2578,7 +2579,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -2605,14 +2606,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -2620,7 +2621,7 @@
   {
     "kind": "dropOff",
     "name": "Drop off",
-    "description": "An order leaves behind what it collected.",
+    "description": "An entity leaves behind what it collected.",
     "search": [
       "unload",
       "trolley"
@@ -2640,9 +2641,9 @@
     "settings": [
       {
         "key": "maxWaiting",
-        "section": "Incoming",
-        "label": "Max waiting",
-        "help": "When it is full, orders wait at the object before.",
+        "section": "Input queue",
+        "label": "Queue capacity",
+        "help": "The most entities that can wait here. When it is full, they wait at the object before.",
         "type": {
           "type": "limit",
           "min": 1,
@@ -2664,7 +2665,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -2689,14 +2690,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -2728,9 +2729,9 @@
     "settings": [
       {
         "key": "schedule",
-        "section": "Team",
+        "section": "Resources",
         "label": "Schedule",
-        "help": "The working hours that say how many are there. Whoever leaves finishes first. Make schedules in Definitions.",
+        "help": "A schedule that sets the capacity through the day and the week. Work in progress is finished first. Make schedules in Definitions.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -2742,9 +2743,9 @@
       },
       {
         "key": "size",
-        "section": "Team",
-        "label": "How many",
-        "help": "Workers or machines in this pool.",
+        "section": "Resources",
+        "label": "Capacity",
+        "help": "How many resource units are in this pool, such as people or machines.",
         "type": {
           "type": "count",
           "min": 1
@@ -2770,14 +2771,14 @@
     "costs": [
       {
         "key": "workerHour",
-        "label": "Worker hour",
-        "help": "What one worker or machine costs for one hour. A number, or a formula with inputs.",
+        "label": "Cost per hour",
+        "help": "What one unit of capacity costs for one hour. A number, or a formula with parameters.",
         "when": []
       },
       {
         "key": "eachOrder",
-        "label": "Each use",
-        "help": "What it costs each time an order takes one.",
+        "label": "Cost per use",
+        "help": "What it costs each time an entity seizes one.",
         "when": []
       }
     ]
@@ -2785,7 +2786,7 @@
   {
     "kind": "fleet",
     "name": "Fleet",
-    "description": "Vehicles or people that carry orders over links.",
+    "description": "Vehicles or people that carry entities over links.",
     "search": [
       "vehicle",
       "forklift",
@@ -2814,7 +2815,7 @@
         "key": "size",
         "section": "Vehicles",
         "label": "How many",
-        "help": "Each carries one order, or one load. Choose this Fleet at a link, under Moved by.",
+        "help": "Each carries one entity, or one load. Choose this Fleet at a link, under Moved by.",
         "type": {
           "type": "count",
           "min": 1
@@ -2945,15 +2946,15 @@
       },
       {
         "key": "next",
-        "section": "Work",
-        "label": "Goes next to",
-        "help": "Whom a free vehicle fetches, if several orders wait for one.",
+        "section": "Dispatching",
+        "label": "Dispatching rule",
+        "help": "Whom a free vehicle fetches, if several entities wait for one.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "oldest",
-              "label": "Who called first"
+              "label": "Longest waiting"
             },
             {
               "value": "nearest",
@@ -2961,7 +2962,7 @@
             },
             {
               "value": "rushFirst",
-              "label": "Rush first"
+              "label": "High priority first"
             }
           ]
         },
@@ -2969,7 +2970,7 @@
       },
       {
         "key": "sends",
-        "section": "Work",
+        "section": "Dispatching",
         "label": "Sends",
         "help": "Which vehicle goes, if several are free.",
         "type": {
@@ -2993,9 +2994,9 @@
       },
       {
         "key": "whenFree",
-        "section": "Work",
+        "section": "Dispatching",
         "label": "Without work",
-        "help": "Vehicles that drive back take a new order once they are there.",
+        "help": "Vehicles that drive back take a new entity once they are there.",
         "type": {
           "type": "choice",
           "options": [
@@ -3150,14 +3151,14 @@
     "costs": [
       {
         "key": "workerHour",
-        "label": "Vehicle hour",
-        "help": "What one vehicle costs for one hour, with its driver. A number, or a formula with inputs.",
+        "label": "Cost per hour",
+        "help": "What one vehicle costs for one hour, with its driver. A number, or a formula with parameters.",
         "when": []
       },
       {
         "key": "eachOrder",
-        "label": "Each trip",
-        "help": "What it costs each time a vehicle fetches an order.",
+        "label": "Cost per trip",
+        "help": "What it costs each time a vehicle fetches an entity.",
         "when": []
       }
     ]
@@ -3165,7 +3166,7 @@
   {
     "kind": "seize",
     "name": "Seize",
-    "description": "An order takes workers from a pool and keeps them.",
+    "description": "An entity takes units from a Resource pool and keeps them.",
     "search": [
       "worker",
       "get",
@@ -3187,9 +3188,9 @@
     "settings": [
       {
         "key": "maxWaiting",
-        "section": "Incoming",
-        "label": "Max waiting",
-        "help": "When it is full, orders wait at the object before.",
+        "section": "Input queue",
+        "label": "Queue capacity",
+        "help": "The most entities that can wait here. When it is full, they wait at the object before.",
         "type": {
           "type": "limit",
           "min": 1,
@@ -3199,31 +3200,31 @@
       },
       {
         "key": "order",
-        "section": "Incoming",
-        "label": "Goes first",
-        "help": "Who goes next.",
+        "section": "Input queue",
+        "label": "Ranking rule",
+        "help": "Which waiting entity is served next.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "firstCome",
-              "label": "First come"
+              "label": "FIFO (first in, first out)"
             },
             {
               "value": "newestFirst",
-              "label": "Newest first"
+              "label": "LIFO (last in, first out)"
             },
             {
               "value": "rushFirst",
-              "label": "Rush first"
+              "label": "High priority first"
             },
             {
               "value": "highestFirst",
-              "label": "Highest value"
+              "label": "Largest attribute value"
             },
             {
               "value": "lowestFirst",
-              "label": "Lowest value"
+              "label": "Smallest attribute value"
             }
           ]
         },
@@ -3231,9 +3232,9 @@
       },
       {
         "key": "orderBy",
-        "section": "Incoming",
-        "label": "Value of",
-        "help": "The attribute that decides who goes first.",
+        "section": "Input queue",
+        "label": "Attribute",
+        "help": "The attribute that the ranking rule compares.",
         "type": {
           "type": "attribute"
         },
@@ -3250,9 +3251,9 @@
       },
       {
         "key": "patience",
-        "section": "Incoming",
-        "label": "Give up after",
-        "help": "Orders that have waited this long stop waiting.",
+        "section": "Input queue",
+        "label": "Renege after",
+        "help": "An entity that has waited this long leaves the queue.",
         "type": {
           "type": "value",
           "dimension": "time",
@@ -3263,9 +3264,9 @@
       },
       {
         "key": "givesUpTo",
-        "section": "Incoming",
-        "label": "Then go to",
-        "help": "The Enter where orders go when they give up.",
+        "section": "Input queue",
+        "label": "Renege to",
+        "help": "The Enter where entities go when they renege.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -3284,7 +3285,7 @@
       {
         "key": "pool",
         "section": "Seize",
-        "label": "From",
+        "label": "Resource pool",
         "help": "The pool to take from.",
         "type": {
           "type": "reference",
@@ -3298,8 +3299,8 @@
       {
         "key": "perOrder",
         "section": "Seize",
-        "label": "How many",
-        "help": "Each order waits until this many are free.",
+        "label": "Units to seize",
+        "help": "How many units each entity needs. It waits until they are all free.",
         "type": {
           "type": "count",
           "min": 1
@@ -3308,9 +3309,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -3320,11 +3321,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -3347,7 +3348,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -3379,14 +3380,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -3394,7 +3395,7 @@
   {
     "kind": "release",
     "name": "Release",
-    "description": "An order gives its workers back.",
+    "description": "An entity gives its resource units back.",
     "search": [
       "worker",
       "free",
@@ -3417,7 +3418,7 @@
       {
         "key": "pool",
         "section": "Release",
-        "label": "To",
+        "label": "Resource pool",
         "help": "The pool to give back to.",
         "type": {
           "type": "reference",
@@ -3430,9 +3431,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -3442,11 +3443,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -3466,7 +3467,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -3493,14 +3494,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -3533,7 +3534,7 @@
       {
         "key": "stops",
         "section": "Stop",
-        "label": "Stops",
+        "label": "Applies to",
         "help": "The object that stops, or a group of objects that stop together.",
         "type": {
           "type": "reference",
@@ -3563,7 +3564,7 @@
       {
         "key": "every",
         "section": "Stop",
-        "label": "Runs for",
+        "label": "Uptime",
         "help": "Time from the end of one stop to the start of the next.",
         "type": {
           "type": "value",
@@ -3587,7 +3588,7 @@
             },
             {
               "value": "working",
-              "label": "Only while it works"
+              "label": "Only while busy"
             }
           ]
         },
@@ -3597,21 +3598,21 @@
         "key": "work",
         "section": "Stop",
         "label": "Its work",
-        "help": "What happens to orders that are being worked on. Workers of a Resource pool always finish first.",
+        "help": "What happens to entities that are being worked on. Workers of a Resource pool always finish first.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "finish",
-              "label": "Finish it first"
+              "label": "Finish first"
             },
             {
               "value": "goOn",
-              "label": "Go on later"
+              "label": "Resume later"
             },
             {
               "value": "again",
-              "label": "Begin again later"
+              "label": "Restart later"
             }
           ]
         },
@@ -3620,7 +3621,7 @@
       {
         "key": "lasts",
         "section": "Repair",
-        "label": "Takes",
+        "label": "Time to repair",
         "help": "How long each stop takes.",
         "type": {
           "type": "value",
@@ -3647,8 +3648,8 @@
       {
         "key": "crew",
         "section": "Repair",
-        "label": "Workers",
-        "help": "Workers from the pool needed for each repair.",
+        "label": "Units to seize",
+        "help": "How many units of the pool each repair needs.",
         "type": {
           "type": "count",
           "min": 1
@@ -3678,7 +3679,7 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each stop",
+        "label": "Cost per stop",
         "help": "What each stop costs, such as a repair.",
         "when": []
       }
@@ -3687,7 +3688,7 @@
   {
     "kind": "startTimer",
     "name": "Start timer",
-    "description": "Starts timing each order.",
+    "description": "Starts timing each entity.",
     "search": [
       "measure",
       "clock",
@@ -3708,9 +3709,9 @@
     "settings": [
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -3720,11 +3721,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -3744,7 +3745,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -3769,14 +3770,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -3806,7 +3807,7 @@
       {
         "key": "start",
         "section": "Timer",
-        "label": "Since",
+        "label": "Start timer",
         "help": "The Start timer to measure from.",
         "type": {
           "type": "reference",
@@ -3819,9 +3820,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -3831,11 +3832,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -3856,7 +3857,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -3883,14 +3884,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -3898,7 +3899,7 @@
   {
     "kind": "zoneStart",
     "name": "Zone start",
-    "description": "Lets only so many orders into an area.",
+    "description": "Lets only so many entities into an area.",
     "search": [
       "limit",
       "area",
@@ -3921,9 +3922,9 @@
     "settings": [
       {
         "key": "maxWaiting",
-        "section": "Incoming",
-        "label": "Max waiting",
-        "help": "When it is full, orders wait at the object before.",
+        "section": "Input queue",
+        "label": "Queue capacity",
+        "help": "The most entities that can wait here. When it is full, they wait at the object before.",
         "type": {
           "type": "limit",
           "min": 1,
@@ -3934,8 +3935,8 @@
       {
         "key": "most",
         "section": "Limit",
-        "label": "Max inside",
-        "help": "Orders wait here while this many are inside.",
+        "label": "Zone capacity",
+        "help": "Entities wait here while this many are inside.",
         "type": {
           "type": "count",
           "min": 1
@@ -3944,9 +3945,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -3956,11 +3957,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -3982,7 +3983,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -4011,14 +4012,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -4050,7 +4051,7 @@
       {
         "key": "start",
         "section": "Zone",
-        "label": "Ends",
+        "label": "Zone start",
         "help": "The Zone start that this belongs to.",
         "type": {
           "type": "reference",
@@ -4063,9 +4064,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -4075,11 +4076,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -4099,7 +4100,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -4126,14 +4127,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -4141,7 +4142,7 @@
   {
     "kind": "storage",
     "name": "Storage",
-    "description": "Racks with places for orders. A Store fills them, a Retrieve empties them.",
+    "description": "Racks with places for entities. A Store fills them, a Retrieve empties them.",
     "search": [
       "rack",
       "warehouse",
@@ -4235,7 +4236,7 @@
         "key": "put",
         "section": "Places",
         "label": "Puts in",
-        "help": "Which free place an order gets. The nearest is the fastest to reach from the front.",
+        "help": "Which free place an entity gets. The nearest is the fastest to reach from the front.",
         "type": {
           "type": "choice",
           "options": [
@@ -4255,7 +4256,7 @@
         "key": "take",
         "section": "Places",
         "label": "Takes out",
-        "help": "Which order comes out first, if several would do.",
+        "help": "Which entity comes out first, if several would do.",
         "type": {
           "type": "choice",
           "options": [
@@ -4279,7 +4280,7 @@
         "key": "stock",
         "section": "At the start",
         "label": "In stock",
-        "help": "Orders that are there when the run starts.",
+        "help": "Entities that are there when the run starts.",
         "type": {
           "type": "count",
           "min": 0
@@ -4289,8 +4290,8 @@
       {
         "key": "stockType",
         "section": "At the start",
-        "label": "Of type",
-        "help": "The type of the orders in stock.",
+        "label": "Entity type",
+        "help": "The type of the entities in stock.",
         "type": {
           "type": "entityType",
           "empty": "All types, in turn"
@@ -4301,7 +4302,7 @@
         "key": "movedBy",
         "section": "Machines",
         "label": "Moved by",
-        "help": "Who brings orders to their places and back to the front. Nobody means that it takes no time.",
+        "help": "Who brings entities to their places and back to the front. Nobody means that it takes no time.",
         "type": {
           "type": "choice",
           "options": [
@@ -4321,7 +4322,7 @@
         "key": "machines",
         "section": "Machines",
         "label": "How many",
-        "help": "Cranes or trucks in the aisle. Each carries one order, and they pass each other.",
+        "help": "Cranes or trucks in the aisle. Each carries one entity, and they pass each other.",
         "type": {
           "type": "count",
           "min": 1
@@ -4405,7 +4406,7 @@
       {
         "key": "next",
         "section": "Machines",
-        "label": "Goes next to",
+        "label": "Dispatching rule",
         "help": "What a free machine does, if there is something to put away and something to fetch.",
         "type": {
           "type": "choice",
@@ -4495,14 +4496,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it is put away.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it is put away.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -4510,7 +4511,7 @@
   {
     "kind": "store",
     "name": "Store",
-    "description": "Orders are put away in a Storage, and stay there.",
+    "description": "Entities are put away in a Storage, and stay there.",
     "search": [
       "put away",
       "putaway",
@@ -4534,9 +4535,9 @@
     "settings": [
       {
         "key": "maxWaiting",
-        "section": "Incoming",
-        "label": "Max waiting",
-        "help": "When it is full, orders wait at the object before.",
+        "section": "Input queue",
+        "label": "Queue capacity",
+        "help": "The most entities that can wait here. When it is full, they wait at the object before.",
         "type": {
           "type": "limit",
           "min": 1,
@@ -4546,31 +4547,31 @@
       },
       {
         "key": "order",
-        "section": "Incoming",
-        "label": "Goes first",
-        "help": "Who goes next.",
+        "section": "Input queue",
+        "label": "Ranking rule",
+        "help": "Which waiting entity is served next.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "firstCome",
-              "label": "First come"
+              "label": "FIFO (first in, first out)"
             },
             {
               "value": "newestFirst",
-              "label": "Newest first"
+              "label": "LIFO (last in, first out)"
             },
             {
               "value": "rushFirst",
-              "label": "Rush first"
+              "label": "High priority first"
             },
             {
               "value": "highestFirst",
-              "label": "Highest value"
+              "label": "Largest attribute value"
             },
             {
               "value": "lowestFirst",
-              "label": "Lowest value"
+              "label": "Smallest attribute value"
             }
           ]
         },
@@ -4578,9 +4579,9 @@
       },
       {
         "key": "orderBy",
-        "section": "Incoming",
-        "label": "Value of",
-        "help": "The attribute that decides who goes first.",
+        "section": "Input queue",
+        "label": "Attribute",
+        "help": "The attribute that the ranking rule compares.",
         "type": {
           "type": "attribute"
         },
@@ -4597,9 +4598,9 @@
       },
       {
         "key": "patience",
-        "section": "Incoming",
-        "label": "Give up after",
-        "help": "Orders that have waited this long stop waiting.",
+        "section": "Input queue",
+        "label": "Renege after",
+        "help": "An entity that has waited this long leaves the queue.",
         "type": {
           "type": "value",
           "dimension": "time",
@@ -4610,9 +4611,9 @@
       },
       {
         "key": "givesUpTo",
-        "section": "Incoming",
-        "label": "Then go to",
-        "help": "The Enter where orders go when they give up.",
+        "section": "Input queue",
+        "label": "Renege to",
+        "help": "The Enter where entities go when they renege.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -4632,7 +4633,7 @@
         "key": "storage",
         "section": "Storage",
         "label": "Puts into",
-        "help": "The Storage for these orders. They come out of it at a Retrieve.",
+        "help": "The Storage for these entities. They come out of it at a Retrieve.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -4657,7 +4658,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -4681,14 +4682,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -4696,7 +4697,7 @@
   {
     "kind": "retrieve",
     "name": "Retrieve",
-    "description": "Takes orders out of a Storage.",
+    "description": "Takes entities out of a Storage.",
     "search": [
       "pick",
       "fetch",
@@ -4720,9 +4721,9 @@
     "settings": [
       {
         "key": "maxWaiting",
-        "section": "Incoming",
-        "label": "Max waiting",
-        "help": "When it is full, orders wait at the object before.",
+        "section": "Input queue",
+        "label": "Queue capacity",
+        "help": "The most entities that can wait here. When it is full, they wait at the object before.",
         "type": {
           "type": "limit",
           "min": 1,
@@ -4740,31 +4741,31 @@
       },
       {
         "key": "order",
-        "section": "Incoming",
-        "label": "Goes first",
-        "help": "Who goes next.",
+        "section": "Input queue",
+        "label": "Ranking rule",
+        "help": "Which waiting entity is served next.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "firstCome",
-              "label": "First come"
+              "label": "FIFO (first in, first out)"
             },
             {
               "value": "newestFirst",
-              "label": "Newest first"
+              "label": "LIFO (last in, first out)"
             },
             {
               "value": "rushFirst",
-              "label": "Rush first"
+              "label": "High priority first"
             },
             {
               "value": "highestFirst",
-              "label": "Highest value"
+              "label": "Largest attribute value"
             },
             {
               "value": "lowestFirst",
-              "label": "Lowest value"
+              "label": "Smallest attribute value"
             }
           ]
         },
@@ -4780,9 +4781,9 @@
       },
       {
         "key": "orderBy",
-        "section": "Incoming",
-        "label": "Value of",
-        "help": "The attribute that decides who goes first.",
+        "section": "Input queue",
+        "label": "Attribute",
+        "help": "The attribute that the ranking rule compares.",
         "type": {
           "type": "attribute"
         },
@@ -4806,9 +4807,9 @@
       },
       {
         "key": "patience",
-        "section": "Incoming",
-        "label": "Give up after",
-        "help": "Orders that have waited this long stop waiting.",
+        "section": "Input queue",
+        "label": "Renege after",
+        "help": "An entity that has waited this long leaves the queue.",
         "type": {
           "type": "value",
           "dimension": "time",
@@ -4827,9 +4828,9 @@
       },
       {
         "key": "givesUpTo",
-        "section": "Incoming",
-        "label": "Then go to",
-        "help": "The Enter where orders go when they give up.",
+        "section": "Input queue",
+        "label": "Renege to",
+        "help": "The Enter where entities go when they renege.",
         "type": {
           "type": "reference",
           "kinds": [
@@ -4868,15 +4869,15 @@
       },
       {
         "key": "when",
-        "section": "Orders",
+        "section": "Entities",
         "label": "Takes out when",
-        "help": "One for each order that comes in, or by itself as long as there is space in OUT.",
+        "help": "One for each entity that comes in, or by itself as long as there is space in OUT.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "forOrders",
-              "label": "An order asks"
+              "label": "An entity asks"
             },
             {
               "value": "byItself",
@@ -4888,15 +4889,15 @@
       },
       {
         "key": "wants",
-        "section": "Orders",
+        "section": "Entities",
         "label": "What",
-        "help": "An order that asks for its own type waits until there is one.",
+        "help": "An entity that asks for its own type waits until there is one.",
         "type": {
           "type": "choice",
           "options": [
             {
               "value": "any",
-              "label": "Any order"
+              "label": "Any entity"
             },
             {
               "value": "sameType",
@@ -4912,9 +4913,9 @@
       },
       {
         "key": "entityType",
-        "section": "Orders",
-        "label": "Type",
-        "help": "Only orders of this type come out.",
+        "section": "Entities",
+        "label": "Entity type",
+        "help": "Only entities of this type come out.",
         "type": {
           "type": "entityType",
           "empty": null
@@ -4931,7 +4932,7 @@
       },
       {
         "key": "goesOn",
-        "section": "Orders",
+        "section": "Entities",
         "label": "Goes on",
         "help": "The other one becomes a part of it.",
         "type": {
@@ -4939,11 +4940,11 @@
           "options": [
             {
               "value": "order",
-              "label": "The order that asks"
+              "label": "The entity that asks"
             },
             {
               "value": "stored",
-              "label": "The stored order"
+              "label": "The stored entity"
             }
           ]
         },
@@ -4959,9 +4960,9 @@
       },
       {
         "key": "maxFinished",
-        "section": "Outgoing",
-        "label": "Max waiting",
-        "help": "How many are on their way out or wait in OUT. The others stay in the Storage.",
+        "section": "Output",
+        "label": "Buffer capacity",
+        "help": "The most entities that are on their way out or wait in OUT. The others stay in the Storage.",
         "type": {
           "type": "limit",
           "min": 1,
@@ -4971,9 +4972,9 @@
       },
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -4983,11 +4984,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -5014,7 +5015,7 @@
     ],
     "flow": [
       {
-        "name": "Order arrives",
+        "name": "Entity arrives",
         "settings": [],
         "hook": "on_arrive"
       },
@@ -5049,14 +5050,14 @@
     "costs": [
       {
         "key": "eachOrder",
-        "label": "Each order",
-        "help": "What each order costs once, when it passes here.",
+        "label": "Cost per entity",
+        "help": "What each entity costs once, when it passes here.",
         "when": []
       },
       {
         "key": "orderHour",
-        "label": "Order hour",
-        "help": "What it costs to have one order here for one hour, such as space, cooling or money tied up.",
+        "label": "Holding cost",
+        "help": "What it costs to hold one entity here for one hour, such as space, cooling or money tied up.",
         "when": []
       }
     ]
@@ -5122,7 +5123,7 @@
   {
     "kind": "wayIn",
     "name": "Way in",
-    "description": "Where orders come into this subsystem.",
+    "description": "Where entities come into this subsystem.",
     "search": [
       "door",
       "port",
@@ -5144,9 +5145,9 @@
     "settings": [
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -5156,11 +5157,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },
@@ -5181,7 +5182,7 @@
   {
     "kind": "wayOut",
     "name": "Way out",
-    "description": "Where orders leave this subsystem.",
+    "description": "Where entities leave this subsystem.",
     "search": [
       "door",
       "port",
@@ -5203,9 +5204,9 @@
     "settings": [
       {
         "key": "route",
-        "section": "Outgoing",
-        "label": "Send to",
-        "help": "Which link an order takes when there are several.",
+        "section": "Output",
+        "label": "Routing rule",
+        "help": "Which link an entity takes when there are several.",
         "type": {
           "type": "choice",
           "options": [
@@ -5215,11 +5216,11 @@
             },
             {
               "value": "takeTurns",
-              "label": "Take turns"
+              "label": "Round robin"
             },
             {
               "value": "firstWithSpace",
-              "label": "First with space"
+              "label": "First available"
             }
           ]
         },

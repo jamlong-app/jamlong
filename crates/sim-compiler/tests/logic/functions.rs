@@ -72,13 +72,13 @@ fn same_in_every_form(model: &Value) -> Option<(u64, Report)> {
 fn walk() -> Value {
     json!({
         "f1": function("walk_time", &["lines", "pace"], &json!({"steps": [
-            {"do": "if", "test": "order.rush", "yes": [{"do": "set", "what": "pace", "to": "pace * 2"}]},
+            {"do": "if", "test": "entity.high_priority", "yes": [{"do": "set", "what": "pace", "to": "pace * 2"}]},
             {"do": "if", "test": "lines > 10",
                 "yes": [{"do": "count", "name": "Long walk"}, {"do": "give", "value": "10 * pace"}],
                 "no": [{"do": "give", "value": "lines * pace"}]},
         ]})),
         "f2": function("note", &[], &json!({"steps": [
-            {"do": "record", "name": "Walk", "value": "walk_time(order.lines, 2)"},
+            {"do": "record", "name": "Walk", "value": "walk_time(entity.lines, 2)"},
         ]})),
     })
 }
@@ -89,14 +89,14 @@ fn walk() -> Value {
 fn a_function_does_what_its_steps_do_in_place() {
     let used = json!({"steps": {
         "on_arrive": [{"do": "call", "function": "note"}],
-        "on_start": [{"do": "set", "what": "order.work_time",
-            "to": "1 + walk_time(order.lines, 3) * 2"}],
+        "on_start": [{"do": "set", "what": "entity.work_time",
+            "to": "1 + walk_time(entity.lines, 3) * 2"}],
     }});
     let (hash, report) = same_in_every_form(&with(&used, &walk())).unwrap();
     // By hand: the same steps where the functions stand.
     let on = |pace: u32, to: Value| {
         let pace = json!([{"do": "set", "what": "pace", "to": pace.to_string()},
-            {"do": "if", "test": "order.rush", "yes": [{"do": "set", "what": "pace", "to": "pace * 2"}]}]);
+            {"do": "if", "test": "entity.high_priority", "yes": [{"do": "set", "what": "pace", "to": "pace * 2"}]}]);
         let mut steps = pace.as_array().unwrap().clone();
         let last = |lines: &str| {
             let mut to = to.clone();
@@ -105,13 +105,13 @@ fn a_function_does_what_its_steps_do_in_place() {
             }
             to
         };
-        steps.push(json!({"do": "if", "test": "order.lines > 10",
-            "yes": [{"do": "count", "name": "Long walk"}, last("10")], "no": [last("order.lines")]}));
+        steps.push(json!({"do": "if", "test": "entity.lines > 10",
+            "yes": [{"do": "count", "name": "Long walk"}, last("10")], "no": [last("entity.lines")]}));
         Value::from(steps)
     };
     let by_hand = json!({"steps": {
         "on_arrive": on(2, json!({"do": "record", "name": "Walk", "value": "LINES * pace"})),
-        "on_start": on(3, json!({"do": "set", "what": "order.work_time", "to": "1 + LINES * pace * 2"})),
+        "on_start": on(3, json!({"do": "set", "what": "entity.work_time", "to": "1 + LINES * pace * 2"})),
     }});
     assert_eq!(run(&model(&by_hand)).unwrap(), (hash, report.clone()));
     let desk = report.blocks.iter().find(|it| it.id == "desk").unwrap();
@@ -126,10 +126,10 @@ fn a_script_can_do_more_than_a_diagram_and_still_serve_one() {
         "f1": function("digits", &["n"], &json!({"script":
             "  if n < 10 then return 1 end\n  return 1 + digits(n // 10)\n"})),
         "f2": function("speak", &["n"], &json!({"script":
-            "  for i = 1, n do count(\"Loud\") end\n  order.rush = true"})),
+            "  for i = 1, n do count(\"Loud\") end\n  entity.high_priority = true"})),
     });
     let used = json!({"steps": {
-        "on_arrive": [{"do": "call", "function": "speak", "values": ["digits(order.number)"]}],
+        "on_arrive": [{"do": "call", "function": "speak", "values": ["digits(entity.number)"]}],
     }});
     let model = with(&used, &functions);
     let one = describe_one(&model, "f1");
@@ -151,8 +151,7 @@ fn problems_of_functions_name_the_function() {
     let steps = |steps: Value| json!({"steps": steps});
     let give = |value: &str| json!({"do": "give", "value": value});
     let count = json!({"do": "count", "name": "A"});
-    let ask =
-        |yes: Value, no: Value| json!({"do": "if", "test": "order.rush", "yes": yes, "no": no});
+    let ask = |yes: Value, no: Value| json!({"do": "if", "test": "entity.high_priority", "yes": yes, "no": no});
     let cases = [
         (
             function("", &[], &steps(json!([]))),
@@ -194,7 +193,7 @@ fn problems_of_functions_name_the_function() {
             function("one", &["a", "a"], &steps(json!([]))),
             "inputs",
             None,
-            "two inputs",
+            "two arguments",
         ),
         (
             function("one", &["other"], &steps(json!([]))),
@@ -206,7 +205,7 @@ fn problems_of_functions_name_the_function() {
             function("one", &["1"], &steps(json!([]))),
             "inputs",
             None,
-            "name of an input",
+            "name of an argument",
         ),
         (
             function("one", &[], &steps(json!([count, give("b + 1")]))),
@@ -283,13 +282,17 @@ fn problems_of_functions_name_the_function() {
             "Expected identifier",
         ),
         (
-            function("one", &[], &json!({"script": "\n\norder.size = 1"})),
+            function("one", &[], &json!({"script": "\n\nentity.size = 1"})),
             "logic",
             Some(3),
-            "There is no order.size",
+            "There is no entity.size",
         ),
         (
-            function("one", &[], &json!({"script": "if order.rush then"})),
+            function(
+                "one",
+                &[],
+                &json!({"script": "if entity.high_priority then"}),
+            ),
             "logic",
             Some(2),
             "Expected",
@@ -319,17 +322,17 @@ fn whoever_uses_a_function_wrongly_hears_about_it() {
         "f2": function("quiet", &[], &json!({"steps": [{"do": "count", "name": "A"}]})),
         "f3": function("far", &[], &json!({"steps": [
             {"do": "count", "name": "A"}, {"do": "send", "to": "4"}]})),
-        "f4": function("work", &[], &json!({"steps": [{"do": "give", "value": "order.work_time"}]})),
+        "f4": function("work", &[], &json!({"steps": [{"do": "give", "value": "entity.work_time"}]})),
     });
-    let set = |to: &str| json!({"do": "set", "what": "order.lines", "to": to});
+    let set = |to: &str| json!({"do": "set", "what": "entity.lines", "to": to});
     for (step, text) in [
         (set("plain()"), "plain takes 1 value: n"),
         (set("quiet(1)"), "quiet takes no values. Write quiet()"),
-        (set("plain(order.rush)"), "This must be a number"),
+        (set("plain(entity.high_priority)"), "This must be a number"),
         (set("quiet()"), "gives no value back"),
         (
             set("work()"),
-            "work, step 1: order.work_time is only known before work starts",
+            "work, step 1: entity.work_time is only known before work starts",
         ),
         (
             json!({"do": "call", "function": "far"}),
@@ -389,9 +392,9 @@ fn errors_in_a_function_name_it() {
     let steps = json!([{"do": "give", "value": "uniform(9, n)"}]);
     let script = "local a = {}\nlocal b = a.b + n\nreturn b";
     let of = |logic: Value| json!({"f": function("draw", &["n"], &logic)});
-    let set = json!({"do": "set", "what": "order.lines", "to": "draw(1)"});
+    let set = json!({"do": "set", "what": "entity.lines", "to": "draw(1)"});
     let diagram = json!({"steps": {"on_start": [{"do": "count", "name": "A"}, set]}});
-    let code = json!({"script": "function on_start(order)\n  order.lines = draw(1)\nend"});
+    let code = json!({"script": "function on_start(entity)\n  entity.lines = draw(1)\nend"});
     let endless = "while true do end";
     let nothing = "count(\"A\")";
     for (logic, functions, line, text) in [
@@ -435,7 +438,7 @@ fn errors_in_a_function_name_it() {
             &code,
             of(json!({"script": nothing})),
             None,
-            "order.lines must be a number",
+            "entity.lines must be a number",
         ),
     ] {
         let mut run = Simulation::new(program(logic, &functions), KEY);
@@ -483,19 +486,19 @@ fn functions() -> impl Strategy<Value = Value> {
         body.push(json!({"do": "if", "test": test,
             "yes": [{"do": "give", "value": a}], "no": [{"do": "give", "value": b}]}));
         let body = Value::from(body).to_string();
-        let body = (body.replace("order.number", "first"))
-            .replace("order.age", "second")
+        let body = (body.replace("entity.number", "first"))
+            .replace("entity.age", "second")
             .replace("\"help\"", "\"first\"");
         json!({
             "f1": function("one", &["first", "second"], &json!({"steps": uses_two(&body)})),
             "f2": function("two", &["it"], &json!({"steps":
-                serde_json::from_str::<Value>(&two.to_string().replace("order.age", "it")).unwrap()})),
+                serde_json::from_str::<Value>(&two.to_string().replace("entity.age", "it")).unwrap()})),
         })
     })
 }
 
 fn uses_two(steps: &str) -> Value {
-    let call = json!({"do": "call", "function": "two", "values": ["order.lines + 1"]}).to_string();
+    let call = json!({"do": "call", "function": "two", "values": ["entity.lines + 1"]}).to_string();
     let count = json!({"do": "count", "name": "C"}).to_string();
     serde_json::from_str(&steps.replace(&count, &call)).unwrap()
 }
@@ -509,7 +512,7 @@ proptest! {
         let mut all = json!({"on_finish": [{"do": "record", "name": "R", "value": "one(1, 2)"}]});
         for (hook, steps) in [("on_arrive", arrive), ("on_start", finish)] {
             if steps != json!([]) {
-                let steps = steps.to_string().replace("time_of_day()", "one(order.lines, 2)");
+                let steps = steps.to_string().replace("time_of_day()", "one(entity.lines, 2)");
                 all[hook] = uses_two(&steps);
             }
         }

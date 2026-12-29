@@ -9,7 +9,7 @@ On a conveyor, orders travel behind each other. If the first one cannot get off,
 ## Turn a link into a conveyor
 
 1. Select the link, and choose **A conveyor** under **Moved by**.
-2. Set **Room for each order**: how long an order is along the conveyor, with the gap to the next one.
+2. Set **Room for each entity**: how long an order is along the conveyor, with the gap to the next one.
 3. Set the **Speed**. A new conveyor runs at 0.5 m/s.
 4. Say what happens **When the first one must wait**. **The others move up** is an accumulating conveyor, such as one with driven rollers. **The whole conveyor stops** is a plain belt.
 
@@ -19,9 +19,9 @@ Details says how many orders fit on it. Its length is the length of the link, so
 
 An order stays on the conveyor until the next object can use it: until a worker is free, a machine can start, or a Select can send it on. So the line before a station is on the conveyor, and the **IN** zone of the station stays empty.
 
-If orders may leave the conveyor and wait at the station, give that station a **Max waiting** under **Incoming**.
+If orders may leave the conveyor and wait at the station, give that station a **Queue capacity** under **Input queue**.
 
-After the work it is the other way round. Workers put orders down in the **OUT** zone while the conveyor is full. With **Max waiting** at 0 under **Outgoing**, a worker holds the order, and works on when the conveyor has room.
+After the work it is the other way round. Workers put orders down in the **OUT** zone while the conveyor is full. With **Buffer capacity** at 0 under **Output**, a worker holds the order, and works on when the conveyor has room.
 
 ## Merge and divert
 

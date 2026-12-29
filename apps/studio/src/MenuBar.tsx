@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type KeyboardEvent,
   useEffect,
   useLayoutEffect,
@@ -169,18 +170,17 @@ function UndoButton(props: {
 export function ContextMenu() {
   const { popup } = useStudio();
   const menu = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState({ left: 0, top: 0 });
+  const [place, setPlace] = useState<CSSProperties>({ left: 0, top: 0 });
 
   useLayoutEffect(() => {
     if (popup?.type !== "context" || !menu.current) return;
     const { offsetWidth, offsetHeight } = menu.current;
-    setPlace({
-      left: Math.max(4, Math.min(popup.screen.x, innerWidth - offsetWidth - 6)),
-      top: Math.max(
-        4,
-        Math.min(popup.screen.y, innerHeight - offsetHeight - 6),
-      ),
-    });
+    const { x, y } = popup.screen;
+    const left = Math.max(4, Math.min(x, innerWidth - offsetWidth - 6));
+    const top = Math.max(4, Math.min(y, innerHeight - offsetHeight - 6));
+    // It grows from the pointer, also where it has to open to the other side.
+    const transformOrigin = `${x - left}px ${y - top}px`;
+    setPlace({ left, top, transformOrigin });
     menu.current.focus();
   }, [popup]);
 

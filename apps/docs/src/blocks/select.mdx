@@ -1,10 +1,10 @@
 ## When to use it
 
-Use a Select where orders part ways: rush orders to their own table, one in ten to a check, or each to the shorter line.
+Use a Select where entities part ways: rush orders to their own table, one in ten to a check, or each to the shorter line.
 
-**Choose by** says how. The links that leave a Select show their numbers, and **Exit 1** is the first. To change a number, select the link and open **Exit** in Details.
+**Routing rule** says how. The links that leave a Select show their numbers, and **Exit 1** is the first. To change a number, select the link and open **Exit** in Details.
 
-If every order can take any link, you may not need a Select. Most objects have **Send to**, which does the same after their own work.
+If every entity can take any link, you may not need a Select. Most objects have a **Routing rule** of their own, which does the same after their own work.
 
 In this model, some orders are not packed right. They take exit 1, back to the table.
 
@@ -16,6 +16,6 @@ In this model, some orders are not packed right. They take exit 1, back to the t
   ]}
 />
 
-With **Chance**, exit 1 gets its share and the other exits divide the rest evenly. An order never changes its mind: if its exit is full, it waits for that one.
+With **Probability**, exit 1 gets its share and the other exits divide the rest evenly. An entity never changes its mind: if its exit is full, it waits for that one.
 
-**Type of order** and **Attribute** look at the order itself. See [Tell kinds of orders apart](../../../guides/kinds-of-orders/). **State** looks at what has become of it by now, such as spoiled. See [Let orders change while they wait](../../../guides/orders-that-change/).
+**Entity type** and **Attribute** look at the entity itself. See [Tell kinds of orders apart](../../../guides/kinds-of-orders/). **State** looks at what has become of it by now, such as spoiled. See [Let orders change while they wait](../../../guides/orders-that-change/).

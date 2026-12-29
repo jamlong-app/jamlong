@@ -54,7 +54,7 @@ export function partsOf(
 export function kindOf(text: string): VaryingKind {
   const found = partsOf(text);
   if (found) return found.kind;
-  return DRAWS.test(text) || /(?<![\w.])order\b/.test(text)
+  return DRAWS.test(text) || /(?<![\w.])entity\b/.test(text)
     ? "formula"
     : "constant";
 }
@@ -80,12 +80,12 @@ export function averageOf(text: string): Quantity | null {
     : { value: (baseValue(first) + baseValue(second)) / 2, unit: "s" };
 }
 
-/** What follows from one attribute: `order.lines * 30 s`. */
+/** What follows from one attribute: `entity.lines * 30 s`. */
 export function fromOrder(
   text: string,
 ): { name: string; each: string | null } | null {
   const [, name, , each] =
-    /^\s*(order\s*(\.\s*\w+|\[\s*"(?:[^"\\]|\\.)*"\s*\]))\s*(?:\*\s*(.+))?$/.exec(
+    /^\s*(entity\s*(\.\s*\w+|\[\s*"(?:[^"\\]|\\.)*"\s*\]))\s*(?:\*\s*(.+))?$/.exec(
       text,
     ) ?? [];
   if (!name || (each && !read(each))) return null;

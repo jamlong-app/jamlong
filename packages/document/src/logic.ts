@@ -16,7 +16,7 @@ import type {
 } from "@jamlong/schema-types";
 import { allStates, logicOf } from "./states";
 
-const reserved = ["rush", "age", "number", "type", "work_time", "state"];
+const reserved = ["age", "number", "type", "work_time", "state"];
 const keywords =
   "and break continue do else elseif end export false for function if in local nil not or repeat return then true type until while".split(
     " ",
@@ -39,8 +39,15 @@ export function shortName(name: string): string | null {
  * What formulas call each attribute. The same as `keys` in
  * `crates/sim-schema/src/names.rs`; both are tested with `names.json`.
  */
-export function logicKeys(names: string[]): string[] {
-  const taken = new Set(reserved);
+export const logicKeys = (names: string[]): string[] =>
+  logicKeysBeside("high_priority", names);
+
+/**
+ * The same, where formulas know the priority of an entity by another name, as
+ * they did before version 4.
+ */
+export function logicKeysBeside(priority: string, names: string[]): string[] {
+  const taken = new Set([priority, ...reserved]);
   return names.map((given) => {
     const name = given.trim();
     const short = shortName(name);
@@ -51,13 +58,16 @@ export function logicKeys(names: string[]): string[] {
   });
 }
 
-const quote = (text: string) =>
+export const quote = (text: string) =>
   `"${text.replace(/[\\"]/g, "\\$&").replace(/\n/g, "\\n")}"`;
 const unquote = (text: string) =>
   text.slice(1, -1).replace(/\\(.)/g, (_, c) => (c === "n" ? "\n" : c));
 
-export const logicField = (key: string) =>
-  isPlain(key) ? `order.${key}` : `order[${quote(key)}]`;
+/** What stands behind the word for the entity. */
+export const fieldOf = (key: string) =>
+  isPlain(key) ? `.${key}` : `[${quote(key)}]`;
+
+export const logicField = (key: string) => `entity${fieldOf(key)}`;
 
 /** Attributes in the order that the engine has them. */
 const sorted = <T>(all: Record<string, T> | undefined) =>
@@ -130,10 +140,10 @@ const TEXT = `"(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*'`;
 const parts = new RegExp(
   [
     `(?<comment>--[^\\n]*)`,
-    `\\border\\s*\\.\\s*(?<what>type|state)\\s*(?<sign>==|~=)\\s*(?<right>${TEXT})`,
-    `(?<left>${TEXT})\\s*(?<mark>==|~=)\\s*order\\s*\\.\\s*(?<of>type|state)\\b`,
+    `\\bentity\\s*\\.\\s*(?<what>type|state)\\s*(?<sign>==|~=)\\s*(?<right>${TEXT})`,
+    `(?<left>${TEXT})\\s*(?<mark>==|~=)\\s*entity\\s*\\.\\s*(?<of>type|state)\\b`,
     `(?<![\\w.:])is_in\\s*\\(\\s*(?<state>${TEXT})`,
-    `\\border\\s*(?:\\.\\s*(?<plain>\\w+)|\\[\\s*(?<named>${TEXT})\\s*\\])`,
+    `\\bentity\\s*(?:\\.\\s*(?<plain>\\w+)|\\[\\s*(?<named>${TEXT})\\s*\\])`,
     `(?<text>${TEXT})`,
     `(?<![\\w.:])(?<call>[A-Za-z_]\\w*)(?=\\s*\\()`,
     `(?<![\\w.:])(?<word>[A-Za-z_]\\w*)`,
@@ -161,7 +171,7 @@ const noNames: NewNames = {
 
 /** Everything that a formula or a script names. */
 export interface Mentions {
-  /** What it asks of the order, by the names that formulas have for it. */
+  /** What it asks of the entity, by the names that formulas have for it. */
   fields: Set<string>;
   types: Set<string>;
   states: Set<string>;
@@ -205,7 +215,7 @@ export function mentionsIn(
   return to;
 }
 
-const ASKS = `(?<![\\w.:])(average|smallest|largest|orders|within|total)(\\s*\\(\\s*)(${TEXT})`;
+const ASKS = `(?<![\\w.:])(average|smallest|largest|entities|within|total)(\\s*\\(\\s*)(${TEXT})`;
 
 /** The statistics that a formula of another one asks for, by their names. */
 export const statisticsIn = (formula: string): string[] =>
@@ -213,7 +223,7 @@ export const statisticsIn = (formula: string): string[] =>
     unquote(it[3] ?? '""'),
   );
 
-/** `products[order.product].pick_time`: a key can have brackets of its own. */
+/** `products[entity.product].pick_time`: a key can have brackets of its own. */
 function withColumns(source: string, columns: NewNames["columns"]): string {
   let next = source;
   for (const [table, names] of Object.entries(columns)) {
@@ -243,8 +253,8 @@ function rewrite(formula: string, names: NewNames): string {
   return source.replace(parts, (...all) => {
     const [whole, found] = [all[0] as string, all.at(-1) as Names];
     const { what, sign, right, left, mark, of, state } = found;
-    if (right) return `order.${what} ${sign} ${other(right, what)}`;
-    if (left) return `${other(left, of)} ${mark} order.${of}`;
+    if (right) return `entity.${what} ${sign} ${other(right, what)}`;
+    if (left) return `${other(left, of)} ${mark} entity.${of}`;
     if (state) return `is_in(${other(state)}`;
     if (found.call) return functions[found.call] ?? whole;
     if (found.word) return words[found.word] ?? whole;
@@ -358,14 +368,14 @@ export function functionsFor(
   return Object.fromEntries(found);
 }
 
-const ASKS_ORDER = /(?<![\w.])order\s*[.[]/;
+const ASKS_ENTITY = /(?<![\w.])entity\s*[.[]/;
 
 /**
  * Whether a text of a setting can be a formula. An ID and a choice are one word,
  * and so is an input on its own.
  */
 const isFormula = (text: string, { words }: NewNames) =>
-  ASKS_ORDER.test(text) || /[^\w-]/.test(text) || text in words;
+  ASKS_ENTITY.test(text) || /[^\w-]/.test(text) || text in words;
 
 /** Formulas among these texts get the new names. Null if nothing changes. */
 function renameIn(
@@ -428,7 +438,7 @@ function withNames<M extends ModelDocument>(
   names: NewNames,
 ): M | null {
   let count = 0;
-  // Values of settings, such as `order.lines * 30 s`. What an ID or a choice is
+  // Values of settings, such as `entity.lines * 30 s`. What an ID or a choice is
   // never looks like that.
   const inSettings = (settings: Block["settings"]): Block["settings"] => {
     const of = settings.kind === "subsystem" ? settings.values : settings;

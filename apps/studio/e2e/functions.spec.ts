@@ -69,7 +69,7 @@ test("one function gives both tables their times", async ({ page }) => {
   await details(page).getByRole("button", { name: "Edit logic" }).click();
   await expect(dialog(page)).toHaveAccessibleName("Function my_function");
   await field(page, "Name").fill("pack_time");
-  await field(page, "Inputs").fill("lines");
+  await field(page, "Arguments").fill("lines");
   await field(page, "What it is for").fill(
     "How long it takes to pack an order",
   );
@@ -81,7 +81,10 @@ test("one function gives both tables their times", async ({ page }) => {
   // There is no other function yet.
   await expect(button(page, /^Use a function/)).toHaveCount(0);
   await button(page, /^Decision/).click();
-  await button(page, "Add a step: Rush order? first on the Yes side").click();
+  await button(
+    page,
+    "Add a step: High priority? first on the Yes side",
+  ).click();
   await button(page, /^Give a value back/).click();
   await field(page, "Formula").fill("(60 + 20 * lines) / 2");
   // It gives something back from the beginning.
@@ -98,20 +101,20 @@ test("one function gives both tables their times", async ({ page }) => {
 
   await plate(page, "Near table").click();
   await page.keyboard.press("l");
-  await button(page, "Add a step: Before work starts").click();
+  await button(page, "Add a step: Before processing starts").click();
   await button(page, /^Set a value/).click();
-  await field(page, "Change").selectOption({ label: "Work time" });
+  await field(page, "Change").selectOption({ label: "Processing time" });
   await field(page, "How").selectOption({ label: "A function" });
-  await field(page, "lines").fill("order.lines");
+  await field(page, "lines").fill("entity.lines");
   await shot(page, "use");
-  const use = "Work time = pack_time(order.lines)";
+  const use = "Processing time = pack_time(entity.lines)";
   await expect(button(page, use)).toBeVisible();
   // The other table gets it as a script.
   await button(page, "Lua script").click();
   const code = dialog(page).locator(".cm-content");
-  await expect(code).toContainText("pack_time(order.lines)");
+  await expect(code).toContainText("pack_time(entity.lines)");
   const written = (await code.locator(".cm-line").allTextContents()).join("\n");
-  expect(written).toContain("order.work_time = pack_time(order.lines)");
+  expect(written).toContain("entity.work_time = pack_time(entity.lines)");
   await button(page, "Process diagram").click();
   await button(page, "Apply").click();
   await plate(page, "Far table").click();

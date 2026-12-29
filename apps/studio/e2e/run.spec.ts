@@ -31,7 +31,7 @@ test("runs are listed, compared, renamed and replayed", async ({ page }) => {
   const finished = panel(page).locator("dl div").last();
   const before = await finished.textContent();
   await expect(panel(page).getByRole("img")).toHaveAccessibleName(
-    /Orders on the floor/,
+    /Entities in the system/,
   );
 
   // The same model again is the same scenario, with another ID.
@@ -43,11 +43,11 @@ test("runs are listed, compared, renamed and replayed", async ({ page }) => {
   await expect(rows(page).filter({ hasText: "Scenario 1" })).toHaveCount(2);
 
   await page.locator(".plate").filter({ hasText: "Packing" }).click();
-  await page.getByLabel("Workers", { exact: true }).fill("2");
-  await page.getByLabel("Workers", { exact: true }).press("Enter");
+  await page.getByLabel("Capacity", { exact: true }).fill("2");
+  await page.getByLabel("Capacity", { exact: true }).press("Enter");
   await expect(page.getByTestId("scenario")).toContainText("not run yet");
   await forward(page);
-  await expect(rows(page).first()).toContainText("Packing, workers 1 → 2");
+  await expect(rows(page).first()).toContainText("Packing, capacity 1 → 2");
   await panel(page).getByRole("button", { name: "Rename" }).click();
   await page.getByLabel("Scenario name").fill("Two packers");
   await page.getByLabel("Scenario name").press("Enter");
@@ -59,14 +59,14 @@ test("runs are listed, compared, renamed and replayed", async ({ page }) => {
   await panel(page).getByRole("button", { name: "Replay" }).click();
   await expect(status(page)).toHaveText("Running");
   await expect(page.getByTestId("scenario")).toContainText(id ?? "");
-  await expect(page.getByLabel("Workers", { exact: true })).toHaveValue("1");
+  await expect(page.getByLabel("Capacity", { exact: true })).toHaveValue("1");
   await page.getByRole("button", { name: "Fast-forward" }).click();
   await expect(status(page)).toContainText("Finished");
   await expect(rows(page)).toHaveCount(3);
   await tab(page, "Results");
   await expect(finished).toHaveText(before ?? "");
   await page.locator("body").press("Control+z");
-  await expect(page.getByLabel("Workers", { exact: true })).toHaveValue("2");
+  await expect(page.getByLabel("Capacity", { exact: true })).toHaveValue("2");
 });
 
 test("the output is searched, and leads back to its moment", async ({
@@ -76,7 +76,7 @@ test("the output is searched, and leads back to its moment", async ({
   await tab(page, "Output");
   const lines = panel(page).getByRole("log").getByRole("button");
   await expect(lines.first()).toBeVisible();
-  await panel(page).getByLabel("Search the output").fill("order 7 takes");
+  await panel(page).getByLabel("Search the output").fill("entity 7 takes");
   await expect(lines).toHaveCount(1);
   await expect(lines).toContainText("Calculation");
   await expect(lines).toContainText("Packing");

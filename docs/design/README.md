@@ -26,6 +26,7 @@ The logo, its files and the brand guideline are in [brand/](brand/README.md).
 | :-- | :-- |
 | `Main.dc.html` | The three tabs: panel sizes, colours for both themes, tile shapes and symbols, camera angle, settings and help text of each object, menus and shortcuts, logic pop-up, Output |
 | `Library.dc.html` | The sheet of default models |
+| `Terms.dc.html` | The words on screen, old and new, and how things move. Made by `source/terms.mjs` |
 | `Parts.dc.html` | The workspace with its parts named |
 | `source/` | What all of these are built from |
 | `PartsFrame`, `PartsFloor`, `PartsDetails`, `PartsTabs`, `PartsRun`, `PartsPopups` | Every component on its own, with its description. The text is the same as in `COMPONENTS.md` |

@@ -39,17 +39,17 @@ test("a link becomes a conveyor, and back", async ({ page }) => {
     .click();
   const form = details(page);
   const movedBy = form.getByLabel("Moved by", { exact: true });
-  await expect(form.getByLabel("At once")).toBeVisible();
+  await expect(form.getByLabel("Capacity")).toBeVisible();
   await movedBy.selectOption("A conveyor");
-  await expect(form.getByLabel("At once")).toHaveCount(0);
+  await expect(form.getByLabel("Capacity")).toHaveCount(0);
   await expect(form.getByLabel("Speed")).toHaveValue("0.5 m/s");
   await form.getByLabel("Distance", { exact: true }).selectOption("Typed");
   await form.getByLabel("Length", { exact: true }).fill("6 m");
   await page.keyboard.press("Enter");
-  await expect(form.getByText("10 orders fit on it at once.")).toBeVisible();
-  await form.getByLabel("Room for each order").fill("1.5 m");
+  await expect(form.getByText("10 entities fit on it at once.")).toBeVisible();
+  await form.getByLabel("Room for each entity").fill("1.5 m");
   await page.keyboard.press("Enter");
-  await expect(form.getByText("4 orders fit on it at once.")).toBeVisible();
+  await expect(form.getByText("4 entities fit on it at once.")).toBeVisible();
   await finish(page);
   await expect(
     page.getByText(/on it, 4 at most, first one waits/),

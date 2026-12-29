@@ -19,7 +19,7 @@ test("a model on the page runs, changes and opens in the studio", async ({
 }) => {
   await page.goto("/docs/");
   await model(page).getByRole("button", { name: "Whole day" }).click();
-  const time = fact(page, "Average time to finish");
+  const time = fact(page, "Average time in system");
   await expect(time).toHaveText("12.7 min");
   await model(page)
     .getByRole("slider", { name: /Packers/ })
@@ -29,7 +29,7 @@ test("a model on the page runs, changes and opens in the studio", async ({
   await model(page).getByRole("link", { name: "Open in the studio" }).click();
   await expect(page).toHaveURL("/studio/");
   await page.locator(".plate").filter({ hasText: "Packing" }).click();
-  await expect(page.getByLabel("Workers", { exact: true })).toHaveValue("2");
+  await expect(page.getByLabel("Capacity", { exact: true })).toHaveValue("2");
 });
 
 test("the studio gets the scenarios and tests of an example", async ({
@@ -66,7 +66,7 @@ test("without motion, the whole day is still there", async ({ page }) => {
     model(page).getByRole("button", { name: "Run", exact: true }),
   ).toHaveCount(0);
   await model(page).getByRole("button", { name: "Whole day" }).click();
-  await expect(fact(page, "Orders finished")).toHaveText("82");
+  await expect(fact(page, "Entities completed")).toHaveText("82");
 });
 
 test("a guess is compared with the computed answer", async ({ page }) => {

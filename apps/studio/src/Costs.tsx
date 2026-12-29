@@ -19,6 +19,7 @@ import { AddCurrency, AmountCell, AmountField, ShowIn } from "./Amounts";
 import { ReportPage } from "./CostReports";
 import { ChoiceField, Section, TextField } from "./DetailsPanel";
 import { change, listed, nameOfUser, pickedOf, renameTo } from "./define";
+import { SlidingMark } from "./motion";
 import { PageTable, type Row, TextCell, Words } from "./PageTable";
 import {
   addCurrency,
@@ -50,7 +51,7 @@ export function CostsPage() {
 function CostTabs() {
   const open = useStudio((s) => s.costTab);
   return (
-    <div className="data-tabs">
+    <div className="data-tabs" data-slide>
       {(["amounts", "reports", "currencies"] as const).map((tab) => (
         <button
           key={tab}
@@ -62,6 +63,7 @@ function CostTabs() {
           {t.tabs[tab]}
         </button>
       ))}
+      <SlidingMark at={open} />
     </div>
   );
 }

@@ -125,7 +125,7 @@ impl Compiler<'_> {
             Wants::Any => program::Wants::Any,
             Wants::SameType => {
                 if by_itself {
-                    let message = "Without an order that asks, there is no type of its own. Choose a certain type or any";
+                    let message = "Without an entity that asks, there is no type of its own. Choose a certain type or any";
                     self.wrong(id, "wants", message);
                 }
                 program::Wants::SameType
@@ -134,7 +134,7 @@ impl Compiler<'_> {
                 let of = match &retrieve.entity_type {
                     Some(of) => self.entity_type(id, of),
                     None => {
-                        self.wrong(id, "entityType", "Choose a type of orders");
+                        self.wrong(id, "entityType", "Choose a type of entities");
                         None
                     }
                 };
@@ -200,7 +200,7 @@ impl Compiler<'_> {
                 && program.links.iter().any(|link| link.to == i)
             {
                 let message = format!(
-                    "{name} takes out by itself, so nothing can come in. Remove the link, or let orders ask"
+                    "{name} takes out by itself, so nothing can come in. Remove the link, or let entities ask"
                 );
                 let id = Some(block.id.as_str());
                 self.diagnostics

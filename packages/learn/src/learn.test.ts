@@ -407,7 +407,7 @@ test("a model survives the trip through a link", () => {
   const found = fromHash(
     toHash({ model: old, layout: { schemaVersion: 1 } } as never),
   );
-  expect(found?.model.schemaVersion).toBe(3);
+  expect(found?.model.schemaVersion).toBe(4);
   expect(found?.model.blocks?.a?.settings).toMatchObject({
     time: "exponential(4 min)",
   });

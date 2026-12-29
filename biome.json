@@ -9,6 +9,7 @@
     "includes": [
       "**",
       "!packages/schema-types/src",
+      "!crates/sim-schema/fixtures",
       "!pnpm-lock.yaml",
       "!**/*.md",
       "!vendor",

@@ -211,11 +211,13 @@ export class FloorScene {
     const above = new Vector3(-sin * down, cos * down, up);
     const back = new Vector3(sin * up, -cos * up, down);
     const middle = toFloor(view, { x: width / 2, y: height / 2 });
+    // Seen from low above it, the floor goes far to the front and the back.
+    const reach = Math.max(500, (1.2 * height * up) / down / view.zoom + 100);
     const camera = this.#camera;
     camera.matrix
       .copy(new Matrix4().makeBasis(right, above, back))
       .setPosition(
-        new Vector3(middle.x, -middle.y, 0).addScaledVector(back, 500),
+        new Vector3(middle.x, -middle.y, 0).addScaledVector(back, reach),
       );
     camera.matrixWorldNeedsUpdate = true;
     const [w, h] = [width / view.zoom / 2, height / view.zoom / 2];
@@ -225,7 +227,7 @@ export class FloorScene {
       top: h,
       bottom: -h,
       near: 1,
-      far: 1000,
+      far: 2 * reach,
     });
     camera.updateProjectionMatrix();
   }

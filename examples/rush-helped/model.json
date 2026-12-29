@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "name": "Rush orders first, with help",
   "run": {
     "start": "08:00",
@@ -27,12 +27,12 @@
           "on_start": [
             {
               "do": "if",
-              "test": "order.rush",
+              "test": "entity.high_priority",
               "yes": [
                 {
                   "do": "set",
-                  "what": "order.work_time",
-                  "to": "order.work_time * 0.5"
+                  "what": "entity.work_time",
+                  "to": "entity.work_time * 0.5"
                 }
               ],
               "no": []
@@ -51,12 +51,12 @@
           "on_arrive": [
             {
               "do": "if",
-              "test": "order.rush",
+              "test": "entity.high_priority",
               "yes": [
                 {
                   "do": "record",
                   "name": "Rush orders",
-                  "value": "order.age"
+                  "value": "entity.age"
                 }
               ],
               "no": []

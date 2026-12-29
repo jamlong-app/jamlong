@@ -285,7 +285,7 @@ impl Compiler<'_> {
         let is_pool = all.iter().all(|it| matches!(it, Stops::Pool(_)));
         if downtime.counts == Counts::Working && !all.is_empty() && (is_pool || targets.len() > 1) {
             let message = if is_pool {
-                "This works only for an object that orders go through"
+                "This works only for an object that entities go through"
             } else {
                 "This works only for one object, and not for a group"
             };
@@ -332,7 +332,7 @@ impl Compiler<'_> {
                 };
                 format!("Nothing follows {name}. Choose it at {place}")
             } else if is_rate && steps.iter().all(|it| it.1 == 0.0) {
-                format!("No orders arrive during the run at the rate {name}")
+                format!("No entities arrive during the run at the rate {name}")
             } else {
                 continue;
             };

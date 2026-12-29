@@ -165,9 +165,9 @@ test("an arrow says when orders take it", () => {
   }
   changeArrow(of, a, 0, (it) => {
     it.when = { kind: "chance", hourly: "2" };
-    it.test = "not order.rush";
+    it.test = "not entity.high_priority";
   });
-  expect(say()).toBe("2 per hour, if not a rush order");
+  expect(say()).toBe("2 per hour, if not high priority");
   addAround(of, a);
   changeArrow(of, a, 0, (it) => {
     it.when = { kind: "test" };
@@ -211,7 +211,7 @@ test("a function that a state uses is in use", () => {
   expect(renameTo("function", id, "is_old")).toBeNull();
   expect(usersOf(get().root, id)).toHaveLength(0);
   changeArrow(of, a, 0, (it) => {
-    it.test = "is_old(order.age)";
+    it.test = "is_old(entity.age)";
   });
   expect(usersOf(get().root, id)).toHaveLength(1);
 });

@@ -63,7 +63,7 @@ test("lesson 1 by hand, left in the middle and taken up again", async ({
   await page.getByRole("button", { name: "Fast-forward" }).click();
   await next(page).click();
   await page.locator(".plate").filter({ hasText: "Service" }).click();
-  await page.getByLabel("Workers", { exact: true }).fill("2");
+  await page.getByLabel("Capacity", { exact: true }).fill("2");
   await expect(next(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Fast-forward" }).click();
   await next(page).click();

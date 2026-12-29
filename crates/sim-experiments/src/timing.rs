@@ -158,7 +158,7 @@ mod tests {
             now.set(now.get() + 0.25);
             now.get()
         };
-        let program = program("function on_arrive(order) count(\"A\") end");
+        let program = program("function on_arrive(entity) count(\"A\") end");
         let timing = time_logic(program, 42, clock, 0.0..1e9, Limits::NONE).unwrap();
         assert!(timing.ended);
         assert_eq!(timing.repeats, 1);
@@ -174,7 +174,7 @@ mod tests {
     /// With a real clock, a script with a long loop takes nearly all of the time.
     #[test]
     fn a_slow_script_takes_most_of_the_run() {
-        let slow = "function on_arrive(order)\n  local n = 0\n  \
+        let slow = "function on_arrive(entity)\n  local n = 0\n  \
             for i = 1, 20000 do n += i % 7 end\n  count(\"A\")\nend";
         let start = std::time::Instant::now();
         let clock = move || start.elapsed().as_secs_f64() * 1000.0;
@@ -186,7 +186,7 @@ mod tests {
     /// A clock with steps of 0.1 ms, as browsers have it, is as good as any.
     #[test]
     fn a_short_model_runs_often_enough_for_a_rough_clock() {
-        let source = "function on_arrive(order)\n  local n = 0\n  \
+        let source = "function on_arrive(entity)\n  local n = 0\n  \
             for i = 1, 200 do n += i % 7 end\n  count(\"A\")\nend";
         let start = std::time::Instant::now();
         let fine = move || start.elapsed().as_secs_f64() * 1000.0;

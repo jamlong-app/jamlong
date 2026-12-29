@@ -56,7 +56,7 @@ test("a link follows the paths that were drawn", async ({ page }) => {
   await expect(message(page)).toContainText("where the path begins");
   await floor.click({ position: { x: 60, y: low } });
   await expect(message(page)).toContainText("Click the next point");
-  await floor.click({ position: { x: (box?.width ?? 0) - 160, y: low } });
+  await floor.click({ position: { x: (box?.width ?? 0) - 320, y: low } });
   await message(page).getByRole("button", { name: "Done" }).click();
   await expect(message(page)).toBeHidden();
   await expect
@@ -95,9 +95,10 @@ test("areas and measurements, with the mouse and with the keyboard", async ({
   await page.keyboard.press("Enter");
   const line = page.getByRole("button", { name: "Measurement 10 m" });
   await expect(line).toHaveAttribute("aria-pressed", "true");
-  const end = details(page).getByLabel("To, across");
-  const from = await details(page).getByLabel("From, across").inputValue();
-  await end.fill(`${Number(from) + 12.5}`);
+  const end = details(page).getByLabel("To", { exact: true });
+  const from = await details(page).getByLabel("From").inputValue();
+  const [x = 0, y = 0] = from.slice(1, -1).split(", ").map(Number);
+  await end.fill(`${x + 12.5} ${y}`);
   await end.press("Enter");
   await expect(
     page.getByRole("button", { name: "Measurement 12.5 m" }),

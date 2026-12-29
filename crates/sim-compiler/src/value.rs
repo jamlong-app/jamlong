@@ -1,5 +1,5 @@
 //! Reads the values of settings (D6): `5 min`, `lognormal(5 min, 2 min)` or
-//! `1 min + order.lines * 30 s`. They use the formulas of logic, with units.
+//! `1 min + entity.lines * 30 s`. They use the formulas of logic, with units.
 
 use crate::data;
 use crate::logic::keys;
@@ -129,7 +129,7 @@ pub const ASKS: [(&str, Asked); 6] = [
     ("average", Asked::Average),
     ("smallest", Asked::Smallest),
     ("largest", Asked::Largest),
-    ("orders", Asked::Orders),
+    ("entities", Asked::Orders),
     ("within", Asked::Within),
     ("total", Asked::Total),
 ];
@@ -269,14 +269,14 @@ impl Reader<'_> {
 
     fn field(&self, name: &str) -> Result<Part, String> {
         if !self.asks_order {
-            return Err("This cannot depend on an attribute of the order".into());
+            return Err("This cannot depend on an attribute of the entity".into());
         }
         let all = &self.names.attributes;
         let found = (all.iter().position(|it| it.0 == name))
             .or_else(|| all.iter().position(|it| it.1 == name))
             .ok_or_else(|| {
                 format!(
-                    "{} is no attribute. Only attributes of orders work here",
+                    "{} is no attribute. Only attributes of entities work here",
                     reference(name)
                 )
             })?;
@@ -342,12 +342,12 @@ impl Reader<'_> {
                 at.map(|at| Term::Attribute(at as u32))
                     .ok_or_else(|| format!("{} is no attribute with a text", reference(name)))
             }
-            What::Field(_) => Err("This cannot depend on an attribute of the order".into()),
+            What::Field(_) => Err("This cannot depend on an attribute of the entity".into()),
             What::Name(name) => (self.variable(name).filter(|it| is_text(it.1)))
                 .map(|it| Term::Variable(it.0))
                 .ok_or_else(|| format!("{name} is no variable with a text")),
             _ => Err(format!(
-                "Rows of {} have a text as their key, such as {}[order.product]",
+                "Rows of {} have a text as their key, such as {}[entity.product]",
                 table.name, table.name
             )),
         }

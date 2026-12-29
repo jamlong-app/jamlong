@@ -54,7 +54,7 @@ test("exits have numbers, and Details changes them", async ({ page }) => {
   await expect(tag).toContainText("Exit 1");
   await tag.click();
   const details = page.getByRole("complementary", { name: "Details" });
-  await details.getByLabel("Order", { exact: true }).selectOption("Exit 2");
+  await details.getByLabel("Ranking", { exact: true }).selectOption("Exit 2");
   await expect(tag).toContainText("Exit 2");
   await expect(
     page.getByRole("button", { name: "Link Check → Shipped" }),
@@ -62,9 +62,9 @@ test("exits have numbers, and Details changes them", async ({ page }) => {
 
   // The share only counts for one of the rules.
   await page.locator(".plate").filter({ hasText: "Check" }).click();
-  await expect(details.getByLabel("Exit 1 share")).toHaveValue("15%");
-  await details.getByLabel("Choose by").selectOption("Take turns");
-  await expect(details.getByLabel("Exit 1 share")).toHaveCount(0);
+  await expect(details.getByLabel("Exit 1 probability")).toHaveValue("15%");
+  await details.getByLabel("Routing rule").selectOption("Round robin");
+  await expect(details.getByLabel("Exit 1 probability")).toHaveCount(0);
 });
 
 test("workers follow a schedule, and a machine breaks down", async ({
@@ -102,10 +102,10 @@ test("workers follow a schedule, and a machine breaks down", async ({
   // Nobody works before 10:00.
   await page.getByLabel(/Type a time to jump/).fill("9:30");
   await page.keyboard.press("Enter");
-  await expect(packing).toContainText("Work 0/0");
+  await expect(packing).toContainText("Processing 0/0");
 
   await objects.getByRole("button", { name: "Downtime" }).click();
-  await expect(details.getByLabel("Stops", { exact: true })).toHaveValue(
+  await expect(details.getByLabel("Applies to", { exact: true })).toHaveValue(
     "packing",
   );
   await page.getByRole("button", { name: "Fast-forward" }).click();
@@ -120,32 +120,35 @@ test("types and attributes decide how long work takes", async ({ page }) => {
   await define(page, "Attributes");
   await page.getByRole("button", { name: "Add an attribute" }).click();
   await details.getByLabel("Name", { exact: true }).fill("Lines");
-  await define(page, "Order types");
+  await define(page, "Entity types");
   await page.getByRole("button", { name: "Add a type" }).click();
   await details.getByLabel("Lines").fill("4");
   await details.getByRole("button", { name: "Orange" }).click();
   await toWork(page);
 
   await page.locator(".plate").filter({ hasText: "Orders arrive" }).click();
-  await details.getByLabel("Type", { exact: true }).selectOption("Type");
+  await details.getByLabel("Entity type", { exact: true }).selectOption("Type");
   await page.locator(".plate").filter({ hasText: "Packing" }).click();
-  const work = details.getByRole("region", { name: "Work" });
-  await work.getByRole("button", { name: "Variation" }).click();
-  await page.getByRole("button", { name: "From the order" }).click();
+  const work = details.getByRole("region", { name: "Processing" });
+  await work.getByRole("button", { name: "Distribution" }).click();
+  await page.getByRole("button", { name: "From an attribute" }).click();
   await work.getByLabel("Time for each").fill("30 s");
-  await details.getByLabel("Give up after").fill("soon");
+  await details.getByLabel("Renege after").fill("soon");
   await expect(details.getByRole("alert")).toBeVisible();
-  await details.getByLabel("Give up after").fill("1 min");
+  await details.getByLabel("Renege after").fill("1 min");
   await page.getByRole("button", { name: "Fast-forward" }).click();
   await expect(status(page)).toHaveText(/^Finished/);
   const totals = page.locator(".totals");
-  await expect(totals).toContainText("Gave up");
+  await expect(totals).toContainText("Reneged");
   await expect(totals).toContainText(/Type\d+ in 2\.\d min/);
 
   // Four lines at 30 s each, for every order.
-  await page.getByRole("button", { name: "Output", exact: true }).click();
+  await page
+    .getByRole("region", { name: "Results, output and runs" })
+    .getByRole("button", { name: "Output", exact: true })
+    .click();
   await page.getByLabel("Search the output").fill("takes");
   await expect(page.locator(".line").first()).toContainText("takes 2.0 min");
-  await page.getByLabel("Search the output").fill("gives up");
+  await page.getByLabel("Search the output").fill("reneges");
   await expect(page.locator(".line").first()).toContainText("after 1.0 min");
 });

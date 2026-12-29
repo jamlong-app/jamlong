@@ -123,7 +123,7 @@ test("the breakdown says where the money goes", () => {
   changeRate("USD", 0.8);
   const { root } = get();
   const it = reportOn("parts", costs, { root, time: 7200, isAtEnd: true });
-  expect(it.finding).toBe("The largest part is time at work: 38% of €26.");
+  expect(it.finding).toBe("The largest part is busy time: 38% of €26.");
   if (it.chart?.is !== "bars") throw new Error("it has bars");
   // The dearest one fills the width, half and half.
   expect(it.chart.bars[0]?.pieces.map(({ wide }) => wide)).toEqual([50, 50]);
@@ -151,7 +151,7 @@ test("a bridge goes from one run to the next", () => {
     ...{ before: 26, after: 16, eachBefore: 13, eachAfter: 8 },
   });
   expect(it.finding).toBe(
-    "Two costs €10 less than One, and €5 less for each finished order.",
+    "Two costs €10 less than One, and €5 less for each completed entity.",
   );
   if (it.chart?.is !== "columns") throw new Error("it has columns");
   const columns = it.chart.columns;

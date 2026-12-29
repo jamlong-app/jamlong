@@ -18,6 +18,7 @@ import {
   ChoiceField,
   ColorField,
   MetresField,
+  PointField,
   Section,
   TextField,
 } from "./DetailsPanel";
@@ -246,18 +247,19 @@ export function DrawnDetails({ id }: { id: string }) {
     return (
       <Section name={t.property}>
         {name}
-        {(["x", "y"] as const).map((axis) => (
-          <MetresField
-            key={axis}
-            label={axis === "x" ? t.across : t.down}
-            value={it[axis]}
-            change={(value) =>
-              changeDrawn("point", id, (now) => {
-                if (value !== null) now[axis] = value;
-              })
-            }
-          />
-        ))}
+        <PointField
+          label={t.location}
+          help={text.tips.location}
+          value={it}
+          change={(at) =>
+            changeDrawn(
+              "point",
+              id,
+              (now) => Object.assign(now, at),
+              `${id}.location`,
+            )
+          }
+        />
       </Section>
     );
   }
@@ -317,11 +319,11 @@ export function DrawnDetails({ id }: { id: string }) {
     );
   }
   if (is === "area") {
-    const field = (key: "x" | "y" | "width" | "length", label: string) => (
+    const field = (key: "width" | "length") => (
       <MetresField
-        label={label}
+        label={t[key]}
         value={it[key]}
-        {...(key === "width" || key === "length" ? { least: 0.1 } : {})}
+        least={0.1}
         change={(value) =>
           changeDrawn("area", id, (now) => {
             if (value !== null) now[key] = value;
@@ -332,10 +334,21 @@ export function DrawnDetails({ id }: { id: string }) {
     return (
       <Section name={t.property}>
         {name}
-        {field("x", t.across)}
-        {field("y", t.down)}
-        {field("width", t.width)}
-        {field("length", t.length)}
+        <PointField
+          label={t.location}
+          help={text.tips.location}
+          value={it}
+          change={(at) =>
+            changeDrawn(
+              "area",
+              id,
+              (now) => Object.assign(now, at),
+              `${id}.location`,
+            )
+          }
+        />
+        {field("width")}
+        {field("length")}
         <ColorField
           value={it.color ?? null}
           standard="#6d7068"
@@ -356,20 +369,21 @@ export function DrawnDetails({ id }: { id: string }) {
   return (
     <Section name={t.property}>
       {fact(t.length, showMetres(distance(it.from, it.to)))}
-      {(["from", "to"] as const).flatMap((end) =>
-        (["x", "y"] as const).map((axis) => (
-          <MetresField
-            key={end + axis}
-            label={`${d[end]}, ${(axis === "x" ? t.across : t.down).toLowerCase()}`}
-            value={it[end][axis]}
-            change={(value) =>
-              changeDrawn("measure", id, (now) => {
-                if (value !== null) now[end][axis] = value;
-              })
-            }
-          />
-        )),
-      )}
+      {(["from", "to"] as const).map((end) => (
+        <PointField
+          key={end}
+          label={d[end]}
+          value={it[end]}
+          change={(at) =>
+            changeDrawn(
+              "measure",
+              id,
+              (now) => Object.assign(now[end], at),
+              `${id}.${end}`,
+            )
+          }
+        />
+      ))}
     </Section>
   );
 }
@@ -411,18 +425,14 @@ export function PlanSection() {
           });
         }}
       />
-      {(["x", "y"] as const).map((axis) => (
-        <MetresField
-          key={axis}
-          label={axis === "x" ? t.across : t.down}
-          value={picture[axis]}
-          change={(value) =>
-            changePlan((it) => {
-              if (value !== null) it[axis] = value;
-            })
-          }
-        />
-      ))}
+      <PointField
+        label={t.location}
+        help={text.tips.location}
+        value={picture}
+        change={(at) =>
+          changePlan((it) => Object.assign(it, at), "plan.location")
+        }
+      />
       <TextField
         label={d.strength}
         help={text.tips.strength}

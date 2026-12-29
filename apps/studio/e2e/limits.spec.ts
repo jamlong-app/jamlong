@@ -85,7 +85,7 @@ test("a run pauses at the limit, says where, and goes on", async ({ page }) => {
   await open(page, files, { orders: 2000 });
   await press(page, "Fast-forward");
   await expect(message(page)).toHaveText(
-    /^Paused with 2,000 orders in the model\. Most of them are at Work 0\. Fast-forward goes on\./,
+    /^Paused with 2,000 entities in the model\. Most of them are at Work 0\. Fast-forward goes on\./,
   );
   await expect(status(page)).toHaveText("Paused");
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Work 0");
@@ -117,12 +117,12 @@ test("many orders that nobody serves end with an error, and it goes on", async (
   const files = linesOf(1, { every: 0.1, atATime: 50_000, work: 1000 });
   await open(page, files, { orders: 5_000_000 });
   await press(page, "Fast-forward");
-  await expect(message(page)).toContainText("5,000,000 orders", {
+  await expect(message(page)).toContainText("5,000,000 entities", {
     timeout: 60_000,
   });
   await expect(status(page)).toContainText("1 error");
   await page.locator(".plate").filter({ hasText: "In 0" }).click();
-  const many = page.getByLabel("At a time", { exact: true });
+  const many = page.getByLabel("Entities per arrival", { exact: true });
   await many.fill("1");
   await many.press("Enter");
   const every = page.getByLabel("Interarrival time", { exact: true });
@@ -212,7 +212,7 @@ test("the output waits while a run is too fast, then has every line", async ({
   await expect(part).toContainText(`to ${all} of ${all}`);
 
   // A filter finds lines that the engine has dropped long ago.
-  await panel(page).getByLabel("Search the output").fill("order 7 leaves");
+  await panel(page).getByLabel("Search the output").fill("entity 7 leaves");
   await expect(lines(page).first()).toContainText("08:00:");
 
   await panel(page).getByLabel("Search the output").fill("");
@@ -236,7 +236,7 @@ test("only an even part of many orders shows, and few names", async ({
   expect(await page.locator(".plate").count()).toBeLessThanOrEqual(30);
   await run(page);
   await expect(page.locator(".shown")).toContainText(
-    /Showing [\d,]+ of [\d,]+ moving orders/,
+    /Showing [\d,]+ of [\d,]+ moving entities/,
   );
   if (process.env.SHOTS) {
     await page.screenshot({ path: `${process.env.SHOTS}/shown.png` });
@@ -250,7 +250,7 @@ test("limits are changed in their window, up to the hard cap", async ({
   await page.getByRole("menubar").getByRole("button", { name: "View" }).click();
   await page.getByRole("menuitem", { name: "Limits…" }).click();
   const sheet = page.getByRole("dialog", { name: "Limits" });
-  const field = sheet.getByLabel("Orders in the model at once");
+  const field = sheet.getByLabel("Entities in the model at once");
   await expect(field).toHaveValue("1,000,000");
   await field.fill("6000000");
   await expect(sheet.getByRole("alert")).toHaveText(

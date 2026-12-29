@@ -30,8 +30,8 @@ impl Compiler<'_> {
         };
         match start {
             Some(start) if states.contains_key(start) => return self.position(start),
-            Some(_) => self.error(at, "The state in which orders begin no longer exists"),
-            None => self.error(at, "Choose the state in which orders of this type begin"),
+            Some(_) => self.error(at, "The state in which entities begin no longer exists"),
+            None => self.error(at, "Choose the state in which entities of this type begin"),
         }
         None
     }
@@ -126,7 +126,7 @@ impl Compiler<'_> {
                 Ok(flow) => test = Some(flow),
                 Err(message) => wrong(self, "test", &message),
             },
-            None if lasting => wrong(self, "test", "Say when orders take this arrow"),
+            None if lasting => wrong(self, "test", "Say when entities take this arrow"),
             None => {}
         }
         let when = match &arrow.when {
@@ -203,7 +203,7 @@ impl Compiler<'_> {
         if !is_reached(states, start.as_deref(), id) {
             self.diagnostics.push(Diagnostic::warning(
                 id,
-                format!("No arrow leads to {name}, so no order comes into it"),
+                format!("No arrow leads to {name}, so no entity comes into it"),
             ));
         }
     }

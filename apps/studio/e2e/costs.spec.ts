@@ -66,13 +66,13 @@ test("a model without costs gets one, in its own currency", async ({
   await press(page, "Workspace");
   await page.locator(".plate").filter({ hasText: "Packing" }).click();
   // One packer for the whole day of eight hours. No new run is needed.
-  await type(page, "Worker hour", "90");
+  await type(page, "Cost per hour", "90");
   await panel(page).getByRole("button", { name: "Costs", exact: true }).click();
   await expect(panel(page)).toContainText("Total cost");
   await expect(panel(page).locator(".totals")).toContainText("฿720");
   await panel(page).getByRole("button", { name: "Runs", exact: true }).click();
   await expect(panel(page).getByRole("row")).toHaveCount(2);
-  await expect(panel(page)).toContainText("Cost per order");
+  await expect(panel(page)).toContainText("Cost per entity");
 });
 
 test("every report finds something and has a table", async ({ page }) => {
@@ -83,10 +83,10 @@ test("every report finds something and has a table", async ({ page }) => {
   const title = page.locator(".report h3");
   await expect(report.or(title).first()).toContainText("%");
   for (const [name, finds, row] of [
-    ["Breakdown", /largest part is what is paid for each order/, "Courier"],
+    ["Breakdown", /largest part is cost per entity/, "Courier"],
     ["Pareto", /objects make up/, "Picking"],
-    ["Cost to serve", /^One Rush order costs €1/, "Idle time"],
-    ["Capacity", /of the wages is paid for idle time/, "Packing"],
+    ["Cost to serve", /^One Rush entity costs €1/, "Idle time"],
+    ["Capacity", /of the hourly cost is paid for idle time/, "Packing"],
     ["Over time", /^It grows fastest from/, "09:00 to 10:00"],
     ["Budget", /below the budget/, "Cold shelf"],
   ] as const) {
@@ -128,12 +128,12 @@ test("two runs are compared", async ({ page }) => {
   await open(page, "order-costs");
   await run(page);
   await page.locator(".plate").filter({ hasText: "Packing" }).click();
-  await type(page, "Workers", "1");
+  await type(page, "Capacity", "1");
   await run(page);
   await openCosts(page, "Reports");
   await press(page, "Compare runs");
   await expect(page.locator(".report h3")).toHaveText(
-    /^Scenario 2 costs €.* than Scenario 1, and €.* more for each finished order\.$/,
+    /^Scenario 2 costs €.* than Scenario 1, and €.* more for each completed entity\.$/,
   );
   await expect(cell(page, "Cold shelf", 3)).toHaveText(/^\+€/);
   await expect(cell(page, "Picking", 3)).toHaveText("€0");
@@ -147,7 +147,7 @@ test("statistics and tests measure money", async ({ page }) => {
     .getByRole("navigation", { name: "Definitions" })
     .getByRole("button", { name: "Statistics" })
     .click();
-  const each = line(page, "Cost of an order").first();
+  const each = line(page, "Cost per entity").first();
   await expect(each).toContainText("€");
   await each.click();
   await type(page, "Target", "$10");

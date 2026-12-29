@@ -269,7 +269,7 @@ impl Compiler<'_> {
                 _ => false,
             };
             if calls_one {
-                let message = "Only one order at a time can call a vehicle here, and the others wait behind it. A Queue before this link lets all of them call";
+                let message = "Only one entity at a time can call a vehicle here, and the others wait behind it. A Queue before this link lets all of them call";
                 let mut problem = Diagnostic::warning(&link.id, message.to_owned());
                 problem.setting = Some("movedBy".to_owned());
                 self.diagnostics.push(problem);

@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import v1Experiments from "../../../crates/sim-schema/fixtures/v1/experiments.json";
 import v1Values from "../../../crates/sim-schema/fixtures/v1/values.json";
-import v3Experiments from "../../../crates/sim-schema/fixtures/v3/experiments.json";
-import v3Values from "../../../crates/sim-schema/fixtures/v3/values.json";
+import v4Experiments from "../../../crates/sim-schema/fixtures/v4/experiments.json";
+import v4Values from "../../../crates/sim-schema/fixtures/v4/values.json";
 import { followNames, followNamesIn, usesAttribute } from "./logic";
 import { upgrade, VERSION } from "./upgrade";
 import { averageOf, fromOrder, kindOf, partsOf, withMain } from "./varying";
@@ -19,7 +19,7 @@ test("reads the parts of a function", () => {
   for (const longer of [
     "1 min + exponential(4 min)",
     "exponential(4 min) * 2",
-    "order.lines * 30 s",
+    "entity.lines * 30 s",
   ]) {
     expect(kindOf(longer)).toBe("formula");
   }
@@ -42,13 +42,13 @@ test("another average keeps the way it varies", () => {
 });
 
 test("reads what follows from an attribute", () => {
-  expect(fromOrder("order.lines * 30 s")).toEqual({
-    ...{ name: "order.lines", each: "30 s" },
+  expect(fromOrder("entity.lines * 30 s")).toEqual({
+    ...{ name: "entity.lines", each: "30 s" },
   });
-  expect(fromOrder("order.work")).toEqual({ name: "order.work", each: null });
-  expect(fromOrder('order["Größe"] * 1 s')?.name).toBe('order["Größe"]');
-  expect(fromOrder("order.lines * order.boxes")).toBeNull();
-  expect(fromOrder("order.lines + 30 s")).toBeNull();
+  expect(fromOrder("entity.work")).toEqual({ name: "entity.work", each: null });
+  expect(fromOrder('entity["Größe"] * 1 s')?.name).toBe('entity["Größe"]');
+  expect(fromOrder("entity.lines * entity.boxes")).toBeNull();
+  expect(fromOrder("entity.lines + 30 s")).toBeNull();
 });
 
 test("values follow the name of an attribute", () => {
@@ -62,19 +62,19 @@ test("values follow the name of an attribute", () => {
       },
     },
   });
-  const before = model("Lines", "order.lines * 30 s + 1 min");
-  const after = model("Boxes", "order.lines * 30 s + 1 min");
+  const before = model("Lines", "entity.lines * 30 s + 1 min");
+  const after = model("Boxes", "entity.lines * 30 s + 1 min");
   expect(followNames(before, after)).toEqual(
-    model("Boxes", "order.boxes * 30 s + 1 min"),
+    model("Boxes", "entity.boxes * 30 s + 1 min"),
   );
   expect(followNames(before, before)).toBeNull();
-  const scenarios = [{ f1: "order.lines * 1 s", f2: 3 }, { f1: "4 min" }];
+  const scenarios = [{ f1: "entity.lines * 1 s", f2: 3 }, { f1: "4 min" }];
   expect(followNamesIn(before, after, scenarios)).toEqual([
-    { f1: "order.boxes * 1 s", f2: 3 },
+    { f1: "entity.boxes * 1 s", f2: 3 },
     { f1: "4 min" },
   ]);
-  expect(usesAttribute("2 * order.lines * 1 s", "lines")).toBe(true);
-  expect(usesAttribute("order.lines_2 * 1 s", "lines")).toBe(false);
+  expect(usesAttribute("2 * entity.lines * 1 s", "lines")).toBe(true);
+  expect(usesAttribute("entity.lines_2 * 1 s", "lines")).toBe(false);
 });
 
 test("files of version 1 open as the engine opens them", () => {
@@ -83,13 +83,13 @@ test("files of version 1 open as the engine opens them", () => {
   const { model, experiments } = upgrade({
     ...{ model: v1Values, experiments: v1Experiments },
   }) as unknown as {
-    model: typeof v3Values;
-    experiments: typeof v3Experiments;
+    model: typeof v4Values;
+    experiments: typeof v4Experiments;
   };
   expect(model.schemaVersion).toBe(VERSION);
-  expect(v3Values).toMatchObject(model);
-  expect(v3Experiments).toMatchObject(experiments);
+  expect(v4Values).toMatchObject(model);
+  expect(v4Experiments).toMatchObject(experiments);
   // Those of this version stay as they are.
-  const now = { model: v3Values, experiments: v3Experiments };
+  const now = { model: v4Values, experiments: v4Experiments };
   expect(upgrade(now)).toEqual(now);
 });

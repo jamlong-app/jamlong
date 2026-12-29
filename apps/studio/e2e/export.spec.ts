@@ -39,7 +39,7 @@ test("tables for a spreadsheet", async ({ page }) => {
   expect(results.name).toBe("Single server results.csv");
   const rows = parseCsv(results.content);
   expect(rows[0]).toEqual(["Object", "Result", "Value", "Unit"]);
-  const time = rows.find(([, what]) => what === "Average time to finish");
+  const time = rows.find(([, what]) => what === "Average time in system");
   expect(time?.[0]).toBe("Whole model");
   expect(Number(time?.[2])).toBeGreaterThan(240);
   expect(time?.[3]).toBe("seconds");

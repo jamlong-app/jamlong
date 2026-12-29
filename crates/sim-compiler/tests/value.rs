@@ -11,7 +11,7 @@ use sim_schema::units::Dimension;
 
 fn model() -> ModelDocument {
     let text = json!({
-        "schemaVersion": 2,
+        "schemaVersion": 4,
         "name": "Values",
         "attributes": {
             "a1": { "name": "Lines", "measures": "number" },
@@ -60,9 +60,9 @@ fn right_values_have_no_problem() {
         "values(2 min, 30, 5 min, 70)",
         "1 min + exponential(4 min)",
         "math.max(1 min, normal(5 min, 2 min))",
-        "order.lines * 30 s",
-        "order.work + 1 min",
-        "order.lines * exponential(30 s)",
+        "entity.lines * 30 s",
+        "entity.work + 1 min",
+        "entity.lines * exponential(30 s)",
         "pack_time",
         "uniform(pack_time, 2 * pack_time)",
     ] {
@@ -82,7 +82,13 @@ fn right_values_have_no_problem() {
 #[test]
 fn wrong_values_say_what_to_do() {
     let problem = |it: Description| it.problem.unwrap_or_default();
-    for text in ["5", "5 m", "exponential(5)", "order.lines", "2 min * 3 min"] {
+    for text in [
+        "5",
+        "5 m",
+        "exponential(5)",
+        "entity.lines",
+        "2 min * 3 min",
+    ] {
         assert!(!problem(time(text)).is_empty(), "{text}");
     }
     assert!(problem(time("5")).contains("5 min"));
@@ -97,13 +103,13 @@ fn wrong_values_say_what_to_do() {
         "5 min + 3 m",
         "0 min - 5 min",
         "1 min / 0",
-        "order.nothing * 1 min",
+        "entity.nothing * 1 min",
         "nothing",
         "print(5)",
     ] {
         assert!(!problem(time(text)).is_empty(), "{text}");
     }
-    for text in ["0", "2.5", "3 min", "poisson(0)", "order.lines"] {
+    for text in ["0", "2.5", "3 min", "poisson(0)", "entity.lines"] {
         assert!(!problem(count(text)).is_empty(), "{text}");
     }
 }
@@ -135,13 +141,13 @@ fn a_description_has_the_numbers_of_theory() {
     for constant in ["5 min", "2 * 3 min", "pack_time"] {
         assert_eq!(time(constant).spread, None, "{constant}");
     }
-    assert_eq!(time("order.lines * 30 s").spread, None);
+    assert_eq!(time("entity.lines * 30 s").spread, None);
 }
 
 /// A Source and a Service with these values.
 fn compile(every: &str, size: &str, work: &str) -> Program {
     let model = json!({
-        "schemaVersion": 2,
+        "schemaVersion": 4,
         "name": "Values",
         "run": { "start": "08:00", "stop": "16:00" },
         "attributes": { "a1": { "name": "Lines", "measures": "number" } },
@@ -158,7 +164,7 @@ fn compile(every: &str, size: &str, work: &str) -> Program {
         },
     });
     let layout = json!({
-        "schemaVersion": 2,
+        "schemaVersion": 4,
         "blocks": {
             "in": { "x": 0, "y": 0 }, "work": { "x": 20, "y": 0 }, "out": { "x": 40, "y": 0 },
         },
@@ -173,7 +179,7 @@ fn compile(every: &str, size: &str, work: &str) -> Program {
 /// their results.
 #[test]
 fn simple_functions_have_their_own_sampler() {
-    let program = compile("exponential(5 min)", "3", "order.lines * 30 s");
+    let program = compile("exponential(5 min)", "3", "entity.lines * 30 s");
     for block in &program.blocks {
         match &block.kind {
             Kind::Source(source) => {

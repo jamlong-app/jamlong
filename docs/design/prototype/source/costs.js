@@ -1,6 +1,6 @@
 // Costs: what an amount in a field is worth, and what a run costs up to a time.
 // The settings: wage for an hour of a worker, paid for which hours, fee for each order, keep for an hour of an order. Each has its own currency, such as wageCur.
-const COSTED = ['wage', 'fee', 'keep'], COST_PARTS = [['work', 'At work', 'var(--c1)'], ['idle', 'Idle', 'var(--c2)'], ['orders', 'Orders', 'var(--c3)'], ['keep', 'Keeping', 'var(--c4)']];
+const COSTED = ['wage', 'fee', 'keep'], COST_PARTS = [['work', 'Busy', 'var(--c1)'], ['idle', 'Idle', 'var(--c2)'], ['orders', 'Entities', 'var(--c3)'], ['keep', 'Keeping', 'var(--c4)']];
 // Currencies are definitions of the model. One is the currency of the model, and the others say what one of them is worth in it.
 const CURRENCIES = [['THB', '฿', 'Thai baht'], ['USD', '$', 'US dollar'], ['EUR', '€', 'Euro'], ['GBP', '£', 'British pound'], ['JPY', '¥', 'Japanese yen'], ['CNY', 'CN¥', 'Chinese yuan'], ['SGD', 'S$', 'Singapore dollar'], ['VND', '₫', 'Vietnamese dong']];
 const currencies = (doc) => defsOf(doc).filter((q) => q.kind === 'currency'), baseOf = (doc) => currencies(doc).find((q) => q.id === doc.cur) || currencies(doc)[0] || null, curOf = (doc, id) => currencies(doc).find((q) => q.id === id) || baseOf(doc);

@@ -11,38 +11,38 @@ const lunchWith = (level: number) =>
   DAY_SHIFT.map((it) => (it.from === "12:00" ? { ...it, level } : it));
 
 const ifRush = (step: LogicStep): LogicStep[] => [
-  { do: "if", test: "order.rush", yes: [step], no: [] },
+  { do: "if", test: "entity.high_priority", yes: [step], no: [] },
 ];
 const timeRush: Logic = {
   steps: {
     on_arrive: ifRush({
-      ...{ do: "record", name: "Rush orders", value: "order.age" },
+      ...{ do: "record", name: "Rush orders", value: "entity.age" },
     }),
   },
 };
 const helpRush: Logic = {
   steps: {
     on_start: ifRush({
-      ...{ do: "set", what: "order.work_time" },
-      to: "order.work_time * 0.5",
+      ...{ do: "set", what: "entity.work_time" },
+      to: "entity.work_time * 0.5",
     }),
   },
 };
 /** What the studio makes of `helpRush`. */
 const helpRushScript: Logic = {
-  script: `-- When an order arrives
-function on_arrive(order)
+  script: `-- When an entity arrives
+function on_arrive(entity)
 end
 
--- Before work starts
-function on_start(order)
-  if order.rush then
-    order.work_time = order.work_time * 0.5
+-- Before processing starts
+function on_start(entity)
+  if entity.high_priority then
+    entity.work_time = entity.work_time * 0.5
   end
 end
 
--- After work is done
-function on_finish(order)
+-- After processing ends
+function on_finish(entity)
 end
 `,
 };
@@ -57,7 +57,7 @@ export const lessons: Lesson[] = [
       {
         title: "Orders come in",
         say: [
-          "You will build a small packing table. Everything starts with orders, so add a Source: the place where orders enter your model.",
+          "You will build a small packing table. Whatever moves through a model is called an entity. Here the entities are orders, so start with a Source: the place where they enter your model.",
           "In the Objects panel on the left, drag Source onto the floor. Clicking it works too.",
         ],
         point: "source",
@@ -127,21 +127,21 @@ export const lessons: Lesson[] = [
         hint: "Fast-forward is at the bottom, beside Stop.",
         solve: [{ do: "fastForward" }],
         why: [
-          "The chart shows how many orders were at the table through the day. Beside it is the average time an order took from start to finish.",
+          "The chart shows how many orders were at the table through the day. Beside it is the average time in system: how long an order took from start to finish.",
           "Packing takes 4 minutes on average, but orders take longer than that. The rest is waiting.",
         ],
       },
       {
         title: "Add a second packer",
         say: [
-          "What if two people packed? Select the Service and set Workers to 2 in the Details panel on the right. Then press Fast-forward again.",
+          "What if two people packed? Select the Service and set Capacity to 2 in the Details panel on the right. Then press Fast-forward again.",
         ],
         point: "workers",
         checks: [
           { check: "setting", kind: "service", key: "workers", min: 2 },
           { check: "finished" },
         ],
-        hint: "Click the Service on the floor first. Workers is in its Details, under Work.",
+        hint: "Click the Service on the floor first. Capacity is in its Details, under Processing.",
         solve: [
           { do: "set", kind: "service", key: "workers", value: 2 },
           { do: "fastForward" },
@@ -207,7 +207,7 @@ export const lessons: Lesson[] = [
       {
         title: "Try it",
         say: [
-          "Select Orders arrive, and set Average to 4.2 min. Then press Fast-forward.",
+          "Select Orders arrive, and set Mean to 4.2 min. Then press Fast-forward.",
         ],
         point: "every",
         checks: [
@@ -220,7 +220,7 @@ export const lessons: Lesson[] = [
           },
           { check: "finished" },
         ],
-        hint: "Click Orders arrive on the floor. Average is in its Details on the right, below Interarrival time. Type 4.2 min, and the function above it follows.",
+        hint: "Click Orders arrive on the floor. Mean is in its Details on the right, below Interarrival time. Type 4.2 min, and the function above it follows.",
         solve: [
           { do: "set", kind: "source", key: "every", value: varies(4.2) },
           { do: "fastForward" },
@@ -234,7 +234,7 @@ export const lessons: Lesson[] = [
         title: "Take away the chance",
         say: [
           "Is the load to blame? Keep it the same, but let nothing vary: an order exactly every 4.2 minutes, packed in exactly 4.",
-          "Set Variation to None for Orders arrive, and also for Packing. Then press Fast-forward.",
+          "Set Distribution to Constant for Orders arrive, and also for Packing. Then press Fast-forward.",
         ],
         point: "every-variation",
         checks: [
@@ -253,7 +253,7 @@ export const lessons: Lesson[] = [
           },
           { check: "finished" },
         ],
-        hint: "Variation is just below Interarrival time, and below Time each. Change both objects.",
+        hint: "Distribution is just below Interarrival time, and below Processing time. Change both objects.",
         solve: [
           { do: "set", kind: "source", key: "every", value: steady(4.2) },
           { do: "set", kind: "service", key: "time", value: steady(4) },
@@ -267,7 +267,7 @@ export const lessons: Lesson[] = [
       {
         title: "Give it some room",
         say: [
-          "Real days do vary. Set Variation back to Often short for both, and give Packing 2 workers. Then press Fast-forward.",
+          "Real days do vary. Set Distribution back to Exponential for both, and set the Capacity of Packing to 2. Then press Fast-forward.",
         ],
         point: "workers",
         checks: [
@@ -286,7 +286,7 @@ export const lessons: Lesson[] = [
           { check: "setting", kind: "service", key: "workers", min: 2 },
           { check: "finished" },
         ],
-        hint: "Press Variation in both objects, and choose Often short. Workers is in the Details of Packing.",
+        hint: "Press Distribution in both objects, and choose Exponential. Capacity is in the Details of Packing.",
         solve: [
           { do: "set", kind: "source", key: "every", value: varies(4.2) },
           { do: "set", kind: "service", key: "time", value: varies(4) },
@@ -300,7 +300,7 @@ export const lessons: Lesson[] = [
     ],
     learned: [
       "Waiting grows slowly at first, then very fast as the load comes near 100%.",
-      "Variation makes queues. Without it, a table can be almost fully loaded and nobody waits.",
+      "Variability makes queues. Without it, a table can be almost fully loaded and nobody waits.",
       "Workers who are free some of the time are not a waste: they keep the line short.",
     ],
   },
@@ -342,7 +342,7 @@ export const lessons: Lesson[] = [
       {
         title: "Let Packing follow it",
         say: [
-          "Go back to the Workspace and select Packing. In its Details, under Work, choose your schedule at the setting Schedule. Then press Fast-forward.",
+          "Go back to the Workspace and select Packing. In its Details, under Processing, choose your schedule at the setting Schedule. Then press Fast-forward.",
         ],
         point: "schedule",
         checks: [
@@ -407,7 +407,7 @@ export const lessons: Lesson[] = [
         title: "The label printer breaks",
         say: [
           "Put the number at 12:00 back to 1, and go back to the Workspace. Now the printer: about every 2 hours it breaks down, and then nobody can pack for about 20 minutes.",
-          "Add a Downtime. For Stops choose Packing, for Runs for 120 min, and for Takes 20 min, both with Variation at Often short. Then press Fast-forward.",
+          "Add a Downtime. For Applies to choose Packing, for Uptime 120 min, and for Time to repair 20 min, both with Distribution at Exponential. Then press Fast-forward.",
         ],
         point: "downtime",
         checks: [
@@ -461,7 +461,7 @@ export const lessons: Lesson[] = [
       {
         title: "One line for all",
         say: [
-          "One person packs an order in about 4 minutes, and one comes about every 5 minutes. 20% of them are rush orders, in another colour.",
+          "One person packs an order in about 4 minutes, and one comes about every 5 minutes. 20% of them are rush orders: they have a high priority, and another colour.",
           "Press Fast-forward, and look at the average time.",
         ],
         point: "fast-forward",
@@ -476,12 +476,16 @@ export const lessons: Lesson[] = [
         title: "Ask for a number of your own",
         say: [
           "Select Shipped. At the bottom of Details, under Advanced logic, press Edit logic. You see what a Sink does with an order. Each + is a place for a step of yours.",
-          "Click the first +, and choose Decision. It asks “Rush order?” by itself. Click the + on its Yes side, and choose Record a value: that keeps the average Age.",
+          "Click the first +, and choose Decision. It asks “High priority?” by itself. Click the + on its Yes side, and choose Record a value: that keeps the average Age.",
           "Give the record the name Rush orders. Press Apply, and then Fast-forward.",
         ],
         point: "logic",
         checks: [
-          { check: "logic", kind: "sink", uses: ["order.rush", "order.age"] },
+          {
+            check: "logic",
+            kind: "sink",
+            uses: ["entity.high_priority", "entity.age"],
+          },
           { check: "finished" },
         ],
         hint: "The name is on the right, after you added the step. It must be on the Yes side, or it counts all orders.",
@@ -522,14 +526,14 @@ export const lessons: Lesson[] = [
       {
         title: "First a setting",
         say: [
-          "Look for a setting before you build logic. Select Packing, and change Goes first to Rush first. Then press Fast-forward.",
+          "Look for a setting before you build logic. Select Packing, and change Ranking rule to High priority first. Then press Fast-forward.",
         ],
         point: "order",
         checks: [
           { check: "choice", kind: "service", key: "order", is: "rushFirst" },
           { check: "finished" },
         ],
-        hint: "Goes first is in Details, under Incoming.",
+        hint: "Ranking rule is in Details, under Input queue.",
         solve: [
           { do: "set", kind: "service", key: "order", value: "rushFirst" },
           { do: "fastForward" },
@@ -542,7 +546,7 @@ export const lessons: Lesson[] = [
         title: "Then a flowchart",
         say: [
           "A colleague helps with each rush order, so it takes half the time. No setting does that. Select Packing, and press Edit logic.",
-          "Click the + just below “Take a free worker”, and add a Decision. On its Yes side, choose Set a value: change Work time, multiply by 0.5.",
+          "Click the + just below “Wait for free capacity”, and add a Decision. On its Yes side, choose Set a value: change Processing time, multiply by 0.5.",
           "Press Validate to try it on one day. Then press Apply, and Fast-forward.",
         ],
         point: "logic",
@@ -550,11 +554,11 @@ export const lessons: Lesson[] = [
           {
             check: "logic",
             kind: "service",
-            uses: ["order.rush", "order.work_time * 0.5"],
+            uses: ["entity.high_priority", "entity.work_time * 0.5"],
           },
           { check: "finished" },
         ],
-        hint: "Steps below “Take a free worker” run before the work starts. Only there can you change the work time.",
+        hint: "Steps below “Wait for free capacity” run before the processing starts. Only there can you change the processing time.",
         solve: [
           { do: "logic", kind: "service", logic: helpRush },
           { do: "fastForward" },
@@ -574,7 +578,7 @@ export const lessons: Lesson[] = [
           {
             check: "logic",
             kind: "service",
-            uses: ["order.rush", "order.work_time * 0.5"],
+            uses: ["entity.high_priority", "entity.work_time * 0.5"],
             as: "script",
           },
           { check: "finished" },
@@ -593,7 +597,7 @@ export const lessons: Lesson[] = [
       "Look for a setting first. Most rules are one.",
       "A flowchart adds steps of your own at the moments of an object. Nobody needs to write code for that.",
       "A script is the same logic as text. What you can draw, you can also read as a script.",
-      "Who goes first changes who waits, not how much waiting there is. Less work does.",
+      "The ranking rule changes who waits, not how much waiting there is. Less work does.",
     ],
   },
   {
@@ -619,8 +623,8 @@ export const lessons: Lesson[] = [
         title: "An idea",
         say: [
           "A machine could pack every order in exactly 4.2 minutes. That is slower on average, but always the same. Would orders get out sooner?",
-          "Open the Run menu and choose Experiment. Press Add a scenario. Under Change a setting, choose Packing and then Time each. Type 4.2 min, so that it is always the same.",
-          "Set Runs of each to 1, and press Run experiment. The model on the floor stays as it is.",
+          "Open the Run menu and choose Experiment. Press Add a scenario. Under Change a setting, choose Packing and then Processing time. Type 4.2 min, so that it is always the same.",
+          "Set Replications to 1, and press Run experiment. The model on the floor stays as it is.",
         ],
         point: "run-experiment",
         checks: [
@@ -630,7 +634,7 @@ export const lessons: Lesson[] = [
           },
           { check: "compared", min: 1, max: 1 },
         ],
-        hint: "Time each holds exponential(4 min). Type 4.2 min in its place. Runs of each is at the bottom.",
+        hint: "Processing time holds exponential(4 min). Type 4.2 min in its place. Replications is at the bottom.",
         solve: [
           {
             ...{ do: "scenario", name: "Steady machine" },
@@ -669,7 +673,7 @@ export const lessons: Lesson[] = [
       },
       {
         title: "Ten days",
-        say: ["Set Runs of each to 10, and run the others."],
+        say: ["Set Replications to 10, and run the others."],
         point: "run-experiment",
         checks: [{ check: "compared", min: 10, max: 99 }],
         hint: "Runs that are done are kept. Only the missing ones are made.",
@@ -681,7 +685,7 @@ export const lessons: Lesson[] = [
       },
       {
         title: "As many as it takes",
-        say: ["Set Runs of each to 200, and run the others."],
+        say: ["Set Replications to 200, and run the others."],
         point: "run-experiment",
         checks: [{ check: "compared", min: 200 }],
         solve: [{ do: "experiment", runs: 200 }],
@@ -759,7 +763,7 @@ export const lessons: Lesson[] = [
         title: "Look inside",
         say: [
           "Double-click the Subsystem. It opens a floor of its own, with a Way in and a Way out where the links were.",
-          "Not every table has as many packers. Select Packing. In Details, press the button beside Workers: now each table can set its own number.",
+          "Not every table has as many packers. Select Packing. In Details, press the button beside Capacity: now each table can set its own number.",
         ],
         point: "workers",
         checks: [{ check: "shown", kind: "service", key: "workers" }],
@@ -785,7 +789,7 @@ export const lessons: Lesson[] = [
       {
         title: "One table gets help",
         say: [
-          "A second packer comes to the new table. Select it, and in Details change Packing, workers to 2. Then press Fast-forward.",
+          "A second packer comes to the new table. Select it, and in Details change Packing, capacity to 2. Then press Fast-forward.",
         ],
         checks: [
           { check: "own", key: "workers", min: 2 },
@@ -826,7 +830,7 @@ export const lessons: Lesson[] = [
       {
         title: "Change both at once",
         say: [
-          "Try it: double-click one of the tables, select Packing, and change Time each to 3 min. Then press Fast-forward.",
+          "Try it: double-click one of the tables, select Packing, and change Processing time to 3 min. Then press Fast-forward.",
         ],
         point: "time",
         checks: [
@@ -840,7 +844,7 @@ export const lessons: Lesson[] = [
           { check: "copies", min: 2 },
           { check: "finished" },
         ],
-        hint: "Time each is in the Details of Packing, under Work.",
+        hint: "Processing time is in the Details of Packing, under Processing.",
         solve: [
           { do: "set", kind: "service", key: "time", value: varies(3) },
           { do: "fastForward" },
@@ -957,7 +961,7 @@ export const lessons: Lesson[] = [
         ],
         point: "run",
         checks: [{ check: "in3d" }, { check: "started" }],
-        hint: "Drag with the right mouse button to turn the floor, and use the wheel to come closer.",
+        hint: "Drag with the right mouse button to turn and tilt the floor, or drag the compass. Use the wheel to come closer.",
         solve: [{ do: "look" }, { do: "run" }],
         why: [
           "The crane drives and lifts at the same time, and always takes the free place that is fastest to reach. So the racks fill from the front.",
@@ -967,7 +971,7 @@ export const lessons: Lesson[] = [
         title: "How many forklifts?",
         say: [
           "Would a third forklift help? Open the Run menu and choose Experiment. Press Add a scenario. Under Change a setting, choose Fleet and then How many, and set it to 3.",
-          "Set Runs of each to 50, and press Run experiment.",
+          "Set Replications to 50, and press Run experiment.",
         ],
         point: "run-experiment",
         checks: [
@@ -1032,7 +1036,7 @@ export const lessons: Lesson[] = [
         title: "Half an hour for ten minutes of work",
         say: [
           "Parts are cut, welded and painted. Each machine needs 3 to 4 minutes, so a part has about 10 minutes of work.",
-          "Press Fast-forward, and look at the average time to finish.",
+          "Press Fast-forward, and look at the average time in system.",
         ],
         point: "fast-forward",
         checks: [{ check: "finished" }],
@@ -1071,7 +1075,7 @@ export const lessons: Lesson[] = [
       {
         title: "Try the second cutter",
         say: [
-          "Select Cut, and set Workers to 2. Then press Fast-forward again.",
+          "Select Cut, and set Capacity to 2. Then press Fast-forward again.",
         ],
         point: "workers",
         checks: [
@@ -1095,7 +1099,7 @@ export const lessons: Lesson[] = [
       {
         title: "Who has no time to spare?",
         say: [
-          "In the heatmap, choose Busy. Now the colour shows how much of the day each machine works.",
+          "In the heatmap, choose Utilisation. Now the colour shows how much of the day each machine works.",
           "Then open Output, and look for lines that say Cut is blocked.",
         ],
         point: "heatmap",
@@ -1123,7 +1127,7 @@ export const lessons: Lesson[] = [
       {
         title: "Help the right machine",
         say: [
-          "Set the Workers of Cut back to 1, and those of Weld to 2. Then press Fast-forward.",
+          "Set the Capacity of Cut back to 1, and that of Weld to 2. Then press Fast-forward.",
         ],
         point: "workers",
         checks: [

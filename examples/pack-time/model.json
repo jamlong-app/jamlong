@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "name": "Two tables with one rule for the time",
   "run": {
     "start": "08:00",
@@ -29,7 +29,7 @@
         "steps": [
           {
             "do": "if",
-            "test": "order.rush",
+            "test": "entity.high_priority",
             "yes": [
               {
                 "do": "give",
@@ -68,8 +68,8 @@
           "on_start": [
             {
               "do": "set",
-              "what": "order.work_time",
-              "to": "pack_time(order.lines)"
+              "what": "entity.work_time",
+              "to": "pack_time(entity.lines)"
             }
           ]
         }
@@ -87,8 +87,8 @@
           "on_start": [
             {
               "do": "set",
-              "what": "order.work_time",
-              "to": "pack_time(order.lines)"
+              "what": "entity.work_time",
+              "to": "pack_time(entity.lines)"
             }
           ]
         }

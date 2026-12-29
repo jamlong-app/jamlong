@@ -86,7 +86,9 @@ export function SettingsTable() {
   const rows: Row[] = [];
   const put = ({ id, of, name, type, lines, isLink = false }: Owner) => {
     const key = `${of ?? ""}|${id}`;
-    const hits = lines.filter((it) => fits(name, type, it.label, it.say));
+    const hits = lines.filter((it) =>
+      fits(name, type, it.label, it.say, it.help ?? ""),
+    );
     if (hits.length === 0) return;
     const open = word ? true : turned.includes(key) === isLink;
     const turn = () =>

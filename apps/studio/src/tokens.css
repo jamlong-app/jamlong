@@ -40,7 +40,9 @@
   --bar: 32px;
   --objects-width: 184px;
   --details-width: 256px;
-  --quick: 140ms;
+  /* How things come, and how a pressed button comes back. */
+  --curve: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --ease-back: 120ms ease-out;
 }
 
 :root[data-theme="dark"] {

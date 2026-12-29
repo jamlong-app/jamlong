@@ -6,8 +6,10 @@ import {
   parseCount,
   parseMetres,
   parsePercent,
+  parsePoint,
   parseQuantity,
   showClock,
+  showPoint,
   showQuantity,
 } from "./quantity";
 
@@ -52,4 +54,19 @@ test("knows the standard speed of the schema", () => {
   expect(schema.$defs.Connection.properties.speed.default).toEqual(
     STANDARD_SPEED,
   );
+});
+
+test("a place is one value with two numbers", () => {
+  const place = { x: 4, y: 24.5 };
+  for (const text of ["(4, 24.5)", "4,24.5", " 4  24.5 ", "4 m, 24.5 m"]) {
+    expect(parsePoint(text), text).toEqual(place);
+  }
+  expect(parsePoint("4,5; -2")).toEqual({ x: 4.5, y: -2 });
+  for (const text of ["", "4", "(4, 24", "4, 24, 3", "4, b", "4, 24 km"]) {
+    expect(parsePoint(text), text).toBeNull();
+  }
+  expect(showPoint(place)).toBe("(4, 24.5)");
+  expect(parsePoint(showPoint({ x: -0.1 - 0.2, y: 3 }))).toEqual({
+    ...{ x: -0.3, y: 3 },
+  });
 });

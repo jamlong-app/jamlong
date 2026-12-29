@@ -85,6 +85,22 @@ export function parseMetres(text: string): number | null {
   return Number.isNaN(value) || Math.abs(value) > 1e5 ? null : value;
 }
 
+/** Two numbers, such as `(4, 24)`, `4 24` or `4,5; 24`, in metres. */
+export function parsePoint(text: string): { x: number; y: number } | null {
+  let clean = text.trim();
+  if (clean.startsWith("(") && clean.endsWith(")")) clean = clean.slice(1, -1);
+  clean = clean.replace(/(\d)\s*m\b/g, "$1").trim();
+  // A comma inside a number is only clear if something else parts the two.
+  const parts = clean.includes(";")
+    ? clean.split(";")
+    : clean.split(/\s*,\s*|\s+/);
+  const [x, y] = parts.map(parseMetres);
+  return parts.length === 2 && x != null && y != null ? { x, y } : null;
+}
+
+export const showPoint = (at: { x: number; y: number }) =>
+  `(${round(at.x)}, ${round(at.y)})`;
+
 export function parseCount(text: string, min: number): number | null {
   const clean = text.trim();
   const value = /^\d{1,9}$/.test(clean) ? Number(clean) : NaN;

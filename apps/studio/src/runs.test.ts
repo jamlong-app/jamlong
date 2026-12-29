@@ -24,9 +24,9 @@ test("says what changed between two runs, by hand", () => {
   expect(changes(was, is)).toEqual([
     "Stop time 16:00 → 18:00",
     "Moved Packing",
-    "Packing, time each exponential(4 min) → 3 min",
-    "Packing, workers 1 → 2",
-    "Packing, max waiting 3 → no limit",
+    "Packing, processing time exponential(4 min) → 3 min",
+    "Packing, capacity 1 → 2",
+    "Packing, buffer capacity 3 → no limit",
     "Removed Shipped",
     "Removed Packing → Shipped",
   ]);

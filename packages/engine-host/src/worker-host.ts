@@ -43,7 +43,7 @@ const LARGE = 2 ** 30;
 
 const messages = {
   memory:
-    "The engine ran out of memory and started again. Let fewer orders be in the model at once",
+    "The engine ran out of memory and started again. Let fewer entities be in the model at once",
   crash: "The engine stopped unexpectedly and started again",
   ended: "You stopped the engine, and it started again",
   broken: "The engine failed to load. Load the page again",
@@ -337,7 +337,7 @@ export class WorkerHost implements EngineHost {
       (id) => ({
         ...{ type: "evaluate", id, outcomes },
         experiments: JSON.stringify(experiments),
-        tests: JSON.stringify(tests ?? { schemaVersion: 3 }),
+        tests: JSON.stringify(tests ?? { schemaVersion: 4 }),
       }),
       () => null,
     );

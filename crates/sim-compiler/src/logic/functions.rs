@@ -172,11 +172,11 @@ fn has_good_names(model: &ModelDocument, id: &str) -> Result<(), (&'static str, 
     }
     for (i, input) in function.inputs.iter().enumerate() {
         let message = if !words::is_name(input) {
-            format!("\"{input}\" cannot be the name of an input. {HOW}")
+            format!("\"{input}\" cannot be the name of an argument. {HOW}")
         } else if is_taken(input) || means_something(model, input) {
             format!("{input} already means something else")
         } else if function.inputs[..i].contains(input) {
-            format!("There are two inputs with the name {input}")
+            format!("There are two arguments with the name {input}")
         } else {
             continue;
         };

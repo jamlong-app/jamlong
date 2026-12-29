@@ -20,14 +20,15 @@ import type { Frame } from "@jamlong/engine-host";
 import { lessons } from "@jamlong/learn";
 import {
   along,
+  angles,
   distance,
   extent,
   type Floor,
-  fit,
   hit,
   pairs,
   toFloor,
   toScreen,
+  type View,
   zoomAt,
 } from "@jamlong/renderer";
 import type { FloorScene } from "@jamlong/renderer/scene";
@@ -43,6 +44,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Compass } from "./Compass";
 import {
   addLink,
   addNext,
@@ -53,7 +55,6 @@ import {
   choose,
   chosen,
   goOut,
-  look,
   openCopy,
   openDoc,
   openProperty,
@@ -61,10 +62,9 @@ import {
   rename,
   snap,
   toggleChosen,
-  zoom,
-  zoomToFit,
 } from "./commands";
 import { DrawnGrips, DrawnLabels, ToolMessage } from "./Drawings";
+import { dragTurn } from "./dragTurn";
 import { addBetween, addPathPoint, placeDrawn } from "./drawing";
 import { followMover } from "./follow";
 import { HeatPanel } from "./Heatmap";
@@ -72,11 +72,13 @@ import { heatOn } from "./heat";
 import { labelsFor, spotOf } from "./labels";
 import { openTemplate, startLesson, templates } from "./lesson";
 import { limitOf } from "./limits";
+import { SlidingMark } from "./motion";
 import { DRAG_TYPE, ObjectTile } from "./ObjectsPanel";
 import { matches, offers } from "./offers";
 import { motionOnFloor, useLive } from "./scope";
 import { edit, endStep, engine, get, prefer, set, useStudio } from "./store";
 import { text } from "./strings";
+import { fitAtOnce, lookFrom, showView, turnBy, zoom, zoomToFit } from "./view";
 
 /** Follows the pointer until it is released. `start` says what moving does. */
 export type Drag = {
@@ -173,9 +175,8 @@ export function FloorView() {
       }
       set({ size });
       // The model stays in view when a panel opens or closes.
-      const { doc: now, view: seen } = get();
-      const all = extent(toFloorData(now, null, false, null));
-      if (first || all.length > 0) set({ view: fit(seen, all, size) });
+      const all = extent(toFloorData(get().doc, null, false, null));
+      if (first || all.length > 0) fitAtOnce();
       first = false;
     });
     observer.observe(it);
@@ -183,7 +184,7 @@ export function FloorView() {
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       const factor = Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0015));
-      set({ view: zoomAt(get().view, factor, localOf(event, it)) });
+      showView(zoomAt(get().view, factor, localOf(event, it)));
     };
     it.addEventListener("wheel", onWheel, { passive: false });
     return () => {
@@ -373,17 +374,38 @@ export function FloorView() {
     const start = local(event);
     follow(event, {
       move: (_, to) =>
-        set({
-          view: { ...get().view, x: x + to.x - start.x, y: y + to.y - start.y },
+        showView({
+          ...get().view,
+          ...{ x: x + to.x - start.x, y: y + to.y - start.y },
         }),
     });
   };
 
-  const openMenu = (
-    event: { clientX: number; clientY: number; preventDefault: () => void },
-    id: string | null,
-  ) => {
+  /** A drag with the right button turns the view, and a click opens the menu. */
+  const turning = useRef<{ menu: (() => void) | null } | null>(null);
+  const turnedAt = useRef(Number.NEGATIVE_INFINITY);
+  const onTurn = (event: PointerEvent) => {
+    if (event.button !== 1 && event.button !== 2) return;
+    if ((event.target as Element).closest(".popup, .panel, input")) return;
+    // Some systems ask for the menu when the button goes down, others when it goes up.
+    turning.current = { menu: null };
+    dragTurn(event, (moved) => {
+      const { menu } = turning.current ?? {};
+      turning.current = null;
+      if (moved) turnedAt.current = performance.now();
+      else menu?.();
+    });
+  };
+
+  const openMenu: OpenMenu = (event, id) => {
     event.preventDefault();
+    if (turning.current) {
+      const { clientX, clientY } = event;
+      const later = { clientX, clientY, preventDefault: () => {} };
+      turning.current.menu ??= () => openMenu(later, id);
+      return;
+    }
+    if (performance.now() - turnedAt.current < 300) return;
     const screen = { x: event.clientX, y: event.clientY };
     set({
       popup: { type: "context", id, screen, floor: under(event) },
@@ -421,6 +443,11 @@ export function FloorView() {
       ref={box}
       className="floor"
       aria-label={text.floor.label}
+      onPointerDownCapture={onTurn}
+      onMouseDown={(event) => {
+        // The middle button would scroll the page.
+        if (event.button === 1) event.preventDefault();
+      }}
       onContextMenu={(event) => {
         if ((event.target as Element).closest(".popup, input")) return;
         openMenu(event, hit(floor, under(event), view.zoom));
@@ -855,6 +882,15 @@ export function Grip(props: {
   );
 }
 
+/** The arrows that point the way that a corner moves on the screen. */
+function resizeCursor(view: View, falls: boolean) {
+  const { cos, sin, down } = angles(view);
+  const y = falls ? 1 : -1;
+  const at = Math.atan2((sin + y * cos) * down, cos - y * sin);
+  const part = Math.round(at / (Math.PI / 4)) & 3;
+  return ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"][part];
+}
+
 /** What can be dragged on the selection: corners, nodes and turning points. */
 function Handles(props: {
   id: string;
@@ -886,7 +922,7 @@ function Handles(props: {
           y: place.y + front * place.length,
         }}
         title={text.floor.resize}
-        cursor={right === front ? "nwse-resize" : "nesw-resize"}
+        cursor={resizeCursor(view, right === front)}
         menu={menu}
         down={(event) =>
           follow(event, {
@@ -1381,7 +1417,8 @@ const icons = {
 };
 
 function ViewControls() {
-  const { view, heat } = useStudio();
+  const { heat } = useStudio();
+  const view = useStudio((state) => state.viewTo ?? state.view);
   const c = text.commands;
   const button = (label: string, d: string, run: () => void) => (
     <button
@@ -1409,7 +1446,7 @@ function ViewControls() {
       type="button"
       className="button"
       aria-pressed={view.plan === plan}
-      onClick={() => look({ plan })}
+      onClick={() => lookFrom(plan)}
     >
       {label}
     </button>
@@ -1417,8 +1454,11 @@ function ViewControls() {
   return (
     <>
       <div className="panel view" style={{ top: 10 }}>
-        {camera(c.threeD, false)}
-        {camera(c.plan, true)}
+        <div className="switch" data-slide>
+          {camera(c.threeD, false)}
+          {camera(c.plan, true)}
+          <SlidingMark at={`${view.plan}`} />
+        </div>
         <button
           type="button"
           className="button"
@@ -1429,23 +1469,22 @@ function ViewControls() {
           {text.heat.title}
         </button>
       </div>
-      <div className="panel view" style={{ bottom: 10 }}>
-        {!view.plan &&
-          button(c.turnLeft, icons.left, () => look({ turn: view.turn - 15 }))}
-        {!view.plan &&
-          button(c.turnRight, icons.right, () =>
-            look({ turn: view.turn + 15 }),
-          )}
-        {button(c.zoomOut, icons.out, () => zoom(0.8))}
-        {button(c.zoomIn, icons.in, () => zoom(1.25))}
-        <button
-          type="button"
-          className="button"
-          title={c.fit}
-          onClick={() => zoomToFit()}
-        >
-          {text.floor.fit}
-        </button>
+      <div className="view-corner">
+        <Compass />
+        <div className="panel view">
+          {!view.plan && button(c.turnLeft, icons.left, () => turnBy(-15))}
+          {!view.plan && button(c.turnRight, icons.right, () => turnBy(15))}
+          {button(c.zoomOut, icons.out, () => zoom(0.8))}
+          {button(c.zoomIn, icons.in, () => zoom(1.25))}
+          <button
+            type="button"
+            className="button"
+            title={c.fit}
+            onClick={() => zoomToFit()}
+          >
+            {text.floor.fit}
+          </button>
+        </div>
       </div>
     </>
   );

@@ -2056,7 +2056,10 @@ fn a_run_with_too_many_entities_names_the_longest_line() {
     // The tenth arrival makes the 100th entity.
     assert_eq!(run.now(), SimTime(10_000_000_000));
     assert_eq!(error.elements, ["b1"]);
-    assert!(error.message.starts_with("More than 95 orders"), "{error}");
+    assert!(
+        error.message.starts_with("More than 95 entities"),
+        "{error}"
+    );
 }
 
 #[test]

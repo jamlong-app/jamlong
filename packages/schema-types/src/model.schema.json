@@ -43,7 +43,7 @@
       "type": "object",
       "properties": {
         "amount": {
-          "description": "A number such as `12.50`, or a formula such as `wage * 1.5` or\n`order.lines * 0.2`. It never varies by chance.",
+          "description": "A number such as `12.50`, or a formula such as `wage * 1.5` or\n`entity.lines * 0.2`. It never varies by chance.",
           "type": "string"
         },
         "currency": {
@@ -1620,7 +1620,7 @@
           ]
         },
         {
-          "description": "Changes something of the entity, such as `order.rush`, or gives a name to\na helper value that later steps at this moment can use.",
+          "description": "Changes something of the entity, such as `entity.high_priority`, or gives a name to\na helper value that later steps at this moment can use.",
           "type": "object",
           "properties": {
             "do": {

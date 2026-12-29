@@ -4,7 +4,7 @@ description: Change what an object does with a flowchart or a script.
 ---
 import Live from "../../../components/Live.astro";
 
-Look for a setting first. **Goes first**, **Send to** and **Give up after** cover most rules. For the others, every object that orders pass through has **Advanced logic**.
+Look for a setting first. **Ranking rule**, **Routing rule** and **Renege after** cover most rules. For the others, every object that orders pass through has **Advanced logic**.
 
 ## Draw a rule
 
@@ -31,7 +31,7 @@ This rule sends rush orders to the shortest line, and all others to the nearest 
 
 ## Let time pass
 
-Steps below **Order arrives** can take time at every object with a waiting line. There you also find **Wait**, **Take workers** and **Give workers back**. While an order goes through these steps, it counts as waiting.
+Steps below **Entity arrives** can take time at every object with a queue. There you also find **Delay**, **Seize** and **Release**. While an order goes through these steps, it counts as waiting.
 
 <Live
   example="packers-flow"
@@ -47,7 +47,7 @@ Click **Lua script** at the top of the window. The diagram becomes text that doe
 
 - A script can do more than a diagram, such as loops. Then it stays a script, and the window says which line is the reason.
 - A diagram does not keep your comments. The window asks before it drops them.
-- Scripts take no time. A diagram with **Wait** or **Take workers** has no script.
+- Scripts take no time. A diagram with **Delay** or **Seize** has no script.
 
 All values and functions are in [Logic](../../reference/logic/).
 

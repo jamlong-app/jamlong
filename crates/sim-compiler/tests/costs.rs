@@ -8,7 +8,7 @@ use sim_core::time::SimTime;
 use sim_schema::diagnostics::{Diagnostic, Severity};
 use sim_stats::{CostParts, CostReport, CostRow};
 
-const LAYOUT: &str = r#"{"schemaVersion": 1, "blocks": {}, "connections": {}}"#;
+const LAYOUT: &str = r#"{"schemaVersion": 4, "blocks": {}, "connections": {}}"#;
 
 fn link(from: &str, to: &str, metres: f64) -> Value {
     let length = json!({"value": metres, "unit": "m"});
@@ -26,7 +26,7 @@ fn line() -> Value {
     let mut to_queue = link("in", "wait", 60.0);
     to_queue["costs"] = json!({"eachOrder": {"amount": "0.25"}});
     json!({
-        "schemaVersion": 3, "name": "By hand", "run": {"start": "00:00", "stop": "08:00"},
+        "schemaVersion": 4, "name": "By hand", "run": {"start": "00:00", "stop": "08:00"},
         "currency": "eur",
         "currencies": {
             "eur": {"name": "EUR", "sign": "€"},
@@ -328,7 +328,7 @@ fn a_vehicle_works_from_the_call_to_the_delivery() {
     });
     model["connections"]["l3"]["movedBy"] = json!("cars");
     let layout = json!({
-        "schemaVersion": 1, "connections": {},
+        "schemaVersion": 4, "connections": {},
         "blocks": {
             "in": {"x": 0, "y": 0}, "wait": {"x": 0, "y": 0}, "desk": {"x": 0, "y": 0},
             "out": {"x": 0, "y": 0}, "cars": {"x": 0, "y": 0},
@@ -407,7 +407,7 @@ fn amounts_can_depend_on_the_order_and_on_inputs() {
     });
     model["blocks"]["desk"]["costs"] = json!({
         "workerHour": {"amount": "wage * 1.5"},
-        "eachOrder": {"amount": "order.lines * 0.2 + 0.7"},
+        "eachOrder": {"amount": "entity.lines * 0.2 + 0.7"},
     });
     let found = costs(&model);
     same(row(&found, "desk").parts, [24.0, 72.0, 6.0, 0.0]);
@@ -421,7 +421,7 @@ fn amounts_are_converted_to_the_currency_of_the_model() {
     });
     model["blocks"]["out"]["costs"]["eachOrder"] = json!({"amount": "3", "currency": "usd"});
     model["blocks"]["in"]["costs"]["eachOrder"] =
-        json!({"amount": "order.lines", "currency": "usd"});
+        json!({"amount": "entity.lines", "currency": "usd"});
     model["blocks"]["desk"]["costs"]["budget"] = json!({"amount": "180", "currency": "usd"});
     let found = costs(&model);
     near(row(&found, "out").parts.orders, 6.0);
@@ -473,7 +473,7 @@ fn a_mistake_is_a_warning_and_costs_nothing() {
         problem(amount("5 min"), "eachOrder"),
         problem(amount("uniform(1, 2)"), "eachOrder"),
         problem(amount("pay"), "workerHour"),
-        problem(amount("order.lines"), "workerHour"),
+        problem(amount("entity.lines"), "workerHour"),
         problem(json!({"amount": "1", "currency": "x"}), "budget"),
     ];
     assert_eq!(
@@ -482,7 +482,7 @@ fn a_mistake_is_a_warning_and_costs_nothing() {
             "This needs an amount without a unit, such as 12.50",
             "An amount cannot vary by chance",
             "\"pay\" is not known here",
-            "This cannot depend on an attribute of the order",
+            "This cannot depend on an attribute of the entity",
             "The currency of this no longer exists",
         ]
     );

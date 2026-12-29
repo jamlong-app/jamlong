@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "name": "Support centre, one week of calls",
   "run": {
     "start": "08:00",
@@ -411,7 +411,7 @@
             "yes": [
               {
                 "do": "set",
-                "what": "order.topic",
+                "what": "entity.topic",
                 "to": "\"Bill\""
               }
             ],
@@ -422,14 +422,14 @@
                 "yes": [
                   {
                     "do": "set",
-                    "what": "order.topic",
+                    "what": "entity.topic",
                     "to": "\"Order\""
                   }
                 ],
                 "no": [
                   {
                     "do": "set",
-                    "what": "order.topic",
+                    "what": "entity.topic",
                     "to": "\"Fault\""
                   }
                 ]
@@ -438,8 +438,8 @@
           },
           {
             "do": "set",
-            "what": "order.solved",
-            "to": "math.random() < topics[order.topic].solved_share"
+            "what": "entity.solved",
+            "to": "math.random() < topics[entity.topic].solved_share"
           }
         ]
       }
@@ -482,7 +482,7 @@
             },
             {
               "do": "set",
-              "what": "order.rush",
+              "what": "entity.high_priority",
               "to": "true"
             }
           ]
@@ -495,7 +495,7 @@
           "on_finish": [
             {
               "do": "if",
-              "test": "order.solved",
+              "test": "entity.solved",
               "yes": [
                 {
                   "do": "send",
@@ -517,7 +517,7 @@
       "settings": {
         "kind": "service",
         "order": "rushFirst",
-        "time": "topics[order.topic].notes_after + lognormal(topics[order.topic].talk, 0.7 * topics[order.topic].talk)",
+        "time": "topics[entity.topic].notes_after + lognormal(topics[entity.topic].talk, 0.7 * topics[entity.topic].talk)",
         "workers": 12,
         "schedule": "frontShift",
         "patience": "patience_mean",

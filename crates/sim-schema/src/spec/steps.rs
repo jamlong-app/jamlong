@@ -15,28 +15,28 @@ fn waiting() -> SettingSpec {
     setting(
         INCOMING,
         "maxWaiting",
-        "Max waiting",
+        "Queue capacity",
         limit(1),
-        "When it is full, orders wait at the object before.",
+        "The most entities that can wait here. When it is full, they wait at the object before.",
     )
 }
 
 const RULES: &[ChoiceOption] = &[
-    option("rush", "Rush or not"),
-    option("type", "Type of order"),
+    option("rush", "High priority"),
+    option("type", "Entity type"),
     option("attribute", "Attribute"),
     option("state", "State"),
-    option("chance", "Chance"),
+    option("chance", "Probability"),
     option("shortestQueue", "Shortest queue"),
-    option("takeTurns", "Take turns"),
-    option("firstWithSpace", "First with space"),
+    option("takeTurns", "Round robin"),
+    option("firstWithSpace", "First available"),
 ];
 
 pub(super) fn select() -> BlockSpec {
     BlockSpec {
         kind: "select",
         name: "Select",
-        description: "Sends each order down one of its exits.",
+        description: "Sends each entity down one of its exits.",
         search: &["decision", "branch", "route", "if", "choose"],
         group: Group::Routing,
         symbol: "select",
@@ -48,17 +48,17 @@ pub(super) fn select() -> BlockSpec {
             setting(
                 "Decision",
                 "rule",
-                "Choose by",
+                "Routing rule",
                 SettingKind::Choice { options: RULES },
-                "How each order picks its exit. The numbers on the links show which exit is which.",
+                "How each entity gets its exit. The numbers on the links show which exit is which.",
             ),
             when_one_of(
                 setting(
                     "Decision",
                     "share",
-                    "Exit 1 share",
+                    "Exit 1 probability",
                     SettingKind::Percent,
-                    "How many orders take exit 1. The rest share the other exits.",
+                    "The probability that an entity takes exit 1. The other exits share the rest.",
                 ),
                 "rule",
                 &["chance"],
@@ -69,7 +69,7 @@ pub(super) fn select() -> BlockSpec {
                     "entityType",
                     "Exit 1 type",
                     SettingKind::EntityType { empty: None },
-                    "Orders of this type take exit 1, all others exit 2.",
+                    "Entities of this type take exit 1, all others exit 2.",
                 ),
                 "rule",
                 &["type"],
@@ -78,9 +78,9 @@ pub(super) fn select() -> BlockSpec {
                 setting(
                     "Decision",
                     "attribute",
-                    "Value of",
+                    "Attribute",
                     SettingKind::Attribute,
-                    "The attribute that decides which exit an order takes.",
+                    "The attribute that decides which exit an entity takes.",
                 ),
                 "rule",
                 &["attribute"],
@@ -93,7 +93,7 @@ pub(super) fn select() -> BlockSpec {
                     SettingKind::AttributeValue {
                         attribute: "attribute",
                     },
-                    "Orders with this value or more take exit 1, all others exit 2.",
+                    "Entities with this value or more take exit 1, all others exit 2.",
                 ),
                 "rule",
                 &["attribute"],
@@ -104,7 +104,7 @@ pub(super) fn select() -> BlockSpec {
                     "state",
                     "Exit 1 state",
                     SettingKind::State,
-                    "Orders that are in this state when they leave take exit 1, all others exit 2.",
+                    "Entities that are in this state when they leave take exit 1, all others exit 2.",
                 ),
                 "rule",
                 &["state"],
@@ -124,7 +124,7 @@ pub(super) fn hold() -> BlockSpec {
     BlockSpec {
         kind: "hold",
         name: "Hold",
-        description: "Keeps orders back until enough are waiting.",
+        description: "Keeps entities back until enough are waiting.",
         search: &["stop", "release", "wave", "until"],
         group: Group::Routing,
         symbol: "hold",
@@ -137,7 +137,7 @@ pub(super) fn hold() -> BlockSpec {
                 "releaseAt",
                 "Release at",
                 SettingKind::Count { min: 1 },
-                "Orders wait until this many are here, then all of them go.",
+                "Entities wait until this many are here, then all of them go.",
             ),
             route(),
         ],
@@ -212,7 +212,7 @@ pub(super) fn exit() -> BlockSpec {
     BlockSpec {
         kind: "exit",
         name: "Exit",
-        description: "Sends orders to an Enter, without a link.",
+        description: "Sends entities to an Enter, without a link.",
         search: &["jump", "leave", "teleport"],
         group: Group::Routing,
         symbol: "exit",
@@ -222,12 +222,12 @@ pub(super) fn exit() -> BlockSpec {
         settings: vec![setting(
             "Jump",
             "to",
-            "Goes to",
+            "Destination",
             SettingKind::Reference {
                 kinds: &["enter", "group"],
                 empty: None,
             },
-            "The Enter where orders come out. With a group of them, each order goes to the one with the fewest orders.",
+            "The Enter where entities come out. With a group of them, each entity goes to the one with the fewest entities.",
         )],
         defaults: defaults(&Settings::Exit(Exit::default())),
         live: &[LiveValue::Passed],
@@ -243,7 +243,7 @@ pub(super) fn enter() -> BlockSpec {
     BlockSpec {
         kind: "enter",
         name: "Enter",
-        description: "Where orders from an Exit come back in.",
+        description: "Where entities from an Exit come back in.",
         search: &["jump", "arrive", "teleport"],
         group: Group::Routing,
         symbol: "enter",
@@ -265,7 +265,7 @@ pub(super) fn batch() -> BlockSpec {
     BlockSpec {
         kind: "batch",
         name: "Batch",
-        description: "Packs several orders into one load.",
+        description: "Groups several entities into one batch.",
         search: &["pallet", "group", "pack", "box"],
         group: Group::Grouping,
         symbol: "batch",
@@ -274,11 +274,11 @@ pub(super) fn batch() -> BlockSpec {
         has_out: true,
         settings: vec![
             setting(
-                "Load",
+                "Batch",
                 "size",
-                "Orders in one",
+                "Batch size",
                 SettingKind::Count { min: 1 },
-                "Waits for this many orders, then packs them into one load.",
+                "Waits for this many entities, then groups them into one batch.",
             ),
             route(),
         ],
@@ -296,7 +296,7 @@ pub(super) fn unbatch() -> BlockSpec {
     BlockSpec {
         kind: "unbatch",
         name: "Unbatch",
-        description: "Unpacks a load into its orders.",
+        description: "Takes a batch apart into its entities.",
         search: &["unpack", "pallet", "box"],
         group: Group::Grouping,
         symbol: "unbatch",
@@ -318,7 +318,7 @@ pub(super) fn split() -> BlockSpec {
     BlockSpec {
         kind: "split",
         name: "Split",
-        description: "Makes copies of an order.",
+        description: "Makes copies of an entity.",
         search: &["copy", "duplicate", "document"],
         group: Group::Grouping,
         symbol: "split",
@@ -332,7 +332,7 @@ pub(super) fn split() -> BlockSpec {
                 "copies",
                 "Copies",
                 SettingKind::Count { min: 1 },
-                "The order takes exit 1. Its copies take exit 2, or exit 1 if there is no other.",
+                "The entity takes exit 1. Its copies take exit 2, or exit 1 if there is no other.",
             ),
         ],
         defaults: defaults(&Settings::Split(Split::default())),
@@ -349,7 +349,7 @@ pub(super) fn combine() -> BlockSpec {
     BlockSpec {
         kind: "combine",
         name: "Combine",
-        description: "Merges one order from each link into one.",
+        description: "Merges one entity from each link into one.",
         search: &["merge", "join"],
         group: Group::Grouping,
         symbol: "combine",
@@ -371,7 +371,7 @@ pub(super) fn match_() -> BlockSpec {
     BlockSpec {
         kind: "match",
         name: "Match",
-        description: "Holds two orders until both are here.",
+        description: "Holds two entities until both are here.",
         search: &["pair", "sync", "wait"],
         group: Group::Grouping,
         symbol: "match",
@@ -393,7 +393,7 @@ pub(super) fn assemble() -> BlockSpec {
     BlockSpec {
         kind: "assemble",
         name: "Assemble",
-        description: "Workers build one order from several parts.",
+        description: "Workers or machines build one entity from several parts.",
         search: &["build", "parts", "bill", "material"],
         group: Group::Grouping,
         symbol: "assemble",
@@ -404,24 +404,24 @@ pub(super) fn assemble() -> BlockSpec {
             setting(
                 "Parts",
                 "parts",
-                "From link 2",
+                "Parts per entity",
                 SettingKind::Count { min: 1 },
-                "Parts needed from link 2 for each order from link 1.",
+                "How many parts from link 2 go into each entity from link 1.",
             ),
-            setting("Work", "time", "Time each", TIME, TIMES),
+            setting("Processing", "time", "Processing time", TIME, TIMES),
             setting(
-                "Work",
+                "Processing",
                 "workers",
-                "Workers",
+                "Capacity",
                 SettingKind::Count { min: 1 },
-                "Each worker builds one at a time.",
+                "How many are built at the same time, one for each worker or machine.",
             ),
             setting(
                 OUTGOING,
                 "maxFinished",
-                "Max waiting",
+                "Buffer capacity",
                 limit(0),
-                "When it is full, workers are blocked and the light turns red.",
+                "The most entities that can wait in OUT. When it is full, processing is blocked and the light turns red.",
             ),
             route(),
         ],
@@ -447,7 +447,7 @@ pub(super) fn pick_up() -> BlockSpec {
     BlockSpec {
         kind: "pickUp",
         name: "Pick up",
-        description: "An order collects others as it passes.",
+        description: "An entity collects others as it passes.",
         search: &["load", "collect", "trolley"],
         group: Group::Grouping,
         symbol: "pickUp",
@@ -458,9 +458,9 @@ pub(super) fn pick_up() -> BlockSpec {
             setting(
                 "Pick up",
                 "most",
-                "Up to",
+                "Maximum quantity",
                 SettingKind::Count { min: 1 },
-                "Each order from link 1 takes up to this many waiting from link 2. It does not wait for more.",
+                "Each entity from link 1 takes up to this many waiting from link 2. It does not wait for more.",
             ),
             route(),
         ],
@@ -478,7 +478,7 @@ pub(super) fn drop_off() -> BlockSpec {
     BlockSpec {
         kind: "dropOff",
         name: "Drop off",
-        description: "An order leaves behind what it collected.",
+        description: "An entity leaves behind what it collected.",
         search: &["unload", "trolley"],
         group: Group::Grouping,
         symbol: "dropOff",
@@ -500,7 +500,7 @@ pub(super) fn seize() -> BlockSpec {
     BlockSpec {
         kind: "seize",
         name: "Seize",
-        description: "An order takes workers from a pool and keeps them.",
+        description: "An entity takes units from a Resource pool and keeps them.",
         search: &["worker", "get", "resource", "take"],
         group: Group::Resources,
         symbol: "seize",
@@ -516,7 +516,7 @@ pub(super) fn seize() -> BlockSpec {
             setting(
                 "Seize",
                 "pool",
-                "From",
+                "Resource pool",
                 SettingKind::Reference {
                     kinds: &["resourcePool"],
                     empty: None,
@@ -526,9 +526,9 @@ pub(super) fn seize() -> BlockSpec {
             setting(
                 "Seize",
                 "perOrder",
-                "How many",
+                "Units to seize",
                 SettingKind::Count { min: 1 },
-                "Each order waits until this many are free.",
+                "How many units each entity needs. It waits until they are all free.",
             ),
             route(),
         ],
@@ -546,7 +546,7 @@ pub(super) fn release() -> BlockSpec {
     BlockSpec {
         kind: "release",
         name: "Release",
-        description: "An order gives its workers back.",
+        description: "An entity gives its resource units back.",
         search: &["worker", "free", "resource", "return"],
         group: Group::Resources,
         symbol: "release",
@@ -557,7 +557,7 @@ pub(super) fn release() -> BlockSpec {
             setting(
                 "Release",
                 "pool",
-                "To",
+                "Resource pool",
                 SettingKind::Reference {
                     kinds: &["resourcePool"],
                     empty: None,
@@ -580,7 +580,7 @@ pub(super) fn start_timer() -> BlockSpec {
     BlockSpec {
         kind: "startTimer",
         name: "Start timer",
-        description: "Starts timing each order.",
+        description: "Starts timing each entity.",
         search: &["measure", "clock", "begin"],
         group: Group::Timing,
         symbol: "startTimer",
@@ -613,7 +613,7 @@ pub(super) fn stop_timer() -> BlockSpec {
             setting(
                 "Timer",
                 "start",
-                "Since",
+                "Start timer",
                 SettingKind::Reference {
                     kinds: &["startTimer"],
                     empty: None,
@@ -636,7 +636,7 @@ pub(super) fn zone_start() -> BlockSpec {
     BlockSpec {
         kind: "zoneStart",
         name: "Zone start",
-        description: "Lets only so many orders into an area.",
+        description: "Lets only so many entities into an area.",
         search: &["limit", "area", "capacity", "wip", "kanban"],
         group: Group::Timing,
         symbol: "zoneStart",
@@ -648,9 +648,9 @@ pub(super) fn zone_start() -> BlockSpec {
             setting(
                 "Limit",
                 "most",
-                "Max inside",
+                "Zone capacity",
                 SettingKind::Count { min: 1 },
-                "Orders wait here while this many are inside.",
+                "Entities wait here while this many are inside.",
             ),
             route(),
         ],
@@ -679,7 +679,7 @@ pub(super) fn zone_end() -> BlockSpec {
             setting(
                 "Zone",
                 "start",
-                "Ends",
+                "Zone start",
                 SettingKind::Reference {
                     kinds: &["zoneStart"],
                     empty: None,

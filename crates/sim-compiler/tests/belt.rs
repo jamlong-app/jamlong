@@ -73,20 +73,20 @@ fn rounding_takes_no_place_away() {
 #[test]
 fn problems_are_said_at_the_link() {
     let short = compile(0.5, &json!({}), &json!({}));
-    let message = "This conveyor is shorter than the room of one order";
+    let message = "This conveyor is shorter than the room of one entity";
     assert_eq!(about(&short), [(Some("room"), message)]);
     let link = &short.program.unwrap().links[0];
     assert_eq!((link.travel, link.belt.unwrap().places), (SimTime(0), 1));
 
     let none = json!({ "room": { "value": 0, "unit": "m" } });
-    let message = "Each order needs some room on a conveyor";
+    let message = "Each entity needs some room on a conveyor";
     assert_eq!(
         about(&compile(8.0, &none, &json!({}))),
         [(Some("room"), message)]
     );
 
     let both = compile(8.0, &json!({}), &json!({ "movedBy": "trucks" }));
-    let message = "A Fleet cannot carry orders over a conveyor";
+    let message = "A Fleet cannot carry entities over a conveyor";
     assert_eq!(about(&both), [(Some("movedBy"), message)]);
 }
 

@@ -35,7 +35,7 @@ impl<'a> Compiler<'a> {
                         let of = match &s.entity_type {
                             Some(it) => self.entity_type(id, it),
                             None => {
-                                self.wrong(id, "entityType", "Choose a type of orders");
+                                self.wrong(id, "entityType", "Choose a type of entities");
                                 None
                             }
                         };
@@ -119,7 +119,7 @@ impl<'a> Compiler<'a> {
                 let pool = match &s.pool {
                     Some(pool) => self.pool(id, pool, s.per_order, pools),
                     None => {
-                        self.wrong(id, "pool", "Choose the Resource pool to take workers from");
+                        self.wrong(id, "pool", "Choose the Resource pool to seize from");
                         None
                     }
                 };

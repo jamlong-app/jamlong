@@ -21,7 +21,6 @@ import {
   duplicate,
   goOut,
   groupChosen,
-  look,
   openCopy,
   openDoc,
   openProperty,
@@ -31,8 +30,6 @@ import {
   reverse,
   turnNear,
   ungroupCopy,
-  zoom,
-  zoomToFit,
 } from "./commands";
 import {
   copyDefinition,
@@ -71,6 +68,7 @@ import {
   undo,
 } from "./store";
 import { text } from "./strings";
+import { lookFrom, resetView, zoom, zoomToFit } from "./view";
 
 export interface Action {
   label: string;
@@ -398,7 +396,8 @@ export function runActions() {
 export type MenuName = keyof typeof text.menus;
 
 export function menus(): Record<MenuName, Action[]> {
-  const { past, future, selected, clip, view, preferences, doc } = get();
+  const { past, future, selected, clip, preferences, doc } = get();
+  const toView = get().viewTo ?? get().view;
   const { page } = get();
   const isWork = page === "work";
   const item = isWork ? itemActions(selected) : definitionActions();
@@ -470,13 +469,14 @@ export function menus(): Record<MenuName, Action[]> {
       })),
       ...[
         {
-          ...{ label: c.threeD, ticked: !view.plan, gap: true },
-          run: () => look({ plan: false }),
+          ...{ label: c.threeD, ticked: !toView.plan, gap: true },
+          run: () => lookFrom(false),
         },
-        { label: c.plan, ticked: view.plan, run: () => look({ plan: true }) },
+        { label: c.plan, ticked: toView.plan, run: () => lookFrom(true) },
         { label: c.zoomIn, keys: "+", gap: true, run: () => zoom(1.25) },
         { label: c.zoomOut, keys: "-", run: () => zoom(0.8) },
         { label: c.fit, keys: "Shift+F", run: () => zoomToFit() },
+        { label: c.resetView, run: resetView },
       ].map(onFloor),
       { ...of(c.zoomTo, "F") },
       { ...of(c.openCopy, "I"), gap: true },

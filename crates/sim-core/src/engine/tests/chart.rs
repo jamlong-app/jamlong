@@ -575,8 +575,8 @@ fn scripts_know_the_states() {
             state(Some(0), None, vec![]),
         ],
     );
-    let source = "function on_arrive(order)\n\
-         if order.state == \"S1\" and is_in(\"S0\") and not is_in(\"S2\") then\n\
+    let source = "function on_arrive(entity)\n\
+         if entity.state == \"S1\" and is_in(\"S0\") and not is_in(\"S2\") then\n\
          message(\"two\")\nend\nend";
     program.blocks[1].logic = Some(program::Logic::Script(source.into()));
     let simulation = run(program.clone());
@@ -585,11 +585,11 @@ fn scripts_know_the_states() {
     for (source, message) in [
         ("is_in(\"S9\")", "There is no state \"S9\""),
         (
-            "order.state = \"S2\"",
-            "order.state can be read but not changed",
+            "entity.state = \"S2\"",
+            "entity.state can be read but not changed",
         ),
     ] {
-        let source = format!("function on_arrive(order)\n{source}\nend");
+        let source = format!("function on_arrive(entity)\n{source}\nend");
         program.blocks[1].logic = Some(program::Logic::Script(source));
         let error = run_error(program.clone());
         assert!(error.message.contains(message), "{error}");
