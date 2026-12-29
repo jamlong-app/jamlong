@@ -33,13 +33,11 @@ import {
   groupChosen,
   linkLike,
   linkProblem,
-  look,
   moveBy,
   openAsEdit,
   openCopy,
   openDoc,
   toggleShown,
-  zoomToFit,
 } from "./commands";
 import { change as changeHours, define, goPage, reveal } from "./define";
 import { addPathPoint, endTool } from "./drawing";
@@ -53,6 +51,7 @@ import {
 import { keyOf } from "./runs";
 import { edit, engine, get, openPath, prefer, set } from "./store";
 import { text } from "./strings";
+import { fitAtOnce, lookFrom, zoomToFit } from "./view";
 
 /** Kept in the browser, so a lesson can be left and taken up again. */
 export interface Progress {
@@ -107,7 +106,7 @@ function replaceModel(doc: Doc) {
   engine.clear();
   openAsEdit(doc);
   set({ selected: null, popup: null });
-  zoomToFit();
+  fitAtOnce();
 }
 
 export async function startLesson(lesson: Lesson) {
@@ -224,7 +223,7 @@ export function perform(actions: Action[]) {
         break;
       }
       case "look":
-        look({ plan: false });
+        lookFrom(false);
         break;
       case "group": {
         const { blocks } = get().doc.model;

@@ -57,19 +57,22 @@ test("rush orders to the shortest line, the others to the nearest", async ({
   await shot(page, "empty");
 
   // Not one letter is typed.
-  await button(page, "Add a step: After work is done").click();
+  await button(page, "Add a step: After processing ends").click();
   await shot(page, "picker");
   await button(page, /^Decision/).click();
-  await button(page, "Add a step: Rush order? first on the Yes side").click();
+  await button(
+    page,
+    "Add a step: High priority? first on the Yes side",
+  ).click();
   await button(page, /^Send to an exit/).click();
-  await button(page, "Add a step: Rush order? first on the No side").click();
+  await button(page, "Add a step: High priority? first on the No side").click();
   await button(page, /^Send to an exit/).click();
   await editor(page)
     .getByLabel("Send to", { exact: true })
     .selectOption({ label: "Nearest object" });
   await button(page, "Validate").click();
   await expect(check(page)).toContainText(
-    /No problems found\. Tried on 8\.0 h, \d+ orders finished\./,
+    /No problems found\. Tried on 8\.0 h, \d+ entities completed\./,
   );
   await expect(page.getByTestId("branch-1-yes")).toHaveText(/^Yes \d+$/);
   await shot(page, "diagram");
@@ -98,8 +101,8 @@ test("rush orders to the shortest line, the others to the nearest", async ({
   expect(await run()).toBe(drawn);
   await page.keyboard.press("l");
   await button(page, "Process diagram").click();
-  await expect(button(page, "Send to the shortest line")).toBeVisible();
-  await button(page, "Send to the shortest line").click();
+  await expect(button(page, "Send to the shortest queue")).toBeVisible();
+  await button(page, "Send to the shortest queue").click();
   await button(page, "Delete step").click();
   await button(page, "Apply").click();
   await expect(details).toContainText("2 added steps");
@@ -115,15 +118,17 @@ test("problems name the step and the line", async ({ page }) => {
   await open(page, "rush-line");
   await plate(page, "Packing").click();
   await page.keyboard.press("l");
-  await button(page, "Add a step: Before work starts").click();
+  await button(page, "Add a step: Before processing starts").click();
   await button(page, /^Set a value/).click();
-  await editor(page).getByLabel("Change").selectOption({ label: "Work time" });
+  await editor(page)
+    .getByLabel("Change")
+    .selectOption({ label: "Processing time" });
   await editor(page).getByLabel("Value").fill("5 min");
-  await expect(button(page, "Work time = 5 min")).toBeVisible();
-  await editor(page).getByLabel("Value").fill("order.size");
+  await expect(button(page, "Processing time = 5 min")).toBeVisible();
+  await editor(page).getByLabel("Value").fill("entity.size");
   await button(page, "Apply").click();
   const problem = editor(page).getByRole("listitem");
-  await expect(problem).toHaveText(/Step 1.*There is no order\.size/);
+  await expect(problem).toHaveText(/Step 1.*There is no entity\.size/);
   await shot(page, "problem");
   // An accident does not lose the work.
   await page.keyboard.press("Escape");
@@ -131,20 +136,20 @@ test("problems name the step and the line", async ({ page }) => {
 
   await button(page, "Lua script").click();
   const code = editor(page).locator(".cm-content");
-  await expect(problem).toHaveText(/Line 7.*There is no order\.size/);
+  await expect(problem).toHaveText(/Line 7.*There is no entity\.size/);
   await problem.getByRole("button").click();
   await page.keyboard.press("End");
   for (let i = 0; i < 4; i++) await page.keyboard.press("Backspace");
   // The names that are known are offered.
   await page.keyboard.type("wor");
   await expect(
-    page.getByRole("option", { name: "order.work_time" }),
+    page.getByRole("option", { name: "entity.work_time" }),
   ).toBeVisible();
   await shot(page, "completion");
   // The editor ignores Enter just after the list opened, against accidents.
   await page.waitForTimeout(200);
   await page.keyboard.press("Enter");
-  await expect(code).toContainText("order.work_time = order.work_time");
+  await expect(code).toContainText("entity.work_time = entity.work_time");
   await expect(problem).toHaveCount(0);
   await page.keyboard.press("End");
   await page.keyboard.type("\nfor i = 1, 3 do count('Loops') end -- mine");
@@ -162,10 +167,10 @@ test("a process flow takes packers, waits and writes", async ({ page }) => {
   await open(page, "packers-flow");
   await plate(page, "Packing").click();
   await page.keyboard.press("l");
-  await expect(button(page, "Take 1 from Packers")).toBeVisible();
+  await expect(button(page, "Seize 1 from Packers")).toBeVisible();
   await button(page, "Lua script").click();
   await expect(check(page)).toContainText("This stays a diagram");
-  await button(page, "Add a step: after Take 1 from Packers").click();
+  await button(page, "Add a step: after Seize 1 from Packers").click();
   await button(page, /^Write a line/).click();
   await editor(page).getByLabel("Text").fill("A packer begins");
   await button(page, "Apply").click();

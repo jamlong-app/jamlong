@@ -8,17 +8,17 @@ A large order takes longer than a small one, and an important customer goes firs
 
 1. Open the **Definitions** tab (2).
 2. Under **Attributes**, press **Add an attribute** and name it, for example *Lines*. It can be a number, a time, yes or no, a text, or one of several choices.
-3. Under **Order types**, press **Add a type**. Give it a name and a colour, and fill in what its orders have. With a variation, each order gets its own value.
-4. Select each Source and choose its **Type**.
+3. Under **Entity types**, press **Add a type**. Give it a name and a colour, and fill in what its orders have. With a distribution, each order gets its own value.
+4. Select each Source and choose its **Entity type**.
 
 Orders now have the colour of their type on the floor, and the Results tab shows each type on its own.
 
 ## What an attribute can decide
 
-- **How long work takes.** At a Service or a Delay, press **Variation** and choose **From the order**. A number needs a time for each: 5 lines at 30 s each take 2.5 min.
-- **Who goes first.** Set **Goes first** to **Highest value** or **Lowest value**. A due time with the lowest first is a line by due date.
+- **How long work takes.** At a Service or a Delay, press **Distribution** and choose **From an attribute**. A number needs a time for each: 5 lines at 30 s each take 2.5 min.
+- **Who goes first.** Set the **Ranking rule** to **Largest attribute value** or **Smallest attribute value**. A due time with the lowest first is a line by due date.
 - **Which way to go.** A [Select](../../reference/objects/select/) can choose by type or by attribute.
-- **How long someone waits.** **Give up after** takes an attribute too.
+- **How long someone waits.** **Renege after** takes an attribute too.
 
 A Batch adds up the attributes of its orders, so a pallet knows how many lines are on it. A copy from a Split has the same type and values as the first.
 
@@ -28,7 +28,7 @@ An attribute changes only when your logic changes it. If time changes an order, 
 
 ## Orders that give up
 
-People hang up, and customers walk out. Fill in **Give up after** at any object where orders wait. They then leave the model, or go to the Enter that you choose under **Then go to**.
+People hang up, and customers walk out. Fill in **Renege after** at any object where orders wait. They then leave the model, or go to the Enter that you choose under **Renege to**.
 
 In this help desk, callers from shops go first and ask more questions. Whoever waits too long sends an e-mail instead.
 

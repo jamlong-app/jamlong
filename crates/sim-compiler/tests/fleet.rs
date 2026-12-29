@@ -204,7 +204,7 @@ fn a_line_behind_one_call_brings_a_warning() {
     assert_eq!(warning.severity, Severity::Warning);
     assert_eq!(warning.element.as_deref(), Some("l"));
     assert_eq!(warning.setting.as_deref(), Some("movedBy"));
-    assert!(warning.message.contains("Only one order at a time"));
+    assert!(warning.message.contains("Only one entity at a time"));
     for kind in ["queue", "service", "delay"] {
         assert_eq!(compiled(kind).diagnostics, [], "{kind}");
     }

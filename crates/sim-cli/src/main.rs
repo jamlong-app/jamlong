@@ -314,27 +314,27 @@ fn test_table(
 /// What a number is, and by how much to multiply it for people.
 fn say_measure(measure: &Measure) -> (String, f64) {
     let (what, scale) = match measure.what {
-        What::TimeInSystem => ("Time in the model (s)", 1.0),
+        What::TimeInSystem => ("Time in system (s)", 1.0),
         What::Left => ("Left the model", 1.0),
-        What::Lost => ("Left because they gave up", 1.0),
-        What::MostWaiting => ("Longest line", 1.0),
-        What::Utilisation => ("Workers busy (%)", 100.0),
-        What::TypeTime => ("Time in the model (s) of type", 1.0),
+        What::Lost => ("Reneged and left", 1.0),
+        What::MostWaiting => ("Maximum queue length", 1.0),
+        What::Utilisation => ("Utilisation (%)", 100.0),
+        What::TypeTime => ("Time in system (s) of type", 1.0),
         What::TypeLeft => ("Left the model of type", 1.0),
         What::StateShare => ("Left (%) in state", 100.0),
         What::StateTime => ("Time (s) in state", 1.0),
-        What::InState => ("Orders in state", 1.0),
+        What::InState => ("Entities in state", 1.0),
         What::WaitingTime => ("Waiting time (s) at", 1.0),
         What::AverageWaiting => ("Average waiting at", 1.0),
-        What::BlockUtilisation => ("Busy (%) at", 100.0),
-        What::GaveUp => ("Gave up at", 1.0),
+        What::BlockUtilisation => ("Utilisation (%) at", 100.0),
+        What::GaveUp => ("Reneged at", 1.0),
         What::Timed => ("Measured (s) at", 1.0),
-        What::PoolUtilisation => ("Busy (%) in", 100.0),
+        What::PoolUtilisation => ("Utilisation (%) in", 100.0),
         What::VehicleWait => ("Waiting for a vehicle (s) of", 1.0),
         What::Delivered => ("Delivered by", 1.0),
         What::DrivenEmpty => ("Driven empty (m) by", 1.0),
         What::HeldUp => ("Held up by others (%)", 100.0),
-        What::OnBelt => ("Orders on the conveyor", 1.0),
+        What::OnBelt => ("Entities on the conveyor", 1.0),
         What::BeltBlocked => ("First one waits (%) on the conveyor", 100.0),
         What::StayTime => ("Time in storage (s) in", 1.0),
         What::TakenOut => ("Taken out of", 1.0),
@@ -346,13 +346,13 @@ fn say_measure(measure: &Measure) -> (String, f64) {
         What::Statistic => ("Statistic", 1.0),
         What::StatisticTime => ("Statistic (s)", 1.0),
         What::StatisticShare => ("Statistic (%)", 100.0),
-        What::StatisticMost => ("95% below in statistic", 1.0),
-        What::StatisticMostTime => ("95% below (s) in statistic", 1.0),
+        What::StatisticMost => ("95th percentile in statistic", 1.0),
+        What::StatisticMostTime => ("95th percentile (s) in statistic", 1.0),
         What::StatisticWithin => ("In target (%) of statistic", 100.0),
         What::StatisticCost => ("Statistic (money)", 1.0),
-        What::StatisticMostCost => ("95% below (money) in statistic", 1.0),
+        What::StatisticMostCost => ("95th percentile (money) in statistic", 1.0),
         What::TotalCost => ("Total cost", 1.0),
-        What::CostPerOrder => ("Cost for each finished order", 1.0),
+        What::CostPerOrder => ("Cost per completed entity", 1.0),
         What::IdleCost => ("Paid while idle", 1.0),
         What::CostAt => ("Cost at", 1.0),
     };
@@ -420,7 +420,7 @@ fn table(summary: &Summary, currency: &str) -> String {
         "Entered",
         "Average waiting",
         "Waiting time (s)",
-        "Busy (%)",
+        "Utilisation (%)",
     ]);
     let percent = |kpi: Kpi| {
         value(Kpi {
@@ -463,7 +463,7 @@ fn table(summary: &Summary, currency: &str) -> String {
         .filter_map(|b| Some((&b.id, b.gave_up?)));
     for (i, (id, count)) in gave_up.enumerate() {
         let before = if i == 0 { "\n" } else { "" };
-        let _ = writeln!(text, "{before}Gave up at {id}: {}", value(count));
+        let _ = writeln!(text, "{before}Reneged at {id}: {}", value(count));
     }
     for (i, outage) in summary.outages.iter().enumerate() {
         let before = if i == 0 { "\n" } else { "" };
@@ -533,7 +533,7 @@ fn table(summary: &Summary, currency: &str) -> String {
     }
     let _ = write!(
         text,
-        "\nLeft the model: {}\nTime in the model (s): {}\n",
+        "\nLeft the model: {}\nTime in system (s): {}\n",
         value(summary.left),
         value(summary.time_in_system)
     );
@@ -541,7 +541,7 @@ fn table(summary: &Summary, currency: &str) -> String {
         let _ = writeln!(text, "Became part of another: {}", value(used));
     }
     if let Some(lost) = summary.lost {
-        let _ = writeln!(text, "Left because they gave up: {}", value(lost));
+        let _ = writeln!(text, "Reneged and left: {}", value(lost));
     }
     for (i, of) in summary.types.iter().enumerate() {
         let before = if i == 0 { "\n" } else { "" };
@@ -587,7 +587,7 @@ fn table(summary: &Summary, currency: &str) -> String {
             let _ = write!(text, " on average, of {}", value(count));
         }
         if let Some([_, _, most]) = it.below {
-            let _ = write!(text, ", 95% below {}{unit}", say(most));
+            let _ = write!(text, ", 95th percentile {}{unit}", say(most));
         }
         if let Some(within) = it.within {
             let _ = write!(text, ", {} % in target", percent(within));
@@ -597,14 +597,14 @@ fn table(summary: &Summary, currency: &str) -> String {
     if let Some(costs) = &summary.costs {
         let _ = writeln!(
             text,
-            "\nTotal cost: {}{currency}, {} for each finished order\n\n{:<20}{:>18}{:>18}{:>18}{:>18}{:>18}",
+            "\nTotal cost: {}{currency}, {} per completed entity\n\n{:<20}{:>18}{:>18}{:>18}{:>18}{:>18}",
             value(costs.total),
             value(costs.each),
             "Cost",
-            "At work",
+            "Busy",
             "Idle",
-            "Orders",
-            "Keeping",
+            "Entities",
+            "Holding",
             "Total"
         );
         let mut row = |name: &str, all: [Kpi; 5]| {

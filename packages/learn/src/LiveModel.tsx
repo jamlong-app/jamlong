@@ -19,6 +19,7 @@ import {
   extent,
   fit,
   namesWithRoom,
+  standardView,
   toScreen,
   type View,
 } from "@jamlong/renderer";
@@ -114,7 +115,7 @@ export function LiveModel({
   const status = frame?.status ?? "ready";
   const floor = useMemo(() => toFloorData(doc, null, dark, null), [doc, dark]);
   const view: View = useMemo(() => {
-    const start: View = { plan, turn: 14, zoom: 24, x: 0, y: 0 };
+    const start: View = { plan, ...standardView, zoom: 24, x: 0, y: 0 };
     return fit(start, extent(floor), size);
   }, [floor, plan, size]);
 
@@ -195,17 +196,17 @@ export function LiveModel({
   const { results } = frame ?? {};
   const facts: [string, string][] = results
     ? [
-        ["Average time to finish", showDuration(results.timeInSystem.mean)],
-        ["Longest line", `${results.mostWaiting.mean ?? 0}`],
+        ["Average time in system", showDuration(results.timeInSystem.mean)],
+        ["Maximum queue length", `${results.mostWaiting.mean ?? 0}`],
         [
-          "Workers busy",
+          "Utilisation",
           `${Math.round((results.utilisation?.mean ?? 0) * 100)}%`,
         ],
-        ["Orders finished", `${results.left.mean}`],
+        ["Entities completed", `${results.left.mean}`],
       ]
     : [
         ["Clock", showTime(period, frame?.time ?? 0, false)],
-        ["Orders waiting", `${waiting}`],
+        ["Entities waiting", `${waiting}`],
       ];
 
   const nameOf = (id: string) => doc.model.blocks[id]?.name ?? "";

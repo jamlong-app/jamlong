@@ -333,13 +333,13 @@ impl<'a> Compiler<'a> {
         else {
             self.error(
                 at,
-                format!("No column of {name} says when each order arrives. Set what a column fills in the Database tab"),
+                format!("No column of {name} says when each entity arrives. Set what a column fills in the Database tab"),
             );
             return None;
         };
         if dimension_of(column.holds) != Some(Dimension::Time) {
             let message = format!(
-                "{} cannot say when an order arrives, because it holds no time",
+                "{} cannot say when an entity arrives, because it holds no time",
                 column.name
             );
             self.fills_wrong(id, column, message);
@@ -397,7 +397,7 @@ impl<'a> Compiler<'a> {
                 if !choices.is_empty() && !choices.iter().any(|it| it == text(i)) {
                     let column = &table.columns[i];
                     let message = format!(
-                        "Row {}, {}: Enter one of the choices of order.{}",
+                        "Row {}, {}: Enter one of the choices of entity.{}",
                         row + 1,
                         column.name,
                         self.functions.words().fields[attribute as usize]

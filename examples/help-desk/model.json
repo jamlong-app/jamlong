@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "name": "Help desk",
   "run": {
     "start": "08:00",
@@ -58,7 +58,7 @@
         "orderBy": "urgency",
         "patience": "exponential(6 min)",
         "givesUpTo": "mail",
-        "time": "order.questions * 1.5 min",
+        "time": "entity.questions * 1.5 min",
         "workers": 2,
         "maxFinished": 0
       }

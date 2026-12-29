@@ -93,14 +93,14 @@ test("a type gets states, and they count", async ({ page }) => {
   const { states: _, ...floor } = layout;
   await page.goto("about:blank");
   await page.goto(`/${toHash({ model: bare, layout: floor })}`);
-  await define(page, "Order types");
+  await define(page, "Entity types");
   await details(page).getByRole("button", { name: "Add states" }).click();
   await expect(dialog(page)).toHaveAccessibleName("States of Fish");
   await shot(page, "empty");
   await button(page, "Add the first state").click();
   await field(page, "Name").fill("Cold");
   await dialog(page).getByRole("button", { name: "Blue" }).first().click();
-  await expect(dialog(page)).toContainText("Orders begin in this state.");
+  await expect(dialog(page)).toContainText("Entities begin in this state.");
 
   // An arrow to an empty place makes a new state there.
   const cold = await state(page, "Cold").boundingBox();
@@ -108,10 +108,10 @@ test("a type gets states, and they count", async ({ page }) => {
   const beside = { x: cold.x + 420, y: cold.y + cold.height / 2 };
   await drag(page, dot(page, "Cold"), beside);
   await expect(dialog(page)).toContainText("From Cold");
-  await dialog(page).getByRole("button", { name: "Variation" }).click();
+  await dialog(page).getByRole("button", { name: "Distribution" }).click();
   await page.getByRole("button", { name: "Between two" }).click();
-  await field(page, "Shortest").fill("10 min");
-  await field(page, "Longest").fill("20 min");
+  await field(page, "Minimum").fill("10 min");
+  await field(page, "Maximum").fill("20 min");
   await expect(words(page, "after 10 to 20 min")).toBeVisible();
   await state(page, "State").click();
   await field(page, "Name").fill("Warm");
@@ -160,7 +160,7 @@ test("states move, and everything can be undone", async ({ page }) => {
     read("fresh-fish", "layout"),
   ];
   await page.goto(`/${toHash({ model, layout })}`);
-  await define(page, "Order types");
+  await define(page, "Entity types");
   await details(page).getByRole("button", { name: "4 states" }).click();
   await expect(state(page, "Good")).toBeVisible();
   // They stand where the file says: 390 from Warm to Spoiled, and 350 from Cold.
@@ -220,7 +220,7 @@ test("steps in a state change the order in the line", async ({ page }) => {
   model.blocks.packing.settings.order = "rushFirst";
   await page.goto("about:blank");
   await page.goto(`/${toHash({ model, layout })}`);
-  await define(page, "Order types");
+  await define(page, "Entity types");
   await details(page).getByRole("button", { name: "4 states" }).click();
   await state(page, "Warm").click();
 
@@ -238,7 +238,9 @@ test("steps in a state change the order in the line", async ({ page }) => {
   await expect(button(page, "Coming in: 1 step")).toBeVisible();
   await button(page, "Leaving: Add steps").click();
   await button(page, "Lua script").click();
-  await dialog(page).locator(".cm-content").fill("order.rush = false");
+  await dialog(page)
+    .locator(".cm-content")
+    .fill("entity.high_priority = false");
   await shot(page, "script");
   await button(page, "Apply").click();
   await expect(button(page, "Leaving: Lua script")).toBeVisible();
@@ -253,10 +255,10 @@ test("a run shows where orders are, and stops at a state", async ({ page }) => {
     read("fresh-fish", "layout"),
   ];
   await page.goto(`/${toHash({ model, layout })}`);
-  await define(page, "Order types");
+  await define(page, "Entity types");
   await details(page).getByRole("button", { name: "4 states" }).click();
   await state(page, "Spoiled").click();
-  await field(page, "Stop the run when an order comes here").check();
+  await field(page, "Stop the run when an entity comes here").check();
   await button(page, "Fast-forward").click();
   await expect(page.getByTestId("now-spoiled")).toHaveText("1");
   await expect(words(page, "after 20 min")).toContainText("×1");
@@ -278,7 +280,7 @@ test("a message takes an order to another state", async ({ page }) => {
     read("fresh-fish", "layout"),
   ];
   await page.goto(`/${toHash({ model, layout })}`);
-  await define(page, "Order types");
+  await define(page, "Entity types");
   await details(page).getByRole("button", { name: "4 states" }).click();
   await state(page, "Warm").click();
   await field(page, "Add one to").selectOption({ label: "Cold" });
@@ -296,7 +298,7 @@ test("a message takes an order to another state", async ({ page }) => {
 
   await page.locator(".plate").filter({ hasText: "Pack in ice" }).click();
   await page.keyboard.press("l");
-  await button(page, "Add a step: When the order arrives").click();
+  await button(page, "Add a step: When the entity arrives").click();
   await button(page, /^Send a message/).click();
   await expect(field(page, "Message")).toHaveValue("cooled");
   await button(page, "Add a step: after Send “cooled”").click();
@@ -306,7 +308,7 @@ test("a message takes an order to another state", async ({ page }) => {
   await shot(page, "sends");
   await button(page, "Apply").click();
   // A state with another name is still the same one.
-  await define(page, "Order types");
+  await define(page, "Entity types");
   await details(page).getByRole("button", { name: "4 states" }).click();
   await state(page, "Cold").click();
   await field(page, "Name").fill("Fresh");

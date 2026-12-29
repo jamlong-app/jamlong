@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 4,
+  "replications": 20,
+  "seed": 7,
+  "warmUp": {
+    "value": 1.0,
+    "unit": "h"
+  },
+  "factors": [
+    {
+      "id": "f1",
+      "block": "packing",
+      "key": "workers"
+    },
+    {
+      "id": "f2",
+      "subsystem": "table",
+      "block": "work",
+      "key": "time"
+    },
+    {
+      "id": "f3",
+      "block": "orders",
+      "key": "atATime"
+    },
+    {
+      "id": "f4",
+      "block": "orders",
+      "key": "every"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "s1",
+      "name": "Two packers",
+      "values": {
+        "f1": 2
+      }
+    },
+    {
+      "id": "s2",
+      "name": "Busy",
+      "values": {
+        "f1": 3,
+        "f3": "4",
+        "f4": "exponential(2.5 min)"
+      }
+    }
+  ]
+}

@@ -31,7 +31,7 @@ pub struct Description<S = Steps> {
     /// The script has comments, which a diagram does not keep.
     pub has_comments: bool,
     pub problems: Vec<Diagnostic>,
-    /// What formulas can read from an entity here, such as `order.lines`.
+    /// What formulas can read from an entity here, such as `entity.lines`.
     pub fields: Vec<String>,
 }
 
@@ -97,7 +97,7 @@ pub fn describe(model: &ModelDocument, id: &str, logic: &Logic) -> Option<Descri
 /// What formulas can read from an entity.
 fn fields(context: &Context, has_work: bool) -> Vec<String> {
     let has_states = !context.functions.words().states.is_empty();
-    (["rush", "age", "number", "type"].into_iter())
+    (["high_priority", "age", "number", "type"].into_iter())
         .chain(has_states.then_some("state"))
         .chain(has_work.then_some("work_time"))
         .chain(context.keys.iter().map(String::as_str))
@@ -202,11 +202,11 @@ pub(super) fn body_of(mut known: Vec<String>, steps: &[LogicStep]) -> Result<Str
 
 const fn about(hook: Hook) -> &'static str {
     match hook {
-        Hook::OnCreate => "After an order is created",
-        Hook::OnArrive => "When an order arrives",
-        Hook::OnStart => "Before work starts",
-        Hook::OnFinish => "After work is done",
-        Hook::OnLeave => "Before the order leaves",
+        Hook::OnCreate => "After an entity is created",
+        Hook::OnArrive => "When an entity arrives",
+        Hook::OnStart => "Before processing starts",
+        Hook::OnFinish => "After processing ends",
+        Hook::OnLeave => "Before the entity leaves",
     }
 }
 
@@ -216,7 +216,7 @@ fn to_script(hooks: &[Hook], steps: &Steps, variables: &[String]) -> Result<Stri
     for &it in hooks {
         let mut lines = vec![
             format!("-- {}", about(it)),
-            format!("function {}(order)", hook(it).name()),
+            format!("function {}(entity)", hook(it).name()),
         ];
         let none = Vec::new();
         let steps = steps.get(&it).unwrap_or(&none);

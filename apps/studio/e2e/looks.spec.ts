@@ -152,10 +152,10 @@ test("the heatmap shows where orders wait, work and go", async ({ page }) => {
   await expect(heat).toContainText("Run the model");
   await page.getByRole("button", { name: "Fast-forward" }).click();
   await expect(page.getByTestId("status")).toHaveText(/^Finished/);
-  await heat.getByRole("button", { name: "Busy" }).click();
+  await heat.getByRole("button", { name: "Utilisation" }).click();
   await expect(heat).toContainText("100%");
   await page.screenshot({ path: test.info().outputPath("busy.png") });
-  await heat.getByRole("button", { name: "Trips" }).click();
+  await heat.getByRole("button", { name: "Traffic" }).click();
   await expect(heat).toContainText("square metre");
   await page.screenshot({ path: test.info().outputPath("trips.png") });
   await heat.getByRole("button", { name: "Turn the heatmap off" }).click();

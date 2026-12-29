@@ -30,7 +30,7 @@ const model: ModelDocument = {
       logic: {
         steps: {
           on_arrive: [
-            { do: "call", function: "walk_time", values: ["order.age"] },
+            { do: "call", function: "walk_time", values: ["entity.age"] },
             {
               do: "if",
               test: "walk_time(1) > 5",
@@ -67,7 +67,7 @@ test("whoever uses a function knows its new name", () => {
   expect(next?.blocks?.a?.logic).toEqual({
     steps: {
       on_arrive: [
-        { do: "call", function: "way", values: ["order.age"] },
+        { do: "call", function: "way", values: ["entity.age"] },
         {
           do: "if",
           test: "way(1) > 5",

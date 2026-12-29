@@ -13,20 +13,20 @@ An experiment compares the model as it is with **scenarios**: the same model wit
 4. Under **Change a setting**, choose the object and then the setting. Type the new value.
 5. Press **Run experiment**.
 
-Every scenario gets the same orders at the same times. So what differs comes from your change, and not from other customers.
+Every scenario gets the same entities at the same times. So what differs comes from your change, and not from other customers.
 
 ## Read the table
 
-Choose above the table what to compare, such as the average time to finish or how busy somebody is.
+Choose above the table what to compare, such as the average time in system or the utilisation.
 
 - **±** says how sure the average is. The true average is within that distance, 95% sure.
 - **Difference from as it is** tells you in words whether it could be chance. If it could, it also says about how many runs would tell.
 
-To make more runs, raise **Runs of each** and press **Run the others**. Runs that are done are kept, also after you cancel.
+To make more runs, raise **Replications** and press **Run the others**. Runs that are done are kept, also after you cancel.
 
 ## Try a range
 
-To find a good number, select **As it is** and use **Try a range**. It adds a scenario for each step, such as 1 to 5 workers.
+To find a good number, select **As it is** and use **Try a range**. It adds a scenario for each step, such as a capacity of 1 to 5.
 
 ## See how bad a day can be
 

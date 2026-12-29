@@ -239,7 +239,7 @@ export type LogicStep =
       yes?: LogicStep[];
     }
   /**
-   * Changes something of the entity, such as `order.rush`, or gives a name to
+   * Changes something of the entity, such as `entity.high_priority`, or gives a name to
    * a helper value that later steps at this moment can use.
    */
   | {
@@ -2160,7 +2160,7 @@ export interface Costs {
 export interface Amount {
   /**
    * A number such as `12.50`, or a formula such as `wage * 1.5` or
-   * `order.lines * 0.2`. It never varies by chance.
+   * `entity.lines * 0.2`. It never varies by chance.
    */
   amount: string;
   /**

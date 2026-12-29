@@ -15,12 +15,12 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
-const work = (page: Page) => page.getByRole("region", { name: "Work" });
-const time = (page: Page) => work(page).getByLabel("Time each");
+const work = (page: Page) => page.getByRole("region", { name: "Processing" });
+const time = (page: Page) => work(page).getByLabel("Processing time");
 const vary = async (page: Page, name: string) => {
-  await work(page).getByRole("button", { name: "Variation" }).click();
+  await work(page).getByRole("button", { name: "Distribution" }).click();
   await page
-    .getByRole("dialog", { name: "Variation" })
+    .getByRole("dialog", { name: "Distribution" })
     .getByRole("button", { name })
     .click();
 };
@@ -29,21 +29,21 @@ test("the picker writes the function, and the parts rewrite it", async ({
   page,
 }) => {
   await expect(time(page)).toHaveValue("exponential(4 min)");
-  await vary(page, "Long tail");
+  await vary(page, "Lognormal");
   await expect(time(page)).toHaveValue("lognormal(4 min, 2 min)");
-  await work(page).getByLabel("Spread").fill("3 min");
+  await work(page).getByLabel("Standard deviation").fill("3 min");
   await expect(time(page)).toHaveValue("lognormal(4 min, 3 min)");
   await time(page).fill("gamma(6 min, 2 min)");
-  await expect(work(page).getByLabel("Average")).toHaveValue("6 min");
+  await expect(work(page).getByLabel("Mean")).toHaveValue("6 min");
   await expect(
-    work(page).getByRole("button", { name: "Variation" }),
-  ).toContainText("Adjustable");
+    work(page).getByRole("button", { name: "Distribution" }),
+  ).toContainText("Gamma");
   // A longer formula has no parts.
   await time(page).fill("1 min + exponential(4 min)");
   await expect(
-    work(page).getByRole("button", { name: "Variation" }),
+    work(page).getByRole("button", { name: "Distribution" }),
   ).toContainText("Formula");
-  await expect(work(page).getByLabel("Average")).toHaveCount(0);
+  await expect(work(page).getByLabel("Mean")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Fast-forward" }).click();
   await expect(page.getByTestId("status")).toHaveText(/^Finished/);
@@ -55,7 +55,7 @@ test("the picture shows only while the field is in use", async ({ page }) => {
   await expect(picture).toBeHidden();
   await time(page).hover();
   await expect(picture).toBeVisible();
-  await expect(picture).toContainText("Average 4 min");
+  await expect(picture).toContainText("Mean 4 min");
   await page.mouse.move(0, 0);
   await expect(picture).toBeHidden();
   await time(page).focus();
@@ -72,7 +72,7 @@ test("the picture shows only while the field is in use", async ({ page }) => {
 });
 
 test("a list of values, by hand and from a file", async ({ page }) => {
-  await vary(page, "Own values");
+  await vary(page, "Empirical");
   await expect(time(page)).toHaveValue(
     "values(2 min, 30, 4 min, 50, 7 min, 20)",
   );
@@ -95,12 +95,12 @@ test("a list of values, by hand and from a file", async ({ page }) => {
 test("the picker works with the keyboard, and closes with Escape", async ({
   page,
 }) => {
-  const button = work(page).getByRole("button", { name: "Variation" });
+  const button = work(page).getByRole("button", { name: "Distribution" });
   await button.focus();
   await page.keyboard.press("Enter");
-  const picker = page.getByRole("dialog", { name: "Variation" });
+  const picker = page.getByRole("dialog", { name: "Distribution" });
   await expect(
-    picker.getByRole("button", { name: "Often short" }),
+    picker.getByRole("button", { name: "Exponential" }),
   ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(picker).toContainText("equally likely");
@@ -117,12 +117,12 @@ test("the picker works with the keyboard, and closes with Escape", async ({
 test("the number of orders at a time can vary", async ({ page }) => {
   await page.locator(".plate").filter({ hasText: "Orders arrive" }).click();
   const details = page.getByRole("complementary", { name: "Details" });
-  await details.getByLabel("At a time").fill("math.random(1, 5)");
-  await expect(details.getByLabel("Fewest")).toHaveValue("1");
-  await details.getByLabel("Most").fill("3");
-  await expect(details.getByLabel("At a time")).toHaveValue(
+  await details.getByLabel("Entities per arrival").fill("math.random(1, 5)");
+  await expect(details.getByLabel("Minimum")).toHaveValue("1");
+  await details.getByLabel("Maximum", { exact: true }).fill("3");
+  await expect(details.getByLabel("Entities per arrival")).toHaveValue(
     "math.random(1, 3)",
   );
-  await details.getByLabel("At a time").fill("2.5");
+  await details.getByLabel("Entities per arrival").fill("2.5");
   await expect(details.getByRole("alert")).toBeVisible();
 });

@@ -164,13 +164,13 @@ export const newStep = (kind: StepKind, doc: Doc): LogicStep => {
   const pool = pools[0]?.[0] ?? null;
   switch (kind) {
     case "if":
-      return { do: "if", test: "order.rush", yes: [], no: [] };
+      return { do: "if", test: "entity.high_priority", yes: [], no: [] };
     case "set":
-      return { do: "set", what: "order.rush", to: "true" };
+      return { do: "set", what: "entity.high_priority", to: "true" };
     case "count":
       return { do: "count", name: l.newCount };
     case "record":
-      return { do: "record", name: l.fields.age, value: "order.age" };
+      return { do: "record", name: l.fields.age, value: "entity.age" };
     case "print":
       return { do: "print", value: `"${l.newText}"` };
     case "send":
@@ -251,17 +251,17 @@ export function valuesAt(site: Site, hook: Moment): Value[] {
     ...inputs.map(
       (name): Value => ({ formula: name, label: name, is: "number" }),
     ),
-    { formula: "order.rush", label: f.rush, is: "yesNo" },
-    { formula: "order.type", label: f.type, is: "type", readOnly: true },
+    { formula: "entity.high_priority", label: f.rush, is: "yesNo" },
+    { formula: "entity.type", label: f.type, is: "type", readOnly: true },
     ...statesAt(doc),
     ...attributes,
     ...variables,
     ...shared,
-    { formula: "order.age", label: f.age, is: "time", readOnly: true },
-    { formula: "order.number", label: f.number, is: "number", readOnly: true },
+    { formula: "entity.age", label: f.age, is: "time", readOnly: true },
+    { formula: "entity.number", label: f.number, is: "number", readOnly: true },
   ];
   if (hook === "on_start") {
-    list.push({ formula: "order.work_time", label: f.workTime, is: "time" });
+    list.push({ formula: "entity.work_time", label: f.workTime, is: "time" });
   }
   list.push({
     ...{ formula: "time_of_day()", label: f.clock, is: "time" },
@@ -288,7 +288,7 @@ function statesAt({ model }: Doc): Value[] {
   );
   const names = [...new Set(groups.map(({ state }) => state.name))];
   return [
-    { formula: "order.state", label: f.state, is: "state", readOnly: true },
+    { formula: "entity.state", label: f.state, is: "state", readOnly: true },
     ...names.map(
       (name): Value => ({
         ...{ formula: `is_in(${toText(name)})`, label: f.isIn(name) },
@@ -480,8 +480,9 @@ export function sayStep(step: LogicStep, values: Value[], doc: Doc): string {
     case "if":
       return `${sayTest(step.test, values)}?`;
     case "set": {
-      if (step.what === "order.rush" && step.to === "true") return l.say.rush;
-      if (step.what === "order.rush" && step.to === "false") {
+      if (step.what === "entity.high_priority" && step.to === "true")
+        return l.say.rush;
+      if (step.what === "entity.high_priority" && step.to === "false") {
         return l.say.normal;
       }
       const { way, by } = readSet(step.what, step.to);

@@ -21,7 +21,7 @@ An order with 5 lines takes 160 seconds, and a rush order with 5 lines takes 80.
 ## Make the function
 
 1. In the **Definitions** tab (2), open **Functions** and press **Add a function**.
-2. Type `pack_time` as its name, and `lines` under **Inputs**. An input is a number that the function is given each time.
+2. Type `pack_time` as its name, and `lines` under **Arguments**. An argument is a number that the function is given each time.
 3. Click the **+**, and choose **Decision**. It asks for rush orders by itself.
 4. Click the **+** on the Yes side, choose **Give a value back**, and type `(60 + 20 * lines) / 2`. The function ends there for rush orders.
 5. Click the **+** below the Decision, choose **Give a value back**, and type `60 + 20 * lines`.
@@ -30,11 +30,11 @@ An order with 5 lines takes 160 seconds, and a rush order with 5 lines takes 80.
 ## Use it
 
 1. Select a table and press L.
-2. Click the **+** above **Work**, and choose **Set a value**.
-3. Under **Change**, choose **Work time**. Under **How**, choose **A function**.
-4. Type `order.lines` next to **lines**, and press **Apply**.
+2. Click the **+** above **Processing**, and choose **Set a value**.
+3. Under **Change**, choose **Processing time**. Under **How**, choose **A function**.
+4. Type `entity.lines` next to **lines**, and press **Apply**.
 
-Do the same at the other table. In any formula or script, you can also write it yourself: `pack_time(order.lines) + 10`.
+Do the same at the other table. In any formula or script, you can also write it yourself: `pack_time(entity.lines) + 10`.
 
 A function doesn't have to give a value back. One that only counts or records is a step of its own: click a **+**, and choose **Use a function**.
 
@@ -42,10 +42,10 @@ A function doesn't have to give a value back. One that only counts or records is
 
 Open the function from **Functions** in Details. It says how many objects and other functions use it. A new name reaches all of them by itself. You can remove it once nothing uses it.
 
-A function works with the order that is at the object, so `order.rush` is there without an input. It takes no time: **Wait** and **Take workers** are not possible inside.
+A function works with the entity that is at the object, so `entity.high_priority` is there without an argument. It takes no time: **Delay** and **Seize** are not possible inside.
 
 ## Take it to another model
 
 Copy an object that uses the function, and paste it into the other model. The function comes along. If that model has a function with the same name, the object uses that one.
 
-All rules for names and inputs are in [Logic](../../reference/logic/#functions-of-your-own).
+All rules for names and arguments are in [Logic](../../reference/logic/#functions-of-your-own).

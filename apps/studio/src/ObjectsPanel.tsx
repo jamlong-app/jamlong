@@ -5,6 +5,7 @@ import type { BlockSpec, Group } from "@jamlong/schema-types";
 import { useState } from "react";
 import { addObject, toggleChosen } from "./commands";
 import { choosePlan, startTool } from "./drawing";
+import { Fold } from "./motion";
 import { matches, type Offer, offers } from "./offers";
 import { prefer, set, toggleFold, togglePanel, useStudio } from "./store";
 import { text } from "./strings";
@@ -169,17 +170,18 @@ export function ObjectsPanel() {
                 <span className="mute">{items.length}</span>
                 <Arrow d={open ? arrows.up : arrows.down} />
               </button>
-              {open && (
-                <div className={hasNames(id) ? "tiles wide" : "tiles"}>
-                  {items.map((offer) => (
-                    <ObjectTile
-                      key={offer.kind}
-                      offer={offer}
-                      add={() => addObject(offer.kind)}
-                    />
-                  ))}
-                </div>
-              )}
+              <Fold
+                open={open}
+                className={hasNames(id) ? "tiles wide" : "tiles"}
+              >
+                {items.map((offer) => (
+                  <ObjectTile
+                    key={offer.kind}
+                    offer={offer}
+                    add={() => addObject(offer.kind)}
+                  />
+                ))}
+              </Fold>
             </section>
           );
         })}

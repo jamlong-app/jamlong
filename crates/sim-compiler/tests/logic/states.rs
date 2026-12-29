@@ -8,31 +8,31 @@ use sim_schema::model::FunctionLogic;
 /// Orders of the type `t1` cool down while they wait. They may be warmed up
 /// again, and those that were cold for long are thrown away at the end.
 fn cooling() -> Value {
-    let minutes = |n: f64| json!({"from": "constant", "value": {"value": n, "unit": "min"}});
+    let minutes = |n: f64| json!(format!("{n} min"));
     let states = json!({
         "good": {"name": "Good", "start": "hot", "arrows": [
-            {"to": "bad", "when": {"kind": "test"}, "test": "order.lines <= 0"},
+            {"to": "bad", "when": {"kind": "test"}, "test": "entity.lines <= 0"},
         ]},
         "hot": {"name": "Hot", "inside": "good", "color": "#c0392b",
             "leave": {"steps": [{"do": "count", "name": "cooled"}]},
             "arrows": [{"to": "cold", "when": {"kind": "after", "time": minutes(1.0)}}]},
         "cold": {"name": "Cold", "inside": "good",
             "enter": {"steps": [
-                {"do": "set", "what": "loss", "to": "math.max(1, order.lines / 4)"},
-                {"do": "if", "test": "order.rush", "yes": [{"do": "set", "what": "loss", "to": "loss + 1"}]},
-                {"do": "set", "what": "order.lines", "to": "order.lines - loss"},
+                {"do": "set", "what": "loss", "to": "math.max(1, entity.lines / 4)"},
+                {"do": "if", "test": "entity.high_priority", "yes": [{"do": "set", "what": "loss", "to": "loss + 1"}]},
+                {"do": "set", "what": "entity.lines", "to": "entity.lines - loss"},
                 {"do": "record", "name": "loss", "value": "loss"},
             ]},
             "arrows": [
                 {"to": "good", "when": {"kind": "message", "text": "warm"},
-                    "test": "order.lines > 3",
+                    "test": "entity.lines > 3",
                     "steps": {"steps": [{"do": "count", "name": "warmed"}]}},
-                {"to": "cold", "when": {"kind": "chance", "hourly": "20 + order.lines"}},
+                {"to": "cold", "when": {"kind": "chance", "hourly": "20 + entity.lines"}},
             ]},
         "bad": {"name": "Bad"},
     });
     let mut model = model(&json!({"steps": {
-        "on_start": [{"do": "if", "test": "is_in(\"Good\") and order.state ~= \"Hot\"",
+        "on_start": [{"do": "if", "test": "is_in(\"Good\") and entity.state ~= \"Hot\"",
             "yes": [{"do": "message", "text": "warm"}]}],
     }}));
     model["entityTypes"]["t1"]["states"] = states;
@@ -151,14 +151,14 @@ fn mistakes_name_their_place() {
         ),
         (
             "states/good/arrows/0/test",
-            json!("order.lines"),
+            json!("entity.lines"),
             "good",
             "arrows.0.test",
             "must be yes or no",
         ),
         (
             "states/good/arrows/0/test",
-            json!("order.age > 60"),
+            json!("entity.age > 60"),
             "good",
             "arrows.0.test",
             "goes after a time",
@@ -193,10 +193,10 @@ fn mistakes_name_their_place() {
         ),
         (
             "states/hot/leave",
-            json!({"script": "order.liness = 3"}),
+            json!({"script": "entity.liness = 3"}),
             "hot",
             "leave",
-            "There is no order.liness",
+            "There is no entity.liness",
         ),
         (
             "states/cold/arrows/0/steps",
@@ -252,7 +252,7 @@ fn what_looks_wrong_brings_a_warning() {
             (
                 Severity::Warning,
                 "lost",
-                "No arrow leads to Lost, so no order comes into it"
+                "No arrow leads to Lost, so no entity comes into it"
             ),
         ]
     );
@@ -263,10 +263,10 @@ fn what_looks_wrong_brings_a_warning() {
         found(&model)[0].message.clone()
     };
     let names = "There is no state \"Warm\", only \"Bad\", \"Cold\", \"Good\", \"Hot\"";
-    assert_eq!(wrong("order.state == \"Warm\""), names);
+    assert_eq!(wrong("entity.state == \"Warm\""), names);
     assert_eq!(wrong("is_in(\"Warm\")"), names);
     assert_eq!(
-        wrong("is_in(order.lines)"),
+        wrong("is_in(entity.lines)"),
         "is_in needs the name of a state, such as is_in(\"Ready\")"
     );
 }
@@ -278,7 +278,7 @@ fn select_sends_a_state_to_its_first_exit() {
         "settings": {"kind": "select", "rule": "state", "state": "good"}});
     // They wait until some are bad.
     model["blocks"]["one"]["settings"] = json!({"kind": "delay",
-        "time": {"from": "uniform", "min": {"value": 0, "unit": "min"}, "max": {"value": 60, "unit": "min"}}});
+        "time": "uniform(0 min, 60 min)"});
     model["blocks"]["again"] = model["blocks"]["desk"].clone();
     model["connections"]["l5"]["to"] = json!("again");
     let link = |to: &str, exit: u32| {

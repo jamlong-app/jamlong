@@ -1,8 +1,8 @@
 ## When to use it
 
-Use a Service wherever someone or something works on one order at a time: a packing table, a machine, a counter. **Workers** says how many can work at once.
+Use a Service wherever someone or something works on one entity at a time: a packing table, a machine, a counter. **Capacity** says how many can work at once.
 
-It has three parts. Orders wait on the left, are worked on in the middle, and stand on the right until they can leave. If the right side is full, the worker keeps the order and is **blocked**: the light turns red.
+It has three parts. Entities wait on the left, are worked on in the middle, and stand on the right until they can leave. If the right side is full, the worker keeps the entity and is **blocked**: the light turns red.
 
 <Live
   example="single-server-busy"
@@ -13,7 +13,7 @@ It has three parts. Orders wait on the left, are worked on in the middle, and st
   ]}
 />
 
-With one worker, an order takes <Number example="single-server-busy" of="timeInSystem" /> on average here, over 30 days. With two, it takes <Number example="single-server-two" of="timeInSystem" />.
+With one worker, an entity takes <Number example="single-server-busy" of="timeInSystem" /> on average here, over 30 days. With two, it takes <Number example="single-server-two" of="timeInSystem" />.
 
 For shifts and weekends, choose a [schedule](../../definitions/#schedules-and-arrival-rates).
 

@@ -84,7 +84,7 @@ test("a new statistic measures between two places", async ({ page }) => {
   await page.getByRole("button", { name: "Add a statistic" }).click();
   await type(page, "Name", "Pick and pack");
   const panel = details(page);
-  await panel.getByLabel("Measures").selectOption("Time between two places");
+  await panel.getByLabel("Measures").selectOption("Time between two points");
   await expect(line(page, "Pick and pack")).toContainText("Choose From and To");
   await panel.getByLabel("From").selectOption("Picking");
   await panel.getByLabel("To", { exact: true }).selectOption("Dock");
@@ -94,7 +94,7 @@ test("a new statistic measures between two places", async ({ page }) => {
   await expect(
     line(page, "Pick and pack").getByRole("gridcell").nth(7),
   ).toHaveText(/^\d+%$/);
-  await expect(panel).toContainText("90% below");
+  await expect(panel).toContainText("90th percentile");
 
   // A formula says what is wrong with it.
   await panel.getByLabel("Measures").selectOption("A formula");
@@ -118,7 +118,7 @@ test("a group is made of objects and chosen as one", async ({ page }) => {
   // A Downtime can stop it now.
   await page.keyboard.press("1");
   await page.locator(".plate").filter({ hasText: "Label printer" }).click();
-  const stops = details(page).getByLabel("Stops", { exact: true });
+  const stops = details(page).getByLabel("Applies to", { exact: true });
   await expect(stops).toHaveValue("tables");
   await stops.selectOption("All work");
 
@@ -177,8 +177,8 @@ test("tables are typed, checked, and read from a file", async ({ page }) => {
   await type(page, "Name", "packing");
   await page.keyboard.press("1");
   await page.locator(".plate").filter({ hasText: "Table 1" }).click();
-  await expect(details(page).getByLabel("Time each")).toHaveValue(
-    "products[order.product].packing * order.pieces",
+  await expect(details(page).getByLabel("Processing time")).toHaveValue(
+    "products[entity.product].packing * entity.pieces",
   );
 
   await page.keyboard.press("3");
@@ -203,7 +203,7 @@ test("tables are typed, checked, and read from a file", async ({ page }) => {
   await page.getByRole("button", { name: "Fast-forward" }).click();
   await expect(
     page.locator(".plate").filter({ hasText: "Dock" }),
-  ).toContainText("Finished 2");
+  ).toContainText("Completed 2");
 });
 
 test("the hours of a week, and other hours on one day", async ({ page }) => {

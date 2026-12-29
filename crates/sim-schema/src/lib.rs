@@ -6,6 +6,7 @@ pub mod experiments;
 pub mod layout;
 pub mod load;
 mod migrate;
+mod migrate_words;
 pub mod model;
 pub mod names;
 pub mod spec;

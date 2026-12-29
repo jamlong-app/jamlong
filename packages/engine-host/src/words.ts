@@ -2,22 +2,22 @@
 import { showDuration } from "@jamlong/document";
 import type { LogKind, LogLine } from "./index";
 
-/** `it` is "order 5" or "load 5". */
+/** `it` is "entity 5" or "batch 5". */
 const lines: Record<
   LogKind,
   (it: string, time: string, n: number, order: number) => string
 > = {
   arrives: (it) => `${it} arrives`,
-  nextArrival: (_, time) => `The next order in ${time}`,
+  nextArrival: (_, time) => `The next entity in ${time}`,
   enters: (it) => `${it} comes in`,
-  starts: (it, time) => `Starts on ${it} after ${time} of waiting`,
+  starts: (it, time) => `Starts processing ${it} after ${time} of waiting`,
   workTime: (it, time, _, order) =>
     order > 0 ? `${it} takes ${time}` : `The repair takes ${time}`,
   done: (it) => `${it} is done`,
   blocked: (it) => `${it} cannot go on yet`,
   leaves: (it, time) => `${it} leaves the model after ${time}`,
   copied: (it) => `${it} is made as a copy`,
-  packed: (it, _, n) => `${it} is packed with ${n} orders`,
+  packed: (it, _, n) => `${it} is packed with ${n} entities`,
   unpacked: (it) => `${it} is unpacked`,
   usedUp: (it) => `${it} becomes part of another`,
   pickedUp: (it) => `${it} is picked up`,
@@ -25,10 +25,10 @@ const lines: Record<
   timed: (it, time) => `${it} took ${time}`,
   opens: () => "Opens",
   closes: () => "Closes",
-  givesUp: (it, time) => `${it} gives up after ${time} of waiting`,
-  stops: (it, time) => `Work on ${it} stops, with ${time} to go`,
-  goesOn: (it, time) => `Work on ${it} goes on for ${time}`,
-  changes: (_, __, n) => `The number is now ${n}`,
+  givesUp: (it, time) => `${it} reneges after ${time} of waiting`,
+  stops: (it, time) => `Processing of ${it} stops, with ${time} to go`,
+  goesOn: (it, time) => `Processing of ${it} goes on for ${time}`,
+  changes: (_, __, n) => `The capacity is now ${n}`,
   breaks: () => "Breaks down",
   repaired: () => "Works again",
   writes: (it) => it,
@@ -43,9 +43,9 @@ const lines: Record<
 };
 
 const nameOf = ({ load, number }: LogLine) =>
-  `${load ? "load" : "order"} ${number}`;
+  `${load ? "batch" : "entity"} ${number}`;
 
-/** An order came to another state. */
+/** An entity came to another state. */
 export const sayState = (line: LogLine, name: string) =>
   `${capital(nameOf(line))} is now ${name}`;
 

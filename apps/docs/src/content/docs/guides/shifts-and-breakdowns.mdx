@@ -11,7 +11,7 @@ import Live from "../../../components/Live.astro";
 
 At the end of a shift, workers finish the order that they have. At a Service, **At the end** can also stop the work, to go on or begin again in the next shift.
 
-**Workers busy** compares the work with the hours on the schedule. Overtime counts on both sides.
+**Utilisation** compares the work with the hours on the schedule. Overtime counts on both sides.
 
 ## Run several days
 
@@ -39,19 +39,19 @@ In Definitions, add an **Arrival rate**: how many orders come in an hour, from e
 
 ## Let a machine break down
 
-Add a **Downtime**, choose what it **Stops**, how long the machine **Runs for**, and how long the stop **Takes**. **Count** can be only the time that the machine works, for something that wears out.
+Add a **Downtime**, choose what it **Applies to**, the **Uptime** of the machine between two failures, and the **Time to repair**. **Count** can be only the time that the machine is busy, for something that wears out.
 
-One stop can take several objects at once, such as a power cut. Put them in an [object group](../../reference/definitions/#object-groups), and choose it under **Stops**.
+One stop can take several objects at once, such as a power cut. Put them in an [object group](../../reference/definitions/#object-groups), and choose it under **Applies to**.
 
 Results shows how often each one stopped, and its share of the time.
 
 ## Set up only between types
 
-At a Service, fill in **Setup**, and set **Setup for** to **Another type**. A painter then only cleans the gun between two colours. Give your orders [types](../kinds-of-orders/) first.
+At a Service, fill in the **Setup time**, and set **Setup for** to **Another type**. A painter then only cleans the gun between two colours. Give your orders [types](../kinds-of-orders/) first.
 
 ## Let urgent jobs interrupt
 
-At a Service, set **Goes first** to who is urgent, such as **Rush first**. Then choose under **Interrupt work** what happens with the job on the table: it can go on later, or begin again.
+At a Service, set the **Ranking rule** to who is urgent, such as **High priority first**. Then choose under **Preemption** what happens with the job on the table: it can go on later, or begin again.
 
 <Live
   example="repair-shop"

@@ -8,7 +8,7 @@ use sim_core::time::SimTime;
 use sim_schema::diagnostics::{Diagnostic, Severity};
 use sim_stats::Overview;
 
-const LAYOUT: &str = r#"{"schemaVersion": 1, "blocks": {}, "connections": {}}"#;
+const LAYOUT: &str = r#"{"schemaVersion": 4, "blocks": {}, "connections": {}}"#;
 
 fn link(from: &str, to: &str) -> Value {
     let length = json!({"value": 0, "unit": "m"});
@@ -20,7 +20,7 @@ fn link(from: &str, to: &str) -> Value {
 /// takes 30 min. The day ends at 04:00, when nobody is there.
 fn model() -> Value {
     json!({
-        "schemaVersion": 3, "name": "Shop", "run": {"start": "00:00", "stop": "04:00"},
+        "schemaVersion": 4, "name": "Shop", "run": {"start": "00:00", "stop": "04:00"},
         "entityTypes": {
             "t1": {"name": "Rush", "color": "#aa0000"},
             "t2": {"name": "Plain", "color": "#0000aa"},
@@ -223,7 +223,7 @@ fn a_time_between_is_measured_once_for_each_order() {
     model["blocks"]["again"] = json!({"name": "Again",
     "settings": {"kind": "select", "rule": "attribute", "attribute": "a1", "atLeast": {"value": 2, "unit": ""}},
     "logic": {"steps": {"on_arrive": [
-        {"do": "set", "what": "order.rounds", "to": "order.rounds + 1"},
+        {"do": "set", "what": "entity.rounds", "to": "entity.rounds + 1"},
     ]}}});
     model["connections"]["l3"] = link("press", "again");
     model["connections"]["l4"] = link("again", "out");
@@ -258,7 +258,7 @@ fn formulas_use_other_statistics_and_what_logic_counts() {
             json!({"kind": "formula", "formula": "average(\"S1\") / 2 + 1 min"}),
             json!({"kind": "formula", "formula": "average(\"S2\")"}),
             json!({"kind": "timeWaiting", "at": "desk"}),
-            json!({"kind": "formula", "formula": "orders(\"Big\") / orders(\"S2\")"}),
+            json!({"kind": "formula", "formula": "entities(\"Big\") / entities(\"S2\")"}),
             json!({"kind": "formula", "formula": "largest(\"Lines\") - smallest(\"Lines\")"}),
             json!({"kind": "formula", "formula": "within(\"S2\") * 100"}),
             json!({"kind": "formula", "formula": "average(\"S7\")"}),

@@ -216,3 +216,15 @@ Not asked for by name. They came with the design and were in the versions the ow
 | [x] | About window | `AboutWindow` | 1.4 |
 | [x] | Lessons beside the model, with checks, hints and "Do it for me" | `LessonPanel` | 1.6 |
 | [x] | Open a model from a link on the website | `FloorView` | 1.6 |
+
+## Smoother, more general (design of 29 December 2026)
+
+Agreed by the owner on 29 December 2026, and built. The full list of words and times is `prototype/Terms.dc.html`.
+
+| Done | Feature | Part | Milestone |
+| :-: | :-- | :-- | :-: |
+| [x] | Small animations: buttons, menus, tabs, sections, windows and the view; none when the system asks for less motion | all | 3.8c |
+| [x] | The 3D view turns all the way round and tilts, by dragging with the right or middle button | `FloorView`, `Compass` | 3.8c |
+| [x] | A compass shows where x and y point, turns the view and resets it | `Compass` | 3.8c |
+| [x] | Every location is one field, (x, y) | `PointField`, `NodeFields`, `TurningPointList` | 3.8c |
+| [x] | Settings and results use the words of simulation, for any process: entity, ranking rule, capacity, utilisation | all | 3.8c |

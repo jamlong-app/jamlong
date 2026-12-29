@@ -25,13 +25,13 @@ impl Compiler<'_> {
         let room = self.quantity(id, "room", belt.room, Dimension::Length);
         let pitch = SimTime::from_seconds(room / speed).filter(|&it| it > SimTime(0));
         let Some(pitch) = pitch.filter(|_| room > 0.0) else {
-            self.error(at, "Each order needs some room on a conveyor");
+            self.error(at, "Each entity needs some room on a conveyor");
             return None;
         };
         // The length comes from a drawing, so 8 m may be a little less.
         let places = (length / room * (1.0 + 1e-9)).floor();
         if places < 1.0 {
-            let message = "This conveyor is shorter than the room of one order";
+            let message = "This conveyor is shorter than the room of one entity";
             (self.diagnostics).push(Diagnostic {
                 setting: Some("room".to_owned()),
                 ..Diagnostic::warning(id, message.to_owned())

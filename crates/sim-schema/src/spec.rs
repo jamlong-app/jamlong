@@ -187,8 +187,8 @@ const fn limit(min: u32) -> SettingKind {
 }
 
 const TIMES: &str = "Use any unit: 90 s, 1.5 min or 1 h.";
-const INCOMING: &str = "Incoming";
-const OUTGOING: &str = "Outgoing";
+const INCOMING: &str = "Input queue";
+const OUTGOING: &str = "Output";
 const TIME: SettingKind = SettingKind::Value {
     dimension: Dimension::Time,
     whole: false,
@@ -199,34 +199,34 @@ const PLAIN_TIME: SettingKind = SettingKind::Quantity {
 };
 
 const AT_STOP: &[ChoiceOption] = &[
-    option("finish", "Finish it first"),
-    option("goOn", "Go on later"),
-    option("again", "Begin again later"),
+    option("finish", "Finish first"),
+    option("goOn", "Resume later"),
+    option("again", "Restart later"),
 ];
 const INTERRUPTS: &[ChoiceOption] = &[
-    option("never", "No"),
-    option("goOn", "Yes, go on later"),
-    option("again", "Yes, begin again later"),
+    option("never", "None"),
+    option("goOn", "Resume later"),
+    option("again", "Restart later"),
 ];
 const COUNTS: &[ChoiceOption] = &[
     option("always", "All the time"),
-    option("working", "Only while it works"),
+    option("working", "Only while busy"),
 ];
 const SETUP_WHEN: &[ChoiceOption] = &[
-    option("always", "Each order"),
+    option("always", "Each entity"),
     option("typeChanges", "Another type"),
 ];
 const ORDERS: &[ChoiceOption] = &[
-    option("firstCome", "First come"),
-    option("newestFirst", "Newest first"),
-    option("rushFirst", "Rush first"),
-    option("highestFirst", "Highest value"),
-    option("lowestFirst", "Lowest value"),
+    option("firstCome", "FIFO (first in, first out)"),
+    option("newestFirst", "LIFO (last in, first out)"),
+    option("rushFirst", "High priority first"),
+    option("highestFirst", "Largest attribute value"),
+    option("lowestFirst", "Smallest attribute value"),
 ];
 const NEXT_CALLS: &[ChoiceOption] = &[
-    option("oldest", "Who called first"),
+    option("oldest", "Longest waiting"),
     option("nearest", "The nearest"),
-    option("rushFirst", "Rush first"),
+    option("rushFirst", "High priority first"),
 ];
 const SENDS: &[ChoiceOption] = &[
     option("nearest", "The nearest"),
@@ -252,8 +252,8 @@ const SCHEDULE: SettingKind = SettingKind::Reference {
 };
 const ROUTES: &[ChoiceOption] = &[
     option("shortestQueue", "Shortest queue"),
-    option("takeTurns", "Take turns"),
-    option("firstWithSpace", "First with space"),
+    option("takeTurns", "Round robin"),
+    option("firstWithSpace", "First available"),
 ];
 
 const fn option(value: &'static str, label: &'static str) -> ChoiceOption {
@@ -303,18 +303,18 @@ fn max_waiting() -> SettingSpec {
     setting(
         INCOMING,
         "maxWaiting",
-        "Max waiting",
+        "Queue capacity",
         limit(0),
-        "When it is full, orders wait at the object before.",
+        "The most entities that can wait here. When it is full, they wait at the object before.",
     )
 }
 fn order() -> SettingSpec {
     setting(
         INCOMING,
         "order",
-        "Goes first",
+        "Ranking rule",
         SettingKind::Choice { options: ORDERS },
-        "Who goes next.",
+        "Which waiting entity is served next.",
     )
 }
 fn order_by() -> SettingSpec {
@@ -322,9 +322,9 @@ fn order_by() -> SettingSpec {
         setting(
             INCOMING,
             "orderBy",
-            "Value of",
+            "Attribute",
             SettingKind::Attribute,
-            "The attribute that decides who goes first.",
+            "The attribute that the ranking rule compares.",
         ),
         "order",
         &["highestFirst", "lowestFirst"],
@@ -334,13 +334,13 @@ fn patience() -> SettingSpec {
     setting(
         INCOMING,
         "patience",
-        "Give up after",
+        "Renege after",
         SettingKind::Value {
             dimension: Dimension::Time,
             whole: false,
             empty: Some("Never"),
         },
-        "Orders that have waited this long stop waiting.",
+        "An entity that has waited this long leaves the queue.",
     )
 }
 fn gives_up_to() -> SettingSpec {
@@ -348,12 +348,12 @@ fn gives_up_to() -> SettingSpec {
         setting(
             INCOMING,
             "givesUpTo",
-            "Then go to",
+            "Renege to",
             SettingKind::Reference {
                 kinds: &["enter"],
                 empty: Some("Out of the model"),
             },
-            "The Enter where orders go when they give up.",
+            "The Enter where entities go when they renege.",
         ),
         "patience",
         true,
@@ -363,9 +363,9 @@ fn route() -> SettingSpec {
     setting(
         OUTGOING,
         "route",
-        "Send to",
+        "Routing rule",
         SettingKind::Choice { options: ROUTES },
-        "Which link an order takes when there are several.",
+        "Which link an entity takes when there are several.",
     )
 }
 
@@ -437,37 +437,37 @@ fn flow_of(spec: &BlockSpec) -> Vec<BuiltIn> {
         [] => Vec::new(),
         [Hook::OnCreate, ..] => vec![
             step(
-                "Create an order",
+                "Create an entity",
                 &["table", "every", "schedule", "atATime"],
                 Some(Hook::OnCreate),
             ),
             send(),
         ],
         [Hook::OnArrive, Hook::OnStart, Hook::OnFinish] if spec.kind == "delay" => vec![
-            step("Order arrives", &[], Some(Hook::OnArrive)),
+            step("Entity arrives", &[], Some(Hook::OnArrive)),
             step("Wait in IN", LINE, Some(Hook::OnStart)),
-            step("Stay here", &["time"], Some(Hook::OnFinish)),
+            step("Delay", &["time"], Some(Hook::OnFinish)),
             send(),
         ],
         [Hook::OnArrive, Hook::OnStart, Hook::OnFinish] => vec![
-            step("Order arrives", &[], Some(Hook::OnArrive)),
+            step("Entity arrives", &[], Some(Hook::OnArrive)),
             step("Wait in IN", LINE, None),
             step(
-                "Take a free worker",
+                "Wait for free capacity",
                 &["workers", "pool", "perOrder", "atOnce"],
                 Some(Hook::OnStart),
             ),
-            step("Work", &["time", "setup"], Some(Hook::OnFinish)),
+            step("Processing", &["time", "setup"], Some(Hook::OnFinish)),
             step("Wait in OUT", &["maxFinished"], None),
             send(),
         ],
         [Hook::OnArrive] if !spec.has_out && spec.kind == "sink" => vec![
-            step("Order arrives", &[], Some(Hook::OnArrive)),
+            step("Entity arrives", &[], Some(Hook::OnArrive)),
             step("Count it and remove it", &[], None),
         ],
         [Hook::OnArrive] => vec![
-            step("Order arrives", &[], Some(Hook::OnArrive)),
-            step("Wait for space ahead", LINE, None),
+            step("Entity arrives", &[], Some(Hook::OnArrive)),
+            step("Wait for space downstream", LINE, None),
             step("Send it on", &["route", "to"], None),
         ],
         _ => {
@@ -476,7 +476,7 @@ fn flow_of(spec: &BlockSpec) -> Vec<BuiltIn> {
                 .map(|s| s.key)
                 .collect();
             let mut all = vec![
-                step("Order arrives", &[], Some(Hook::OnArrive)),
+                step("Entity arrives", &[], Some(Hook::OnArrive)),
                 step("Wait in IN", LINE, None),
                 step(spec.name, &own, Some(Hook::OnLeave)),
             ];
@@ -545,8 +545,10 @@ fn source() -> BlockSpec {
     BlockSpec {
         kind: "source",
         name: "Source",
-        description: "Where orders come from.",
-        search: &["arrive", "start", "create", "customer", "order", "in"],
+        description: "Where entities come from.",
+        search: &[
+            "arrive", "start", "create", "customer", "order", "entity", "in",
+        ],
         group: Group::Flow,
         symbol: "source",
         footprint: footprint(0.0, 5.0, 3.0),
@@ -561,7 +563,7 @@ fn source() -> BlockSpec {
                     kinds: &["table"],
                     empty: Some("None"),
                 },
-                "Each row of the table is one order, in place of the times below. Make tables in the Database tab.",
+                "Each row of the table is one entity, in place of the times below. Make tables in the Database tab.",
             ),
             when(
                 setting(
@@ -572,7 +574,7 @@ fn source() -> BlockSpec {
                         kinds: &["arrivalRate"],
                         empty: Some("None"),
                     },
-                    "How many orders come in an hour, through the day and the week, instead of the interarrival time. Make arrival rates in Definitions.",
+                    "How many entities come in an hour, through the day and the week, instead of the interarrival time. Make arrival rates in Definitions.",
                 ),
                 "table",
                 false,
@@ -596,13 +598,13 @@ fn source() -> BlockSpec {
                 setting(
                     "Arrivals",
                     "atATime",
-                    "At a time",
+                    "Entities per arrival",
                     SettingKind::Value {
                         dimension: Dimension::Number,
                         whole: true,
                         empty: None,
                     },
-                    "Orders in each arrival.",
+                    "How many entities arrive together.",
                 ),
                 "table",
                 false,
@@ -610,26 +612,26 @@ fn source() -> BlockSpec {
             setting(
                 "Arrivals",
                 "rushShare",
-                "Rush share",
+                "High-priority share",
                 SettingKind::Percent,
-                "Rush orders are purple. Objects can serve them first.",
+                "How many of the entities have high priority. They are purple, and a ranking rule can serve them first.",
             ),
             setting(
                 "Arrivals",
                 "entityType",
-                "Type",
+                "Entity type",
                 SettingKind::EntityType {
                     empty: Some("None"),
                 },
-                "What kind of orders these are. Make types in Definitions.",
+                "The type of these entities. Make types in Definitions.",
             ),
             when(
                 setting(
                     "Arrivals",
                     "startAfter",
-                    "Start after",
+                    "First arrival",
                     PLAIN_TIME,
-                    "Time before the first arrival.",
+                    "The time from the start of the run to the first arrival.",
                 ),
                 "table",
                 false,
@@ -637,9 +639,9 @@ fn source() -> BlockSpec {
             setting(
                 "Arrivals",
                 "stopAfter",
-                "Stop after",
+                "Maximum arrivals",
                 limit(1),
-                "Total orders to create.",
+                "The source stops after this many entities.",
             ),
             route(),
         ],
@@ -657,7 +659,7 @@ fn sink() -> BlockSpec {
     BlockSpec {
         kind: "sink",
         name: "Sink",
-        description: "Where orders leave the model.",
+        description: "Where entities leave the model.",
         search: &["end", "exit", "done", "leave", "out", "ship"],
         group: Group::Flow,
         symbol: "sink",
@@ -679,7 +681,7 @@ fn queue() -> BlockSpec {
     BlockSpec {
         kind: "queue",
         name: "Queue",
-        description: "Orders wait here until the next object has space.",
+        description: "Entities wait here until the next object has space.",
         search: &["wait", "line", "buffer", "store"],
         group: Group::Flow,
         symbol: "queue",
@@ -688,23 +690,23 @@ fn queue() -> BlockSpec {
         has_out: true,
         settings: vec![
             SettingSpec {
-                section: "Waiting",
+                section: "Queue",
                 ..max_waiting()
             },
             SettingSpec {
-                section: "Waiting",
+                section: "Queue",
                 ..order()
             },
             SettingSpec {
-                section: "Waiting",
+                section: "Queue",
                 ..order_by()
             },
             SettingSpec {
-                section: "Waiting",
+                section: "Queue",
                 ..patience()
             },
             SettingSpec {
-                section: "Waiting",
+                section: "Queue",
                 ..gives_up_to()
             },
             route(),
@@ -720,11 +722,11 @@ fn queue() -> BlockSpec {
 }
 
 fn service() -> BlockSpec {
-    const WORK: &str = "Work";
+    const WORK: &str = "Processing";
     BlockSpec {
         kind: "service",
         name: "Service",
-        description: "Workers or machines work on each order.",
+        description: "Workers or machines process each entity.",
         search: &["work", "worker", "machine", "process", "pack", "pick"],
         group: Group::Flow,
         symbol: "service",
@@ -741,22 +743,22 @@ fn service() -> BlockSpec {
                 setting(
                     INCOMING,
                     "interrupts",
-                    "Interrupt work",
+                    "Preemption",
                     SettingKind::Choice {
                         options: INTERRUPTS,
                     },
-                    "Whether an order that goes first stops work on one that does not.",
+                    "Whether an entity that ranks higher interrupts the processing of one that ranks lower.",
                 ),
                 "order",
                 &["rushFirst", "highestFirst", "lowestFirst"],
             ),
-            setting(WORK, "time", "Time each", TIME, TIMES),
+            setting(WORK, "time", "Processing time", TIME, TIMES),
             setting(
                 WORK,
                 "setup",
-                "Setup",
+                "Setup time",
                 PLAIN_TIME,
-                "Extra time before an order.",
+                "Extra time before each entity is processed.",
             ),
             setting(
                 WORK,
@@ -765,25 +767,25 @@ fn service() -> BlockSpec {
                 SettingKind::Choice {
                     options: SETUP_WHEN,
                 },
-                "With Another type, a worker needs no setup for the same type as before.",
+                "With Another type, no setup is needed after an entity of the same type.",
             ),
             setting(
                 WORK,
                 "pool",
-                "From",
+                "Resource pool",
                 SettingKind::Reference {
                     kinds: &["resourcePool"],
                     empty: Some("Its own"),
                 },
-                "The pool that its workers come from. Empty means that it has its own.",
+                "The pool that its capacity comes from. Empty means that it has its own.",
             ),
             when(
                 setting(
                     WORK,
                     "workers",
-                    "Workers",
+                    "Capacity",
                     SettingKind::Count { min: 1 },
-                    "Each worker handles one order at a time.",
+                    "How many entities are processed at the same time, one for each worker or machine.",
                 ),
                 "pool",
                 false,
@@ -792,9 +794,9 @@ fn service() -> BlockSpec {
                 setting(
                     WORK,
                     "perOrder",
-                    "Per order",
+                    "Units to seize",
                     SettingKind::Count { min: 1 },
-                    "Workers from the pool needed for each order.",
+                    "How many units of the pool each entity needs. It waits until they are all free.",
                 ),
                 "pool",
                 true,
@@ -805,7 +807,7 @@ fn service() -> BlockSpec {
                     "schedule",
                     "Schedule",
                     SCHEDULE,
-                    "The working hours that say how many workers are there, instead of Workers. Make schedules in Definitions.",
+                    "A schedule that sets the capacity through the day and the week, instead of Capacity. Make schedules in Definitions.",
                 ),
                 "pool",
                 false,
@@ -817,7 +819,7 @@ fn service() -> BlockSpec {
                         "atEnd",
                         "At the end",
                         SettingKind::Choice { options: AT_STOP },
-                        "What workers do with their order when their shift ends.",
+                        "What happens to work in progress when capacity goes down.",
                     ),
                     "schedule",
                     true,
@@ -828,9 +830,9 @@ fn service() -> BlockSpec {
             setting(
                 OUTGOING,
                 "maxFinished",
-                "Max waiting",
+                "Buffer capacity",
                 limit(0),
-                "When it is full, workers are blocked and the light turns red.",
+                "The most entities that can wait in OUT. When it is full, processing is blocked and the light turns red.",
             ),
             route(),
         ],
@@ -857,7 +859,7 @@ fn delay() -> BlockSpec {
     BlockSpec {
         kind: "delay",
         name: "Delay",
-        description: "Orders stay here for a time, without a worker.",
+        description: "Entities stay here for a time, without a worker.",
         search: &["time", "dry", "cool", "travel", "pause"],
         group: Group::Flow,
         symbol: "delay",
@@ -870,13 +872,13 @@ fn delay() -> BlockSpec {
             order_by(),
             patience(),
             gives_up_to(),
-            setting(DELAY, "time", "Time each", TIME, TIMES),
+            setting(DELAY, "time", "Delay time", TIME, TIMES),
             setting(
                 DELAY,
                 "atOnce",
-                "At once",
+                "Capacity",
                 limit(1),
-                "How many orders it can keep at the same time.",
+                "How many entities can be delayed at the same time.",
             ),
             route(),
         ],
@@ -903,19 +905,19 @@ fn pool() -> BlockSpec {
         has_out: false,
         settings: vec![
             setting(
-                "Team",
+                "Resources",
                 "schedule",
                 "Schedule",
                 SCHEDULE,
-                "The working hours that say how many are there. Whoever leaves finishes first. Make schedules in Definitions.",
+                "A schedule that sets the capacity through the day and the week. Work in progress is finished first. Make schedules in Definitions.",
             ),
             when(
                 setting(
-                    "Team",
+                    "Resources",
                     "size",
-                    "How many",
+                    "Capacity",
                     SettingKind::Count { min: 1 },
-                    "Workers or machines in this pool.",
+                    "How many resource units are in this pool, such as people or machines.",
                 ),
                 "schedule",
                 false,
@@ -933,7 +935,7 @@ fn pool() -> BlockSpec {
 
 fn fleet() -> BlockSpec {
     const VEHICLES: &str = "Vehicles";
-    const WORK: &str = "Work";
+    const WORK: &str = "Dispatching";
     const ENERGIES: &str = "Energy";
     let charging = |key, label, kind, help| {
         when_one_of(
@@ -948,7 +950,7 @@ fn fleet() -> BlockSpec {
     BlockSpec {
         kind: "fleet",
         name: "Fleet",
-        description: "Vehicles or people that carry orders over links.",
+        description: "Vehicles or people that carry entities over links.",
         search: &[
             "vehicle",
             "forklift",
@@ -972,7 +974,7 @@ fn fleet() -> BlockSpec {
                 "size",
                 "How many",
                 SettingKind::Count { min: 1 },
-                "Each carries one order, or one load. Choose this Fleet at a link, under Moved by.",
+                "Each carries one entity, or one load. Choose this Fleet at a link, under Moved by.",
             ),
             setting(VEHICLES, "speed", "Speed", speed, "Without a load."),
             setting(
@@ -1023,11 +1025,11 @@ fn fleet() -> BlockSpec {
             setting(
                 WORK,
                 "next",
-                "Goes next to",
+                "Dispatching rule",
                 SettingKind::Choice {
                     options: NEXT_CALLS,
                 },
-                "Whom a free vehicle fetches, if several orders wait for one.",
+                "Whom a free vehicle fetches, if several entities wait for one.",
             ),
             setting(
                 WORK,
@@ -1041,7 +1043,7 @@ fn fleet() -> BlockSpec {
                 "whenFree",
                 "Without work",
                 SettingKind::Choice { options: WHEN_FREE },
-                "Vehicles that drive back take a new order once they are there.",
+                "Vehicles that drive back take a new entity once they are there.",
             ),
             setting(
                 ENERGIES,
@@ -1135,7 +1137,7 @@ fn downtime() -> BlockSpec {
             setting(
                 STOP,
                 "stops",
-                "Stops",
+                "Applies to",
                 SettingKind::Reference {
                     kinds: &["service", "delay", "assemble", "resourcePool", "group"],
                     empty: None,
@@ -1155,7 +1157,7 @@ fn downtime() -> BlockSpec {
             setting(
                 STOP,
                 "every",
-                "Runs for",
+                "Uptime",
                 TIME,
                 "Time from the end of one stop to the start of the next.",
             ),
@@ -1171,9 +1173,15 @@ fn downtime() -> BlockSpec {
                 "work",
                 "Its work",
                 SettingKind::Choice { options: AT_STOP },
-                "What happens to orders that are being worked on. Workers of a Resource pool always finish first.",
+                "What happens to entities that are being worked on. Workers of a Resource pool always finish first.",
             ),
-            setting(REPAIR, "lasts", "Takes", TIME, "How long each stop takes."),
+            setting(
+                REPAIR,
+                "lasts",
+                "Time to repair",
+                TIME,
+                "How long each stop takes.",
+            ),
             setting(
                 REPAIR,
                 "pool",
@@ -1188,9 +1196,9 @@ fn downtime() -> BlockSpec {
                 setting(
                     REPAIR,
                     "crew",
-                    "Workers",
+                    "Units to seize",
                     SettingKind::Count { min: 1 },
-                    "Workers from the pool needed for each repair.",
+                    "How many units of the pool each repair needs.",
                 ),
                 "pool",
                 true,
@@ -1247,7 +1255,7 @@ fn way_in() -> BlockSpec {
     BlockSpec {
         kind: "wayIn",
         name: "Way in",
-        description: "Where orders come into this subsystem.",
+        description: "Where entities come into this subsystem.",
         search: &["door", "port", "input", "entrance"],
         group: Group::Subsystems,
         symbol: "wayIn",
@@ -1269,7 +1277,7 @@ fn way_out() -> BlockSpec {
     BlockSpec {
         kind: "wayOut",
         name: "Way out",
-        description: "Where orders leave this subsystem.",
+        description: "Where entities leave this subsystem.",
         search: &["door", "port", "output", "exit"],
         group: Group::Subsystems,
         symbol: "wayOut",

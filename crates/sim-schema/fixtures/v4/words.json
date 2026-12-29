@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 4,
+  "name": "Words of formulas",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "parameters": {
+    "p1": {
+      "name": "Entity 2",
+      "value": {
+        "value": 2.0,
+        "unit": "min"
+      }
+    },
+    "p2": {
+      "name": "Order size",
+      "value": {
+        "value": 3.0,
+        "unit": ""
+      }
+    }
+  },
+  "attributes": {
+    "a1": {
+      "name": "Lines",
+      "measures": "number"
+    },
+    "a2": {
+      "name": "High priority",
+      "measures": "number"
+    },
+    "a3": {
+      "name": "Rush",
+      "measures": "number"
+    },
+    "a4": {
+      "name": "Work",
+      "measures": "time",
+      "default": "entity_2 * 2"
+    },
+    "a5": {
+      "name": "Note",
+      "measures": "text",
+      "default": "order.lines"
+    },
+    "a6": {
+      "name": "น้ำหนัก",
+      "measures": "number"
+    }
+  },
+  "entityTypes": {
+    "t1": {
+      "name": "Order",
+      "color": "#c8582b",
+      "values": {
+        "a1": "uniform(1, 9)",
+        "a4": "1 min + entity_2"
+      },
+      "states": {
+        "s1": {
+          "name": "Fresh",
+          "enter": {
+            "steps": [
+              {
+                "do": "print",
+                "value": "entity.lines .. \" order.lines\""
+              }
+            ]
+          },
+          "arrows": [
+            {
+              "to": "s2",
+              "when": {
+                "kind": "chance",
+                "hourly": "entity.lines * 2"
+              },
+              "test": "not entity.high_priority",
+              "steps": {
+                "steps": [
+                  {
+                    "do": "message",
+                    "text": "order.rush"
+                  },
+                  {
+                    "do": "count",
+                    "name": "order.lines"
+                  },
+                  {
+                    "do": "record",
+                    "name": "Lines",
+                    "value": "entity.lines"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "s2": {
+          "name": "Spoiled",
+          "leave": {
+            "script": "entity.high_priority = true"
+          }
+        }
+      },
+      "start": "s1"
+    }
+  },
+  "functions": {
+    "f1": {
+      "name": "walk_time",
+      "inputs": [
+        "entity_2"
+      ],
+      "logic": {
+        "script": "return entity.lines * entity_2"
+      }
+    }
+  },
+  "variables": {
+    "v1": {
+      "name": "stock",
+      "measures": "number",
+      "start": "order_size"
+    }
+  },
+  "statistics": {
+    "st1": {
+      "name": "Time",
+      "measures": {
+        "kind": "timeInModel"
+      }
+    },
+    "st2": {
+      "name": "Share",
+      "measures": {
+        "kind": "formula",
+        "formula": "entities(\"Time\") / largest(\"Time\")"
+      }
+    }
+  },
+  "blocks": {
+    "first-order": {
+      "name": "First order",
+      "settings": {
+        "kind": "resourcePool",
+        "size": 2
+      },
+      "costs": {
+        "eachOrder": {
+          "amount": "order_size * 2"
+        }
+      }
+    },
+    "one": {
+      "name": "One",
+      "settings": {
+        "kind": "service",
+        "order": "highestFirst",
+        "orderBy": "a1",
+        "patience": "entity.work",
+        "time": "entity.lines * 30 s + entity_2",
+        "setup": {
+          "value": 0.0,
+          "unit": "min"
+        },
+        "pool": "first-order",
+        "workers": 1,
+        "perOrder": 1,
+        "route": "shortestQueue"
+      },
+      "logic": {
+        "steps": {
+          "on_arrive": [
+            {
+              "do": "if",
+              "test": "entity.high_priority and entity.rush > entity[\"High priority\"]",
+              "yes": [
+                {
+                  "do": "set",
+                  "what": "entity.lines",
+                  "to": "entity[\"น้ำหนัก\"] + 1"
+                }
+              ],
+              "no": [
+                {
+                  "do": "call",
+                  "function": "walk_time",
+                  "values": [
+                    "entity.age"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "costs": {
+        "eachOrder": {
+          "amount": "entity.lines * 0.2"
+        }
+      }
+    },
+    "two": {
+      "name": "Two",
+      "settings": {
+        "kind": "delay",
+        "order": "firstCome",
+        "time": "entity_2",
+        "route": "shortestQueue"
+      },
+      "logic": {
+        "script": "-- order.rush stays in a comment\nfunction on_arrive(entity)\n  local t = { order = entity.lines, 2e5 }\n  local entity_2 = t.order .. 'order.rush'\n  if entity.high_priority == true and #entity_2 > 1 then\n    print(`Lines {entity.lines} of {t.order}, order`)\n    entity.high_priority = false\n  end\nend\n"
+      }
+    }
+  },
+  "connections": {}
+}

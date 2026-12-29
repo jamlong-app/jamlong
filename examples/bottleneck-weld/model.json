@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "name": "Three machines, two welders",
   "run": {
     "start": "06:00",

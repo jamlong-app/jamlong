@@ -203,7 +203,7 @@ impl Compiler<'_> {
                 let name = &block.name;
                 self.diagnostics.push(Diagnostic::warning(
                     id,
-                    format!("Orders from {name} have no type, so their attributes are 0"),
+                    format!("Entities from {name} have no type, so their attributes are 0"),
                 ));
             }
         }

@@ -12,13 +12,13 @@ const KEY: RunKey = RunKey {
     seed: 7,
     replication: 0,
 };
-const LAYOUT: &str = r#"{"schemaVersion": 1, "blocks": {}, "connections": {}}"#;
+const LAYOUT: &str = r#"{"schemaVersion": 4, "blocks": {}, "connections": {}}"#;
 
 /// An order comes each minute from 08:01 to 09:00, so there are 60. A desk
 /// without a queue takes 30 s for each.
 fn model(steps: &Value) -> Value {
     json!({
-        "schemaVersion": 3, "name": "Shop", "run": {"start": "08:00", "stop": "09:00:35"},
+        "schemaVersion": 4, "name": "Shop", "run": {"start": "08:00", "stop": "09:00:35"},
         "parameters": {
             "p1": {"name": "Order size", "value": {"value": 12, "unit": ""}},
             "p2": {"name": "Walk time", "value": {"value": 2, "unit": "min"}},
@@ -139,15 +139,15 @@ fn record(name: &str, value: &str) -> Value {
 #[test]
 fn orders_without_a_type_have_the_defaults() {
     let all = tallies(&json!([
-        record("lines", "order.lines"),
-        when("order.fragile", &json!([count("fragile")]), &json!([])),
+        record("lines", "entity.lines"),
+        when("entity.fragile", &json!([count("fragile")]), &json!([])),
         when(
-            "order.size == \"M\"",
+            "entity.size == \"M\"",
             &json!([count("M")]),
             &json!([count("other")])
         ),
         when(
-            "order.product == \"\"",
+            "entity.product == \"\"",
             &json!([count("no product")]),
             &json!([])
         ),
@@ -166,11 +166,11 @@ fn orders_without_a_type_have_the_defaults() {
 #[test]
 fn a_type_sets_what_it_wants_and_takes_the_defaults_for_the_rest() {
     let mut model = model(&json!([
-        record("lines", "order.lines"),
-        when("order.fragile", &json!([count("fragile")]), &json!([])),
-        when("order.size == \"L\"", &json!([count("L")]), &json!([])),
+        record("lines", "entity.lines"),
+        when("entity.fragile", &json!([count("fragile")]), &json!([])),
+        when("entity.size == \"L\"", &json!([count("L")]), &json!([])),
         when(
-            "order.product == \"Rug\"",
+            "entity.product == \"Rug\"",
             &json!([count("rug")]),
             &json!([])
         ),
@@ -217,11 +217,11 @@ fn variables_hold_every_kind() {
             &json!([set("shelf", "\"left\""), count("left")])
         ),
         set("open", "not open"),
-        set("order.product", "\"Lamp\""),
-        set("last", "order.product"),
+        set("entity.product", "\"Lamp\""),
+        set("last", "entity.product"),
         set("name", "last"),
         when(
-            "name ~= order.product",
+            "name ~= entity.product",
             &json!([count("never")]),
             &json!([])
         ),
@@ -238,13 +238,13 @@ fn logic_knows_inputs_and_looks_rows_up() {
     let all = tallies(&json!([
         record("size", "order_size + walk_time"),
         record("same", "p1"),
-        set("order.product", "\"Chair\""),
+        set("entity.product", "\"Chair\""),
         record(
             "chair",
-            "products[order.product].pick_time * products[order.product].pieces"
+            "products[entity.product].pick_time * products[entity.product].pieces"
         ),
         when(
-            "products[order.product].heavy",
+            "products[entity.product].heavy",
             &json!([count("heavy")]),
             &json!([])
         ),
@@ -260,7 +260,7 @@ fn logic_knows_inputs_and_looks_rows_up() {
             &json!([count("never")]),
             &json!([])
         ),
-        record("price", "levels[order.lines - 0.5].price"),
+        record("price", "levels[entity.lines - 0.5].price"),
     ]));
     assert_eq!(
         all,
@@ -279,9 +279,9 @@ fn logic_knows_inputs_and_looks_rows_up() {
 #[test]
 fn a_text_can_come_from_the_name_of_a_type() {
     let mut model = model(&json!([
-        set("order.product", "order.type"),
+        set("entity.product", "entity.type"),
         when(
-            "order.product == \"Big\"",
+            "entity.product == \"Big\"",
             &json!([count("big")]),
             &json!([])
         ),
@@ -300,11 +300,11 @@ fn a_text_can_come_from_the_name_of_a_type() {
 fn settings_use_variables_and_tables() {
     for (time, seconds) in [
         ("products[\"Lamp\"].pick_time", 30.0),
-        ("products[order.product].pick_time", 40.0),
+        ("products[entity.product].pick_time", 40.0),
         ("products[last].pick_time + 1 s", 41.0),
         ("stock * 2 s", 20.0),
         ("levels[1].price * 1 s", 10.0),
-        ("levels[order.lines - 2].price * 1 s", 10.0),
+        ("levels[entity.lines - 2].price * 1 s", 10.0),
     ] {
         let mut model = model(&json!([]));
         model["attributes"]["a4"]["default"] = json!("Chair");
@@ -324,8 +324,8 @@ fn settings_use_variables_and_tables() {
 fn mistakes_in_logic_are_explained() {
     for (steps, message) in [
         (
-            json!([set("order.size", "\"XL\"")]),
-            "order.size is never \"XL\", only \"S\", \"M\", \"L\"",
+            json!([set("entity.size", "\"XL\"")]),
+            "entity.size is never \"XL\", only \"S\", \"M\", \"L\"",
         ),
         (
             json!([set("shelf", "\"up\"")]),
@@ -333,18 +333,18 @@ fn mistakes_in_logic_are_explained() {
         ),
         (
             json!([when(
-                "order.size == \"XL\"",
+                "entity.size == \"XL\"",
                 &json!([count("a")]),
                 &json!([])
             )]),
-            "order.size is never \"XL\", only \"S\", \"M\", \"L\"",
+            "entity.size is never \"XL\", only \"S\", \"M\", \"L\"",
         ),
         (
-            json!([set("order.lines", "\"many\"")]),
+            json!([set("entity.lines", "\"many\"")]),
             "This must be a number, but it is a text",
         ),
         (
-            json!([set("order.fragile", "1")]),
+            json!([set("entity.fragile", "1")]),
             "This must be yes or no, but it is a number",
         ),
         (
@@ -357,7 +357,7 @@ fn mistakes_in_logic_are_explained() {
         ),
         (
             json!([record("a", "products")]),
-            "Say which row of products, such as products[order.product]",
+            "Say which row of products, such as products[entity.product]",
         ),
         (
             json!([record("a", "products[\"Sofa\"].pieces")]),
@@ -390,11 +390,11 @@ fn mistakes_in_logic_are_explained() {
 
 #[test]
 fn a_run_stops_at_a_missing_row_and_at_a_value_that_is_no_choice() {
-    let missing = json!([record("a", "products[order.product].pieces")]);
-    let wrong = json!([set("order.size", "last")]);
+    let missing = json!([record("a", "products[entity.product].pieces")]);
+    let wrong = json!([set("entity.size", "last")]);
     for (steps, message) in [
         (&missing, "There is no row \"\" in products"),
-        (&wrong, "order.size can only be \"S\", \"M\" or \"L\""),
+        (&wrong, "entity.size can only be \"S\", \"M\" or \"L\""),
     ] {
         let mut model = model(steps);
         assert_eq!(run(&model).unwrap_err(), message);
@@ -406,13 +406,13 @@ fn a_run_stops_at_a_missing_row_and_at_a_value_that_is_no_choice() {
 #[test]
 fn scripts_change_only_what_is_there() {
     for (body, message) in [
-        ("sold = 1", "Only order can be changed here"),
-        ("math = 1", "Only order can be changed here"),
-        ("walk_time = 1", "Only order can be changed here"),
+        ("sold = 1", "Only entity can be changed here"),
+        ("math = 1", "Only entity can be changed here"),
+        ("walk_time = 1", "Only entity can be changed here"),
         ("products.Chair = 1", "The table products cannot be changed"),
         (
             "products.Chair.pieces = 1",
-            "Only order can be changed here",
+            "Only entity can be changed here",
         ),
         (
             "local a = products.Chair.colour",
@@ -421,13 +421,13 @@ fn scripts_change_only_what_is_there() {
         ("local a = products[1]", "There is no row 1 in products"),
         ("stock = \"many\"", "stock must be a number"),
         ("open = nil", "open must be true or false"),
-        ("order.size = 3", "order.size must be a text"),
+        ("entity.size = 3", "entity.size must be a text"),
         ("last = 3", "last must be a text"),
     ] {
         let mut model = model(&json!([]));
         // Inside something that no diagram can show, so that only a run finds it.
         let source =
-            format!("function on_arrive(order)\n  for i = 1, 1 do\n    {body}\n  end\nend");
+            format!("function on_arrive(entity)\n  for i = 1, 1 do\n    {body}\n  end\nend");
         model["blocks"]["desk"]["logic"] = json!({ "script": source });
         let error = run(&model).unwrap_err();
         assert!(error.starts_with(message), "{body}: {error}");
@@ -437,7 +437,7 @@ fn scripts_change_only_what_is_there() {
 #[test]
 fn scripts_can_make_new_texts() {
     let mut model = model(&json!([]));
-    let source = "function on_arrive(order)\n  order.product = \"P\" .. (order.number % 4)\n  count(order.product)\n  last = last .. \"\"\nend";
+    let source = "function on_arrive(entity)\n  entity.product = \"P\" .. (entity.number % 4)\n  count(entity.product)\n  last = last .. \"\"\nend";
     model["blocks"]["desk"]["logic"] = json!({ "script": source });
     let (_, report) = run(&model).unwrap();
     let desk = report.blocks.iter().find(|it| it.id == "desk").unwrap();
@@ -505,12 +505,12 @@ fn mistakes_in_definitions_name_their_place() {
 /// A list of orders on the first two days of a run.
 fn with_list() -> Value {
     let mut model = model(&json!([
-        record("lines", "order.lines"),
+        record("lines", "entity.lines"),
         record("time", "time_of_day()"),
-        when("order.size == \"L\"", &json!([count("L")]), &json!([])),
-        when("order.type == \"Big\"", &json!([count("big")]), &json!([])),
-        when("order.fragile", &json!([count("fragile")]), &json!([])),
-        record("due", "order.due"),
+        when("entity.size == \"L\"", &json!([count("L")]), &json!([])),
+        when("entity.type == \"Big\"", &json!([count("big")]), &json!([])),
+        when("entity.fragile", &json!([count("fragile")]), &json!([])),
+        record("due", "entity.due"),
     ]));
     model["run"] = json!({"start": "08:00", "stop": "08:00", "days": 3, "date": "2026-12-28"});
     model["entityTypes"] =
@@ -637,16 +637,16 @@ fn a_load_adds_numbers_and_keeps_what_is_the_same() {
     let mut model = model(&json!([]));
     model["blocks"]["desk"] = json!({"name": "Pack", "settings": {"kind": "batch", "size": 4}});
     model["blocks"]["in"]["logic"] = json!({"steps": {"on_create": [
-        when("order.number % 4 == 1", &json!([set("order.size", "\"S\"")]), &json!([])),
-        set("order.product", "\"Rug\""),
-        set("order.fragile", "order.number % 4 == 0"),
+        when("entity.number % 4 == 1", &json!([set("entity.size", "\"S\"")]), &json!([])),
+        set("entity.product", "\"Rug\""),
+        set("entity.fragile", "entity.number % 4 == 0"),
     ]}});
     model["blocks"]["out"] = json!({"name": "Look", "settings": {"kind": "delay", "time": "0 s"},
     "logic": {"steps": {"on_arrive": [
-        record("lines", "order.lines"),
-        when("order.size == \"\" or order.size == \"M\"", &json!([count("no size")]), &json!([])),
-        when("order.product == \"Rug\"", &json!([count("rug")]), &json!([])),
-        when("order.fragile", &json!([count("fragile")]), &json!([])),
+        record("lines", "entity.lines"),
+        when("entity.size == \"\" or entity.size == \"M\"", &json!([count("no size")]), &json!([])),
+        when("entity.product == \"Rug\"", &json!([count("rug")]), &json!([])),
+        when("entity.fragile", &json!([count("fragile")]), &json!([])),
     ]}}});
     model["blocks"]["end"] = json!({"name": "End", "settings": {"kind": "sink"}});
     model["connections"]["l3"] = json!({"from": "out", "to": "end", "distance": {"mode": "typed", "length": {"value": 0, "unit": "m"}}});

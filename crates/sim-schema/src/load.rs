@@ -4,6 +4,7 @@ use crate::diagnostics::Diagnostic;
 use crate::experiments::ExperimentsDocument;
 use crate::layout::LayoutDocument;
 use crate::migrate;
+use crate::migrate_words;
 use crate::model::{ModelDocument, SCHEMA_VERSION};
 use crate::tests::TestsDocument;
 use serde::de::DeserializeOwned;
@@ -32,6 +33,7 @@ const MIGRATIONS: [fn(&mut Map<String, Value>); SCHEMA_VERSION as usize] = [
     |_| {},
     migrate::to_2,
     migrate::to_3,
+    migrate_words::to_4,
 ];
 
 pub fn load_model(text: &str) -> Result<ModelDocument, Vec<Diagnostic>> {
@@ -126,7 +128,7 @@ mod tests {
         ($old:literal, $name:literal) => {
             (
                 include_str!(concat!("../fixtures/", $old, "/", $name)),
-                include_str!(concat!("../fixtures/v3/", $name)),
+                include_str!(concat!("../fixtures/v4/", $name)),
             )
         };
     }
@@ -139,19 +141,32 @@ mod tests {
             both!("v1", "values.json"),
             both!("v2", "values.json"),
             both!("v2", "hours.json"),
+            both!("v3", "model.json"),
+            both!("v3", "values.json"),
+            both!("v3", "hours.json"),
+            both!("v3", "words.json"),
         ] {
             assert_eq!(save(&load_model(old).unwrap()), new);
         }
-        for (old, new) in [both!("v1", "layout.json"), both!("v2", "layout.json")] {
+        for (old, new) in [
+            both!("v1", "layout.json"),
+            both!("v2", "layout.json"),
+            both!("v3", "layout.json"),
+        ] {
             assert_eq!(save(&load_layout(old).unwrap()), new);
         }
         for (old, new) in [
             both!("v1", "experiments.json"),
             both!("v2", "experiments.json"),
+            both!("v3", "experiments.json"),
         ] {
             assert_eq!(save(&load_experiments(old).unwrap()), new);
         }
-        for (old, new) in [both!("v1", "tests.json"), both!("v2", "tests.json")] {
+        for (old, new) in [
+            both!("v1", "tests.json"),
+            both!("v2", "tests.json"),
+            both!("v3", "tests.json"),
+        ] {
             assert_eq!(save(&load_tests(old).unwrap()), new);
         }
     }
@@ -162,6 +177,7 @@ mod tests {
             both!("v2", "model.json"),
             both!("v2", "values.json"),
             both!("v2", "hours.json"),
+            both!("v3", "words.json"),
         ] {
             assert_eq!(save(&load_model(text).unwrap()), text);
         }

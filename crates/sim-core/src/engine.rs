@@ -1251,7 +1251,7 @@ impl Simulation {
         if events >= self.most.events {
             let message = format!(
                 "This run has {} events, the most there can be. \
-                 Shorten the run, or let fewer orders arrive",
+                 Shorten the run, or let fewer entities arrive",
                 grouped(self.most.events)
             );
             return Err(self.error_at(self.fullest(true), message));
@@ -1267,7 +1267,7 @@ impl Simulation {
     #[cold]
     fn too_many(&self) -> RunError {
         let message = format!(
-            "More than {} orders are in the model at once, and most of them are here. \
+            "More than {} entities are in the model at once, and most of them are here. \
              Let fewer arrive, or let them leave faster",
             grouped(self.most.entities)
         );
@@ -1323,7 +1323,7 @@ impl Simulation {
             elements: elements.map(|element| self.id_of(element)).collect(),
             message: format!(
                 "Time stands still: {moves} things happened at the same moment. \
-                 Look for orders that go round without taking any time"
+                 Look for entities that go round without taking any time"
             ),
             line: None,
         }
@@ -1382,7 +1382,7 @@ impl Simulation {
         let size = size.round();
         if size > f64::from(MOST_AT_ONCE) {
             let most = grouped(MOST_AT_ONCE.into());
-            let message = format!("More than {most} orders would arrive at once");
+            let message = format!("More than {most} entities would arrive at once");
             self.fail(block, None, message);
             return;
         }

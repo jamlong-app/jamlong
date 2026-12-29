@@ -67,7 +67,7 @@ test("the warehouse compares another number of forklifts", async ({ page }) => {
     "All 100 runs are done",
   );
   // Few are too few, and 33 do hardly better than 30.
-  const pallets = "Full pallets: average time to finish";
+  const pallets = "Full pallets: average time in system";
   await sheet.getByLabel("What to compare").selectOption({ label: pallets });
   const row = sheet.getByRole("row", { name: "24 forklifts" }).first();
   await expect(row).toContainText("More, and not by chance");

@@ -29,7 +29,14 @@ const MOST_LETTERS: usize = 200;
 /// Scripts could make up new ones without end.
 const MOST_TEXTS: usize = 100_000;
 /// Of an entity that scripts know besides its attributes.
-const FIELDS: [&str; 6] = ["rush", "age", "number", "type", "work_time", "state"];
+const FIELDS: [&str; 6] = [
+    "high_priority",
+    "age",
+    "number",
+    "type",
+    "work_time",
+    "state",
+];
 const OWN: usize = FIELDS.len();
 
 /// What logic counted or recorded under one name.
@@ -293,12 +300,12 @@ impl Host {
         let mut fields = FIELDS.to_vec();
         fields.extend(words.fields.iter().map(String::as_str));
         let order = scripts
-            .record("order", &fields)
+            .record("entity", &fields)
             .map_err(|e| problem(&e, SCRIPT))?;
         let shared = (words.functions.iter())
             .map(|SharedFunction { name, inputs, body }| {
                 let inputs: Vec<_> = inputs.iter().map(String::as_str).collect();
-                let made = scripts.define(name, &inputs, body, ("order", &order));
+                let made = scripts.define(name, &inputs, body, ("entity", &order));
                 made.map_err(|e| problem(&e, name))
             })
             .collect::<Result<_, _>>()?;
@@ -386,7 +393,7 @@ pub fn check_function(function: &SharedFunction) -> Result<(), Wrong> {
 #[must_use]
 pub fn is_taken(name: &str) -> bool {
     [
-        "order", "count", "record", "print", "send_to", "message", "is_in",
+        "entity", "count", "record", "print", "send_to", "message", "is_in",
     ]
     .contains(&name)
         || Function::ALL.iter().any(|(_, it, ..)| *it == name)
@@ -410,7 +417,7 @@ fn problem(error: &ScriptError, here: &str) -> Wrong {
     let text = start.and_then(|start| error.message.strip_prefix(&start));
     let text = text.unwrap_or(&error.message);
     let text = if text.contains("readonly table") {
-        "Only order can be changed here. Write \"local\" before a value of your own"
+        "Only entity can be changed here. Write \"local\" before a value of your own"
     } else {
         text
     };
@@ -460,7 +467,7 @@ impl Simulation {
         let texts = &mut self.program.words.texts;
         if texts.len() >= MOST_TEXTS {
             return Err(format!(
-                "The orders have more than {} different texts",
+                "The entities have more than {} different texts",
                 super::grouped(MOST_TEXTS as u64)
             ));
         }
@@ -1110,12 +1117,14 @@ impl Simulation {
                 OWN.. => Field::Attribute((at - OWN) as u32),
                 _ => {
                     let name = FIELDS[at];
-                    return Err((None, format!("order.{name} can be read but not changed")));
+                    return Err((None, format!("entity.{name} can be read but not changed")));
                 }
             };
             let value = match (value, field) {
                 (Value::Bool(rush), Field::Rush) => yes_no(*rush),
-                (_, Field::Rush) => return Err((None, "order.rush is true or false".into())),
+                (_, Field::Rush) => {
+                    return Err((None, "entity.high_priority is true or false".into()));
+                }
                 _ => {
                     let given = self.left_by_script(field, value);
                     given.map_err(|message| (None, message))?
@@ -1145,7 +1154,7 @@ impl Simulation {
         };
         Err(match self.name_of(field) {
             Some(name) => format!("{name} must be {wants}"),
-            None => format!("A value of an order must be {wants}"),
+            None => format!("A value of an entity must be {wants}"),
         })
     }
 
@@ -1155,7 +1164,7 @@ impl Simulation {
         match field {
             Field::Attribute(at) => {
                 let name = words.fields.get(at as usize)?;
-                Some(format!("order.{name}"))
+                Some(format!("entity.{name}"))
             }
             Field::Variable(at) => words.variables.get(at as usize).map(|it| it.0.clone()),
             _ => None,
@@ -1249,7 +1258,7 @@ impl Simulation {
                 let role = self.blocks[block as usize].role;
                 let chooses_later = matches!(role, Role::Step(_)) && hook == Hook::Arrive;
                 if role == Role::Sink || chooses_later {
-                    return Err("Orders cannot be sent to an exit at this moment".into());
+                    return Err("Entities cannot be sent to an exit at this moment".into());
                 }
                 if exit < NEAREST && exit >= exits {
                     let links = if exits == 1 { "link" } else { "links" };

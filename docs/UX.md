@@ -10,11 +10,20 @@ Goal: a first-time user opens the app, runs a template, changes one number and s
 4. **Units are visible.** Every quantity shows its unit and can be typed in any compatible one (`90 s`, `1.5 min`).
 5. **One floor.** The model is built, run and dressed in one place. There is no separate flowchart to keep in step with a layout.
 
+## Words
+
+The studio is for any process, so it uses the words of simulation textbooks, not those of one trade.
+
+- What moves is an **entity**, of an entity type. Other words that everybody in simulation knows: ranking rule, FIFO, routing rule, capacity, seize, release, preemption, reneging, processing time, mean, percentile, utilisation, replication, warm-up period.
+- The tooltip explains the word in plain English, so a beginner needs no book. The whole list is in `docs/design/prototype/Terms.dc.html`.
+- Names inside a model belong to its author. Examples, lessons and guides tell a story, and there an entity can be an order, a call or a part.
+- A location is always one field, `(x, y)`, in metres. It also takes `4, 24` and `4 24`.
+
 ## Building logic
 
-Structure comes from drag and drop; values come from forms. Common policies (queue order, which exit, which worker) are **presets** in the ordinary settings and need nothing else.
+Structure comes from drag and drop; values come from forms. Common policies (ranking rule, routing rule, dispatching rule) are **presets** in the ordinary settings and need nothing else.
 
-For anything beyond that, every object that orders pass through has an **Advanced logic** section in Details with one button, "Edit logic". It opens a pop-up with two views of the same logic:
+For anything beyond that, every object that entities pass through has an **Advanced logic** section in Details with one button, "Edit logic". It opens a pop-up with two views of the same logic:
 
 | View | User does | Good for |
 | :-- | :-- | :-- |
@@ -26,44 +35,44 @@ For anything beyond that, every object that orders pass through has an **Advance
 The diagram starts with what the object already does, so nobody faces an empty page. Built-in steps have no colour and cannot be removed; selecting one says which setting changes it. A **+** marks each place where the user's own steps can go.
 
 ```text
-        ( Order arrives )
+        ( Entity arrives )
                 +
-         < Rush order? > -- no --+
+       < High priority? > -- no -+
                 | yes            |     own steps, coloured
         [ Priority = 10 ]        |
                 +----------------+
       [ Wait in IN ]                   built in
-      [ Take a free worker ]           built in
+      [ Seize one unit ]               built in
                 +
-      [ Work, 5 min ]                  built in
+      [ Processing, 5 min ]            built in
                 +
       [ Wait in OUT ] ...
 ```
 
 | Step group | Steps |
 | :-- | :-- |
-| Decide | Decision (if/else), Switch, Chance (percentages) |
+| Decide | Decision (if/else), Switch, Probability (percentages) |
 | Data | Set value, Calculate, Look up in table |
 | Find | Find best / find all (shortest, nearest, highest priority, matching a condition) |
 | Repeat | For each, While |
-| Time and resources | Wait, Wait until, Seize, Release |
-| Act | Send to, Create, Remove, Send message, Raise event, Record statistic |
+| Time and resources | Delay, Wait until, Seize, Release |
+| Act | Send to an exit, Create, Remove, Send message, Raise event, Record statistic |
 | Reuse | Use a function, Give a value back |
 
 - Conditions and values are filled in with dropdowns that list only what exists at that point. Typing a formula is possible in the same field.
 - Steps are of two kinds. **Instant** steps decide, set values and record. **Timed** steps (the "Time and resources" group) let simulated time pass. Places where time cannot pass, such as choosing an exit, hide the timed steps.
-- During a run, each branch counts the orders that took it, and lights up when one just did. Users can stop the run at a step.
+- During a run, each branch counts the entities that took it, and lights up when one just did. Users can stop the run at a step.
 - The editor arranges the steps itself.
 - Switching view converts the logic, in both directions. A script that does more than the steps can show stays a script, and the app says why. It warns before a switch would drop comments. A diagram with timed steps has no script view, because scripts cannot wait.
-- **Validate** checks the logic, then tries it on one simulated day and shows how many orders took each branch. Problems name the step or line. **Apply** does the same check first, and is one undo step.
-- Diagrams and scripts can be named, given inputs and reused across objects: a **function**. It is listed in Details while nothing is selected, and opens in the same pop-up. Inside a function there are no timed steps.
+- **Validate** checks the logic, then tries it on one simulated day and shows how many entities took each branch. Problems name the step or line. **Apply** does the same check first, and is one undo step.
+- Diagrams and scripts can be named, given arguments and reused across objects: a **function**. It is listed in Details while nothing is selected, and opens in the same pop-up. Inside a function there are no timed steps.
 
 ### States
 
-- A type of orders can have **states**, for what changes with time: fresh, warm, spoiled. They open from Types of orders, in a window of their own, because a state has no place on the floor.
+- An entity type can have **states**, for what changes with time: fresh, warm, spoiled. They open from Entity types, in a window of their own, because a state has no place on the floor.
 - The user arranges the diagram. Dragging from a state makes an arrow, and dragging to an empty place makes the next state with its arrow.
-- Changes count at once, as on the floor, so there is no Apply. The window stays open while a run goes on, and shows how many orders are in each state.
-- When orders take an arrow is a choice in the form: after a time, by chance, when a condition is true, when a message comes. No case needs a script.
+- Changes count at once, as on the floor, so there is no Apply. The window stays open while a run goes on, and shows how many entities are in each state.
+- When entities take an arrow is a choice in the form: after a time, by probability, when a condition is true, when a message comes. No case needs a script.
 - Steps in a state open in the logic pop-up and use the same steps, without those that take time.
 
 ### Scripts
@@ -111,21 +120,21 @@ Smallest supported window: 1280 x 720. Tablets get running and results only; pho
 
 - The floor is to scale, in metres. Objects sit on it, and a link is a thin line with arrowheads between two objects. A lane width in Details paints it as a lane; the width never changes a result.
 - A link's length is the travel distance. A user can type a distance instead, and set speed and how many can be on the link at once.
-- **Nodes.** A link starts at the **OUT** node (green dot) of one object and ends at the **IN** node (blue dot) of the next. They mark where orders leave and enter. By default they sit in the middle of the right and left edge. A user can drag a node anywhere, or type its place in Details, without moving the object. A node keeps its place relative to its object, so it moves along with it. Double-clicking a node puts it back.
+- **Nodes.** A link starts at the **OUT** node (green dot) of one object and ends at the **IN** node (blue dot) of the next. They mark where entities leave and enter. By default they sit in the middle of the right and left edge. A user can drag a node anywhere, or type its place in Details as (x, y), without moving the object. A node keeps its place relative to its object, so it moves along with it. Double-clicking a node puts it back.
 - A Source and an Enter have only an OUT node, a Sink and an Exit only an IN node. Objects that work from where they stand, such as a Resource pool, have none.
 - **Turning points.** Dragging a selected link bends it there. A link can have any number of turning points; each can be dragged, typed in Details, or removed with a double-click.
 - Between its nodes and turning points a link runs **straight** by default. The user can choose **right angles**, **curved** or **along the paths** for each link. Nodes, turning points and line type all change the length, so they also change travel time.
 - **Drawing on the floor.** Path, Area and Measure are tools below the object library, like Link. A path grows with each click; clicking on another path makes a crossing. A message says what to do next, Escape ends the tool, and Enter uses it in the middle of the view. Areas are selected by their edge or name, so the floor inside can still be dragged.
-- **Vehicles.** A link says under Moved by who carries its orders. A Fleet is a tile with room to park beside it; its vehicles leave from there, and drive over the paths. Whether they keep apart is a choice at the Fleet, and whether two fit past each other is a choice at each path, because it is the aisle that is narrow. Amber means held up, red means stuck for good, and the message names the vehicles.
-- **Conveyors.** A conveyor is a choice under Moved by too, because it is a way between two objects. Orders wait on it, and not in front of the next object, until that one can use them.
-- **Racks.** A Storage shows its racks beside its tile, with each stored order in its own place, and the machines in the aisle. The size on the floor only changes the drawing. In Plan, the highest order of each stack shows.
-- **Heatmap.** A switch beside 3D and Plan colours the floor by waiting, busy or trips, with a legend that says what the darkest colour stands for. One hue, from light to dark, so it also works without seeing colours.
+- **Vehicles.** A link says under Moved by who carries its entities. A Fleet is a tile with room to park beside it; its vehicles leave from there, and drive over the paths. Whether they keep apart is a choice at the Fleet, and whether two fit past each other is a choice at each path, because it is the aisle that is narrow. Amber means held up, red means stuck for good, and the message names the vehicles.
+- **Conveyors.** A conveyor is a choice under Moved by too, because it is a way between two objects. Entities wait on it, and not in front of the next object, until that one can use them.
+- **Racks.** A Storage shows its racks beside its tile, with each stored entity in its own place, and the machines in the aisle. The size on the floor only changes the drawing. In Plan, the highest entity of each stack shows.
+- **Heatmap.** A switch beside 3D and Plan colours the floor by queue length, utilisation or traffic, with a legend that says what the darkest colour stands for. One hue, from light to dark, so it also works without seeing colours.
 - **Plan picture.** A picture of the building lies below everything. The user drags along something whose length they know, types that length, and the picture has its scale.
-- Dragging a corner of a selected object resizes it. The size covers the waiting areas too. People and orders keep their real size, so a bigger object holds more of them on show. Size does not change capacity.
-- An object that holds orders shows them in taped zones: **IN** (blue) for waiting, **OUT** (green) for finished but not yet collected. Workers stand at the object with a ring showing progress. A solid outline with marked spaces means a limit; a dashed outline means none.
+- Dragging a corner of a selected object resizes it. The size covers the waiting areas too. People and entities keep their real size, so a bigger object holds more of them on show. Size does not change capacity.
+- An object that holds entities shows them in taped zones: **IN** (blue) for waiting, **OUT** (green) for finished but not yet collected. Workers stand at the object with a ring showing progress. A solid outline with marked spaces means a limit; a dashed outline means none.
 - A light on each staffed object is green when working, off when idle and red when blocked. The label says "Blocked" too.
 - Labels show the name and live counts. They can be turned off.
-- 3D and Plan are two cameras on the same scene. 3D turns in steps; Plan looks straight down.
+- 3D and Plan are two cameras on the same scene. 3D turns all the way round and tilts from straight above to just above the floor, by dragging with the right or middle button. Plan looks straight down and can turn too. A **compass** at the lower right shows where x and y point; dragging it turns the view, and clicking it goes back to the standard view. A right click without a drag still opens the menu.
 - A selected object has a **+** button: click it for "What happens next?", or drag it to link.
 - Double-clicking empty floor opens a small panel with a search box and the 3 last used objects. Double-clicking an object opens its properties.
 
@@ -136,7 +145,7 @@ Right-clicking selects what is under the pointer and shows its commands. Every c
 | Object | Key | | Object | Key |
 | :-- | :-- | :-- | :-- | :-- |
 | Rename (in place) | F2 | | Cut | Ctrl+X |
-| Property | / | | Copy | Ctrl+C |
+| Properties | / | | Copy | Ctrl+C |
 | Edit logic | L | | Duplicate | Ctrl+D |
 | Link from here | K | | Lock position | Ctrl+L |
 | Path, Area, Measure (tools) | P, A, M | | | |
@@ -144,9 +153,9 @@ Right-clicking selects what is under the pointer and shows its commands. Every c
 | Show its output | O | | Delete | Del |
 
 - **Object,** without a shortcut: Reset nodes.
-- **Link:** Rename, Property, the three line types, Add or Remove this turning point, Remove all turning points, Insert an object, Reverse direction, Show its orders, Delete.
+- **Link:** Rename, Properties, the three line types, Add or Remove this turning point, Remove all turning points, Insert an object, Reverse direction, Show its entities, Delete.
 - **Empty floor:** Add an object, Paste (Ctrl+V), Zoom to fit, Show labels.
-- **Turn off** keeps the object and its settings but lets orders pass straight through, for a quick "what if this step were gone?".
+- **Turn off** keeps the object and its settings but lets entities pass straight through, for a quick "what if this step were gone?".
 - **Space** runs and pauses, from anywhere except a field or button.
 - On macOS, Cmd replaces Ctrl.
 
@@ -166,7 +175,7 @@ Every new object starts with a default model, so a model is readable before anyo
 
 - A user can swap the tile for a starter model, a picture or their own 3D model (`.glb`) in Details. View > Show standard tiles turns every object back into its tile.
 - Symbols are our own. Do not copy another product's icons.
-- The Objects panel shows the same tiles, three in a row (two for subsystems and the parts of packs, whose names are longer), in groups that collapse one by one or all at once, with search that also matches everyday words ("wait", "worker").
+- The Objects panel shows the same tiles, three in a row (two for subsystems and the parts of packs, whose names are longer), in groups that collapse one by one or all at once, with search that also matches everyday words ("wait", "worker"). The search in Definitions looks through the tooltips too.
 
 ### Details
 
@@ -174,12 +183,12 @@ Sections, in this order:
 
 | Section | Content |
 | :-- | :-- |
-| Property | Name, notes, width, length, height, position. For a link: name, notes, line type |
+| General | Name, notes, width, length, height, location. For a link: name, notes, line type |
 | Turning points | Only for a link: a list with the place of each, add, remove |
-| The object's own settings | Incoming, Work, Outgoing and so on, from its `BlockSpec`. For a link: Travel |
-| Costs | What a worker hour, each order and an order hour cost here, each with its currency. Closed, it says what is typed |
+| The object's own settings | Input queue, Processing, Output and so on, from its `BlockSpec`. For a link: Travel |
+| Costs | The cost per hour, the cost per entity and the holding cost here, each with its currency. Closed, it says what is typed |
 | Nodes | Only for an object: where the IN and OUT nodes are, from its back left corner |
-| Visualization | Model, imported picture or 3D model, colour, how many waiting orders to draw in each area, show the notes on the floor. For a link: colour, lane width, notes |
+| Visualization | Model, imported picture or 3D model, colour, how many waiting entities to draw in each area, show the notes on the floor. For a link: colour, lane width, notes |
 | Advanced logic | "Edit logic" button, and what the object has now |
 
 Nothing in Visualization changes a result.
@@ -187,12 +196,12 @@ Nothing in Visualization changes a result.
 - One line per setting: label on the left, value on the right. Sections collapse, show a short summary when closed, and behave the same for every object.
 - Help is a tooltip on the label, also shown when the field has focus. No help text sits in the panel.
 - A dot marks a value changed from its default; the tooltip gives the default.
-- **Values that vary.** The field holds the function that the simulation uses, such as `lognormal(5 min, 2.5 min)`, and that text is all that is stored. It also takes a plain time, or a formula such as `1 min + exponential(4 min)`, with the same names as in Edit logic. The field is as wide as any other: at rest a long text ends in …, and while typing it moves along with the cursor. Pointing at the field or typing in it opens a tooltip right below, with a picture of the values that come out, the average, and the values below which half and 95% stay. **Variation** chooses a kind by picture, everyday name (Long tail) and name in statistics (Lognormal), and writes the function; the rows below it, such as Average and Spread, change the values inside it. So nobody has to type a function, and everybody can. Another kind keeps the average. A time is never below 0: such values are drawn again, or count as 0 in a longer formula, and the tooltip says how many.
-- Settings that point at another object ("From: Workers") are chosen from what exists, and filled in when there is only one choice.
+- **Values that vary.** The field holds the function that the simulation uses, such as `lognormal(5 min, 2.5 min)`, and that text is all that is stored. It also takes a plain time, or a formula such as `1 min + exponential(4 min)`, with the same names as in Edit logic. The field is as wide as any other: at rest a long text ends in …, and while typing it moves along with the cursor. Pointing at the field or typing in it opens a tooltip right below, with a picture of the values that come out, the mean, the median and the 95th percentile. **Distribution** chooses a kind by picture, name in statistics (Lognormal) and everyday description (Long tail), and writes the function; the rows below it, such as Mean and Standard deviation, change the values inside it. So nobody has to type a function, and everybody can. Another kind keeps the mean. A time is never below 0: such values are drawn again, or count as 0 in a longer formula, and the tooltip says how many.
+- Settings that point at another object ("Resource pool: Crew") are chosen from what exists, and filled in when there is only one choice.
 
 ### Definitions and Database
 
-- Everything that is not an object on the floor lives here, so that Details stays short: Settings, Inputs, Order types, Attributes, Variables, Functions, Schedules, Arrival rates, Object groups, Statistics and Costs. A list at the left says how many there are of each.
+- Everything that is not an object on the floor lives here, so that Details stays short: Settings, Parameters, Entity types, Attributes, Variables, Functions, Schedules, Arrival rates, Object groups, Statistics and Costs. A list at the left says how many there are of each.
 - Each is a table, in which cells are typed directly. The selected line has all of its settings in Details, with a formula that uses it and what uses it.
 - Something in use cannot be removed, and the message says who uses it. A new name is followed by formulas, logic and scripts.
 - A list that does not work yet is hidden, never shown as empty.
@@ -203,7 +212,7 @@ Nothing in Visualization changes a result.
 - Amounts are typed in Details of the object, or for all objects in one table under Definitions. Nothing about money shows in Results and Runs until something costs money.
 - **Currencies.** An amount keeps the currency that it was typed in. Rates are typed too, never fetched, so a model gives the same result every time and works offline. Showing totals in another currency changes nothing in the model.
 - **Reports** begin with one sentence that says what was found, then a chart, then a table with the same numbers. Their names are the everyday ones, and the line below gives the name from textbooks (80/20, activity-based costing, variance analysis).
-- Four colours stand for the four kinds of cost, the same everywhere: at work, idle, orders, keeping. Amber is what might be saved.
+- Four colours stand for the four kinds of cost, the same everywhere: busy, idle, entities, holding. Amber is what might be saved.
 
 ### Running
 
@@ -227,9 +236,9 @@ Nothing in Visualization changes a result.
 - **Runs**, a tab beside Output, lists every run, newest first: when it started (real date and time), its ID, its scenario, what changed since the run before, the main totals and how it ended. The ID is seven random hex digits, like a short git commit hash.
 - **A scenario is a model with its settings.** Runs of the same model share one scenario name; a changed model gets a new one. Renaming a scenario renames it in every run.
 - **Replay** brings back the model, settings and seed of a chosen run and plays it from the start. The results and the ID are the same, and no new run is listed. Undo returns to the model that was open.
-- **Status bar**, a thin line under the bottom bar. Left: the model, and the scenario and ID of the current run. Right: whether the model can run, as "Ready" or the number of errors and warnings, or what the run is doing. Clicking the status opens Output, where the problems are listed. An order that has to wait is normal behaviour and is not counted as a warning.
+- **Status bar**, a thin line under the bottom bar. Left: the model, and the scenario and ID of the current run. Right: whether the model can run, as "Ready" or the number of errors and warnings, or what the run is doing. Clicking the status opens Output, where the problems are listed. An entity that has to wait is normal behaviour and is not counted as a warning.
 
-- **Limits** keep the studio from freezing (View, Limits). A run that grows too large pauses and says where, a floor with too many orders shows an even part of them and says so, and nothing is ever cut without a word. Numbers and reasons: `LIMITS.md`.
+- **Limits** keep the studio from freezing (View, Limits). A run that grows too large pauses and says where, a floor with too many entities shows an even part of them and says so, and nothing is ever cut without a word. Numbers and reasons: `LIMITS.md`.
 
 ## Interaction requirements
 
@@ -254,7 +263,9 @@ The floor is the product, so panels stay quiet and the model carries the colour.
 - The logo, its colours and its type follow the guideline in `docs/design/brand/`. Text on screen is at least 13 px.
 - Tabular numerals for clocks, counters and tables.
 - Default 3D look: soft key light, ambient occlusion baked into assets, a subtle floor grid, clean low-poly models. It should look good with no user effort.
-- Motion in the UI is 120-200 ms, only to explain a change of state, and off under `prefers-reduced-motion`. The logo is the exception: its dot travels once when the app or About opens, and repeats while something loads.
+- Motion in the UI is short, only to explain a change of state, and off under `prefers-reduced-motion`. A press takes 50 ms down and 120 ms back. Menus, tooltips and pop-ups open in 140 ms and close in 90, and moving from one open menu to the next is instant. A section or the lower panel opens in 160 ms, a window in 200, and the highlight of tabs slides in 200. The code is `motion.tsx` and the end of `style.css`.
+- Two exceptions. The view glides for 280 ms when it zooms to something or turns back, because a jump would lose the place. The dot of the logo travels once when the app or About opens, and repeats while something loads.
+- Dragging, typing and the run itself never wait for a movement.
 
 Components: our own, small and in plain HTML and CSS, as in the prototype. All values come from `apps/studio/src/tokens.css`.
 

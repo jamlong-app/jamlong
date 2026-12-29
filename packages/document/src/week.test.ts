@@ -1,7 +1,7 @@
 import type { Schedule } from "@jamlong/schema-types";
 import { expect, test } from "vitest";
 import v2 from "../../../crates/sim-schema/fixtures/v2/hours.json";
-import v3 from "../../../crates/sim-schema/fixtures/v3/hours.json";
+import v4 from "../../../crates/sim-schema/fixtures/v4/hours.json";
 import { DAY, periodOf } from "./period";
 import { upgrade } from "./upgrade";
 import {
@@ -110,15 +110,15 @@ test("finds what is wrong with hours", () => {
 test("schedules of version 2 leave the floor", () => {
   // The engine also writes what a file does not say.
   const { model } = upgrade({ model: v2 });
-  const { blocks, subsystems, ...rest } = model as unknown as typeof v3;
-  expect(rest.schedules).toEqual(v3.schedules);
-  expect(rest.arrivalRates).toEqual(v3.arrivalRates);
-  expect(Object.keys(blocks)).toEqual(Object.keys(v3.blocks));
+  const { blocks, subsystems, ...rest } = model as unknown as typeof v4;
+  expect(rest.schedules).toEqual(v4.schedules);
+  expect(rest.arrivalRates).toEqual(v4.arrivalRates);
+  expect(Object.keys(blocks)).toEqual(Object.keys(v4.blocks));
   expect(blocks.crew.settings.schedule).toBe("both");
   expect(blocks.orders.settings.schedule).toBe("both-rate");
   expect((blocks.door.settings as { schedule?: null }).schedule).toBeNull();
-  expect(blocks.copy.settings).toEqual(v3.blocks.copy.settings);
-  expect(subsystems.line.settings).toEqual(v3.subsystems.line.settings);
+  expect(blocks.copy.settings).toEqual(v4.blocks.copy.settings);
+  expect(subsystems.line.settings).toEqual(v4.subsystems.line.settings);
   expect(subsystems.line.blocks.work.settings.schedule).toBe("shift-2");
 });
 

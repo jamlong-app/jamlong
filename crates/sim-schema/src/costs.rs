@@ -47,7 +47,7 @@ impl Costs {
 #[serde(deny_unknown_fields)]
 pub struct Amount {
     /// A number such as `12.50`, or a formula such as `wage * 1.5` or
-    /// `order.lines * 0.2`. It never varies by chance.
+    /// `entity.lines * 0.2`. It never varies by chance.
     pub amount: Varying,
     /// Absent means the currency of the model.
     #[serde(default, skip_serializing_if = "Option::is_none")]

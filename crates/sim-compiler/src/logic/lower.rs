@@ -290,13 +290,15 @@ impl<'a> Lower<'a> {
             LogicStep::Wait { .. } | LogicStep::Seize { .. } | LogicStep::Release { .. }
                 if is_function =>
             {
-                fault("A function takes no time and no workers. Do this in the object that uses it")
+                fault(
+                    "A function takes no time and no resources. Do this in the object that uses it",
+                )
             }
             LogicStep::Wait { .. } | LogicStep::Seize { .. } | LogicStep::Release { .. }
                 if self.context.in_state =>
             {
                 fault(
-                    "These steps take no time and no workers. To let time pass, use an arrow \
+                    "These steps take no time and no resources. To let time pass, use an arrow \
                      that goes after a time",
                 )
             }
@@ -414,7 +416,7 @@ impl<'a> Lower<'a> {
         if self.hook == Hook::Arrive && self.context.has_line {
             Ok(())
         } else {
-            fault("No time can pass here. Steps that take time go below \"Order arrives\"")
+            fault("No time can pass here. Steps that take time go below \"Entity arrives\"")
         }
     }
 
@@ -448,7 +450,7 @@ impl<'a> Lower<'a> {
                 let (field, wanted) = self.field(key)?;
                 if field == Field::State {
                     return fault(
-                        "order.state can be read but not changed. Send a message, and let an \
+                        "entity.state can be read but not changed. Send a message, and let an \
                          arrow wait for it",
                     );
                 }
@@ -481,7 +483,7 @@ impl<'a> Lower<'a> {
                     self.wrong.push(Wrong {
                         step: self.step,
                         message: format!(
-                            "This makes a helper value. The input {name} stays the same during a run"
+                            "This makes a helper value. The parameter {name} stays the same during a run"
                         ),
                         only_here: false,
                         is_warning: true,
@@ -500,7 +502,9 @@ impl<'a> Lower<'a> {
                 }
             }
             _ => {
-                return fault("Only a value of the order, a variable or a helper value can be set");
+                return fault(
+                    "Only a value of the entity, a variable or a helper value can be set",
+                );
             }
         }
         Ok(())
@@ -511,11 +515,11 @@ impl<'a> Lower<'a> {
             return fault("A state has no exits. Choose the exit in an object");
         }
         if !self.context.has_out {
-            return fault("Orders leave the model here, so there is no exit");
+            return fault("Entities leave the model here, so there is no exit");
         }
         if self.hook == Hook::Arrive && self.context.chooses_later {
             return fault(
-                "It is too early to choose an exit here. Do that before the order leaves",
+                "It is too early to choose an exit here. Do that before the entity leaves",
             );
         }
         let to = read(to)?;
@@ -654,10 +658,10 @@ impl<'a> Lower<'a> {
     fn field(&self, key: &str) -> Result<(Field, Type), Fault> {
         let at = self.context.keys.iter().position(|it| it == key);
         Ok(match key {
-            "rush" => (Field::Rush, Type::YesNo),
+            "high_priority" => (Field::Rush, Type::YesNo),
             "age" if self.lasting => {
                 return fault(
-                    "Nothing looks at order.age again as time goes by. Use an arrow that goes \
+                    "Nothing looks at entity.age again as time goes by. Use an arrow that goes \
                      after a time",
                 );
             }
@@ -666,7 +670,7 @@ impl<'a> Lower<'a> {
             "type" => (Field::Type, Type::Text),
             "state" => (Field::State, Type::Text),
             "work_time" if self.hook == Hook::Start => (Field::WorkTime, Type::Number),
-            "work_time" => return fault("order.work_time is only known before work starts"),
+            "work_time" => return fault("entity.work_time is only known before work starts"),
             _ => match at {
                 Some(at) => {
                     let holds = self.context.functions.words().holds.get(at);
@@ -716,7 +720,7 @@ impl<'a> Lower<'a> {
                 let words = self.context.functions.words();
                 let Some(input) = words.constants.iter().find(|it| it.0 == *name) else {
                     return fault(if words.tables.iter().any(|it| it.name == *name) {
-                        format!("Say which row of {name}, such as {name}[order.product]")
+                        format!("Say which row of {name}, such as {name}[entity.product]")
                     } else {
                         format!("{name} is not known here")
                     });
@@ -952,7 +956,7 @@ impl<'a> Lower<'a> {
         let changes_by_itself = function.is_random() || function == Function::TimeOfDay;
         if self.lasting && changes_by_itself {
             return fault(format!(
-                "{name} changes, but nothing looks at it again before a value of the order \
+                "{name} changes, but nothing looks at it again before a value of the entity \
                  does. Use an arrow that goes after a time or by chance"
             ));
         }

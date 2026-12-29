@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "name": "Orders from a list",
   "run": {
     "start": "08:00",
@@ -285,11 +285,11 @@
           "on_create": [
             {
               "do": "if",
-              "test": "order.type == \"Express\"",
+              "test": "entity.type == \"Express\"",
               "yes": [
                 {
                   "do": "set",
-                  "what": "order.rush",
+                  "what": "entity.high_priority",
                   "to": "true"
                 }
               ],
@@ -304,7 +304,7 @@
       "settings": {
         "kind": "service",
         "order": "rushFirst",
-        "time": "products[order.product].pick_time * order.pieces",
+        "time": "products[entity.product].pick_time * entity.pieces",
         "workers": 2,
         "perOrder": 1,
         "route": "shortestQueue"
@@ -315,7 +315,7 @@
       "settings": {
         "kind": "service",
         "order": "rushFirst",
-        "time": "products[order.product].pack_time * order.pieces",
+        "time": "products[entity.product].pack_time * entity.pieces",
         "workers": 1,
         "perOrder": 1,
         "route": "shortestQueue"
@@ -326,7 +326,7 @@
             {
               "do": "set",
               "what": "cartons",
-              "to": "cartons - products[order.product].cartons * order.pieces"
+              "to": "cartons - products[entity.product].cartons * entity.pieces"
             },
             {
               "do": "if",
@@ -353,7 +353,7 @@
       "settings": {
         "kind": "service",
         "order": "rushFirst",
-        "time": "products[order.product].pack_time * order.pieces",
+        "time": "products[entity.product].pack_time * entity.pieces",
         "workers": 1,
         "perOrder": 1,
         "route": "shortestQueue"
@@ -364,7 +364,7 @@
             {
               "do": "set",
               "what": "cartons",
-              "to": "cartons - products[order.product].cartons * order.pieces"
+              "to": "cartons - products[entity.product].cartons * entity.pieces"
             },
             {
               "do": "if",

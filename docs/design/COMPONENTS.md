@@ -11,7 +11,7 @@ MenuBar            Menu
 In Workspace:
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool, FloorTools
 FloorView          ObjectModel, Link, Conveyor, Racks, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
-                   AddButton, QuickAdd, PathBar, MessageBar, ShownNote, ViewControls, RenameField, EmptyFloor, StickyNote,
+                   AddButton, QuickAdd, PathBar, MessageBar, ShownNote, ViewControls > Compass, RenameField, EmptyFloor, StickyNote,
                    DrawnLabels, DrawnGrips, HeatPanel
 LessonPanel
 BottomPanel        ResultsTab > CostsView, OutputTab > OutputPages, RunsTab
@@ -27,7 +27,7 @@ DatabaseTree       ConnectWindow
 ColumnsTable       or RowsTable
 
 On every tab:
-DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, FunctionField, CopySettings,
+DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, PointField, FunctionField, CopySettings,
                    DayHours > TimesField, SingleDays > DaysCalendar, ChoiceItems, GroupMembers,
                    FormulaText, UsedBy, CopyOfTable,
                    VariationField > VariationPicker, OwnValues,
@@ -329,10 +329,20 @@ Says so when the floor does not show everything. Code: `apps/studio`.
 Changes how the floor is seen. Code: `apps/studio`.
 
 - **On screen:** 3D, Plan, Heatmap, turn, zoom, fit.
-- **Contains:** 3D or Plan switch and Heatmap (top right); turn left, turn right, zoom out, zoom in, fit (bottom right).
+- **Contains:** 3D or Plan switch and Heatmap (top right); Compass; turn left, turn right, zoom out, zoom in, fit (bottom right).
 - **States:** 3D; plan (no turn buttons).
-- **Behaviour:** Switching keeps the selection and fits the model.
+- **Behaviour:** Switching keeps the selection and fits the model. A turn button turns by 15°. The view glides to its new place in 280 ms; dragging follows the hand at once.
 - **Data:** Camera. Saved with the layout, not with the model.
+
+### Compass
+
+Shows how the floor is turned, and where x and y point, so a typed location is easy to understand. Code: `apps/studio`.
+
+- **On screen:** Dial with x and y.
+- **Contains:** A disc that tilts with the floor, a red line for x and a green line for y.
+- **States:** 3D, plan (x to the right, y down), being dragged.
+- **Behaviour:** Drag it to turn and tilt, click it to return to the standard view. With the keyboard, the arrow keys turn and tilt, and Enter resets.
+- **Data:** Direction and tilt of the camera.
 
 ### RenameField
 
@@ -502,6 +512,16 @@ One setting. Code: `apps/studio`.
 - **Behaviour:** Accepts 5 min, 90 s, 1.5 m or 10%. A number without a unit is refused with an example. Empty means standard.
 - **Data:** Name, type, unit, standard, limits, help text.
 
+### PointField
+
+A place on the floor in one field: x, then y. Code: `apps/studio`.
+
+- **On screen:** Location (4, 24).
+- **Contains:** Label, one field that shows (x, y) in metres, help on the label, message below.
+- **States:** At rest, typing, wrong (red edge, and a message with an example), standard (grey, for a node that was not moved).
+- **Behaviour:** Takes 4, 24 or (4, 24) or 4 24, with or without m. The object follows as soon as both numbers are there. What was typed stays until the field is left; then it shows the location again. One edit is one undo step. Used for the location of an object, its IN and OUT nodes, turning points, and every other place on the floor. Width, length and height are sizes, so each keeps its own field.
+- **Data:** x and y, stored as two numbers as before, so files stay the same.
+
 ### FunctionField
 
 A time or a number that can vary. The field holds the function that the simulation uses, and shows a picture of its values while it is in use. Code: `apps/studio`.
@@ -567,8 +587,8 @@ Explains a setting without filling the panel with text. Code: `apps/studio`.
 Places the IN and OUT nodes by typing. Code: `apps/studio`.
 
 - **On screen:** Nodes.
-- **Contains:** Across and down for each node, in metres from the back left corner of the object.
-- **States:** Standard (grey numbers), moved.
+- **Contains:** A PointField for the IN node and one for the OUT node, in metres from the back left corner of the object.
+- **States:** Standard (a grey location), moved, wrong.
 - **Behaviour:** Same values as dragging the dots. Empty puts the node back.
 - **Data:** Node offsets.
 
@@ -577,8 +597,8 @@ Places the IN and OUT nodes by typing. Code: `apps/studio`.
 Lists the turning points of a link, from start to end. Code: `apps/studio`.
 
 - **On screen:** Turning points.
-- **Contains:** x and y of each point, remove, Add a turning point.
-- **States:** None, some, wrong number.
+- **Contains:** A PointField for each point, remove, Add a turning point.
+- **States:** None, some, wrong location.
 - **Behaviour:** Add puts a point in the middle of the longest part. Drag it on the floor from there.
 - **Data:** Turning points of the link.
 
@@ -721,7 +741,7 @@ Which objects belong to the group. Code: `apps/studio`.
 How to write this in a formula or in logic. Code: `apps/studio`.
 
 - **On screen:** In a formula.
-- **Contains:** One line of text, such as order.lines, pick_time(lines), products[order.product].pick_time or average("Time to finish").
+- **Contains:** One line of text, such as entity.lines, pick_time(lines), products[entity.product].pick_time or average("Time in system").
 - **States:** Always the same.
 - **Behaviour:** A click selects all of it, to copy.
 - **Data:** The name of the definition, table or column.

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "name": "Furniture workshop, one week of orders",
   "run": {
     "start": "06:00",
@@ -479,11 +479,11 @@
           "on_create": [
             {
               "do": "if",
-              "test": "order.urgent",
+              "test": "entity.urgent",
               "yes": [
                 {
                   "do": "set",
-                  "what": "order.rush",
+                  "what": "entity.high_priority",
                   "to": "true"
                 }
               ],
@@ -499,7 +499,7 @@
       "settings": {
         "kind": "service",
         "order": "rushFirst",
-        "time": "products[order.product].sawing * order.pieces",
+        "time": "products[entity.product].sawing * entity.pieces",
         "workers": 2,
         "schedule": "twoShifts",
         "atEnd": "goOn",
@@ -510,7 +510,7 @@
           "amount": "wage + saw_hour"
         },
         "eachOrder": {
-          "amount": "products[order.product].boards * order.pieces * 145",
+          "amount": "products[entity.product].boards * entity.pieces * 145",
           "currency": "sek"
         },
         "budget": {
@@ -523,7 +523,7 @@
             {
               "do": "set",
               "what": "boards",
-              "to": "boards - products[order.product].boards * order.pieces"
+              "to": "boards - products[entity.product].boards * entity.pieces"
             },
             {
               "do": "if",
@@ -551,7 +551,7 @@
       "settings": {
         "kind": "service",
         "order": "rushFirst",
-        "time": "triangular(0.8, 1, 1.5) * products[order.product].assembly * order.pieces",
+        "time": "triangular(0.8, 1, 1.5) * products[entity.product].assembly * entity.pieces",
         "workers": 3,
         "schedule": "joinerShift",
         "atEnd": "goOn",
@@ -562,7 +562,7 @@
           "amount": "wage"
         },
         "eachOrder": {
-          "amount": "products[order.product].fittings * order.pieces"
+          "amount": "products[entity.product].fittings * entity.pieces"
         },
         "budget": {
           "amount": "16000"
@@ -575,7 +575,7 @@
       "settings": {
         "kind": "service",
         "order": "rushFirst",
-        "time": "products[order.product].painting * order.pieces",
+        "time": "products[entity.product].painting * entity.pieces",
         "workers": 1,
         "schedule": "painterShift",
         "atEnd": "goOn",
@@ -646,7 +646,7 @@
           "on_arrive": [
             {
               "do": "if",
-              "test": "order.age > order.due_in",
+              "test": "entity.age > entity.due_in",
               "yes": [
                 {
                   "do": "count",

@@ -535,7 +535,7 @@ impl<'a> Compiler<'a> {
             let (size, name) = (self.most(found), &block.name);
             self.error(
                 at,
-                format!("It needs {need} workers at once, but {name} never has more than {size}"),
+                format!("It needs {need} units at once, but {name} never has more than {size}"),
             );
         }
         pools.get(pool).copied()
@@ -604,7 +604,7 @@ impl<'a> Compiler<'a> {
                 element: id,
                 setting: "movedBy",
             };
-            self.error(at, "A Fleet cannot carry orders over a conveyor");
+            self.error(at, "A Fleet cannot carry entities over a conveyor");
         }
         Some(program::Link {
             id: id.to_owned(),
@@ -748,7 +748,7 @@ impl<'a> Compiler<'a> {
             let count = grouped(count.into());
             let mut warning = Diagnostic::warning(
                 element,
-                format!("{name} makes {count} orders at once, which can be slow"),
+                format!("{name} makes {count} entities at once, which can be slow"),
             );
             warning.setting = Some(setting.to_owned());
             self.diagnostics.push(warning);
@@ -791,14 +791,14 @@ impl<'a> Compiler<'a> {
                 let is_aside = !spec.has_in && !spec.has_out;
                 if !document.off && !is_aside {
                     let message = if matches!(document.settings, Settings::Enter(_)) {
-                        format!("No orders come out at {name}. Choose it in an Exit")
+                        format!("No entities come out at {name}. Choose it in an Exit")
                     } else {
-                        format!("No orders reach {name}. Link it to the objects before it")
+                        format!("No entities reach {name}. Link it to the objects before it")
                     };
                     self.diagnostics.push(Diagnostic::warning(element, message));
                 }
             } else if block.exits.is_empty() && (spec.has_out || is_way) {
-                let message = format!("Orders cannot leave {name}. Link it to the next object");
+                let message = format!("Entities cannot leave {name}. Link it to the next object");
                 self.diagnostics
                     .push(Diagnostic::error(Some(element), None, message));
             }

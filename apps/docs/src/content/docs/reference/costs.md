@@ -11,35 +11,35 @@ How to use them: [See what an order costs](../../guides/what-an-order-costs/).
 
 | Amount | Who has it | When it is paid |
 | :-- | :-- | :-- |
-| **Worker hour** | A [Service](../objects/service/), an [Assemble](../objects/assemble/) and a [Resource pool](../objects/resourcepool/). A [Fleet](../objects/fleet/) has a **Vehicle hour** | For each worker, machine or vehicle, by the hour |
-| **Each order** | Every object that orders pass, and every link | Once for each order. At a Service, when the work on it starts |
-| **Each use**, **Each trip** | A Resource pool, a Fleet | Each time an order takes one, or a vehicle fetches an order |
-| **Each stop** | A [Downtime](../objects/downtime/) | Each time it stops something |
-| **Order hour** | Every object where orders can be, and every link | For each order, as long as it is there |
+| **Cost per hour** | A [Service](../objects/service/), an [Assemble](../objects/assemble/) and a [Resource pool](../objects/resourcepool/). A [Fleet](../objects/fleet/) has it for each vehicle | For each unit of capacity, by the hour |
+| **Cost per entity** | Every object that entities pass, and every link | Once for each entity. At a Service, when its processing starts |
+| **Cost per use**, **Cost per trip** | A Resource pool, a Fleet | Each time an entity takes one, or a vehicle fetches an entity |
+| **Cost per stop** | A [Downtime](../objects/downtime/) | Each time it stops something |
+| **Holding cost** | Every object where entities can be, and every link | For each entity, as long as it is there |
 
-An amount is a number, or a formula with [inputs](../definitions/#the-lists-in-definitions). **Each order** and **Order hour** can also use the order, such as `order.lines * 0.2`. An amount cannot vary by chance.
+An amount is a number, or a formula with [parameters](../definitions/#the-lists-in-definitions). **Cost per entity** and **Holding cost** can also use the entity, such as `entity.lines * 0.2`. An amount cannot vary by chance.
 
-**Paid for** says which hours of the workers count:
+**Paid for** says which hours count:
 
 | Paid for | What it means |
 | :-- | :-- |
 | **All hours** | Also while there is nothing to do. With a [schedule](../definitions/#schedules-and-arrival-rates), the hours on it, and the time after a shift in which work is finished |
-| **Only at work** | Only while they work on an order |
+| **Only while busy** | Only while they process an entity |
 
-Workers of a Resource pool are paid at the pool, not at the Service that uses them.
+Units of a Resource pool are paid at the pool, not at the Service that uses them.
 
 ## Kinds of cost
 
 | Kind | What is in it |
 | :-- | :-- |
-| **At work** | Workers, machines and vehicles while they work |
-| **Idle** | The same ones while they are paid and do not work. Being blocked counts as idle |
-| **Orders** | Everything that is paid once: for each order, use, trip or stop |
-| **Keeping** | What it costs to have orders somewhere |
+| **Busy** | Resources, machines and vehicles while they are busy |
+| **Idle** | The same ones while they are paid and not busy. Being blocked counts as idle |
+| **Entities** | Everything that is paid once: for each entity, use, trip or stop |
+| **Holding** | What it costs to hold entities somewhere |
 
-**Cost per finished order** is the whole cost, divided by the orders that left through a [Sink](../objects/sink/). It includes idle time, and orders that are not finished yet.
+**Cost per completed entity** is the whole cost, divided by the entities that left through a [Sink](../objects/sink/). It includes idle time, and entities that are not finished yet.
 
-The statistic **Cost of an order** is different. It is what was paid for that one order on its way, without idle time. What a load costs is shared by the orders in it.
+The statistic **Cost per entity** is different. It is what was paid for that one entity on its way, without idle time. What a batch costs is shared by the entities in it.
 
 ## Currencies
 
@@ -60,7 +60,7 @@ Each report has a sentence with what it found, a chart and a table. **Save as CS
 | :-- | :-- | :-- |
 | **Breakdown** | What each object costs, by kind | |
 | **Pareto** | The few objects that make up 80% of the cost | 80/20, ABC analysis |
-| **Cost to serve** | What one finished order of each type costs at every step. Idle time is shared by all finished orders | Activity-based costing |
+| **Cost to serve** | What one completed entity of each type costs at every step. Idle time is shared by all completed entities | Activity-based costing |
 | **Capacity** | How many of the paid hours are used, and what the idle ones cost | |
 | **Over time** | How the cost grows, for each hour. In a run of more than two days, for each day | S-curve |
 | **Budget** | What was planned for an object in the whole run, and what it became | Variance analysis |
@@ -70,6 +70,6 @@ One run is one possible day. To compare two plans, use an [experiment](../../gui
 
 ## Costs in statistics, experiments and tests
 
-A [statistic](../definitions/#statistics) can measure the **Cost** of an object, a group or the whole model, or the **Cost of an order**. The second one can have a target, such as 12.
+A [statistic](../definitions/#statistics) can measure the **Cost** of an object, a group or the whole model, or the **Cost per entity**. The second one can have a target, such as 12.
 
-Experiments and [tests](../../guides/keep-a-model-right/) can use the total cost, the cost per finished order, what is paid while idle, the cost at each object, and your statistics. The [command line](../command-line/) prints them too.
+Experiments and [tests](../../guides/keep-a-model-right/) can use the total cost, the cost per completed entity, what is paid while idle, the cost at each object, and your statistics. The [command line](../command-line/) prints them too.

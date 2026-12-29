@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "name": "Fresh fish, warm boxes first",
   "run": {
     "start": "06:00",
@@ -46,7 +46,7 @@
             "steps": [
               {
                 "do": "set",
-                "what": "order.rush",
+                "what": "entity.high_priority",
                 "to": "true"
               }
             ]
@@ -55,7 +55,7 @@
             "steps": [
               {
                 "do": "set",
-                "what": "order.rush",
+                "what": "entity.high_priority",
                 "to": "false"
               }
             ]

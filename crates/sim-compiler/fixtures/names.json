@@ -4,11 +4,15 @@
     "keys": ["lines", "gewicht_in_kg", "น้ำหนัก"]
   },
   {
+    "names": ["High priority", "Rush", "rush"],
+    "keys": ["High priority", "rush", "rush 2"]
+  },
+  {
     "names": ["Lines", "lines", "LINES "],
     "keys": ["lines", "lines 2", "LINES"]
   },
   {
     "names": ["Age", "rush", "2nd check", "end", "Größe", "a--b", "-"],
-    "keys": ["Age", "rush 2", "2nd check", "end", "Größe", "a_b", "-"]
+    "keys": ["Age", "rush", "2nd check", "end", "Größe", "a_b", "-"]
   }
 ]

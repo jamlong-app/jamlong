@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "name": "Packers taken in a process flow",
   "run": {
     "start": "08:00",
@@ -52,7 +52,7 @@
             {
               "do": "record",
               "name": "Time at packing",
-              "value": "order.age"
+              "value": "entity.age"
             }
           ]
         }

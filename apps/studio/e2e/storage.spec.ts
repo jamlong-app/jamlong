@@ -80,10 +80,10 @@ test("the example warehouse runs, and tells what happened there", async ({
   await expect(log).toContainText("is in its place");
 });
 
-test("a run stops when an order is taken out", async ({ page }) => {
+test("a run stops when an entity is taken out", async ({ page }) => {
   await open(page, "high-bay");
   await page.locator(".plate").filter({ hasText: "High bay" }).click();
-  await details(page).getByLabel("an order is taken out").check();
+  await details(page).getByLabel("an entity is taken out").check();
   await page.getByRole("button", { name: "Fast-forward" }).click();
   await expect(page.getByText(/The run stopped at 08:/)).toBeVisible();
 });

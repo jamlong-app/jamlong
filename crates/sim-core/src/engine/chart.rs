@@ -357,7 +357,7 @@ impl Simulation {
                     self.first_state() + state,
                     None,
                     format!(
-                        "An order went from state to state {MOST_ARROWS} times at the same \
+                        "An entity went from state to state {MOST_ARROWS} times at the same \
                          moment. Look for arrows that lead round in a circle"
                     ),
                 );

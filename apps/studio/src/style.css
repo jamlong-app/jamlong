@@ -192,7 +192,6 @@ textarea.field {
 .page-tabs button[aria-current] {
   color: var(--ink);
   font-weight: 600;
-  box-shadow: inset 0 -3px var(--accent);
 }
 .page-tabs :focus-visible {
   outline-offset: -2px;
@@ -548,6 +547,45 @@ textarea.field {
   padding: 2px;
   border-radius: var(--radius-panel);
   box-shadow: 0 0 0 1px var(--line);
+}
+.view-corner {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.view-corner > * {
+  position: static;
+  pointer-events: auto;
+}
+.compass {
+  flex: none;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+  cursor: grab;
+  touch-action: none;
+}
+.compass:active {
+  cursor: grabbing;
+}
+.compass svg {
+  display: block;
+}
+.compass text {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.compass-ring {
+  fill: var(--pick);
+  stroke: var(--line);
 }
 .empty {
   position: absolute;
@@ -1465,6 +1503,7 @@ input.cell[aria-invalid="true"] {
   justify-content: space-between;
   padding: 1px 0 2px;
   border-bottom: 1px solid var(--line);
+  gap: 12px;
 }
 .totals dd {
   font-weight: 600;
@@ -2093,9 +2132,198 @@ dialog::backdrop {
 .jpop {
   opacity: 0;
 }
+/* The highlight behind the chosen one of some buttons. */
+[data-slide] {
+  position: relative;
+  isolation: isolate;
+}
+.page-tabs[data-slide] {
+  position: absolute;
+}
+.switch {
+  display: flex;
+}
+.mark {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  height: 28px;
+  margin-top: -14px;
+  border-radius: var(--radius);
+  background: var(--pick);
+  pointer-events: none;
+}
+[data-slide="line"] > .mark {
+  z-index: 1;
+  top: auto;
+  bottom: 0;
+  height: 3px;
+  margin: 0;
+  border-radius: 0;
+  background: var(--accent);
+}
+[data-slide] > .button[aria-pressed="true"]:not(:hover) {
+  background: none;
+}
+
+/* Lists look like the other pop-ups, in browsers that can. */
+@supports (appearance: base-select) {
+  select.field,
+  select.field::picker(select) {
+    appearance: base-select;
+  }
+  select.field {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 0;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  select.field::picker-icon {
+    content: "";
+    flex: none;
+    width: 5px;
+    height: 5px;
+    margin: -3px 3px 0 auto;
+    border: solid var(--mute);
+    border-width: 0 1.8px 1.8px 0;
+    transform: rotate(45deg);
+  }
+  select.field::picker(select) {
+    margin-top: 3px;
+    padding: 4px;
+    border: 0;
+    border-radius: var(--radius-panel);
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+    transform-origin: 50% 0;
+  }
+  select.field option {
+    min-height: 28px;
+    padding: 0 10px 0 6px;
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    outline-offset: -2px;
+  }
+  select.field option:hover,
+  select.field option:focus {
+    background: var(--pick);
+  }
+  select.field option:checked {
+    font-weight: 500;
+  }
+  select.field option::checkmark {
+    content: "✓";
+    width: 12px;
+    font-weight: 600;
+  }
+}
+
+[data-leaving] {
+  pointer-events: none;
+}
+dialog[data-leaving] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 50;
+}
+
+/* Everything that moves by itself. Without motion, it is there at once. */
 @media (prefers-reduced-motion: no-preference) {
-  .button {
-    transition: background var(--quick);
+  .button,
+  .page-tabs button,
+  .section,
+  .tile,
+  .plate,
+  .day,
+  .field,
+  .compass {
+    transition:
+      background-color var(--ease-back),
+      border-color var(--ease-back),
+      box-shadow var(--ease-back),
+      color var(--ease-back),
+      scale var(--ease-back);
+  }
+  .button:active:not(:disabled, [aria-disabled="true"]),
+  .tile:active,
+  .day:active:not(:disabled) {
+    scale: 0.96;
+    transition-duration: 50ms;
+  }
+  /* Wide ones would move too far at their ends. */
+  .menu .button:active:not(:disabled),
+  .definitions-list .button:active,
+  .section:active {
+    scale: 0.985;
+  }
+  .popup,
+  .picker,
+  .tip {
+    animation: arrive 140ms var(--curve);
+    transform-origin: 0 0;
+  }
+  .tip {
+    transform-origin: 100% 0;
+  }
+  .popup.empty,
+  .popup[data-swift],
+  .tip[data-swift] {
+    animation: none;
+  }
+  dialog.popup {
+    animation: arrive-window 200ms var(--curve);
+    transform-origin: 50% 50%;
+  }
+  dialog::backdrop {
+    animation: appear 160ms ease-out;
+  }
+  .popup[data-leaving],
+  .picker[data-leaving],
+  .tip[data-leaving] {
+    animation: leave 90ms ease-in forwards;
+  }
+  dialog[data-leaving] {
+    /* The dimmed background goes with it. */
+    box-shadow:
+      var(--shadow),
+      0 0 0 100vmax rgb(20 22 18 / 45%);
+  }
+  .unfolds {
+    animation: unfold 160ms ease-out;
+  }
+  .mark {
+    transition:
+      left 200ms var(--curve),
+      width 200ms var(--curve);
+  }
+  @supports (appearance: base-select) {
+    select.field::picker(select) {
+      opacity: 0;
+      scale: 0.97;
+      transition:
+        opacity 90ms,
+        scale 90ms,
+        overlay 90ms allow-discrete,
+        display 90ms allow-discrete;
+    }
+    select.field:open::picker(select) {
+      opacity: 1;
+      scale: 1;
+      transition-duration: 140ms;
+    }
+    @starting-style {
+      select.field:open::picker(select) {
+        opacity: 0;
+        scale: 0.97;
+      }
+    }
   }
   .jdot {
     animation: ride 3.6s linear;
@@ -2111,6 +2339,34 @@ dialog::backdrop {
   }
   .jbelt {
     animation: belt 3.6s linear;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes arrive-window {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
   }
 }
 @keyframes belt {

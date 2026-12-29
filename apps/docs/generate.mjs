@@ -51,11 +51,11 @@ function expects({ type, ...rest }) {
         ? `A ${rest.dimension}, which may vary, or empty`
         : `A ${rest.dimension}, which may vary`;
     case "state":
-      return "A state of a type of orders";
+      return "A state of an entity type";
     case "entityType":
-      return rest.empty ? "A type of orders, or empty" : "A type of orders";
+      return rest.empty ? "An entity type, or empty" : "An entity type";
     case "attribute":
-      return "An attribute of the orders";
+      return "An attribute of the entities";
     case "attributeValue":
       return "A number or a time, like the attribute";
     case "quantity":
@@ -131,7 +131,7 @@ specs.forEach((spec, order) => {
         ),
         "How they are added up: [Costs](../../costs/).",
       ].join("\n\n"),
-    "Every object also has a name, notes, a place and a size on the floor, and a colour.",
+    "Every object also has a name, notes, a location and a size on the floor, and a colour.",
   ];
   const head = page(name, description, body.filter(Boolean).join("\n\n"));
   writeFileSync(

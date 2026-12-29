@@ -27,7 +27,7 @@ const model: ModelDocument = {
     f1: {
       name: "pick",
       inputs: ["n"],
-      logic: { steps: [{ do: "give", value: "n * order.weight" }] },
+      logic: { steps: [{ do: "give", value: "n * entity.weight" }] },
     },
   },
   schedules: { s1: { name: "Day", hours: [] } },
@@ -36,13 +36,13 @@ const model: ModelDocument = {
     work: {
       name: "Work",
       settings: {
-        ...{ kind: "service", time: "order.lines * each", schedule: "s1" },
+        ...{ kind: "service", time: "entity.lines * each", schedule: "s1" },
       } as never,
       logic: {
         steps: {
           on_start: [
-            { do: "if", test: 'order.type == "Other"' },
-            { do: "set", what: "order.lines", to: "pick(2)" },
+            { do: "if", test: 'entity.type == "Other"' },
+            { do: "set", what: "entity.lines", to: "pick(2)" },
           ],
         },
       },
@@ -87,7 +87,7 @@ test("formulas follow the new name of an input", () => {
   const now = followNames(model, next);
   const time = (id: string) =>
     (now?.blocks?.[id]?.settings as { time?: unknown } | undefined)?.time;
-  expect(time("work")).toBe("order.lines * per_line");
+  expect(time("work")).toBe("entity.lines * per_line");
   expect(now?.subsystems?.s?.blocks?.pack?.settings).toMatchObject({
     time: "per_line",
   });

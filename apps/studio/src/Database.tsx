@@ -5,6 +5,7 @@ import { useState } from "react";
 import { DefinitionDetails, HeadButton, SidePanel } from "./DefinitionDetails";
 import { ChoiceField, Notes, Section, TextField } from "./DetailsPanel";
 import { define, listed, nameOfUser } from "./define";
+import { SlidingMark } from "./motion";
 import { Arrow, arrows } from "./ObjectsPanel";
 import { PageTable, type Row, TextCell, Words } from "./PageTable";
 import { LineIcon } from "./PageTabs";
@@ -226,7 +227,7 @@ function AllTables() {
 function Tabs() {
   const open = useStudio((s) => s.dataTab);
   return (
-    <span className="data-tabs">
+    <span className="data-tabs" data-slide>
       {(["columns", "rows"] as const).map((tab) => (
         <button
           key={tab}
@@ -240,6 +241,7 @@ function Tabs() {
           {t.columns[tab]}
         </button>
       ))}
+      <SlidingMark at={open} />
     </span>
   );
 }

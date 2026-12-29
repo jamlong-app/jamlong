@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 4,
+  "name": "Hours",
+  "run": {
+    "start": "08:00",
+    "stop": "16:00"
+  },
+  "parameters": {},
+  "schedules": {
+    "both": {
+      "name": "Both",
+      "notes": "For orders and people",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "08:00",
+              "level": 3.0
+            },
+            {
+              "from": "16:00",
+              "level": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    "closed": {
+      "name": "Closed",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "08:00",
+              "level": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    "shift": {
+      "name": "Shift",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "08:00",
+              "level": 2.0
+            }
+          ]
+        }
+      ]
+    },
+    "shift-2": {
+      "name": "Shift of the line",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "06:00",
+              "level": 1.0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "arrivalRates": {
+    "both-rate": {
+      "name": "Both",
+      "notes": "For orders and people",
+      "hours": [
+        {
+          "times": [
+            {
+              "from": "08:00",
+              "level": 3.0
+            },
+            {
+              "from": "16:00",
+              "level": 0.0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "subsystems": {
+    "line": {
+      "name": "Line",
+      "settings": {
+        "hours": {
+          "name": "Hours",
+          "block": "work",
+          "key": "schedule"
+        }
+      },
+      "blocks": {
+        "in": {
+          "name": "In",
+          "settings": {
+            "kind": "wayIn",
+            "route": "shortestQueue"
+          }
+        },
+        "work": {
+          "name": "Work",
+          "settings": {
+            "kind": "service",
+            "order": "firstCome",
+            "time": "exponential(4 min)",
+            "setup": {
+              "value": 0.0,
+              "unit": "min"
+            },
+            "workers": 1,
+            "perOrder": 1,
+            "schedule": "shift-2",
+            "route": "shortestQueue"
+          }
+        }
+      },
+      "connections": {}
+    }
+  },
+  "blocks": {
+    "copy": {
+      "name": "Copy",
+      "settings": {
+        "kind": "subsystem",
+        "of": "line",
+        "values": {
+          "hours": "shift"
+        }
+      }
+    },
+    "crew": {
+      "name": "Crew",
+      "settings": {
+        "kind": "resourcePool",
+        "size": 2,
+        "schedule": "both"
+      }
+    },
+    "door": {
+      "name": "Door",
+      "settings": {
+        "kind": "gate",
+        "every": {
+          "value": 60.0,
+          "unit": "min"
+        },
+        "open": {
+          "value": 10.0,
+          "unit": "min"
+        },
+        "route": "shortestQueue"
+      }
+    },
+    "orders": {
+      "name": "Orders",
+      "settings": {
+        "kind": "source",
+        "every": "exponential(5 min)",
+        "atATime": "1",
+        "rushShare": 0.0,
+        "startAfter": {
+          "value": 0.0,
+          "unit": "min"
+        },
+        "schedule": "both-rate",
+        "route": "shortestQueue"
+      }
+    }
+  },
+  "connections": {}
+}

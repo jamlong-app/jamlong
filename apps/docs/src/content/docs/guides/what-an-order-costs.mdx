@@ -21,11 +21,11 @@ In this shop, two people pick orders and two pack them. Orders wait between them
 
 Select an object and open **Costs** in Details. There are three amounts, and most objects need only one of them:
 
-1. **Worker hour** is what one worker or machine costs for an hour. Type `18` at *Picking*. With **Paid for** you say whether idle time is paid too. For your own people it usually is.
-2. **Each order** is paid once for each order, such as a box and tape at *Packing*.
-3. **Order hour** is what it costs to keep one order there for an hour. At the cold shelf that is `2.50`.
+1. **Cost per hour** is what one worker or machine costs for an hour. Type `18` at *Picking*. With **Paid for** you say whether idle time is paid too. For your own people it usually is.
+2. **Cost per entity** is paid once for each order, such as a box and tape at *Packing*.
+3. **Holding cost** is what it costs to keep one order there for an hour. At the cold shelf that is `2.50`.
 
-An amount can also be a formula. When both desks have the same wage, make an [input](../../reference/definitions/#the-lists-in-definitions) named *wage*, and type `wage` and `wage * 1.1`. The courier here asks for `order.postage`, an attribute of each order.
+An amount can also be a formula. When both desks have the same wage, make a [parameter](../../reference/definitions/#the-lists-in-definitions) named *wage*, and type `wage` and `wage * 1.1`. The courier here asks for `entity.postage`, an attribute of each order.
 
 All amounts together are in **Definitions**, under **Costs**. You can type them there one below the other.
 
@@ -47,11 +47,11 @@ When you change an amount or a rate, the studio counts the last run again. Costs
 
 ## Try a cheaper plan
 
-One packer instead of two saves half of the wages at that desk. Run the model with two, then set **Workers** to 1 and run it again. *Compare runs* shows what each object adds or saves.
+One packer instead of two saves half of the wages at that desk. Run the model with two, then set **Capacity** to 1 and run it again. *Compare runs* shows what each object adds or saves.
 
 The packer cannot keep up. Orders wait on the cold shelf for more than an hour, fewer of them leave, and each one that does costs more than before.
 
-One run can be luck. For a decision, open the experiment (E) and compare the **Cost per finished order** of both plans over many days, as in [Compare two ideas](../compare-two-ideas/).
+One run can be luck. For a decision, open the experiment (E) and compare the **Cost per completed entity** of both plans over many days, as in [Compare two ideas](../compare-two-ideas/).
 
 :::caution
 The model knows only the costs that you type. Rent, managers and lost customers are not in it, unless you add them.

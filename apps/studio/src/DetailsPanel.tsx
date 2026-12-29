@@ -20,6 +20,7 @@ import {
   parseCount,
   parseMetres,
   parsePercent,
+  parsePoint,
   parseQuantity,
   placeOf,
   placesOn,
@@ -29,6 +30,7 @@ import {
   settingOf,
   showDuration,
   shownOf,
+  showPoint,
   showQuantity,
   specOf,
   stateName,
@@ -44,6 +46,7 @@ import type {
   Connection,
   Dimension,
   Line,
+  Point,
   Quantity,
   SettingSpec,
   Settings,
@@ -77,6 +80,7 @@ import { hasStop, kindsFor, sayStop, stopAt, toggleStop } from "./follow";
 import { groupsFor } from "./groups";
 import { kindOfValue } from "./KindFields";
 import { LookFields } from "./LookFields";
+import { Fold } from "./motion";
 import { Arrow, arrows, CollapseButton, SideButton } from "./ObjectsPanel";
 import { OrderPanel } from "./OrderPanel";
 import { allOf } from "./parts";
@@ -332,7 +336,9 @@ export function Section(props: {
         )}
         <Arrow d={open ? arrows.up : arrows.down} />
       </button>
-      {open && <div className="rows">{props.children}</div>}
+      <Fold open={open} className="rows">
+        {props.children}
+      </Fold>
     </section>
   );
 }
@@ -563,6 +569,31 @@ export function MetresField(props: {
         const next = parseMetres(typed);
         if (next === null) return t.wrongMetres;
         if (least !== undefined && next < least) return t.wrongSize(least);
+        change(next);
+        return null;
+      }}
+    />
+  );
+}
+
+/** A place on the floor, as (x, y). Empty puts the standard back, if there is one. */
+export function PointField(props: {
+  label: string;
+  value: Point | undefined;
+  standard?: Point;
+  change: (value: Point | null) => void;
+  help?: string;
+}) {
+  const { label, value, standard, change, help } = props;
+  return (
+    <TextField
+      {...{ label, help }}
+      value={value ? showPoint(value) : ""}
+      blank={standard && showPoint(standard)}
+      standard={value && standard && `${showPoint(standard)} m`}
+      change={(typed) => {
+        const next = parsePoint(typed);
+        if (!next && (typed.trim() || !standard)) return t.wrongPoint;
         change(next);
         return null;
       }}
@@ -935,34 +966,22 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
       }
     />
   );
-  const spot = (key: "x" | "y", name: "across" | "down") => (
-    <MetresField
-      label={t[name]}
-      help={text.tips[name]}
-      value={layout[key]}
-      change={(value) =>
-        lay(key, (it) => {
-          if (value !== null) it[key] = value;
-        })
-      }
-    />
-  );
-  const node = (key: "inNode" | "outNode", axis: "x" | "y", label: string) => {
+  const node = (key: "inNode" | "outNode") => {
     const usual = {
       x: key === "inNode" ? 0 : place.width,
       y: place.length / 2,
     };
     return (
-      <MetresField
-        label={label}
+      <PointField
+        label={t[key]}
         help={text.tips.node}
-        value={layout[key]?.[axis]}
-        standard={usual[axis]}
+        value={layout[key] ?? undefined}
+        standard={usual}
         change={(value) =>
-          lay(`${key}.${axis}`, (it) => {
-            const next = { ...usual, ...it[key], [axis]: value ?? usual[axis] };
-            if (next.x === usual.x && next.y === usual.y) delete it[key];
-            else it[key] = next;
+          lay(key, (it) => {
+            const isUsual = value?.x === usual.x && value.y === usual.y;
+            if (!value || isUsual) delete it[key];
+            else it[key] = value;
           })
         }
       />
@@ -989,9 +1008,9 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
   );
   const sections = [...new Set(spec.settings.map((s) => s.section))];
   const colors: Record<string, string> = {
-    Incoming: "var(--in)",
-    Waiting: "var(--in)",
-    Outgoing: "var(--out)",
+    "Input queue": "var(--in)",
+    Queue: "var(--in)",
+    Output: "var(--out)",
   };
   return (
     <>
@@ -1023,8 +1042,12 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
         {size("width", standardWidth(footprint), least.width)}
         {size("length", footprint.length, least.length)}
         {size("height", DEFAULT_HEIGHT, 0.05)}
-        {spot("x", "across")}
-        {spot("y", "down")}
+        <PointField
+          label={t.location}
+          help={text.tips.location}
+          value={layout}
+          change={(at) => lay("location", (it) => Object.assign(it, at))}
+        />
       </Section>
       {sections.map((name) => (
         <Section key={name} name={name} color={colors[name] ?? "var(--work)"}>
@@ -1047,10 +1070,8 @@ function ObjectDetails({ id, doc }: { id: string; doc: Doc }) {
       <CostSection {...{ id }} it={block} />
       {(spec.hasIn || spec.hasOut) && !place.ways && (
         <Section name={t.nodes}>
-          {spec.hasIn && node("inNode", "x", t.inAcross)}
-          {spec.hasIn && node("inNode", "y", t.inDown)}
-          {spec.hasOut && node("outNode", "x", t.outAcross)}
-          {spec.hasOut && node("outNode", "y", t.outDown)}
+          {spec.hasIn && node("inNode")}
+          {spec.hasOut && node("outNode")}
         </Section>
       )}
       <Section name={t.visual}>
@@ -1486,19 +1507,16 @@ function LinkDetails({ id, doc }: { id: string; doc: Doc }) {
         )}
         {turns.map((turn, i) => (
           <div key={i}>
-            {(["x", "y"] as const).map((axis) => (
-              <MetresField
-                key={axis}
-                label={`${i + 1}. ${axis === "x" ? t.across : t.down}`}
-                value={turn[axis]}
-                change={(value) =>
-                  lay(`turn${i}${axis}`, (it) => {
-                    const point = it.turns?.[i];
-                    if (point && value !== null) point[axis] = value;
-                  })
-                }
-              />
-            ))}
+            <PointField
+              label={t.point(i + 1)}
+              value={turn}
+              change={(at) =>
+                lay(`turn${i}`, (it) => {
+                  const point = it.turns?.[i];
+                  if (point) Object.assign(point, at);
+                })
+              }
+            />
             <button
               type="button"
               className="button"

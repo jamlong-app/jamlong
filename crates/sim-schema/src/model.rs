@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Current version of the document format.
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 
 /// A stable ID of a block, connection or parameter. Names can change; IDs do not.
 pub type Id = String;
@@ -441,7 +441,7 @@ pub struct ShownSetting {
 }
 
 /// A value that can vary, as a function: `5 min`, `exponential(5 min)` or
-/// `1 min + order.lines * 30 s`. Numbers have their units, unless the value has
+/// `1 min + entity.lines * 30 s`. Numbers have their units, unless the value has
 /// none. Each entity or event draws its own.
 pub type Varying = String;
 
@@ -529,8 +529,8 @@ pub enum Hook {
     OnLeave,
 }
 
-/// A value or a condition, written as in a script: `order.rush`,
-/// `order.lines * 2` or `minutes(5)`.
+/// A value or a condition, written as in a script: `entity.high_priority`,
+/// `entity.lines * 2` or `minutes(5)`.
 pub type Formula = String;
 
 /// One step of a diagram. Steps are numbered from 1 through all moments, and a
@@ -545,7 +545,7 @@ pub enum LogicStep {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         no: Vec<LogicStep>,
     },
-    /// Changes something of the entity, such as `order.rush`, or gives a name to
+    /// Changes something of the entity, such as `entity.high_priority`, or gives a name to
     /// a helper value that later steps at this moment can use.
     Set { what: String, to: Formula },
     /// Counts one under a name, in the results.

@@ -13,10 +13,11 @@ import type {
   Point,
 } from "@jamlong/schema-types";
 import type { Draft } from "immer";
-import { centreOfView, newId, snap, zoomToFit } from "./commands";
+import { centreOfView, newId, snap } from "./commands";
 import { pickPicture } from "./files";
 import { edit, endStep, get, set, type Tool } from "./store";
 import { text } from "./strings";
+import { zoomToFit } from "./view";
 
 /** Finer than the grid, because walls do not stand on it. */
 const fine = (value: number) => Math.round(value * 20) / 20;

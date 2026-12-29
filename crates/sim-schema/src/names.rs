@@ -36,11 +36,17 @@ pub fn quote(text: &str) -> String {
 }
 
 /// What formulas call each attribute, from their names in the order of their
-/// IDs: "Number of lines" is `order.number_of_lines`. A name that cannot be
+/// IDs: "Number of lines" is `entity.number_of_lines`. A name that cannot be
 /// written like that stands in brackets as it is. The studio does the same
 /// (`logic.ts`).
 pub fn keys<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
-    let mut taken = ["rush", "age", "number", "type", "work_time", "state"]
+    keys_beside("high_priority", names)
+}
+
+/// The same, where formulas know the priority of an entity by another name, as
+/// they did before version 4.
+pub(crate) fn keys_beside<'a>(priority: &str, names: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let mut taken = [priority, "age", "number", "type", "work_time", "state"]
         .map(str::to_owned)
         .to_vec();
     let mut all = Vec::new();
@@ -74,9 +80,14 @@ pub fn short(name: &str) -> Option<String> {
 /// The attribute with this key.
 #[must_use]
 pub fn reference(key: &str) -> String {
+    format!("entity{}", field(key))
+}
+
+/// What stands behind the word for the entity.
+pub(crate) fn field(key: &str) -> String {
     if is_name(key) {
-        format!("order.{key}")
+        format!(".{key}")
     } else {
-        format!("order[{}]", quote(key))
+        format!("[{}]", quote(key))
     }
 }

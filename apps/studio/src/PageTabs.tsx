@@ -1,4 +1,5 @@
 import { goPage } from "./define";
+import { SlidingMark } from "./motion";
 import { type Page, useStudio } from "./store";
 import { text } from "./strings";
 
@@ -37,7 +38,7 @@ export const LineIcon = ({ d, size = 18 }: { d: string; size?: number }) => (
 export function PageTabs() {
   const open = useStudio((s) => s.page);
   return (
-    <nav className="page-tabs" aria-label={text.pages.label}>
+    <nav className="page-tabs" data-slide="line" aria-label={text.pages.label}>
       {pages.map(({ page, icon }, i) => (
         <button
           key={page}
@@ -51,6 +52,7 @@ export function PageTabs() {
           {text.pages[page]}
         </button>
       ))}
+      <SlidingMark at={open} />
     </nav>
   );
 }

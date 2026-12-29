@@ -23,7 +23,7 @@ const KEY: RunKey = RunKey {
 fn model(logic: &Value) -> Value {
     let table = |workers: u32| {
         json!({"kind": "service", "workers": workers, "maxFinished": 3,
-            "time": {"from": "exponential", "mean": {"value": 6, "unit": "min"}}})
+            "time": "exponential(6 min)"})
     };
     let block = |name: &str, settings: Value| json!({"name": name, "settings": settings});
     let link = |from: &str, to: &str, metres: u32, exit: u32| {
@@ -33,11 +33,11 @@ fn model(logic: &Value) -> Value {
     let mut desk = block(
         "Desk",
         json!({"kind": "service", "workers": 2,
-        "time": {"from": "uniform", "min": {"value": 1, "unit": "min"}, "max": {"value": 3, "unit": "min"}}}),
+        "time": "uniform(1 min, 3 min)"}),
     );
     desk["logic"] = logic.clone();
     json!({
-        "schemaVersion": 1, "name": "Desk", "run": {"start": "22:00", "stop": "06:00"},
+        "schemaVersion": 4, "name": "Desk", "run": {"start": "22:00", "stop": "06:00"},
         "attributes": {
             "a1": {"name": "Lines", "measures": "number"},
             "a2": {"name": "Gewicht in kg", "measures": "number"},
@@ -45,12 +45,12 @@ fn model(logic: &Value) -> Value {
         },
         "entityTypes": {
             "t1": {"name": "Big", "color": "#2f6db5", "values": {
-                "a1": {"from": "uniform", "min": {"value": 1, "unit": ""}, "max": {"value": 20, "unit": ""}}}},
+                "a1": "uniform(1, 20)"}},
             "t2": {"name": "Small", "color": "#2f6db5"},
         },
         "blocks": {
             "in": block("Orders", json!({"kind": "source", "rushShare": 30, "entityType": "t1",
-                "every": {"from": "exponential", "mean": {"value": 2, "unit": "min"}}})),
+                "every": "exponential(2 min)"})),
             "desk": desk,
             "one": block("Table 1", table(1)),
             "two": block("Table 2", table(2)),
@@ -69,7 +69,7 @@ fn model(logic: &Value) -> Value {
     })
 }
 
-const LAYOUT: &str = r#"{"schemaVersion": 1, "blocks": {}, "connections": {}}"#;
+const LAYOUT: &str = r#"{"schemaVersion": 4, "blocks": {}, "connections": {}}"#;
 
 fn problems(logic: &Value) -> Vec<Diagnostic> {
     compile_text(&model(logic).to_string(), LAYOUT).diagnostics
@@ -123,11 +123,11 @@ const NO_NUMBER: &str = "gives no number";
 #[test]
 fn zero_keeps_its_sign() {
     same_as_script(&json!({
-        "on_arrive": [{"do": "set", "what": "order.lines", "to": "0"}],
-        "on_start": [{"do": "set", "what": "order.lines", "to": "- order.lines"}],
+        "on_arrive": [{"do": "set", "what": "entity.lines", "to": "0"}],
+        "on_start": [{"do": "set", "what": "entity.lines", "to": "- entity.lines"}],
         "on_finish": [{
             "do": "if",
-            "test": "1 // order.lines < 0",
+            "test": "1 // entity.lines < 0",
             "yes": [{"do": "count", "name": "Below"}],
             "no": [{"do": "count", "name": "Above"}],
         }],
@@ -138,7 +138,7 @@ fn zero_keeps_its_sign() {
 /// in its place before the hook ends, because only then its order is read.
 #[test]
 fn a_diagram_stops_where_a_number_is_missing() {
-    let set = |to: &str| json!({"do": "set", "what": "order.lines", "to": to});
+    let set = |to: &str| json!({"do": "set", "what": "entity.lines", "to": to});
     let logic = json!({"steps": {"on_finish": [set("0 / 0"), set("1")]}});
     let script = both_views(&logic).script.expect("nothing takes time");
     let why = run(&model(&logic)).expect_err("0 / 0");
@@ -153,12 +153,12 @@ fn a_diagram_stops_where_a_number_is_missing() {
 /// "Send rush orders to the shortest queue, otherwise the nearest."
 #[test]
 fn rush_orders_take_the_shortest_queue_and_others_the_nearest() {
-    let steps = json!({"on_finish": [{"do": "if", "test": "order.rush",
+    let steps = json!({"on_finish": [{"do": "if", "test": "entity.high_priority",
         "yes": [{"do": "send", "to": "\"shortest\""}],
         "no": [{"do": "send", "to": "\"nearest\""}]}]});
     let script = same_as_script(&steps);
-    let expected = "-- After work is done\n\
-        function on_finish(order)\n  if order.rush then\n    send_to(\"shortest\")\n  \
+    let expected = "-- After processing ends\n\
+        function on_finish(entity)\n  if entity.high_priority then\n    send_to(\"shortest\")\n  \
         else\n    send_to(\"nearest\")\n  end\nend\n";
     assert!(script.ends_with(expected), "{script}");
     let (_, report) = run(&model(&json!({"steps": steps}))).unwrap();
@@ -174,25 +174,25 @@ fn rush_orders_take_the_shortest_queue_and_others_the_nearest() {
 fn everything_that_a_script_can_do_is_the_same_as_steps() {
     let script = same_as_script(&json!({
         "on_arrive": [
-            {"do": "set", "what": "order.lines", "to": "math.floor(order.lines) + 1"},
-            {"do": "set", "what": "order.gewicht_in_kg", "to": "order.lines * uniform(0.5, 2)"},
-            {"do": "set", "what": "order[\"น้ำหนัก\"]", "to": "triangular(1, 2, 9) % 3"},
-            {"do": "set", "what": "late", "to": "time_of_day() < hours(6) and order.type == \"Big\""},
+            {"do": "set", "what": "entity.lines", "to": "math.floor(entity.lines) + 1"},
+            {"do": "set", "what": "entity.gewicht_in_kg", "to": "entity.lines * uniform(0.5, 2)"},
+            {"do": "set", "what": "entity[\"น้ำหนัก\"]", "to": "triangular(1, 2, 9) % 3"},
+            {"do": "set", "what": "late", "to": "time_of_day() < hours(6) and entity.type == \"Big\""},
             {"do": "if", "test": "late or math.random() < 0.1", "yes": [
-                {"do": "set", "what": "order.rush", "to": "not order.rush"},
+                {"do": "set", "what": "entity.high_priority", "to": "not entity.high_priority"},
                 {"do": "count", "name": "Turned \"around\""},
                 {"do": "set", "what": "late", "to": "false"}]},
         ],
         "on_start": [
-            {"do": "set", "what": "order.work_time",
-             "to": "order.work_time / 2 + minutes(0.1) * order.lines + exponential(seconds(9))"},
-            {"do": "record", "name": "Wait", "value": "order.age"},
+            {"do": "set", "what": "entity.work_time",
+             "to": "entity.work_time / 2 + minutes(0.1) * entity.lines + exponential(seconds(9))"},
+            {"do": "record", "name": "Wait", "value": "entity.age"},
         ],
         "on_finish": [
             {"do": "if", "test": "waiting_at(1) + 1 < waiting_at(2)", "yes": [{"do": "send", "to": "1"}],
-             "no": [{"do": "if", "test": "distance_to(3) > 5 and order.number % 2 == 0",
+             "no": [{"do": "if", "test": "distance_to(3) > 5 and entity.number % 2 == 0",
                 "yes": [{"do": "send", "to": "math.random(2, 3)"}],
-                "no": [{"do": "print", "value": "order.age"}]}]},
+                "no": [{"do": "print", "value": "entity.age"}]}]},
         ],
     }));
     assert!(script.contains("local late = "), "{script}");
@@ -204,10 +204,10 @@ fn number() -> impl Strategy<Value = String> {
     let leaf = prop_oneof![
         (0u32..40).prop_map(|n| n.to_string()),
         (0u32..400).prop_map(|n| format!("{}", f64::from(n) / 16.0)),
-        Just("order.age".to_owned()),
-        Just("order.lines".to_owned()),
-        Just("order.number".to_owned()),
-        Just("order[\"น้ำหนัก\"]".to_owned()),
+        Just("entity.age".to_owned()),
+        Just("entity.lines".to_owned()),
+        Just("entity.number".to_owned()),
+        Just("entity[\"น้ำหนัก\"]".to_owned()),
         Just("math.random()".to_owned()),
         Just("exponential(3)".to_owned()),
         Just("waiting_at(2)".to_owned()),
@@ -238,8 +238,8 @@ fn number() -> impl Strategy<Value = String> {
 fn test() -> impl Strategy<Value = String> {
     let signs = vec!["<", "<=", ">", ">=", "==", "~="];
     let leaf = prop_oneof![
-        Just("order.rush".to_owned()),
-        Just("order.type ~= \"Small\"".to_owned()),
+        Just("entity.high_priority".to_owned()),
+        Just("entity.type ~= \"Small\"".to_owned()),
         (number(), number(), prop::sample::select(signs))
             .prop_map(|(a, b, sign)| format!("{a} {sign} {b}")),
     ];
@@ -262,10 +262,10 @@ fn steps(sends: bool) -> impl Strategy<Value = Value> {
     };
     let send = prop::sample::select(vec!["1", "2", "\"shortest\"", "\"nearest\""]);
     let leaf = prop_oneof![
-        set("order.lines"),
-        set("order[\"น้ำหนัก\"]"),
+        set("entity.lines"),
+        set("entity[\"น้ำหนัก\"]"),
         set("help"),
-        test().prop_map(|to| json!({"do": "set", "what": "order.rush", "to": to})),
+        test().prop_map(|to| json!({"do": "set", "what": "entity.high_priority", "to": to})),
         number().prop_map(|value| json!({"do": "record", "name": "R", "value": value})),
         Just(json!({"do": "count", "name": "C"})),
         send.prop_map(move |to| if sends {
@@ -310,7 +310,7 @@ proptest! {
 
     /// No text makes the reader fail in another way than with a message.
     #[test]
-    fn any_text_gets_an_answer(text in "(order|\\.|rush|if|then|end|function|on_arrive|\\(|\\)|=|\"|[ -~]|\\n|é){0,40}") {
+    fn any_text_gets_an_answer(text in "(entity|\\.|high_priority|if|then|end|function|on_arrive|\\(|\\)|=|\"|[ -~]|\\n|é){0,40}") {
         let _ = both_views(&json!({"script": text}));
         let _ = problems(&json!({"steps": {"on_arrive": [{"do": "set", "what": text, "to": text}]}}));
     }
@@ -339,7 +339,7 @@ fn packing(time: &Value, wait: &str, in_steps: bool) -> Value {
 
 #[test]
 fn seize_wait_and_release_do_the_work_of_a_service() {
-    let time = json!({"from": "constant", "value": {"value": 5.5, "unit": "min"}});
+    let time = json!("5.5 min");
     let (hash, service) = run(&packing(&time, "", false)).unwrap();
     let (other, steps) = run(&packing(&time, "minutes(5.5)", true)).unwrap();
     assert!(service.left > 600, "{}", service.left);
@@ -394,18 +394,21 @@ fn problems_name_the_step_or_the_line() {
     let step = |step: Value| json!({"steps": {"on_finish": [{"do": "count", "name": "A"}, step]}});
     let set = |what: &str, to: &str| step(json!({"do": "set", "what": what, "to": to}));
     let cases = [
-        (set("order.size", "1"), "There is no order.size"),
-        (set("order.age", "1"), "can be read but not changed"),
+        (set("entity.size", "1"), "There is no entity.size"),
+        (set("entity.age", "1"), "can be read but not changed"),
         (
-            set("order.lines", "true"),
+            set("entity.lines", "true"),
             "This must be a number, but it is yes or no",
         ),
-        (set("order.lines", ""), "Enter a value"),
-        (set("order.lines", "1 +"), "Expected a value"),
-        (set("order.lines", "2 ^ 3"), "Multiply instead"),
-        (set("order.work_time", "1"), "only known before work starts"),
-        (set("order.lines", "foo"), "foo is not known here"),
-        (set("order.lines", "waiting_at(4)"), "There is no exit 4"),
+        (set("entity.lines", ""), "Enter a value"),
+        (set("entity.lines", "1 +"), "Expected a value"),
+        (set("entity.lines", "2 ^ 3"), "Multiply instead"),
+        (
+            set("entity.work_time", "1"),
+            "only known before work starts",
+        ),
+        (set("entity.lines", "foo"), "foo is not known here"),
+        (set("entity.lines", "waiting_at(4)"), "There is no exit 4"),
         (
             step(json!({"do": "send", "to": "4"})),
             "This object has 3 links",
@@ -421,24 +424,24 @@ fn problems_name_the_step_or_the_line() {
         (step(json!({"do": "count", "name": " "})), "Enter a name"),
         (
             step(
-                json!({"do": "if", "test": "order.type == \"X\"", "yes": [{"do": "count", "name": "A"}]}),
+                json!({"do": "if", "test": "entity.type == \"X\"", "yes": [{"do": "count", "name": "A"}]}),
             ),
             "There is no type",
         ),
         (
-            json!({"script": "\nfunction on_finish(order)\n order.size = 1 end"}),
-            "There is no order.size",
+            json!({"script": "\nfunction on_finish(entity)\n entity.size = 1 end"}),
+            "There is no entity.size",
         ),
         (
-            json!({"script": "\n\nfunction on_leave(order) end"}),
+            json!({"script": "\n\nfunction on_leave(entity) end"}),
             "This object has no on_leave",
         ),
         (
             json!({"script": "\n\nx = 1"}),
-            "Only order can be changed here",
+            "Only entity can be changed here",
         ),
         (
-            json!({"script": "\nfunction on_finish(order)\n if order.rush the end end"}),
+            json!({"script": "\nfunction on_finish(entity)\n if entity.high_priority the end end"}),
             "Expected 'then'",
         ),
     ];
@@ -456,26 +459,26 @@ fn problems_name_the_step_or_the_line() {
 
 #[test]
 fn errors_during_a_run_name_the_place_too() {
-    let body = "local n = 0\nfunction on_finish(order)\n  n = n + 1\n  if n == 50 then\n    send_to(n)\n  end\nend";
+    let body = "local n = 0\nfunction on_finish(entity)\n  n = n + 1\n  if n == 50 then\n    send_to(n)\n  end\nend";
     for (logic, text, line) in [
         (json!({"script": body}), "There is no exit 50", None),
         (
-            json!({"script": "function on_start(order)\n  local x = {}\n  order.lines = x.y + 1\nend"}),
+            json!({"script": "function on_start(entity)\n  local x = {}\n  entity.lines = x.y + 1\nend"}),
             "arithmetic",
             Some(3),
         ),
         (
-            json!({"script": "function on_start(order)\n  while true do end\nend"}),
+            json!({"script": "function on_start(entity)\n  while true do end\nend"}),
             "ran for too long",
             Some(2),
         ),
         (
-            json!({"steps": {"on_start": [{"do": "set", "what": "order.lines", "to": "1 / 0"}]}}),
+            json!({"steps": {"on_start": [{"do": "set", "what": "entity.lines", "to": "1 / 0"}]}}),
             "gives no number",
             Some(1),
         ),
         (
-            json!({"steps": {"on_start": [{"do": "count", "name": "A"}, {"do": "set", "what": "order.work_time", "to": "0 - 1"}]}}),
+            json!({"steps": {"on_start": [{"do": "count", "name": "A"}, {"do": "set", "what": "entity.work_time", "to": "0 - 1"}]}}),
             "0 or more",
             Some(2),
         ),
@@ -498,12 +501,15 @@ fn a_script_that_does_more_stays_a_script() {
             "Line 2: \"for\" has no step",
         ),
         ("local t = {}", "Line 2: \"{\" has no meaning here"),
-        ("order.lines = order.lines and 1 or 2", "must be yes or no"),
+        (
+            "entity.lines = entity.lines and 1 or 2",
+            "must be yes or no",
+        ),
         ("print(\"a\" .. \"b\")", "cannot join texts"),
         ("count(\"A\", 1)", "count has no step"),
         ("return", "\"return\" has no step"),
     ] {
-        let script = format!("function on_start(order)\n  {body}\nend");
+        let script = format!("function on_start(entity)\n  {body}\nend");
         let found = both_views(&json!({"script": script}));
         assert_eq!(found.problems, [], "{body}");
         assert_eq!(found.steps, None);
@@ -511,11 +517,11 @@ fn a_script_that_does_more_stays_a_script() {
         assert!(given.contains(why), "{body}: {given}");
     }
     let found = both_views(
-        &json!({"script": "-- Mine\nfunction on_start(order)\n  order.lines += 2\nend"}),
+        &json!({"script": "-- Mine\nfunction on_start(entity)\n  entity.lines += 2\nend"}),
     );
     assert!(found.has_comments);
     let steps = serde_json::to_value(found.steps).unwrap();
-    assert_eq!(steps["on_start"][0]["to"], "order.lines + 2");
+    assert_eq!(steps["on_start"][0]["to"], "entity.lines + 2");
 }
 
 #[test]

@@ -1,11 +1,11 @@
 // Turns files of an old version into the newest one. The engine does the same
 // (`crates/sim-schema/src/migrate.rs`), but what the browser saved has to open
 // before the engine is there. Both are tested with the same files.
-import type { ModelDocument } from "@jamlong/schema-types";
-import { attributeKeys, logicField, shortName } from "./logic";
+import { fieldOf, logicKeysBeside, shortName } from "./logic";
+import { newWords, to4 } from "./upgrade-words";
 
 /** The version of the format that the studio reads and writes. */
-export const VERSION = 3;
+export const VERSION = 4;
 
 type Json = Record<string, unknown>;
 const isObject = (it: unknown): it is Json =>
@@ -38,7 +38,19 @@ export function upgrade<F extends Files>(files: F): F {
   for (const [name, file] of next) {
     if (name === "experiments" && isObject(file)) followHours(file, hours);
   }
-  return Object.fromEntries(next) as F;
+  // The words follow from the model as it was right before.
+  const upgraded = Object.fromEntries(next) as F;
+  const words = newWords({
+    ...inside(upgraded, "model"),
+    schemaVersion: inside(files, "model").schemaVersion,
+  });
+  for (const [name, file] of next) {
+    const was = files[name as keyof F];
+    if (isObject(was) && Number(was.schemaVersion) < 4 && isObject(file)) {
+      to4(file, words);
+    }
+  }
+  return upgraded;
 }
 
 /** Values became functions as text, also the number of orders in an arrival. */
@@ -110,9 +122,12 @@ interface Known {
 }
 
 function knownIn(model: unknown): Known {
-  const attributes = attributeKeys({
-    attributes: inside(model, "attributes"),
-  } as unknown as ModelDocument);
+  const all = sorted(inside(model, "attributes"));
+  const names = all.map(([, it]) => `${(it as Json).name}`);
+  const keys = logicKeysBeside("rush", names);
+  const attributes = Object.fromEntries(
+    all.map(([id], i) => [id, keys[i] ?? ""]),
+  );
   const named = ([id, it]: [string, unknown]) => {
     const { name, value } = it as { name: string; value: unknown };
     return [id, shortName(`${name}`) ?? quantity(value)];
@@ -151,7 +166,7 @@ function textOf(it: Json, { attributes, parameters }: Known): string | null {
       return parameters[id] ?? shortName(id) ?? "parameter";
     case "attribute": {
       if (typeof it.id !== "string") return null;
-      const name = logicField(attributes[id] ?? id);
+      const name = `order${fieldOf(attributes[id] ?? id)}`;
       return it.each ? `${name} * ${quantity(it.each)}` : name;
     }
     default:

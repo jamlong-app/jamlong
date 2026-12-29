@@ -50,13 +50,15 @@ test("two ideas are compared with the model as it is", async ({ page }) => {
   await shot(page, "empty");
   await button(page, "Add a scenario").click();
   await sheet(page).getByLabel("Name").fill("Two packers");
-  await pickSetting(page, "Packing", "Workers");
-  await sheet(page).getByLabel("Workers", { exact: true }).fill("2");
+  await pickSetting(page, "Packing", "Capacity");
+  await sheet(page).getByLabel("Capacity", { exact: true }).fill("2");
   await button(page, "As it is").click();
   await button(page, "Add a scenario").click();
   await sheet(page).getByLabel("Name").fill("A bit faster");
-  await pickSetting(page, "Packing", "Time each");
-  await sheet(page).getByLabel("Time each", { exact: true }).fill("3.9 min");
+  await pickSetting(page, "Packing", "Processing time");
+  await sheet(page)
+    .getByLabel("Processing time", { exact: true })
+    .fill("3.9 min");
   await shot(page, "ideas");
   await button(page, "Run experiment").click();
   await expect(status(page)).toHaveText("All 30 runs are done");
@@ -69,11 +71,11 @@ test("two ideas are compared with the model as it is", async ({ page }) => {
   await shot(page, "results");
   await sheet(page)
     .getByLabel("What to compare")
-    .selectOption({ label: "Packing: busy" });
+    .selectOption({ label: "Packing: utilisation" });
   await expect(row(page, "Two packers")).toContainText(/\d%/);
 
   // Only runs that are missing are made.
-  await sheet(page).getByLabel("Runs of each").fill("12");
+  await sheet(page).getByLabel("Replications").fill("12");
   await expect(status(page)).toHaveText(
     "30 of 36 runs are done. The others are missing",
   );
@@ -101,30 +103,30 @@ test("a range, a warm-up, cancel and go on", async ({ page }) => {
   await open(page, "single-server", 0.05);
   await expect(page.locator(".plate").first()).toBeVisible();
   await page.keyboard.press("e");
-  await pickSetting(page, "Packing", "Time each");
+  await pickSetting(page, "Packing", "Processing time");
   await sheet(page).getByLabel("From (min)").fill("2");
   await sheet(page).getByLabel("To (min)").fill("4");
   await button(page, "Add these scenarios").click();
   await expect(sheet(page).getByRole("row")).toHaveCount(7);
-  await expect(row(page, "Packing, time each 2.5 min")).toBeVisible();
-  await sheet(page).getByLabel("Runs of each").fill("1000");
+  await expect(row(page, "Packing, processing time 2.5 min")).toBeVisible();
+  await sheet(page).getByLabel("Replications").fill("1000");
   await button(page, "Run experiment").click();
   await expect(status(page)).toHaveText(/^[1-9]\d* of 5000 runs$/);
   await button(page, "Cancel").click();
   await expect(status(page)).toHaveText(/of 5000 runs are done/);
-  await sheet(page).getByLabel("Runs of each").fill("100");
+  await sheet(page).getByLabel("Replications").fill("100");
   if (await button(page, "Run the others").isVisible()) {
     await button(page, "Run the others").click();
   }
   await expect(status(page)).toHaveText("All 500 runs are done");
   await shot(page, "range");
-  await sheet(page).getByLabel("Leave out first").fill("3 metres");
+  await sheet(page).getByLabel("Warm-up period").fill("3 metres");
   await expect(sheet(page).getByRole("alert")).toContainText("A time such as");
-  await sheet(page).getByLabel("Leave out first").fill("1 h");
+  await sheet(page).getByLabel("Warm-up period").fill("1 h");
   await expect(status(page)).toHaveText("Not run yet");
   await button(page, "Run experiment").click();
   await expect(status(page)).toHaveText("All 500 runs are done");
-  await sheet(page).getByLabel("Leave out first").fill("9 h");
+  await sheet(page).getByLabel("Warm-up period").fill("9 h");
   await button(page, "Run experiment").click();
   await expect(sheet(page)).toContainText("as long as the whole run");
 });
@@ -141,11 +143,11 @@ test("what came out is kept as a test, and a change breaks it", async ({
   await button(page, /^Keep as a test: As it is/).click();
   await expect(tests).toContainText("✓ As expected");
   await shot(page, "tests");
-  await tests.getByLabel("Average time to finish, to").fill("2 min");
+  await tests.getByLabel("Average time in system, to").fill("2 min");
   await expect(tests).toContainText("✕ Not as expected");
-  await tests.getByLabel("Average time to finish, to").fill("soon");
+  await tests.getByLabel("Average time in system, to").fill("soon");
   await expect(tests).toContainText("A time such as 12 min, or nothing");
-  await tests.getByLabel("Average time to finish, to").fill("");
+  await tests.getByLabel("Average time in system, to").fill("");
   await expect(tests).toContainText("✓ As expected");
   await tests.getByRole("button", { name: /^Delete the test/ }).click();
   await expect(tests).not.toContainText("As expected");

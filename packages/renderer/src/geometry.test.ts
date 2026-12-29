@@ -1,7 +1,16 @@
 import { readFileSync } from "node:fs";
 import type { ConnectionLayout, FloorPlan } from "@jamlong/schema-types";
 import { expect, test } from "vitest";
-import { fit, toFloor, toScreen, zoomAt } from "./camera";
+import {
+  between,
+  centreOf,
+  fit,
+  openView,
+  swing,
+  toFloor,
+  toScreen,
+  zoomAt,
+} from "./camera";
 import { along, lengthOf, line, place, turnIndex } from "./geometry";
 import { route } from "./route";
 
@@ -57,7 +66,7 @@ test("finds places along a line and the stretch for a new turning point", () => 
 
 test("screen and floor places convert both ways, in Plan and in 3D", () => {
   for (const plan of [true, false]) {
-    const view = { plan, turn: 25, zoom: 12, x: 40, y: 90 };
+    const view = { plan, turn: 25, tilt: 40, zoom: 12, x: 40, y: 90 };
     const back = toFloor(view, toScreen(view, { x: 7, y: -3 }));
     expect(back.x).toBeCloseTo(7);
     expect(back.y).toBeCloseTo(-3);
@@ -78,4 +87,40 @@ test("screen and floor places convert both ways, in Plan and in 3D", () => {
       expect(seen.y).toBeLessThan(size.height);
     }
   }
+});
+
+const screen = { width: 900, height: 600 };
+const seen = { plan: false, turn: 30, tilt: 50, zoom: 12, x: 40, y: 90 };
+
+test("turning and tilting keep the middle of the view in its place", () => {
+  const middle = centreOf(seen, screen);
+  for (const to of [
+    { turn: 170, tilt: 15 },
+    { turn: -300, tilt: 90 },
+    { turn: 30, tilt: 200 },
+  ]) {
+    const now = swing(seen, to, screen);
+    const same = centreOf(now, screen);
+    expect(same.x).toBeCloseTo(middle.x);
+    expect(same.y).toBeCloseTo(middle.y);
+    expect(now.tilt).toBeLessThanOrEqual(90);
+    expect(Math.abs(now.turn)).toBeLessThanOrEqual(180);
+  }
+  // From straight above and not turned, it is the plan.
+  const p = { x: 3, y: 8 };
+  const flat = openView({ ...seen, plan: true });
+  expect(toScreen(flat, p, 2)).toEqual(toScreen({ ...seen, plan: true }, p, 2));
+});
+
+test("a view goes to another the shorter way, and arrives", () => {
+  const from = { ...seen, turn: 170 };
+  const to = { ...seen, turn: -170, tilt: 30, zoom: 48 };
+  const half = between(from, to, 0.5, screen);
+  expect(Math.abs(half.turn)).toBeCloseTo(180);
+  expect(half.zoom).toBeCloseTo(24);
+  expect(half.tilt).toBeCloseTo(40);
+  expect(between(from, to, 1, screen)).toBe(to);
+  const start = between(from, to, 0, screen);
+  expect(start.x).toBeCloseTo(from.x);
+  expect(start.y).toBeCloseTo(from.y);
 });

@@ -2,7 +2,7 @@
 
 Use a Retrieve where something is taken out of a [Storage](../storage/). There are two ways to do it:
 
-- **An order asks.** Each order that comes in gets one from the Storage. By default the order goes on, and what was stored becomes a part of it, as when a customer order gets its pallet. It can also be the other way round.
+- **An entity asks.** Each entity that comes in gets one from the Storage. By default the entity goes on, and what was stored becomes a part of it, as when a customer order gets its pallet. It can also be the other way round.
 - **There is space.** It takes out one after the other by itself, as long as there is space in the **OUT** zone. Then nothing comes in.
 
 <Live
@@ -13,6 +13,6 @@ Use a Retrieve where something is taken out of a [Storage](../storage/). There a
   ]}
 />
 
-Under **What**, an order can ask for **Its own type**. If there is none, it waits until one is put away. The orders behind it do not wait for that, if what they want is there.
+Under **What**, an entity can ask for **Its own type**. If there is none, it waits until one is put away. The entities behind it do not wait for that, if what they want is there.
 
-An order gives up only as long as nothing is on its way to it.
+An entity gives up only as long as nothing is on its way to it.

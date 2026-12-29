@@ -30,6 +30,7 @@ import { barsOf } from "./findings";
 import { followOrder } from "./follow";
 import { isReadable, limitOf } from "./limits";
 import { recordsTime } from "./logic";
+import { Fold, SlidingMark } from "./motion";
 import { Arrow, arrows } from "./ObjectsPanel";
 import { cash, costKinds, isCosting, useCosts } from "./pricing";
 import {
@@ -68,7 +69,7 @@ export function BottomPanel() {
   const tabs: Tab[] = ["results", "output", "runs"];
   return (
     <section className="panel" aria-label={text.panels.bottom}>
-      <div className="panel-head bottom-head">
+      <div className="panel-head bottom-head" data-slide>
         {tabs.map((name) => (
           <button
             key={name}
@@ -83,6 +84,7 @@ export function BottomPanel() {
             )}
           </button>
         ))}
+        <SlidingMark at={`${open} ${tab} ${errors}`} />
         <div className="tools">
           {open && tab === "results" && <ResultsTools />}
           {open && tab === "output" && <OutputTools />}
@@ -98,9 +100,11 @@ export function BottomPanel() {
           <Arrow d={open ? arrows.down : arrows.up} size={12} />
         </button>
       </div>
-      {open && tab === "results" && <ResultsTab />}
-      {open && tab === "output" && <OutputTab />}
-      {open && tab === "runs" && <RunsTab />}
+      <Fold open={open}>
+        {tab === "results" && <ResultsTab />}
+        {tab === "output" && <OutputTab />}
+        {tab === "runs" && <RunsTab />}
+      </Fold>
     </section>
   );
 }
@@ -147,7 +151,7 @@ function ResultsTools() {
     <>
       {isCosting(root) && (
         // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lie in a row in every browser.
-        <div className="chips" role="group" aria-label={v.label}>
+        <div className="chips" data-slide role="group" aria-label={v.label}>
           {(["orders", "costs"] as const).map((view) => (
             <button
               key={view}
@@ -159,6 +163,7 @@ function ResultsTools() {
               {v[view]}
             </button>
           ))}
+          <SlidingMark at={`${onCosts}`} />
         </div>
       )}
       <span className="grow" />

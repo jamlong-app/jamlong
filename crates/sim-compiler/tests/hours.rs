@@ -8,7 +8,7 @@ use sim_schema::diagnostics::Severity;
 /// A press with a schedule, breakdowns and a mechanic. Changes go by path.
 fn compile_with(changes: &[(&str, Value)]) -> Compiled {
     let mut model = json!({
-        "schemaVersion": 3,
+        "schemaVersion": 4,
         "name": "Press",
         "run": { "start": "10:00", "stop": "09:00" },
         "schedules": { "hours": { "name": "Shifts", "hours": [{ "times": [
@@ -49,7 +49,7 @@ fn compile_with(changes: &[(&str, Value)]) -> Compiled {
         model["connections"][link]["distance"] =
             json!({ "mode": "typed", "length": { "value": 1, "unit": "m" } });
     }
-    compile_text(&model.to_string(), r#"{ "schemaVersion": 3 }"#)
+    compile_text(&model.to_string(), r#"{ "schemaVersion": 4 }"#)
 }
 
 fn kind(program: &Program, id: &str) -> Kind {
@@ -322,7 +322,7 @@ fn mistakes_in_hours_name_the_element_and_the_setting() {
 fn a_rate_without_orders_brings_a_warning() {
     let sunday = json!([{ "days": ["sun"], "times": [{ "from": "08:00", "level": 5 }] }]);
     let compiled = compile_with(&[("/arrivalRates/rate/hours", sunday)]);
-    let message = "No orders arrive during the run at the rate Parts";
+    let message = "No entities arrive during the run at the rate Parts";
     assert_eq!(compiled.diagnostics.len(), 1);
     assert_eq!(compiled.diagnostics[0].message, message);
     assert!(compiled.program.is_some());

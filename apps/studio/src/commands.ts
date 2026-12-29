@@ -28,7 +28,6 @@ import {
   specOf,
   titleOf,
   toDoc,
-  toFloorData,
   ungroup,
   waysOf,
   whyNotGroup,
@@ -38,12 +37,9 @@ import type { Part } from "@jamlong/domain-packs";
 import {
   along,
   distance,
-  extent,
-  fit,
   standardWidth,
   toFloor,
   turnIndex,
-  zoomAt,
 } from "@jamlong/renderer";
 import type {
   Block,
@@ -69,6 +65,7 @@ import {
   set,
 } from "./store";
 import { text } from "./strings";
+import { fitAtOnce } from "./view";
 
 export const snap = (value: number) => Math.round(value * 2) / 2;
 
@@ -509,7 +506,7 @@ export function openCopy(id: string) {
   const settings = doc.model.blocks[id]?.settings;
   if (settings?.kind !== "subsystem" || !settings.of) return;
   openPath([...path, { copy: id, of: settings.of }]);
-  zoomToFit();
+  fitAtOnce();
 }
 
 /** Goes out of the open subsystem, to the copy that was opened. */
@@ -517,7 +514,7 @@ export function goOut(to = get().path.length - 1) {
   const { path } = get();
   if (path.length === 0) return;
   openPath(path.slice(0, to), path[to]?.copy ?? null);
-  zoomToFit();
+  fitAtOnce();
 }
 
 /** Makes a block a copy of another subsystem. */
@@ -1006,24 +1003,6 @@ export const setTyped = (id: string, typed: boolean) => {
   });
 };
 
-export function zoomToFit(only?: string) {
-  const { doc, view, size } = get();
-  const floor = toFloorData(doc, null, false, null);
-  set({ view: fit(view, extent(floor, only), size), popup: null });
-}
-
-export function zoom(factor: number) {
-  const { view, size } = get();
-  set({
-    view: zoomAt(view, factor, { x: size.width / 2, y: size.height / 2 }),
-  });
-}
-
-export function look(change: { plan?: boolean; turn?: number }) {
-  set(({ view }) => ({ view: { ...view, ...change } }));
-  zoomToFit();
-}
-
 /** Opens Details at the name of an object or link. */
 export function openProperty(full: string, setting = "name", line?: number) {
   // A message can be about something inside a subsystem.
@@ -1088,5 +1067,5 @@ export function openDoc(doc: Doc) {
     ...{ selected: null, popup: null, linking: null, notice: "" },
     ...{ tool: null, pair: {}, showIn: null },
   });
-  zoomToFit();
+  fitAtOnce();
 }

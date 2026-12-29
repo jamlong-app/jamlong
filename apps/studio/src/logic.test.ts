@@ -29,7 +29,7 @@ const steps: Steps = {
     count("A"),
     {
       do: "if",
-      test: "order.rush",
+      test: "entity.high_priority",
       yes: [count("B")],
       no: [count("C"), count("D")],
     },
@@ -66,7 +66,7 @@ test("times are typed with a unit", () => {
   expect(toFormula("5 min")).toBe("minutes(5)");
   expect(toFormula("2 d")).toBe("hours(48)");
   expect(toFormula("5")).toBe("5");
-  expect(toFormula("order.age / 2")).toBe("order.age / 2");
+  expect(toFormula("entity.age / 2")).toBe("entity.age / 2");
   expect(fromFormula("hours(1.5)")).toBe("1.5 h");
   expect(fromFormula("hours(x)")).toBe("hours(x)");
 });
@@ -76,11 +76,11 @@ test("conditions and changes fit in fields, or stay formulas", () => {
   const [id = ""] = Object.keys(doc.model.blocks);
   const values = valuesAt({ doc, id, kind: "service" }, "on_start");
   for (const formula of [
-    "order.rush",
-    "not order.rush",
+    "entity.high_priority",
+    "not entity.high_priority",
     "math.random() < 0.25",
-    "order.age > minutes(10)",
-    'order.type ~= "Big \\"box\\""',
+    "entity.age > minutes(10)",
+    'entity.type ~= "Big \\"box\\""',
     "waiting_at(1) <= 3",
   ]) {
     const it = readTest(formula, values);
@@ -88,24 +88,27 @@ test("conditions and changes fit in fields, or stay formulas", () => {
     expect(writeTest(it)).toBe(formula);
   }
   for (const formula of [
-    "order.age > 1 and order.rush",
-    "order.age > 1 == true",
-    "order.age + 1 > 2",
-    "order.type == other",
+    "entity.age > 1 and entity.high_priority",
+    "entity.age > 1 == true",
+    "entity.age + 1 > 2",
+    "entity.type == other",
     "",
   ]) {
     expect(readTest(formula, values).on).toBe("formula");
   }
-  expect(readSet("order.age", "order.age * 2")).toEqual({ way: "*", by: "2" });
+  expect(readSet("entity.age", "entity.age * 2")).toEqual({
+    way: "*",
+    by: "2",
+  });
   // This is not two times something.
   expect(readSet("a", "a * 2 + 1").way).toBe("=");
   expect(writeSet("a", "*", "1 + 1")).toBe("a * (1 + 1)");
   const say = (step: LogicStep) => sayStep(step, values, doc);
-  expect(say({ do: "if", test: "order.age > minutes(10)" })).toBe(
+  expect(say({ do: "if", test: "entity.age > minutes(10)" })).toBe(
     "Age more than 10 min?",
   );
-  expect(say({ do: "set", what: "order.rush", to: "true" })).toBe(
-    "Make it a rush order",
+  expect(say({ do: "set", what: "entity.high_priority", to: "true" })).toBe(
+    "Set high priority",
   );
 });
 
@@ -147,7 +150,7 @@ test("the use of a function fits in fields, if it is all there is", () => {
     f: { name: "way", inputs: ["a", "b"], logic: { steps: [] } },
   };
   const of = (formula: string) => readCall(formula, doc)?.values;
-  expect(of("way(order.lines, 2)")).toEqual(["order.lines", "2"]);
+  expect(of("way(entity.lines, 2)")).toEqual(["entity.lines", "2"]);
   expect(of('way(math.max(1, 2), "a, b)")')).toEqual([
     ...["math.max(1, 2)", '"a, b)"'],
   ]);
@@ -162,7 +165,7 @@ test("the use of a function fits in fields, if it is all there is", () => {
 test("nothing comes after a function gave its value back", () => {
   const give: LogicStep = { do: "give", value: "1" };
   const ask = (no: LogicStep[]): LogicStep => ({
-    ...{ do: "if", test: "order.rush", yes: [give], no },
+    ...{ do: "if", test: "entity.high_priority", yes: [give], no },
   });
   const site = { doc: starterDoc(), inputs: [] };
   const spots = (steps: LogicStep[]) =>

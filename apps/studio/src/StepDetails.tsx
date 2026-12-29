@@ -600,7 +600,7 @@ function PrintFields({ doc, step, values, change }: FieldsProps<Of<"print">>) {
           ["value", l.value],
         ]}
         change={(next) =>
-          set(next === "text" ? toText(l.newText) : "order.age")
+          set(next === "text" ? toText(l.newText) : "entity.age")
         }
       />
       {kind === "text" ? (
