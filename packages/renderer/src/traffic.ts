@@ -241,16 +241,29 @@ export class Traffic {
     this.#isNew = true;
   }
 
+  /** Every entity that is drawn, and where. */
+  *shown(): Generator<Mover & Point & { z: number }> {
+    for (const { shown } of [this.#stored, this.#slow, this.#quick]) {
+      for (const slot of shown) {
+        const [generation = 0, x = 0, y = 0, z = 0] = this.#last.subarray(
+          slot * 4,
+          slot * 4 + 4,
+        );
+        yield { slot, generation, x, y, z };
+      }
+    }
+  }
+
+  /** Every vehicle that is drawn, and where. */
+  get vehicles() {
+    return this.#vehicles.shown;
+  }
+
   /** The entity for which `far` is smallest, if it is at most 1. */
   find(far: (x: number, y: number, z: number) => number): Mover | null {
     let best = 1;
     let found: Mover | null = null;
-    const crowds = [this.#stored, this.#slow, this.#quick];
-    for (const slot of crowds.flatMap(({ shown }) => shown)) {
-      const [generation = 0, x = 0, y = 0, z = 0] = this.#last.subarray(
-        slot * 4,
-        slot * 4 + 4,
-      );
+    for (const { slot, generation, x, y, z } of this.shown()) {
       const now = far(x, y, z);
       // The last one lies on top.
       if (now > best) continue;
