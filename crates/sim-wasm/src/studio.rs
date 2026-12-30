@@ -399,8 +399,9 @@ impl StudioRun {
     }
 
     /// Vehicles to draw, 13 numbers each: the block of the Fleet, index, phase
-    /// (as `sim_core::engine::Phase`, or 6 if it is stuck), link, slot of the
-    /// entity on it (-1 for none), from where and to where on the floor in
+    /// (as `sim_core::engine::Phase`, or 6 if it is stuck), link (counted after
+    /// all blocks, as in [`Self::motion`]) and slot of the entity on it (-1 for
+    /// none), from where and to where on the floor in
     /// metres, the start and end of what it does in seconds from now, and the
     /// parts of its way that are done then, from 0 to 1. Exact, so that the
     /// renderer finds the same way over the paths. For the machines of a Storage, a
@@ -410,6 +411,7 @@ impl StudioRun {
         let run = self.run.simulation();
         let now = run.now().as_seconds();
         let or_none = |number: Option<u32>| number.map_or(-1.0, f64::from);
+        let blocks = run.program().blocks.len() as u32;
         let all = run.vehicles().chain(run.machines()).take(most);
         let all = all.flat_map(|it| {
             let stop = |stop: u32| match &run.program().blocks[it.fleet as usize].kind {
@@ -426,7 +428,7 @@ impl StudioRun {
                 } else {
                     f64::from(it.phase as u8)
                 },
-                or_none(it.link),
+                or_none(it.link.map(|link| blocks + link)),
                 or_none(it.load),
                 from.0,
                 from.1,
