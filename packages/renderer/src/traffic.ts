@@ -42,8 +42,8 @@ export interface Motion {
   /**
    * 13 numbers for each vehicle: index of its Fleet in the elements, its number
    * there, phase (0 for idle, then empty, handling, loaded, charging, held up
-   * and stuck), index of the link and slot of the entity on it (-1 for none),
-   * from where and to where on the floor, start and end of what it does in
+   * and stuck), index of the link in the elements and slot of the entity on it
+   * (-1 for none), from where and to where on the floor, start and end of what it does in
    * seconds from now, and the parts of its way that are done then. For a
    * machine of a Storage, a place is metres along the aisle and up.
    */
