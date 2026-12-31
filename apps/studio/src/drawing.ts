@@ -1,7 +1,7 @@
 // The tools that draw on the floor itself: paths, areas, measurements, and a
 // plan of the building to trace.
 
-import { floorItem } from "@jamlong/document";
+import { type Doc, floorItem } from "@jamlong/document";
 import { distance, hitDrawing, nearestOn } from "@jamlong/renderer";
 import type {
   Area,
@@ -281,9 +281,8 @@ export function removePlan() {
   dropUnused();
 }
 
-/** Takes away files that nothing shows any more, as part of the last step. */
-export function dropUnused() {
-  const { root } = get();
+/** A project without the files that nothing in it shows. */
+export function withoutUnused(root: Doc): Doc {
   const floors = [root.layout, ...Object.values(root.layout.subsystems ?? {})];
   const used = floors.flatMap((it) => [
     it.floor?.picture?.file,
@@ -293,11 +292,17 @@ export function dropUnused() {
   ]);
   const { assets = {} } = root;
   const kept = Object.entries(assets).filter(([file]) => used.includes(file));
-  if (kept.length === Object.keys(assets).length) return;
-  set({
-    root: { ...root, assets: Object.fromEntries(kept) },
-    doc: { ...get().doc, assets: Object.fromEntries(kept) },
-  });
+  if (kept.length === Object.keys(assets).length) return root;
+  return { ...root, assets: Object.fromEntries(kept) };
+}
+
+/** Takes away files that nothing shows any more, as part of the last step. */
+export function dropUnused() {
+  const { root } = get();
+  const next = withoutUnused(root);
+  if (next === root) return;
+  const { assets = {} } = next;
+  set({ root: next, doc: { ...get().doc, assets } });
 }
 
 /** Makes a line on the plan as long as it is in the building. */

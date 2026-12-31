@@ -7,7 +7,6 @@ import {
   goOut,
   groupChosen,
   openCopy,
-  openDoc,
   remove,
   ungroupCopy,
 } from "./commands";
@@ -20,6 +19,7 @@ import {
   startTool,
 } from "./drawing";
 import { pack, unpack } from "./files";
+import { openDoc } from "./models";
 import { keyOf } from "./runs";
 import { edit, get, set, undo } from "./store";
 

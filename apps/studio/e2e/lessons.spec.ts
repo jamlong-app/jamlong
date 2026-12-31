@@ -77,10 +77,15 @@ test("a lesson or a shared model never loses the learner's own", async ({
   await page.getByRole("button", { name: "Open starter model" }).click();
   await page.waitForTimeout(500);
   await page.goto("/?lesson=first-queue");
-  await expect(page.getByText("This replaced your model.")).toBeVisible();
+  // It has a model of its own, and is only there while that is in front.
+  await expect(panel(page)).toBeVisible();
   await expect(page.locator(".plate")).toHaveCount(0);
-  await panel(page).getByRole("button", { name: "Leave the lesson" }).click();
-  await page.locator("body").press("Control+z");
+  await page.getByRole("tab", { name: "Single server" }).click();
+  await expect(panel(page)).toHaveCount(0);
   await expect(page.locator(".plate")).toHaveCount(3);
+  await page.locator(".model.front + .model").click();
+  await expect(panel(page)).toContainText("Step 1");
+  await panel(page).getByRole("button", { name: "Leave the lesson" }).click();
+  await expect(panel(page)).toHaveCount(0);
   await expect(page).toHaveURL("/");
 });

@@ -230,3 +230,15 @@ Agreed by the owner on 29 December 2026, and built. The full list of words and t
 | [x] | A compass shows where x and y point, turns the view and resets it | `Compass` | 3.8c |
 | [x] | Every location is one field, (x, y) | `PointField`, `NodeFields`, `TurningPointList` | 3.8c |
 | [x] | Settings and results use the words of simulation, for any process: entity, ranking rule, capacity, utilisation | all | 3.8c |
+
+## Several models open (design of 31 December 2026)
+
+Agreed by the owner on 31 December 2026, and built.
+
+| Done | Feature | Part | Milestone |
+| :-: | :-- | :-- | :-: |
+| [x] | Open models are tabs at the top. Workspace, Definitions and Database stand beside the menus, because they belong to the model in front | `ModelTabs`, `PageTabs` | 3.8d |
+| [x] | New model, templates, Open and lessons open a tab and never replace another model. Open takes several files at once | `ModelTabs`, `MenuBar` | 3.8d |
+| [x] | Each model keeps its own selection, view, undo steps, runs and results. A run holds while another model is in front | `ModelTabs` | 3.8d |
+| [x] | A dot marks unsaved changes, and closing such a model asks first: save and close, close without saving, or cancel | `ModelTabs`, `CloseQuestion` | 3.8d |
+| [x] | Every open model is there again after the browser was closed | `ModelTabs` | 3.8d |

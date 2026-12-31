@@ -118,6 +118,8 @@ export type Popup =
   | { type: "limits" }
   /** Connects a database. */
   | { type: "connect" }
+  /** Asks before a model with unsaved changes is closed. */
+  | { type: "close"; id: number }
   | { type: "about" };
 
 /** Kept for each person, not in the model. */
@@ -153,8 +155,10 @@ export interface Studio {
   path: Path;
   /** The open floor: the inside of the last one, or the whole model. */
   doc: Doc;
-  /** Counts opened models, to tell a new one from an edit. */
+  /** The number of the model in front. Every open model has its own. */
   opened: number;
+  /** The open models, in the order of their tabs. */
+  models: OpenModel[];
   /** Earlier and later versions. They share everything that did not change. */
   past: Doc[];
   future: Doc[];
@@ -240,6 +244,39 @@ export interface Studio {
   pace: number | null;
 }
 
+/** What belongs to the person or the window, whatever model is in front. */
+type Shared =
+  | "opened"
+  | "models"
+  | "popup"
+  | "linking"
+  | "tool"
+  | "notice"
+  | "viewTo"
+  | "clip"
+  | "preferences"
+  | "engineHash"
+  | "isSilent"
+  | "pace";
+/** Everything else goes away with a model, and comes back with it. */
+export type ModelState = Omit<Studio, Shared>;
+
+/** A model that has a tab. */
+export interface OpenModel {
+  id: number;
+  /** As its file has it, or as it began. Null if it had changes when the window
+   * was closed: what it was before them is not known any more. */
+  saved: Doc | null;
+  /** Whether there is a file of it. */
+  inFile: boolean;
+  /** Null for the model in front. */
+  held: ModelState | null;
+}
+
+/** Of all open models, as they are now. */
+export const rootsOf = ({ models, root }: Pick<Studio, "models" | "root">) =>
+  models.map(({ held }) => held?.root ?? root);
+
 export const noFrame: Frame = {
   ...{ status: "ready", time: 0, problems: [] },
   ...{ blocks: {}, links: {}, trips: {}, pools: {} },
@@ -273,21 +310,18 @@ function loadPreferences(): Preferences {
   }
 }
 
-const first = emptyDoc();
-export const useStudio = create<Studio>(() => ({
-  ...{ root: first, path: [], doc: first, also: [] },
-  opened: 0,
-  ...{ past: [], future: [], editing: null, engineHash: "" },
-  ...{ selected: null, popup: null, linking: null, notice: "", clip: null },
-  ...{ tool: null, heat: null },
+/** A model that was just opened. */
+export const freshState = (
+  root: Doc,
+  { view, size }: Pick<Studio, "view" | "size">,
+): ModelState => ({
+  ...{ root, path: [], doc: root, also: [] },
+  ...{ past: [], future: [], editing: null, selected: null, heat: null },
   ...{ page: "work", part: "props", picks: {}, pageFind: "" },
   ...{ column: null, dataTab: "columns", far: null, outside: {} },
   ...{ costTab: "amounts", report: "parts", pair: {}, showIn: null },
   resultsView: "orders",
-  ...{ turned: [], week: null },
-  view: { plan: true, ...standardView, zoom: 24, x: 60, y: 120 },
-  viewTo: null,
-  size: { width: 0, height: 0 },
+  ...{ turned: [], week: null, view, size },
   ...{ current: null, runs: [], scenarios: {}, picked: null },
   naming: null,
   ...{ history: null, ended: null },
@@ -297,7 +331,28 @@ export const useStudio = create<Studio>(() => ({
     ...{ problems: [], failedIn: null, results: null },
   },
   ...{ stops: [], followed: null, about: null },
-  ...{ problems: [], frame: noFrame, preferences: loadPreferences() },
+  ...{ problems: [], frame: noFrame },
+});
+
+/** Numbers also stay different between windows, which share what is kept. */
+let lastId = 0;
+export function newModelId(after = 0): number {
+  lastId = Math.max(Date.now(), lastId + 1, after + 1);
+  return lastId;
+}
+
+const first = emptyDoc();
+const firstId = newModelId();
+export const useStudio = create<Studio>(() => ({
+  ...freshState(first, {
+    view: { plan: true, ...standardView, zoom: 24, x: 60, y: 120 },
+    size: { width: 0, height: 0 },
+  }),
+  opened: firstId,
+  models: [{ id: firstId, saved: first, inFile: false, held: null }],
+  ...{ engineHash: "", popup: null, linking: null, tool: null },
+  ...{ notice: "", clip: null, viewTo: null },
+  preferences: loadPreferences(),
   ...{ isSilent: false, pace: null },
 }));
 

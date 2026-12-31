@@ -27,7 +27,6 @@ import {
   shownOf,
   specOf,
   titleOf,
-  toDoc,
   ungroup,
   waysOf,
   whyNotGroup,
@@ -1051,21 +1050,4 @@ export function openAsEdit(doc: Doc) {
   });
   const { selected } = get();
   if (selected && !titleOf(doc, selected)) set({ selected: null });
-}
-
-export function openDoc(doc: Doc) {
-  const { model, layout, experiments, tests, assets } = doc;
-  const root = toDoc(model, layout, experiments, tests, assets);
-  set({
-    opened: get().opened + 1,
-    ...{
-      ...{ root, path: [], doc: root, also: [] },
-      past: [],
-      future: [],
-      editing: null,
-    },
-    ...{ selected: null, popup: null, linking: null, notice: "" },
-    ...{ tool: null, pair: {}, showIn: null },
-  });
-  fitAtOnce();
 }

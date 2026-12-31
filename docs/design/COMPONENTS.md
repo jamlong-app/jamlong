@@ -5,8 +5,8 @@ The names to use for the parts of the studio, in code, documents, issues and req
 The tabs Workspace, Definitions and Database share AppHeader, MenuBar, DetailsPanel, TimelineBar and StatusBar. What each part holds:
 
 ```text
-AppHeader          PageTabs
-MenuBar            Menu
+AppHeader          ModelTabs
+MenuBar            Menu, PageTabs
 
 In Workspace:
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool, FloorTools
@@ -35,7 +35,7 @@ DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip, PointFiel
                    StopSection, StopList, DrawnDetails, PlanSection, or OrderPanel in place of all
 TimelineBar        RunControls, ClockField, RunPeriod > PeriodCalendar, SpeedControl
 StatusBar
-On top             AboutWindow, LimitsWindow, TimingWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
+On top             AboutWindow, CloseQuestion, LimitsWindow, TimingWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
                    StatesEditor > StateForm, ArrowForm
                    ExperimentWindow > ScenarioTable, ScenarioPictures, ExperimentTests, ScenarioDetails, RangeForm, ExperimentControls
 ```
@@ -53,20 +53,30 @@ The top of the window and the panel on the left.
 
 ### AppHeader
 
-Says which app and which model is open, and switches between the three parts of the app. Code: `apps/studio`.
+Says which app this is, and holds the open models. Code: `apps/studio`.
 
-- **On screen:** Jamlong, Workspace, Definitions, Database, model name.
-- **Contains:** The Jamlong name from the brand guideline, 22 px high; PageTabs, which begin where the floor begins; the model name at the right end.
+- **On screen:** Jamlong, the open models.
+- **Contains:** The Jamlong name from the brand guideline, 22 px high; ModelTabs, which begin where the floor begins.
 - **States:** Still; once after opening, the dot travels along the J.
-- **Behaviour:** The tabs are the only thing to click. Saving state will show here. The dot stays still when the system asks for less motion.
-- **Data:** Model name.
+- **Behaviour:** A little darker than the panels, so the tab in front belongs to what is below it. The dot stays still when the system asks for less motion.
+- **Data:** The open models.
+
+### ModelTabs
+
+The open models, one tab for each. Code: `apps/studio`.
+
+- **On screen:** Order fulfilment, Warehouse example, +.
+- **Contains:** For each model its name, a dot while it has unsaved changes, and a cross that closes it. The plus opens a new model.
+- **States:** In front; behind; with unsaved changes; two models with one name, where the second gets (2).
+- **Behaviour:** New model, templates, Open and lessons open a tab and replace nothing. Only a new model that nobody touched gives its place away. Each model keeps its selection, view, undo steps, runs and results. A run and an experiment hold while another model is in front, and go on when asked. A click, the arrow keys, or [ and ] switch; the cross, the middle button, Delete on the tab, or Close in the File menu close. Tabs get narrower, down to 136 px, then the row scrolls. A number such as (2) stays when the name is cut. Closing the last one leaves a new model. Closing the browser asks nothing: every open model is there again next time, with its dot.
+- **Data:** The open models, and each as it was when it was last saved.
 
 ### MenuBar
 
 Holds every command of the app, so nothing is reachable only by a shortcut. Code: `apps/studio`.
 
-- **On screen:** File, Edit, View, Insert, Run, Help.
-- **Contains:** Six Menus, Undo, Redo.
+- **On screen:** File, Edit, View, Insert, Run, Help, Workspace, Definitions, Database.
+- **Contains:** Six Menus, Undo, Redo, PageTabs.
 - **States:** Closed; one menu open; Undo or Redo greyed when there is nothing to undo.
 - **Behaviour:** Click opens a menu. While one is open, moving to a neighbour switches to it. Arrow keys move, Escape closes.
 - **Data:** The command list shared with ContextMenu and the shortcuts.
@@ -628,13 +638,13 @@ The tabs next to the Workspace. Definitions holds what the model is made with, a
 
 ### PageTabs
 
-The three parts of the app. Code: `apps/studio`.
+The three parts of the model in front. Code: `apps/studio`.
 
 - **On screen:** Workspace, Definitions, Database.
-- **Contains:** For each tab a picture and a name. The open one has a yellow line below it.
+- **Contains:** They stand beside the menus, below the tabs of the models. For each tab a picture and a name. The open one has a yellow line below it.
 - **States:** Workspace (the floor, where the model is built and runs); Definitions (what the model is made with); Database (its data).
-- **Behaviour:** A click or the keys 1, 2 and 3 switch; the View menu has them too. Every tab opens as it was left, with the same thing selected. The run, the timeline and the status bar go on in all of them.
-- **Data:** Which tab is open. It is not part of the model.
+- **Behaviour:** A click or the keys 1, 2 and 3 switch; the View menu has them too. Every tab opens as it was left, with the same thing selected. The yellow line slides to the chosen tab. The run, the timeline and the status bar go on in all of them.
+- **Data:** Which part is open, for each open model. It is not part of the file.
 
 ### DefinitionsList
 
@@ -1011,6 +1021,16 @@ Says what the app is and under which licence it is shared. Code: `apps/studio`.
 - **States:** Open. The dot travels once, then rests.
 - **Behaviour:** Opens from Help. Escape, Close or a click outside closes it.
 - **Data:** App version, once there is one.
+
+### CloseQuestion
+
+Asks before unsaved changes are lost. Code: `apps/studio`.
+
+- **On screen:** Save “Order fulfilment” before closing it.
+- **Contains:** The name of the model, what would be lost, Close without saving, Cancel, Save and close.
+- **States:** Changed since it was saved; never saved to a file.
+- **Behaviour:** Opens when a model with unsaved changes is closed, with that model in front. Return saves and closes, Escape keeps the model open. A model without unsaved changes closes at once.
+- **Data:** The model, and as it was when it was last saved.
 
 ### ContextMenu
 

@@ -20,9 +20,12 @@ const menu = async (page: Page, name: string, item: string) => {
 };
 /** The document as it was saved, a moment after the last change. */
 const saved = (page: Page) =>
-  page.evaluate(() =>
-    JSON.parse(localStorage.getItem("jamlong.autosave") ?? "{}"),
-  );
+  page.evaluate(() => {
+    const { front } = JSON.parse(
+      localStorage.getItem("jamlong.models") ?? "{}",
+    );
+    return JSON.parse(localStorage.getItem(`jamlong.model.${front}`) ?? "{}");
+  });
 const drag = async (
   page: Page,
   from: { x: number; y: number },

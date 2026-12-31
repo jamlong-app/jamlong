@@ -1,7 +1,8 @@
 import { emptyDoc, toFloorData } from "@jamlong/document";
 import { expect, test } from "vitest";
-import { addObject, openDoc } from "./commands";
+import { addObject } from "./commands";
 import { labelsFor } from "./labels";
+import { openDoc } from "./models";
 import { get } from "./store";
 
 /** Ten objects in a row with 8 m between them, and a large one below. */

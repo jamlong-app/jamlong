@@ -22,7 +22,6 @@ import {
   moveOnBelt,
   newId,
   openCopy,
-  openDoc,
   paste,
   remove,
   renumber,
@@ -31,6 +30,7 @@ import {
 } from "./commands";
 import { define, formulaOf, nameOfUser, renameTo, undefine } from "./define";
 import { pack, unpack } from "./files";
+import { openDoc } from "./models";
 import { edit, endStep, get, redo, set, undo } from "./store";
 
 // There is no page here to look for a field in.

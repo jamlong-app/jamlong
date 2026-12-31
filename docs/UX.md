@@ -90,8 +90,8 @@ The agreed design is in `docs/design/`: pictures, the name and purpose of every 
 
 ```text
 +-------------------------------------------------------------------+
-| Jamlong   Workspace  Definitions  Database             model name |
-| File  Edit  View  Insert  Run  Help  | Undo Redo      Search Cmd-K |
+| Jamlong   | Model A * x | Model B x | +                           |
+| File Edit View Insert Run Help | Undo Redo | Workspace Definitions  |
 +----------+-------------------------------------------+------------+
 | Objects  |  Floor                        [3D | Plan] | Details    |
 |  search  |   problem strip, one at a time            |  model,    |
@@ -106,7 +106,8 @@ The agreed design is in `docs/design/`: pictures, the name and purpose of every 
 +-------------------------------------------------------------------+
 ```
 
-- **Three tabs.** Workspace (key 1) is the floor. Definitions (2) has what the objects share, and Database (3) has tables. The run goes on behind all of them, and Details stays at the right.
+- **A tab for each open model** ([ and ] switch). Nothing that is opened replaces a model with work in it. Each keeps its own selection, view, undo steps, runs and results. A run or an experiment waits while another model is in front, and the user continues it. A dot marks changes that are in no file, and closing such a model asks first.
+- **Three parts of each model**, beside the menus. Workspace (key 1) is the floor. Definitions (2) has what the objects share, and Database (3) has tables. The run goes on behind all of them, and Details stays at the right.
 - **One screen for building and running.** Editing stays possible during a run.
 - **Every panel collapses** to a thin strip, resizes and remembers its state. The floor takes the space and refits.
 - **Experiment** (E) opens over the workspace from the Run menu. Its table has the model as it is on top and one scenario in each row, so the plan and its results are in one place. Verdicts are in words first ("Could be chance"), numbers second. It goes on when the window is closed, and the status bar shows how far it is. A lesson that needs it moves into it. Below the pictures are the **tests**: what people expect of the averages.
@@ -244,7 +245,7 @@ Nothing in Visualization changes a result.
 ## Interaction requirements
 
 - Undo and redo cover every document change, including layout and imports. One drag is one undo step.
-- Autosave to local storage. Closing the tab never loses work.
+- Autosave in the browser. Closing the window never loses work: every open model is there again, with its mark for unsaved changes. A model counts as saved once Save was chosen, because a browser does not tell what became of a download.
 - Copy and paste works between models as JSON, and remaps IDs.
 - Subsystems: select objects, "Group into subsystem", choose which settings each copy has for itself. This is also how users make reusable objects: they are in the Objects panel, and copying one into another model brings its inside.
 - Shift+click and Shift+drag select several objects, to move, delete or group them together.

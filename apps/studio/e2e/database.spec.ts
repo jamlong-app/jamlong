@@ -139,7 +139,7 @@ test("orders of a database run, and need no connection afterwards", async ({
   // Nothing is open after the page was loaded again, and the copy is there.
   await page.waitForTimeout(500);
   await page.goto("/");
-  await page.getByRole("button", { name: "Database" }).click();
+  await page.getByRole("button", { name: "Database", exact: true }).click();
   await expect(inTree(page, "warehouse.db")).toContainText("closed");
   await inTree(page, "warehouse.db").click();
   await expect(page.getByRole("main")).toContainText(
@@ -237,4 +237,39 @@ test("a database that is in use cannot be removed", async ({ page }) => {
   await expect(page.getByRole("row", { name: /^orders 679/ })).toContainText(
     "As orders",
   );
+});
+
+test("one model that is open twice has its databases twice", async ({
+  page,
+}) => {
+  const [model, layout] = [read("model"), read("layout")];
+  const tabs = page.getByRole("tablist", { name: "Open models" });
+  for (let i = 1; i <= 2; i++) {
+    await page.goto("about:blank");
+    await page.goto(`/${toHash({ model, layout })}`);
+    await expect(tabs.getByRole("tab")).toHaveCount(i);
+  }
+  const orders = page.getByRole("row", { name: /^orders 679/ });
+  await page.keyboard.press("3");
+  await inTree(page, "Warehouse").click();
+  await choose(page, "Open warehouse.db", [database]);
+  await expect(orders).toBeVisible();
+
+  await tabs.getByRole("tab").first().click();
+  await page.keyboard.press("3");
+  await inTree(page, "Warehouse").click();
+  await expect(orders).toHaveCount(0);
+  await choose(page, "Open warehouse.db", [database]);
+  await expect(orders).toBeVisible();
+
+  // Closing one leaves the database of the other open.
+  await page
+    .getByRole("button", { name: /^Close / })
+    .first()
+    .click();
+  await expect(tabs.getByRole("tab")).toHaveCount(1);
+  await expect(orders).toBeVisible();
+  await inTree(page, "stock").click();
+  await button(page, "Copy into the model").click();
+  await expect(page.getByRole("main")).toContainText(/Copied \d+ rows/);
 });

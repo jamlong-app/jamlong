@@ -30,7 +30,9 @@ const read = () => {
   reader ??= openData();
   return reader;
 };
-/** Files that can be read again after a program changed them, by database. */
+/** The key of a database. A file that is open twice has the same IDs twice. */
+const keyOf = (id: string, model = get().opened) => `${model}/${id}`;
+/** Files that can be read again after a program changed them, by that key. */
 const handles = new Map<string, Chosen>();
 
 /** The database and the table that are chosen outside the model. */
@@ -95,22 +97,29 @@ export const sayProblem = (error: unknown): string => {
 function fail(error: unknown) {
   const isOver = error instanceof DataError && error.problem.is === "tooSlow";
   set({ notice: sayProblem(error), ...(isOver && { outside: {} }) });
+  if (!isOver) return;
+  set(({ models }) => ({
+    models: models.map((it) =>
+      it.held ? { ...it, held: { ...it.held, outside: {} } } : it,
+    ),
+  }));
 }
 
 const keep = (id: string, chosen: Chosen, outside: Outside) => {
-  handles.set(id, chosen);
+  handles.set(keyOf(id), chosen);
   set((s) => ({ outside: { ...s.outside, [id]: outside } }));
 };
 
 /** Opens files to see whether that works. Connect takes them over by the ID. */
 export async function tryFiles(system: DatabaseSystem, chosen: Chosen) {
   const id = newId();
-  const outside = await read().open(id, system, chosen.files);
-  return { id, system, chosen, outside };
+  const key = keyOf(id);
+  const outside = await read().open(key, system, chosen.files);
+  return { id, key, system, chosen, outside };
 }
 export type Tried = Awaited<ReturnType<typeof tryFiles>>;
 
-export const letGo = ({ id }: Tried) => void read().close(id);
+export const letGo = ({ key }: Tried) => void read().close(key);
 
 /** Adds a database that was opened to the model. */
 export function connectTo({ id, system, chosen, outside }: Tried) {
@@ -137,7 +146,8 @@ export async function reopen(id: string): Promise<boolean> {
   try {
     const chosen = await chooseFiles(base.system);
     if (!chosen) return false;
-    const outside = await read().open(id, base.system, chosen.files);
+    const key = keyOf(id, opened);
+    const outside = await read().open(key, base.system, chosen.files);
     if (get().opened !== opened) return false;
     keep(id, chosen, outside);
     const files = chosen.files.map((it) => it.name);
@@ -156,14 +166,15 @@ export async function reopen(id: string): Promise<boolean> {
 
 /** Reads files again that changed since. False if somebody has to choose them. */
 async function isNow(id: string): Promise<boolean> {
-  const { outside, root } = get();
-  const chosen = handles.get(id);
+  const { outside, root, opened } = get();
+  const key = keyOf(id);
+  const chosen = handles.get(key);
   const system = root.model.databases?.[id]?.system;
   if (!outside[id] || !chosen?.again || !system) return false;
   const files = await chosen.again().catch(() => null);
   if (!files) {
     // It was moved or removed, so somebody has to say where it is now.
-    handles.delete(id);
+    handles.delete(key);
     return false;
   }
   const isSame = files.every((it, i) => {
@@ -171,8 +182,9 @@ async function isNow(id: string): Promise<boolean> {
     return old?.lastModified === it.lastModified && old.size === it.size;
   });
   if (!isSame) {
-    const next = { ...chosen, files };
-    keep(id, next, await read().open(id, system, files));
+    const outside = await read().open(key, system, files);
+    if (get().opened !== opened) return false;
+    keep(id, { ...chosen, files }, outside);
   }
   return true;
 }
@@ -194,7 +206,8 @@ export async function copyIn(id: string, table: OutsideTable, where: string) {
   try {
     // Without another look, a browser that cannot do it takes what is open.
     await isNow(id);
-    const made = await read().copy(id, table.name, where);
+    const key = keyOf(id, opened);
+    const made = await read().copy(key, table.name, where);
     if (get().opened !== opened || !get().root.model.databases?.[id]) return;
     const { tables = {} } = get().root.model;
     const names = Object.values(tables).map((it) => it.name);
@@ -218,7 +231,8 @@ export async function copyAgain(id: string, where: string) {
       (await isNow(copy.database)) || (await reopen(copy.database));
     if (!isReady) return;
     set({ notice: t.copying });
-    const made = await read().copy(copy.database, copy.table, where);
+    const key = keyOf(copy.database, opened);
+    const made = await read().copy(key, copy.table, where);
     const old = get().root.model.tables?.[id];
     if (get().opened !== opened || !old) return;
     const { table, lost } = refreshed(old, made);
@@ -288,12 +302,14 @@ export function removeDatabase(id: string) {
 
 export const filesOf = ({ files = [] }: Database) => files.join(", ");
 
-/** Closes everything when another model opens, since none opens by itself. */
+/** Closes the databases of a model that is closed. */
 export function watchOutside() {
-  return useStudio.subscribe((now, before) => {
-    if (now.opened === before.opened) return;
-    for (const id of handles.keys()) void reader?.close(id).catch(() => {});
-    handles.clear();
-    set({ outside: {}, far: null });
+  return useStudio.subscribe(({ models }, before) => {
+    if (models === before.models) return;
+    for (const key of handles.keys()) {
+      if (models.some(({ id }) => key.startsWith(keyOf("", id)))) continue;
+      handles.delete(key);
+      void reader?.close(key).catch(() => {});
+    }
   });
 }

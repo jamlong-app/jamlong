@@ -56,7 +56,6 @@ import {
   chosen,
   goOut,
   openCopy,
-  openDoc,
   openProperty,
   removeTurn,
   rename,
@@ -70,8 +69,9 @@ import { followMover } from "./follow";
 import { HeatPanel } from "./Heatmap";
 import { heatOn } from "./heat";
 import { labelsFor, spotOf } from "./labels";
-import { openTemplate, startLesson, templates } from "./lesson";
+import { lessonHere, openTemplate, startLesson, templates } from "./lesson";
 import { limitOf } from "./limits";
+import { openDoc } from "./models";
 import { SlidingMark } from "./motion";
 import { DRAG_TYPE, ObjectTile } from "./ObjectsPanel";
 import { matches, offers } from "./offers";
@@ -165,7 +165,7 @@ export function FloorView() {
     const it = box.current;
     if (!it) return;
     let first = true;
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       const size = { width: it.clientWidth, height: it.clientHeight };
       const old = get().size;
       // Behind another tab it has no size, and comes back as it was left.
@@ -178,8 +178,13 @@ export function FloorView() {
       const all = extent(toFloorData(get().doc, null, false, null));
       if (first || all.length > 0) fitAtOnce();
       first = false;
-    });
+    };
+    const observer = new ResizeObserver(measure);
     observer.observe(it);
+    // A model comes back with the view it had, if the floor has its size too.
+    const stop = useStudio.subscribe((now, before) => {
+      if (now.opened !== before.opened) requestAnimationFrame(measure);
+    });
     // React listens to the wheel passively, so it could not stop the page.
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
@@ -188,6 +193,7 @@ export function FloorView() {
     };
     it.addEventListener("wheel", onWheel, { passive: false });
     return () => {
+      stop();
       observer.disconnect();
       it.removeEventListener("wheel", onWheel);
     };
@@ -536,7 +542,7 @@ export function FloorView() {
       {popup?.type === "next" && <NextMenu {...popup} />}
       {popup?.type === "quick" && <QuickAdd {...popup} />}
       {popup?.type === "rename" && <RenameField key={popup.id} id={popup.id} />}
-      {floor.blocks.length === 0 && !popup && !preferences.lesson && (
+      {floor.blocks.length === 0 && !popup && !lessonHere(state) && (
         <EmptyFloor />
       )}
       <PathBar />

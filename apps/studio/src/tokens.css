@@ -6,6 +6,8 @@
   --ink: #1d1f1b;
   --mute: #5a5d54;
   --floor: #dcdcd4;
+  /* Behind the open models. */
+  --strip: #dcdcd4;
   --in: #1f5a94;
   --out: #2c6b3b;
   --work: #4d5048;
@@ -53,6 +55,7 @@
   --ink: #ecede6;
   --mute: #a8ab9f;
   --floor: #2b2e29;
+  --strip: #121411;
   --in: #86b8ea;
   --out: #86cc95;
   --work: #c6c8bd;

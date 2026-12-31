@@ -3,7 +3,7 @@ import fs from 'fs'; import { BOARDS } from './parts.mjs';
 // Line 1001 and on are the lines of tabs.part.
 const T = fs.readFileSync('b3.part', 'utf8').replace('<!--tabs-->', '').split('\n'); fs.readFileSync('tabs.part', 'utf8').trim().split('\n').forEach((l, i) => { T[1000 + i] = l; });
 const head = fs.readFileSync('h3.part', 'utf8'), rd = (f) => fs.readFileSync(f, 'utf8');
-const app = ['models.js', 'about.js', 'days.js', 'week.js', 'spread.js', 'spec.js', 'logic.js', 'defs.js', 'costs.js', 'reports.js', 'sim.part', 'app.js', 'ui.js', 'pages.js'].map(rd).join('').replace('class Component extends DCLogic', 'class App extends DCLogic').replaceAll('Object.assign(Component.prototype', 'Object.assign(App.prototype');
+const app = ['models.js', 'about.js', 'days.js', 'week.js', 'spread.js', 'spec.js', 'logic.js', 'defs.js', 'costs.js', 'reports.js', 'sim.part', 'app.js', 'ui.js', 'pages.js', 'books.js'].map(rd).join('').replace('class Component extends DCLogic', 'class App extends DCLogic').replaceAll('Object.assign(Component.prototype', 'Object.assign(App.prototype');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const cut = (p, cuts) => { let src = cuts.map(([a, b]) => T.slice(a - 1, b).join('\n')).join('\n'), loops = new Set([...src.matchAll(/ as="(\w+)"/g)].map((m) => m[1]));
   const n = (t) => [(src.match(new RegExp('<' + t + '[\\s>]', 'g')) || []).length, (src.match(new RegExp('</' + t + '>', 'g')) || []).length]; for (;;) { const m = /<\/([\w-]+)>\s*$/.exec(src); if (!m) break; const [a, b] = n(m[1]); if (b <= a) break; src = src.slice(0, m.index); } for (const t of ['div', 'section', 'aside', 'main', 'header', 'footer', 'button', 'span', 'sc-if', 'sc-for', 'nav', 'table']) { const [a, b] = n(t); if (a !== b) throw new Error(p + ' ' + t + ' ' + a + '/' + b); }
@@ -24,7 +24,7 @@ class Component extends DCLogic {
 }
 `;
 const HOME = { studio: 'apps/studio', renderer: 'packages/renderer' };
-const frame = (p) => { const body = cut(p.name, p.cut), st = 'width: ' + p.w + 'px; height: ' + p.h + 'px' + (p.floor ? '; background: #dcdcd4' : '') + (p.col ? '; flex-direction: row' : '') + (p.row ? '; flex-direction: row; align-items: center; gap: 4px; padding: 0 8px; box-sizing: border-box' : '') + (p.right ? '; flex-direction: row; justify-content: flex-end; background: #dcdcd4' : '') + (p.corner ? '; align-items: flex-end; justify-content: flex-end; padding: 6px; box-sizing: border-box; background: #dcdcd4' : ''); return '<div class="fr" ref="{{quiet}}" style="' + st + '">' + body + '</div>'; };
+const frame = (p) => { const body = cut(p.name, p.cut), st = 'width: ' + p.w + 'px; height: ' + p.h + 'px' + (p.floor || p.strip ? '; background: #dcdcd4' : '') + (p.col ? '; flex-direction: row' : '') + (p.row ? '; flex-direction: row; align-items: center; gap: 4px; padding: 0 8px; box-sizing: border-box' : '') + (p.right ? '; flex-direction: row; justify-content: flex-end; background: #dcdcd4' : '') + (p.corner ? '; align-items: flex-end; justify-content: flex-end; padding: 6px; box-sizing: border-box; background: #dcdcd4' : ''); return '<div class="fr" ref="{{quiet}}" style="' + st + '">' + body + '</div>'; };
 const heights = fs.existsSync('heights.json') ? JSON.parse(rd('heights.json')) : {};
 for (const b of BOARDS) {
   const h = heights[b.file] || 2000, side = Math.max(...b.parts.filter((p) => !p.wide).map((p) => p.w)), body = b.parts.map((p) => `<section class="pt" data-wide="${p.wide ? 'yes' : 'no'}" id="${p.name}"><div style="${p.wide ? '' : 'width: ' + side + 'px'}">${frame(p)}</div>\n<div><h2>${p.name}</h2><p style="margin: 2px 0 0; color: #4d5048">On screen: ${esc(p.seen)}${p.seen.endsWith('…') ? '' : '.'} Code: ${HOME[p.home]}</p><p style="margin: 8px 0 0; font-size: 15px; max-width: 720px">${esc(p.what)}</p><dl><dt>Contains</dt><dd>${esc(p.has)}</dd><dt>States</dt><dd>${esc(p.states)}</dd><dt>Behaviour</dt><dd>${esc(p.does)}</dd><dt>Data</dt><dd>${esc(p.data)}</dd></dl></div></section>`).join('\n');
@@ -35,7 +35,7 @@ for (const b of BOARDS) {
   const W = 1376, H = 800, A = [['AppHeader', 0, 0, W, 34], ['MenuBar', 0, 34, W, 33], ['ObjectsPanel', 0, 67, 184, 633], ['FloorView', 185, 67, 934, 461], ['BottomPanel', 185, 529, 934, 171], ['DetailsPanel', 1120, 67, 256, 633], ['TimelineBar', 0, 700, W, 76], ['StatusBar', 0, 776, W, 24]];
   const at = { AppHeader: 'right: 4px; top: 5px', MenuBar: 'right: 4px; top: 5px', ObjectsPanel: 'left: 8px; bottom: 52px', FloorView: 'left: 8px; top: 8px', BottomPanel: 'right: 50px; top: 5px', DetailsPanel: 'left: 8px; bottom: 8px', TimelineBar: 'left: 40%; top: -12px', StatusBar: 'left: 40%; top: -1px' };
   const marks = A.map(([n, x, y, w, h]) => `<div aria-hidden="true" style="position: absolute; left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px; box-sizing: border-box; border: 2px solid #1f5a94; pointer-events: none"><span style="position: absolute; ${at[n]}; background: #1f5a94; color: #fff; font-size: 13px; font-weight: 600; line-height: 22px; padding: 0 8px">${n}</span></div>`).join('');
-  const list = [{ name: 'Whole', cut: [[2, 111]], w: W, h: H }], col = BOARDS.map((b) => `<section><h2 style="margin: 0 0 6px; font-size: 16px; font-weight: 600">${b.title.replace('Components: ', '').replace(/^./, (c) => c.toUpperCase())}</h2>${b.parts.map((p) => `<p style="margin: 0 0 6px"><strong style="font-weight: 600">${p.name}</strong><br>${esc(p.what)}</p>`).join('')}</section>`).join('');
+  const list = [{ name: 'Whole', cut: [[2, 114]], w: W, h: H }], col = BOARDS.map((b) => `<section><h2 style="margin: 0 0 6px; font-size: 16px; font-weight: 600">${b.title.replace('Components: ', '').replace(/^./, (c) => c.toUpperCase())}</h2>${b.parts.map((p) => `<p style="margin: 0 0 6px"><strong style="font-weight: 600">${p.name}</strong><br>${esc(p.what)}</p>`).join('')}</section>`).join('');
   fs.writeFileSync('../Parts.dc.html', top('component map') + `<div class="jl" data-theme="light" style="box-sizing: border-box; min-height: 100vh; padding: 44px 32px 30px; background: #e9e9e3; color: #1d1f1b; font-family: Barlow, 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums">\n<h1 style="margin: 0; font-size: 26px; line-height: 1.2; font-weight: 600">Component map</h1>\n<p style="margin: 4px 0 18px; font-size: 15px; max-width: 860px; color: #4d5048">The names to use in code, documents and requests. Blue frames mark the eight parts of the Workspace. The top, Details, the timeline and the status bar are the same on the tabs Definitions and Database. The other sheets on this page show every component on its own.</p>\n<div style="position: relative; width: ${W}px; height: ${H}px">${frame(list[0])}${marks}</div>\n<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px; margin-top: 28px">${col}</div>\n</div>` + foot(heights.Parts || 1800, host(list)));
 }
 // Index
@@ -49,8 +49,8 @@ The names to use for the parts of the studio, in code, documents, issues and req
 The three tabs share AppHeader, MenuBar, DetailsPanel, TimelineBar and StatusBar. What each part holds:
 
 \`\`\`text
-AppHeader          PageTabs
-MenuBar            Menu
+AppHeader          ModelTabs
+MenuBar            Menu, PageTabs
 In Workspace:
 ObjectsPanel       ObjectGroup > ObjectTile, LinkTool
 FloorView          ObjectModel, Link, Node, TurningPoint, NamePlate, LinkTag, ResizeHandles,
@@ -69,7 +69,7 @@ DetailsPanel       LiveFacts, SettingsSection > SettingRow > FieldTip,
                    NodeFields, TurningPointList, VisualizationSection, LogicSection
 TimelineBar        RunControls, ClockField, RunPeriod > PeriodCalendar, SpeedControl
 StatusBar
-On top             AboutWindow, ContextMenu, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
+On top             AboutWindow, ContextMenu, CloseQuestion, LogicEditor > ProcessDiagram or ScriptView, StepDetails, CheckList
 \`\`\`
 
 ![The workspace with its eight parts named](component-map.jpg)

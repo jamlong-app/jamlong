@@ -170,7 +170,7 @@ test.describe("with motion", () => {
     const seen = () =>
       page.evaluate(() => (window as never as { seen: string[] }).seen.length);
     await bar.getByRole("button", { name: "File" }).click();
-    await expect(item("New")).toBeVisible();
+    await expect(item("New model")).toBeVisible();
     // From menu to menu, nothing fades.
     await bar.getByRole("button", { name: "View" }).hover();
     await expect(item("Reset the view")).toBeVisible();
