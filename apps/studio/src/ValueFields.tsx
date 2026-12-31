@@ -16,6 +16,7 @@ import {
   parseQuantity,
   partsOf,
   round,
+  showNumber,
   showQuantity,
   standardUnits,
   type VaryingKind,
@@ -111,7 +112,7 @@ function plain(typed: string, { dimension, whole }: Use): string | null {
 
 function say(value: number, dimension: Dimension, digits = 3): string {
   const short = (it: number) =>
-    `${Number(it.toPrecision(it >= 100 && digits === 3 ? 4 : digits))}`;
+    showNumber(it, it >= 100 && digits === 3 ? 4 : digits);
   if (dimension !== "time") {
     return `${short(value)} ${standardUnits[dimension]}`.trim();
   }

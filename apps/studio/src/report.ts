@@ -15,6 +15,7 @@ import {
   showAmount,
   showDuration,
   showMetres,
+  showNumber,
   showQuantity,
   showTime,
   specOf,
@@ -284,7 +285,7 @@ function oneRun(): string {
         ? showAmount(value, currencyOf(run.doc.model))
         : unit === "share"
           ? `${round(Math.round(value * 1000) / 10)}%`
-          : `${round(Number(value.toPrecision(4)))}`;
+          : showNumber(value, 4);
   const rows = totalsOf(run.doc, run.results).map(([of, what, kpi, unit]) =>
     [of || text.csv.model, what, write(kpi.mean ?? 0, unit)].map(safe),
   );

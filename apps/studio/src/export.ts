@@ -53,11 +53,22 @@ export function totalsOf(doc: Doc, it: Results): [string, string, Kpi, Unit][] {
     const name = titleOf(doc, b.id);
     all.push(
       [name, c.entered, b.entered, "count"],
+      [name, c.wentOn, b.left, "count"],
       [name, c.averageWaiting, b.averageWaiting, "count"],
+      [name, c.mostWaiting, b.mostWaiting, "count"],
       [name, c.waitingTime, b.waitingTime, "time"],
       [name, c.utilisation, b.utilisation, "share"],
       [name, c.lost, b.gaveUp, "count"],
       [name, c.timed, b.timed, "time"],
+      // Most objects never are.
+      [name, c.blocked, b.blocked.mean ? b.blocked : null, "count"],
+    );
+  }
+  for (const p of it.pools) {
+    const name = titleOf(doc, p.id);
+    all.push(
+      [name, c.poolInUse, p.inUse, "count"],
+      [name, c.utilisation, p.utilisation, "share"],
     );
   }
   for (const o of it.outages ?? []) {

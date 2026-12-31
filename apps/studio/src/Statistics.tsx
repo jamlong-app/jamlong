@@ -10,9 +10,9 @@ import {
   logicOf,
   parseQuantity,
   readAmount,
-  round,
   showAmount,
   showDuration,
+  showNumber,
   showQuantity,
   specOf,
   stepsOf,
@@ -169,7 +169,7 @@ export function sayNumber(
   if (shows === "money") return cash(model, value);
   if (shows === "time") return showDuration(value);
   if (shows === "share") return `${Math.round(value * 100)}%`;
-  return `${round(Number(value.toPrecision(3)))}`;
+  return showNumber(value, 3);
 }
 
 const count = (kpi: Kpi | undefined) =>

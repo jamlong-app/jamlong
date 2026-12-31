@@ -442,6 +442,7 @@ export interface Results {
   mostWaiting: Kpi;
   utilisation: Kpi | null;
   blocks: BlockResults[];
+  pools: PoolResults[];
   /** Each Downtime. Absent without any. */
   outages?: OutageResults[];
   /** Each Fleet. Absent without any. */
@@ -646,11 +647,22 @@ export interface StateResults {
 export interface BlockResults {
   id: string;
   entered: Kpi;
+  left: Kpi;
   averageWaiting: Kpi;
+  mostWaiting: Kpi;
   waitingTime: Kpi;
   gaveUp?: Kpi;
   timed?: Kpi;
   utilisation: Kpi | null;
+  /** Average number of places kept by those that are done and cannot go on. */
+  blocked: Kpi;
+}
+
+/** Workers of a Resource Pool, or places of a zone. */
+export interface PoolResults {
+  id: string;
+  inUse: Kpi;
+  utilisation: Kpi;
 }
 
 export interface Kpi {

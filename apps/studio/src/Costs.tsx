@@ -7,7 +7,7 @@ import {
   currencyOf,
   hasCosts,
   placesIn,
-  round,
+  showNumber,
   specOf,
   titleOf,
   usersOf,
@@ -265,9 +265,7 @@ function CurrencyTable() {
           />
         ),
         <Words key="one" mute>
-          {isBase || worth === null
-            ? ""
-            : `${round(Number((1 / worth).toPrecision(4)))}`}
+          {isBase || worth === null ? "" : showNumber(1 / worth, 4)}
         </Words>,
         <Words key="users" mute={isBase || !users}>
           {isBase ? t.allOthers : users || NONE}

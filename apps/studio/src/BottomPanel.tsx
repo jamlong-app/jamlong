@@ -6,8 +6,8 @@ import {
   findState,
   periodOf,
   prefixOf,
-  round,
   showDuration,
+  showNumber,
   showTime,
   titleOf,
   viewOf,
@@ -365,7 +365,7 @@ function OrdersView() {
           const floor = viewOf(run?.doc ?? doc, from.path);
           const average = recordsTime(floor, from.id, name)
             ? showDuration(value.mean)
-            : `${round(Number((value.mean ?? 0).toPrecision(3)))}`;
+            : showNumber(value.mean ?? 0, 3);
           return [title, r.tally(number(count.mean), average)];
         }),
         ...(results.statistics ?? []).map((it): [string, string] => [

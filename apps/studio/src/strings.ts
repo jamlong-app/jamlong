@@ -1,5 +1,6 @@
 // Every word on screen that does not come from a `BlockSpec` or the engine.
 // Another language is another object of the same type.
+import { showNumber } from "@jamlong/document";
 import type { LogKind } from "@jamlong/engine-host";
 
 const english = {
@@ -205,7 +206,7 @@ const english = {
     },
     least: { waiting: "0", busy: "0%", trips: "1" },
     most: {
-      waiting: (most: number) => `${+most.toPrecision(2)}`,
+      waiting: (most: number) => showNumber(most, 2),
       busy: (_: number) => "100%",
       trips: (most: number) => `${most}`,
     },
@@ -2112,8 +2113,11 @@ const english = {
     mostWaiting: "Maximum queue length",
     utilisation: "Utilisation",
     entered: "Came in",
+    wentOn: "Went on",
     averageWaiting: "Average queue length",
     waitingTime: "Mean wait",
+    blocked: "Blocked, on average",
+    poolInUse: "In use, on average",
     timed: "Time measured, on average",
     outages: "Stops",
     down: "Stopped",
