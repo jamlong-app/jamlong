@@ -343,6 +343,7 @@ A model is untrusted input: strict schema validation, size limits on every file,
 | System dynamics | Closed-form decay, logistic and harmonic oscillator |
 | Agents | SIR agents against the SIR equations for large populations |
 | Determinism | Golden trace hashes on four platforms |
+| Screen against engine | `apps/studio/src/screen.test.ts`: every example, also with other settings, runs in the engine and is drawn by the renderer. Everybody is drawn once and where the engine says, trips take their length by their speed, loads stay on their vehicle, and live numbers end as the results |
 | UI | Playwright: template to result, undo of every action, offline reload |
 
 ## 14. Stack

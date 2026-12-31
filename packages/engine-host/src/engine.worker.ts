@@ -1,5 +1,6 @@
 import type { Diagnostic } from "@jamlong/schema-types";
 import { canRunEngine, oldBrowserMessage } from "./browser-support";
+import { liveOf, motionOf } from "./frame";
 import init, {
   checkExperiment,
   checkModel,
@@ -26,7 +27,7 @@ import {
   type Trial,
 } from "./index";
 import { standardLimits } from "./limits";
-import { elementsOf, namesFrom, reader, search } from "./search";
+import { elementsOf, namesFrom, search } from "./search";
 import { SEED } from "./seed";
 
 const FRAME_MS = 100;
@@ -487,47 +488,10 @@ function send() {
     countEvents(run);
     const [first = 0, count = 0] = run.lineNumbers();
     frame.log = { first, count, rate };
-    const { next, share } = reader(run.live());
-    const heat = reader(run.heat());
-    for (const id of ids.blocks) {
-      frame.blocks[id] = {
-        waiting: next(),
-        working: next(),
-        blocked: next(),
-        finished: next(),
-        passed: next(),
-        busyShare: share(),
-        blockedShare: share(),
-        waitingTime: share(),
-        averageWaiting: heat.next(),
-        timed: share(),
-        gaveUp: next(),
-        capacity: share(),
-        level: next(),
-      };
-    }
-    for (const id of ids.links) frame.links[id] = next();
+    Object.assign(frame, liveOf(run, ids));
     const [shown = 0, moving = 0, stored = 0] = drawn;
     if (!goal && moving + stored > shown) {
       frame.drawn = { shown, moving, stored };
-    }
-    for (const id of ids.links) frame.trips[id] = heat.next();
-    const used = ids.pools.map(next);
-    const shares = ids.pools.map(() => share() ?? 0);
-    const sizes = ids.pools.map(next);
-    ids.pools.forEach((id, i) => {
-      const [size = 0, part = 0] = [sizes[i], shares[i]];
-      frame.pools[id] = { used: used[i] ?? 0, share: part, size };
-    });
-    if (ids.states.length > 0) {
-      const all = reader(run.states());
-      const now = ids.states.map(all.next);
-      frame.states = Object.fromEntries(
-        ids.states.map((id, i) => {
-          const taken = Array.from({ length: ids.arrows[i] ?? 0 }, all.next);
-          return [id, { now: now[i] ?? 0, taken }];
-        }),
-      );
     }
     if (status === "finished" || status === "stopped") {
       frame.results = JSON.parse(run.report());
@@ -546,29 +510,14 @@ function send() {
 function sendMotion() {
   moved = performance.now();
   if (!run) return reply({ type: "motion", motion: null });
-  const values = run.motion(limits.shown) as Float32Array<ArrayBuffer>;
-  const vehicles = run.vehicles(limits.shown) as Float64Array<ArrayBuffer>;
-  drawn = run.drawn();
-  const { next, share } = reader(run.staff());
-  const staff: Record<string, number> = {};
-  const inUse: Record<string, number> = {};
-  const down: string[] = [];
-  for (const id of ids.blocks) {
-    const count = share();
-    if (count !== null) staff[id] = count;
-    if (next() === 1) down.push(id);
-  }
-  for (const id of ids.pools) {
-    inUse[id] = next();
-    staff[id] = next();
-  }
   const motion = {
+    ...motionOf(run, ids, limits.shown),
     rate: status === "running" ? speed : 0,
-    elements: [...ids.blocks, ...ids.links],
-    types: [...ids.types, ...ids.states],
     run: runs,
-    ...{ inUse, staff, down },
-    ...{ values, vehicles },
   };
-  reply({ type: "motion", motion }, [values.buffer, vehicles.buffer]);
+  drawn = run.drawn();
+  reply({ type: "motion", motion }, [
+    motion.values.buffer,
+    motion.vehicles.buffer,
+  ]);
 }

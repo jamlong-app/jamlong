@@ -98,6 +98,8 @@ export class Vehicles {
   readonly group = new Group();
   /** The place of each load that is on a vehicle, by the slot of the entity. */
   readonly loads = new Map<number, Load>();
+  /** Where each vehicle was drawn, with the ID of its Fleet and its number. */
+  readonly shown: (Point & { fleet: string; index: number })[] = [];
   readonly #shapes = new Map<string, Shape | null>();
   readonly #lights = new Swarm((batch) =>
     batch.prism(box(0, 0, 0.3, 0.3), 0, 0.3, "#ffffff"),
@@ -186,6 +188,7 @@ export class Vehicles {
    * jump is made up for in this frame. */
   draw(motion: Motion | null, ahead: number, glide: number) {
     this.loads.clear();
+    this.shown.length = 0;
     const { vehicles = new Float64Array(0), elements = [] } = motion ?? {};
     /** Those that stand somewhere, by the place. */
     const taken = new Map<string, Set<number>>();
@@ -255,7 +258,9 @@ export class Vehicles {
               : end > start
                 ? GREEN
                 : UNLIT;
-      this.#show(station, it, glide, vehicles[i + 4] ?? -1, light);
+      const at = this.#show(station, it, glide, vehicles[i + 4] ?? -1, light);
+      const index = vehicles[i + 1] ?? 0;
+      this.shown.push({ fleet: station.block.id, index, ...at });
     }
     this.#lights.finish();
     this.#stuck.finish();
@@ -268,7 +273,7 @@ export class Vehicles {
     glide: number,
     slot: number,
     light: string | null,
-  ) {
+  ): Point {
     for (const key of ["x", "y", "angle"] as const) {
       it.off[key] *= 1 - glide;
       it[key] += it.off[key];
@@ -284,10 +289,11 @@ export class Vehicles {
       const size = Math.max(model.width, model.length) * 1.3;
       this.#stuck.add(x, y, 0.012, RED, dx * size, dy * size);
     }
-    if (slot < 0) return;
+    if (slot < 0) return { x, y };
     const [front, z] = model.carries;
     const [x0, y0] = [x + dx * front, y + dy * front];
     this.loads.set(slot, { x: x0, y: y0, z, dx, dy, tall: 1 });
+    return { x, y };
   }
 
   dispose() {

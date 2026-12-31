@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./scene": "./src/scene.ts"
+    "./scene": "./src/scene.ts",
+    "./traffic": "./src/traffic.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
