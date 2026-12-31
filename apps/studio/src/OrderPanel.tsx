@@ -5,8 +5,8 @@ import {
   around,
   findState,
   periodOf,
-  round,
   showDuration,
+  showNumber,
   showTime,
 } from "@jamlong/document";
 import { describe, type LogLine } from "@jamlong/engine-host";
@@ -71,7 +71,7 @@ export function OrderPanel({ number }: { number: number }) {
         if (typeof value === "boolean")
           return value ? f.yes : text.definitions.no;
         if (measures === "time") return showDuration(value);
-        return `${round(Number(value.toPrecision(4)))}`;
+        return showNumber(value, 4);
       };
       facts.push([name, say()]);
     }

@@ -344,6 +344,7 @@ A model is untrusted input: strict schema validation, size limits on every file,
 | Agents | SIR agents against the SIR equations for large populations |
 | Determinism | Golden trace hashes on four platforms |
 | Screen against engine | `apps/studio/src/screen.test.ts`: every example, also with other settings, runs in the engine and is drawn by the renderer. Everybody is drawn once and where the engine says, trips take their length by their speed, loads stay on their vehicle, and live numbers end as the results |
+| Results against engine | `apps/studio/src/results.test.tsx`: every number in the Results panel, its chart, the list of runs, the report and the CSV files, for every example, is read back and compared with the JSON of the engine. A total without a line in the file fails. Totals are also counted again from the log |
 | UI | Playwright: template to result, undo of every action, offline reload |
 
 ## 14. Stack

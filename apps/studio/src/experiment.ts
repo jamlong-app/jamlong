@@ -17,6 +17,7 @@ import {
   showAmount,
   showDuration,
   showHours,
+  showNumber,
   showQuantity,
   stepsBetween,
   titleOf,
@@ -377,7 +378,7 @@ export const measureKey = ({ what, element, name }: Measure) =>
 export function wordsOf(root: Doc) {
   const names = namesOf(root);
   const percent = (value: number) => `${round(Math.round(value * 1000) / 10)}%`;
-  const plain = (value: number) => `${round(Number(value.toPrecision(3)))}`;
+  const plain = (value: number) => showNumber(value, 3);
   const shares: What[] = [
     ...(["utilisation", "blockUtilisation"] as const),
     ...(["poolUtilisation", "beltBlocked", "down"] as const),

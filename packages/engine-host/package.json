@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./data": "./src/data-reader.ts",
     "./frame": "./src/frame.ts",
+    "./search": "./src/search.ts",
     "./wasm": "./src/generated/wasm/sim_wasm.js"
   },
   "scripts": {

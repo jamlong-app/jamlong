@@ -116,6 +116,15 @@ export function parsePercent(text: string): number | null {
 /** Hides noise such as 0.30000000000000004. */
 export const round = (value: number) => Number(value.toPrecision(9));
 
+/**
+ * A result with so many digits, such as 0.0123 or 12.3. Digits before the point
+ * always stay: 12345 with 3 digits is not 12300.
+ */
+export const showNumber = (value: number, digits: number): string =>
+  Math.abs(value) >= 10 ** digits
+    ? `${Math.round(value)}`
+    : `${round(Number(value.toPrecision(digits)))}`;
+
 const pad = (value: number, size = 2) => String(value).padStart(size, "0");
 
 /** Seconds after midnight from hh:mm, hh:mm:ss or hh:mm:ss.mmm. */

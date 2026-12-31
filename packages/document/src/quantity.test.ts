@@ -9,6 +9,7 @@ import {
   parsePoint,
   parseQuantity,
   showClock,
+  showNumber,
   showPoint,
   showQuantity,
 } from "./quantity";
@@ -69,4 +70,20 @@ test("a place is one value with two numbers", () => {
   expect(parsePoint(showPoint({ x: -0.1 - 0.2, y: 3 }))).toEqual({
     ...{ x: -0.3, y: 3 },
   });
+});
+
+test("results never lose digits before the point", () => {
+  const say = (value: number) => showNumber(value, 3);
+  expect([0, 0.012345, 1.2345, 123.45].map(say)).toEqual([
+    "0",
+    "0.0123",
+    "1.23",
+    "123",
+  ]);
+  expect([999.6, 1234.5, 151_158.5, -12_345].map(say)).toEqual([
+    "1000",
+    "1235",
+    "151159",
+    "-12345",
+  ]);
 });
