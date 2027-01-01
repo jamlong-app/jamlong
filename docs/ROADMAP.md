@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current milestone: 3.9.** 3.8, 3.8c and the files of 3.8b are built. What follows is in [Order from here](#order-from-here). Phases 1 to 3, 4.1 and 4.2 are built, except for 3.9 and 3.10, which were added in the last days of December 2026. What else is left needs other computers or other people: measurements on real machines (0.4, 0.5, 1.5, 3.7), three people who try lesson 1 (1.6), somebody new who compares fleets in the warehouse (3.7), and release 0.1 alpha. Update this line when a milestone closes.
+**Current milestone: 3.9.** 3.8, 3.8c, 3.8d and the files of 3.8b are built. What follows is in [Order from here](#order-from-here). Phases 1 to 3, 4.1 and 4.2 are built, except for 3.9 and 3.10, which were added in the last days of December 2026. What else is left needs other computers or other people: measurements on real machines (0.4, 0.5, 1.5, 3.7), three people who try lesson 1 (1.6), somebody new who compares fleets in the warehouse (3.7), and release 0.1 alpha. Update this line when a milestone closes.
 
 Each milestone is a vertical slice with a "Done when" test. Finish one before starting the next. Split a milestone into tasks small enough for one Claude Code session; keep the task list in this file under the milestone.
 
@@ -12,7 +12,7 @@ The numbers say where a milestone belongs, not when it is built. Milestones with
 
 | Order | Milestone | Why at this point |
 | --: | :-- | :-- |
-| 1 | 3.9, after 3.8, 3.8b and 3.8c | Finishes what is begun. The database servers of 3.8b wait for the desktop app (5.1) |
+| 1 | 3.9, after 3.8 and 3.8b to 3.8d | Finishes what is begun. The database servers of 3.8b wait for the desktop app (5.1) |
 | 2 | 3.10* Realistic fleets and cranes | Analysts judge a warehouse tool by this first, so it comes before they are asked |
 | 3 | Release 0.5 beta, with five analysts | Their answers may change the order of everything below |
 | 4 | 3b.1* Ride along | Small, and the film (5.4b) needs its cameras |
@@ -347,6 +347,16 @@ From here on, every phase includes its lessons and reference pages from `DOCUMEN
   - [x] The 3D view turns and tilts freely, with a compass
   - [x] Small animations, none of them when the system asks for less motion
 - Done when: every example gives the same results as before, a model of version 3 opens and runs the same, and the whole studio works by keyboard and with reduced motion.
+
+**3.8d** Several models open at once. Asked for by the owner on 31 December 2026, who agreed the design the same day.
+
+- Tasks:
+  - [x] Design in Claude Design, agreed before the UI is built
+  - [x] A tab for each open model, with its own selection, view, undo steps, runs, results and databases. Nothing that is opened replaces a model with work in it
+  - [x] A mark for changes that are in no file, and a question before a model with such changes is closed
+  - [x] A run or an experiment waits while another model is in front
+  - [x] Every open model is there again after the browser was closed, with its pictures and its mark, also when two windows are open
+- Done when: two models that share their IDs never mix, a run goes on from where it was left, and no way of opening or closing a model loses work without a question.
 
 **3.9** Objects of the default library that are still missing: Send, Attach, Detach, Prepare and Wrap up.
 

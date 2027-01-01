@@ -34,10 +34,12 @@ Object.assign(Component.prototype, {
   keys(e) {
     const s = this.state, el = e.target, typing = /INPUT|SELECT|TEXTAREA/.test(el.tagName) && !['range', 'checkbox', 'color', 'file'].includes(el.type), c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); let f = null;
     if (k === 'escape') { if (s.connect) f = () => { this.setState({ connect: null }); this.grab(); }; else if (s.about) f = () => { this.setState({ about: false }); this.grab(); }; else if (s.logic) f = () => (s.logic.add || s.logic.pick ? this.logicSet({ add: null }) : this.closeLogic()); else if (s.ctx || s.quick || s.menu !== null || s.next || s.linking || s.notice || s.tip || s.speedText !== null) f = () => { this.setState({ speedText: null, menu: null, next: null, linking: null, tip: null, notice: '', ctx: null, quick: null }); this.grab(); }; }
-    else if (s.about || s.connect) return;
+    else if (s.about || s.connect || s.asking) return;
+    else if (c && (k === 's' || k === 'o') && !s.logic) f = k === 's' ? () => this.saveBook() : () => this.menus()[0].items.find((i) => i.key === 'Ctrl+O').run();
     else if (s.logic) { if (!typing && (k === 'delete' || k === 'backspace') && s.logic.sel) f = () => this.dropStep(s.logic.sel); }
     else if (s.ctx && ['arrowdown', 'arrowup'].includes(k)) f = () => { const list = [...this.root.current.querySelectorAll('[data-ctx] button:not(:disabled)')], i = list.indexOf(document.activeElement); if (list.length) list[k === 'arrowdown' ? (i + 1) % list.length : i <= 0 ? list.length - 1 : i - 1].focus(); };
     else if (!typing) {
+      if (!c && !e.altKey && (k === '[' || k === ']') && !s.menu) f = () => this.turnBook(k === ']' ? 1 : -1);
       const node = s.doc.nodes.find((n) => n.id === s.sel), link = s.doc.links.find((l) => l.id === s.sel);
       if (k === ' ' && !c && !e.altKey && el.tagName !== 'BUTTON' && !this.bad) f = () => this.play();
       if (!c && !e.altKey && this.tabKey(k) && !s.menu) f = () => { if (s.page !== this.tabKey(k)) this.go(this.tabKey(k)); };

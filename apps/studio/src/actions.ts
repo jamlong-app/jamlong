@@ -1,7 +1,6 @@
 // The one list of commands behind the menus, the right-click menu and the keys.
 
 import {
-  emptyDoc,
   type FloorItem,
   floorItem,
   specOf,
@@ -22,7 +21,6 @@ import {
   goOut,
   groupChosen,
   openCopy,
-  openDoc,
   openProperty,
   paste,
   remove,
@@ -46,13 +44,13 @@ import {
   turnAround,
 } from "./drawing";
 import { openExperiment } from "./experiment";
-import { download, pickFile } from "./files";
+import { download, pickModels } from "./files";
 import { heatKinds } from "./heat";
 import { openTemplate, startLesson, templates } from "./lesson";
+import { closeModel, markSaved, openDoc, openNew, turnModel } from "./models";
 import { offers } from "./offers";
 import { pages } from "./PageTabs";
 import { allOf } from "./parts";
-import { withLastCurrency } from "./pricing";
 import { saveReport } from "./report";
 import {
   edit,
@@ -106,13 +104,16 @@ const setOff = (id: string) =>
   });
 
 const open = async () => {
-  try {
-    const doc = await pickFile();
-    if (doc) openDoc(doc);
-  } catch (error) {
-    set({ notice: (error as Error).message });
-  }
+  const { docs, problems } = await pickModels();
+  for (const doc of docs) openDoc(doc, true);
+  if (problems.length > 0) set({ notice: problems.join(" ") });
 };
+
+/** Saves the model in front to a file. */
+export function save() {
+  download();
+  markSaved();
+}
 
 /** Commands for one object. The first group is also in the Edit menu. */
 export function objectActions(id: string): Action[] {
@@ -414,16 +415,18 @@ export function menus(): Record<MenuName, Action[]> {
   });
   const run = runActions();
   const isEmpty = Object.keys(get().root.model.blocks).length === 0;
+  const isOnly = get().models.length < 2;
   return {
     file: [
-      { label: c.newModel, run: () => openDoc(withLastCurrency(emptyDoc())) },
+      { label: c.newModel, run: openNew },
       { label: c.starter, run: () => openDoc(starterDoc()) },
       ...templates.map((name) => ({
         label: c.template(text.templates[name]),
         run: () => void openTemplate(name),
       })),
       { label: c.open, keys: "Ctrl+O", run: open },
-      { label: c.save, keys: "Ctrl+S", gap: true, run: download },
+      { label: c.save, keys: "Ctrl+S", gap: true, run: save },
+      { label: c.close, run: () => closeModel(get().opened) },
       {
         ...{ label: c.report, disabled: isEmpty },
         run: saveReport,
@@ -467,6 +470,14 @@ export function menus(): Record<MenuName, Action[]> {
         ticked: it.page === page,
         run: () => goPage(it.page),
       })),
+      {
+        ...{ label: c.nextModel, keys: "]", disabled: isOnly, gap: true },
+        run: () => turnModel(1),
+      },
+      {
+        ...{ label: c.lastModel, keys: "[", disabled: isOnly },
+        run: () => turnModel(-1),
+      },
       ...[
         {
           ...{ label: c.threeD, ticked: !toView.plan, gap: true },

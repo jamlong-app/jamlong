@@ -8,14 +8,9 @@ import {
   runActions,
 } from "./actions";
 import { BottomPanel } from "./BottomPanel";
+import { CloseQuestion } from "./CloseQuestion";
 import { ConnectWindow } from "./ConnectWindow";
-import {
-  chosen as allChosen,
-  move,
-  openDoc,
-  paste,
-  readClipboard,
-} from "./commands";
+import { chosen as allChosen, move, paste, readClipboard } from "./commands";
 import { DatabasePage, DatabaseTree } from "./Database";
 import { DefinitionsList, DefinitionsTable } from "./Definitions";
 import { DetailsPanel } from "./DetailsPanel";
@@ -23,7 +18,7 @@ import { placeDrawn, useToolHere } from "./drawing";
 import { ExperimentWindow } from "./ExperimentWindow";
 import { watchExperiment } from "./experiment";
 import { FloorView } from "./FloorView";
-import { loadAutosave, restoreAssets, startAutosave } from "./files";
+import { loadKept, restoreAssets, startAutosave } from "./files";
 import { watchFollowed } from "./follow";
 import { LessonPanel } from "./LessonPanel";
 import { LimitsWindow } from "./LimitsWindow";
@@ -31,10 +26,11 @@ import { LogicEditor } from "./LogicEditor";
 import { Logo } from "./Logo";
 import { openAddress } from "./lesson";
 import { ContextMenu, MenuBar } from "./MenuBar";
+import { ModelTabs } from "./ModelTabs";
+import { openKept } from "./models";
 import { watchPopups } from "./motion";
 import { ObjectsPanel, OutlinePanel } from "./ObjectsPanel";
 import { watchOutside } from "./outside";
-import { PageTabs } from "./PageTabs";
 import { connect } from "./run";
 import { StatesWindow } from "./StatesWindow";
 import { get, set, useStudio } from "./store";
@@ -71,7 +67,9 @@ function onKeyDown(event: KeyboardEvent) {
   }
   // In a field, only undo and redo are ours, so both always mean the model.
   if (typing && !["Ctrl+Z", "Ctrl+Y"].includes(keys)) return;
-  const isWindow = ["about", "limits", "timing"].includes(popup?.type ?? "");
+  const isWindow = ["about", "limits", "timing", "close"].includes(
+    popup?.type ?? "",
+  );
   if (isWindow || target.closest("[role=menu], [role=menubar]")) return;
   const step = arrowKeys[event.key];
   if (step && selected && page === "work" && !target.matches("[type=range]")) {
@@ -115,14 +113,11 @@ function onPaste(event: ClipboardEvent) {
 
 export function App() {
   const { dark } = useStudio((s) => s.preferences);
-  const name = useStudio((s) => s.doc.model.name);
   const page = useStudio((s) => s.page);
   useEffect(() => {
-    const saved = loadAutosave();
-    if (saved) {
-      openDoc(saved);
-      void restoreAssets();
-    }
+    const { kept, front } = loadKept();
+    openKept(kept, front);
+    void restoreAssets(kept);
     const stops = [
       connect(),
       startAutosave(),
@@ -150,8 +145,7 @@ export function App() {
     <div className="app" ref={app}>
       <header className="header">
         <Logo height={22} />
-        <PageTabs />
-        <span className="mute cut">{name}</span>
+        <ModelTabs />
       </header>
       <MenuBar />
       <div className="workspace">
@@ -173,6 +167,7 @@ export function App() {
       <StatusBar />
       <ContextMenu />
       <AboutWindow />
+      <CloseQuestion />
       <LimitsWindow />
       <ConnectWindow />
       <TimingWindow />

@@ -34,9 +34,7 @@ import {
   linkLike,
   linkProblem,
   moveBy,
-  openAsEdit,
   openCopy,
-  openDoc,
   toggleShown,
 } from "./commands";
 import { change as changeHours, define, goPage, reveal } from "./define";
@@ -48,10 +46,10 @@ import {
   runExperiment,
   setValue,
 } from "./experiment";
+import { openDoc } from "./models";
 import { keyOf } from "./runs";
-import { edit, engine, get, openPath, prefer, set } from "./store";
-import { text } from "./strings";
-import { fitAtOnce, lookFrom, zoomToFit } from "./view";
+import { edit, engine, get, openPath, prefer, type Studio, set } from "./store";
+import { lookFrom, zoomToFit } from "./view";
 
 /** Kept in the browser, so a lesson can be left and taken up again. */
 export interface Progress {
@@ -62,7 +60,13 @@ export interface Progress {
   answer: number | null;
   /** Real time at which it began. Earlier runs do not count. */
   since: number;
+  /** The open model that it is about. */
+  model?: number;
 }
+
+/** The lesson beside the model in front, if there is one. */
+export const lessonHere = ({ preferences: { lesson }, opened }: Studio) =>
+  lesson?.model === opened ? lesson : null;
 
 export const lessonOf = (progress: Progress | null): Lesson | undefined =>
   lessons.find(({ id }) => id === progress?.id);
@@ -101,23 +105,14 @@ export async function loadExample(name: string): Promise<Doc> {
   );
 }
 
-/** The learner's own model is one undo away. */
-function replaceModel(doc: Doc) {
-  engine.clear();
-  openAsEdit(doc);
-  set({ selected: null, popup: null });
-  fitAtOnce();
-}
-
+/** Each lesson has a model of its own, beside those of the learner. */
 export async function startLesson(lesson: Lesson) {
   const doc = lesson.start ? await loadExample(lesson.start) : emptyDoc();
   doc.model.name = lesson.title;
-  const isEmpty = Object.keys(get().root.model.blocks).length === 0;
-  replaceModel(doc);
+  openDoc(doc);
   const since = Date.now();
   const step = { step: 0, done: false, answer: null, since };
-  prefer({ lesson: { id: lesson.id, ...step } });
-  if (!isEmpty) set({ notice: text.lesson.replaced });
+  prefer({ lesson: { id: lesson.id, ...step, model: get().opened } });
 }
 
 export const leaveLesson = () => prefer({ lesson: null });
@@ -130,8 +125,8 @@ export function nextStep() {
 }
 
 export function situation(): Situation | null {
-  const { root: doc, frame, runs, preferences, view } = get();
-  const { lesson } = preferences;
+  const { root: doc, frame, runs, view } = get();
+  const lesson = lessonHere(get());
   if (!lesson) return null;
   const finished = runs.some(
     (run) =>
@@ -147,7 +142,7 @@ export function situation(): Situation | null {
 
 /** Marks the step as done when it is. The panel calls this on every change. */
 export function checkStep() {
-  const { lesson } = get().preferences;
+  const lesson = lessonHere(get());
   const step = lessonOf(lesson)?.steps[lesson?.step ?? 0];
   const now = situation();
   if (lesson && step && now && !lesson.done && isDone(step, now)) {
@@ -380,13 +375,11 @@ export function openAddress() {
   if (lesson) {
     startLesson(lesson);
   } else if (shared) {
-    const isEmpty = Object.keys(get().root.model.blocks).length === 0;
-    replaceModel(
+    openDoc(
       toDoc(
         ...([shared.model, shared.layout] as const),
         ...([shared.experiments, shared.tests] as const),
       ),
     );
-    if (!isEmpty) set({ notice: text.lesson.replaced });
   }
 }

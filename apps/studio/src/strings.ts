@@ -13,6 +13,20 @@ const english = {
     run: "Run",
     help: "Help",
   },
+  models: {
+    label: "Open models",
+    noName: "Untitled model",
+    isChanged: (name: string) => `${name}, has unsaved changes`,
+    isSaved: (name: string) => `${name}, saved`,
+    close: (name: string) => `Close ${name}`,
+    ask: (name: string) => `Save “${name}” before closing it?`,
+    changed:
+      "It has changes that are not in its file. If you do not save them, they are lost.",
+    neverSaved: "It is not in a file yet. If you do not save it, it is lost.",
+    drop: "Close without saving",
+    stay: "Cancel",
+    save: "Save and close",
+  },
   templates: {
     warehouse: "Warehouse",
     "production-line": "Production line",
@@ -22,11 +36,14 @@ const english = {
     "support-centre": "Support centre",
   },
   commands: {
-    newModel: "New",
+    newModel: "New model",
     starter: "Open the starter model",
     template: (name: string) => `Open the template: ${name}`,
     open: "Open…",
-    save: "Save a copy",
+    save: "Save",
+    close: "Close",
+    nextModel: "Next model",
+    lastModel: "Previous model",
     report: "Save a report",
     undo: "Undo",
     redo: "Redo",
@@ -2006,10 +2023,9 @@ const english = {
     leave: "Leave the lesson",
     finished: "You finished this lesson",
     close: "Close the lesson",
-    replaced: "This replaced your model. Undo brings it back.",
   },
   graphics:
-    "The graphics of this computer stopped. Save a copy and reload the page.",
+    "The graphics of this computer stopped. Save your models and reload the page.",
   limits: {
     title: "Limits",
     about:
@@ -2193,11 +2209,12 @@ const english = {
     file: "report",
   },
   files: {
+    about: (file: string, problem: string) => `${file}: ${problem}`,
     notAModel: "This file is not a Jamlong model.",
     otherVersion: "This model was made with another version of Jamlong.",
     tooLarge: "This file is too large to be a Jamlong model.",
     notSaved:
-      "The browser has no space left, so changes are not saved. Save a copy.",
+      "The browser has no space left, so changes are not kept here. Save your models.",
   },
 };
 

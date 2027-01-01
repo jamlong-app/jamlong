@@ -15,6 +15,7 @@ import {
   popupTitle,
   showKeys,
 } from "./actions";
+import { PageTabs } from "./PageTabs";
 import { redo, set, undo, useStudio } from "./store";
 import { text } from "./strings";
 
@@ -84,7 +85,7 @@ export function MenuBar() {
   };
 
   return (
-    <>
+    <div className="menu-row">
       {open && (
         <div className="backdrop" role="presentation" onPointerDown={close} />
       )}
@@ -132,7 +133,9 @@ export function MenuBar() {
           flip
         />
       </div>
-    </>
+      <hr />
+      <PageTabs />
+    </div>
   );
 }
 

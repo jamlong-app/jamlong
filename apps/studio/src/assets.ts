@@ -1,8 +1,10 @@
-// Pictures and models of the open project in the browser. They are too large for
-// the local storage, where the rest of the autosave is.
+// Pictures and models of the open projects in the browser. They are too large
+// for the local storage, where the rest of the autosave is.
 
-const [NAME, STORE, KEY] = ["jamlong", "assets", "autosave"];
+const [NAME, STORE] = ["jamlong", "assets"];
 type Assets = Record<string, string>;
+/** The ID of an open model. Before there could be several, it was "autosave". */
+type Key = number | "autosave";
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -31,8 +33,11 @@ async function use<T>(
   }
 }
 
-export const saveAssets = (assets: Assets) =>
-  use("readwrite", (store) => store.put(assets, KEY));
+export const saveAssets = (key: Key, assets: Assets) =>
+  use("readwrite", (store) => store.put(assets, key));
 
-export const loadAssets = async (): Promise<Assets> =>
-  (await use("readonly", (store) => store.get(KEY))) ?? {};
+export const loadAssets = async (key: Key): Promise<Assets> =>
+  (await use("readonly", (store) => store.get(key))) ?? {};
+
+export const dropAssets = (key: Key) =>
+  use("readwrite", (store) => store.delete(key));

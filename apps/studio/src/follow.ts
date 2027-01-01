@@ -51,10 +51,11 @@ async function refresh() {
   isAsking = true;
   while (isStale) {
     isStale = false;
-    const { followed } = get();
+    const { followed, opened } = get();
     if (followed === null) break;
     const about = await engine.about(followed);
-    if (get().followed === followed) set({ about });
+    const now = get();
+    if (now.followed === followed && now.opened === opened) set({ about });
   }
   isAsking = false;
 }
@@ -159,11 +160,9 @@ function showFull(full: Full | undefined, old: Full | undefined) {
 /** Keeps the followed order fresh, and shows where a run stopped by itself. */
 export function watchFollowed(): () => void {
   return useStudio.subscribe((now, before) => {
+    // It comes back with its stops, and with what it showed.
+    if (now.opened !== before.opened) return;
     if (now.stops !== before.stops) engine.stopAt(now.stops);
-    if (now.opened !== before.opened) {
-      set({ stops: [], followed: null, about: null });
-      return;
-    }
     if (now.frame === before.frame) return;
     if (now.followed !== null) refresh();
     showFull(now.frame.full, before.frame.full);

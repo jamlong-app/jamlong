@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   checkStep,
   leaveLesson,
+  lessonHere,
   lessonOf,
   nextStep,
   perform,
@@ -19,7 +20,7 @@ const t = text.lesson;
  */
 export function LessonPanel({ inExperiment = false }) {
   const state = useStudio();
-  const { lesson: progress } = state.preferences;
+  const progress = lessonHere(state);
   const lesson = lessonOf(progress);
   useEffect(checkStep, [
     ...[state.doc, state.root, state.frame, state.runs],

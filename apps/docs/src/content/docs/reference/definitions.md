@@ -3,7 +3,7 @@ title: Definitions and Database
 description: Everything that a model is made with, apart from the objects on its floor.
 ---
 
-The studio has three tabs at the top. **Workspace** (key 1) is the floor. **Definitions** (2) has everything that the objects share, and **Database** (3) has tables of data. The run goes on while you look at another tab.
+Each model has three parts, beside the menus. **Workspace** (key 1) is the floor. **Definitions** (2) has everything that the objects share, and **Database** (3) has tables of data. The run goes on while you look at another part.
 
 In each list, click a line to see all of it in Details. **In a formula** shows how to write it, and **Used by** leads to what uses it. Something in use cannot be removed. When you rename it, formulas, logic and scripts follow.
 

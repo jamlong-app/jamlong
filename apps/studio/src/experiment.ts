@@ -37,7 +37,7 @@ import type {
 import { limitOf } from "./limits";
 import { recordsTime } from "./logic";
 import { showValue } from "./runs";
-import { editAll, engine, get, set, useStudio } from "./store";
+import { editAll, engine, get, rootsOf, set, useStudio } from "./store";
 import { text } from "./strings";
 
 export interface Progress {
@@ -105,9 +105,9 @@ export function comparedRuns(doc: Doc): number {
   return done === total ? experimentsOf(doc).replications : 0;
 }
 
-/** Forgets the runs of scenarios that are gone. */
+/** Forgets the runs of scenarios that are in no open model. */
 function tidy(doc: Doc) {
-  const stays = new Set(outcomesOf(doc));
+  const stays = new Set([doc, ...rootsOf(get())].flatMap(outcomesOf));
   for (const [key, list] of kept) if (!stays.has(list)) kept.delete(key);
 }
 
@@ -122,13 +122,15 @@ async function evaluate() {
   isEvaluating = true;
   while (isStale) {
     isStale = false;
-    const { root } = get();
+    const { root, opened } = get();
     const it = experimentsOf(root);
     const lists = outcomesOf(root).map((list) => {
       const all = Array.from({ length: it.replications }, (_, i) => list[i]);
       return `[${all.map((outcome) => outcome ?? "null").join()}]`;
     });
     const results = await engine.evaluate(it, root.tests, `[${lists.join()}]`);
+    // Another model came in front.
+    if (get().opened !== opened) continue;
     set((s) => ({ experiment: { ...s.experiment, results } }));
   }
   isEvaluating = false;
@@ -218,7 +220,7 @@ export function cancelExperiment() {
 /** Ends an experiment about a model that has changed. */
 export function watchExperiment(): () => void {
   return useStudio.subscribe((now, before) => {
-    if (now.root === before.root) return;
+    if (now.root === before.root || now.opened !== before.opened) return;
     if (now.experiment.is === "running") {
       // A new name changes nothing for the runs.
       if (running?.about !== aboutOf(now.root)) cancelExperiment();

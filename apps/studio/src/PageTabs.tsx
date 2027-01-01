@@ -34,7 +34,7 @@ export const LineIcon = ({ d, size = 18 }: { d: string; size?: number }) => (
   </svg>
 );
 
-/** The parts of the app, in the header. */
+/** The parts of the model in front, beside the menus. */
 export function PageTabs() {
   const open = useStudio((s) => s.page);
   return (

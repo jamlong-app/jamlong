@@ -155,26 +155,113 @@ textarea.field {
 
 /* Header and menus */
 .header {
-  position: relative;
   height: 34px;
   flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
   padding: 0 12px;
+  background: var(--strip);
 }
 .header > svg {
   overflow: visible;
   margin-top: 3px;
 }
 /* They begin where the floor does. */
-.header > :first-child {
-  margin-right: auto;
-}
-.page-tabs {
+.model-tabs {
   position: absolute;
   left: var(--objects-width);
+  right: 12px;
   height: 34px;
+  display: flex;
+  align-items: flex-end;
+}
+.model-tabs > .button {
+  flex: none;
+  min-height: 26px;
+  margin: 0 0 2px 4px;
+  padding: 0 7px;
+}
+.models {
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.model {
+  flex: 0 1 auto;
+  min-width: 136px;
+  max-width: 220px;
+  height: 29px;
+  display: flex;
+  align-items: center;
+  border-radius: 4px 4px 0 0;
+  color: var(--mute);
+  position: relative;
+}
+.model:hover {
+  background: color-mix(in srgb, var(--panel) 45%, transparent);
+}
+.model.front {
+  background: var(--panel);
+  color: var(--ink);
+}
+/* A line between two that are behind. */
+.model:not(.front) + .model:not(.front)::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  height: 13px;
+  width: 1px;
+  background: var(--mute);
+  opacity: 0.4;
+}
+.model > [role="tab"] {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 2px 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+  text-align: left;
+}
+.model.front > [role="tab"] {
+  font-weight: 600;
+}
+.model > [aria-label]:not([role]) {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: 3px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  color: var(--mute);
+}
+.model > [aria-label]:not([role]):hover {
+  background: var(--pick);
+  color: var(--ink);
+}
+.model :focus-visible {
+  outline-offset: -2px;
+}
+/* What tells two of one name apart stays when the name is cut. */
+.model .number {
+  margin-left: -7px;
+  white-space: pre;
+}
+.dirty {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.page-tabs {
+  height: var(--bar);
   display: flex;
 }
 .page-tabs button {
@@ -196,20 +283,27 @@ textarea.field {
 .page-tabs :focus-visible {
   outline-offset: -2px;
 }
-.menubar {
+.menu-row {
   height: var(--bar);
   flex: none;
   display: flex;
   align-items: center;
-  padding: 0 4px;
   border-bottom: 1px solid var(--line);
   position: relative;
   z-index: 30;
 }
+/* Above what closes an open menu, which covers the parts of the app too. */
+.menubar {
+  position: relative;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  padding: 0 0 0 4px;
+}
 .menubar > div {
   position: relative;
 }
-.menubar hr {
+.menu-row hr {
   width: 1px;
   height: 18px;
   margin: 0 8px;
@@ -2083,6 +2177,34 @@ dialog::backdrop {
   overflow: visible;
 }
 
+/* Close question */
+.question {
+  width: 440px;
+  padding: 16px 18px 14px;
+}
+.question h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.question p {
+  margin: 0;
+  text-wrap: pretty;
+}
+.question > div {
+  margin-top: 16px;
+  display: flex;
+  gap: 6px;
+}
+.question .button {
+  min-height: 32px;
+}
+.question .danger {
+  margin-right: auto;
+  color: var(--err);
+}
+
 .limits {
   width: 640px;
   padding: 20px 24px;
@@ -2194,9 +2316,6 @@ dialog::backdrop {
   position: relative;
   isolation: isolate;
 }
-.page-tabs[data-slide] {
-  position: absolute;
-}
 .switch {
   display: flex;
 }
@@ -2295,6 +2414,8 @@ dialog[data-leaving] {
 @media (prefers-reduced-motion: no-preference) {
   .button,
   .page-tabs button,
+  .model,
+  .model > button,
   .section,
   .tile,
   .plate,

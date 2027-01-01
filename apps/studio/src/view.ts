@@ -26,7 +26,7 @@ let next = 0;
 let whole: View | null = null;
 
 /** Where the view is going, or where it is. */
-const aim = () => get().viewTo ?? get().view;
+export const aim = () => get().viewTo ?? get().view;
 
 /** Shows a view at once, and ends a glide. */
 export function showView(view: View) {

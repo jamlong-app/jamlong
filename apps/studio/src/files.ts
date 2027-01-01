@@ -16,14 +16,27 @@ import {
 import type { Floor } from "@jamlong/renderer";
 import type { DatabaseSystem } from "@jamlong/schema-types";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { loadAssets, saveAssets } from "./assets";
-import { dropUnused } from "./drawing";
+import { dropAssets, loadAssets, saveAssets } from "./assets";
+import { withoutUnused } from "./drawing";
 import { sayValue } from "./experiment";
+import { isChanged, isUntouched, type Kept } from "./models";
 import { allOf, kinds } from "./parts";
-import { get, set, useStudio } from "./store";
+import {
+  get,
+  newModelId,
+  type OpenModel,
+  rootsOf,
+  type Studio,
+  set,
+  useStudio,
+} from "./store";
 import { text } from "./strings";
 
-const KEY = "jamlong.autosave";
+/** Which models are open, and before each of them its ID. */
+const LIST = "jamlong.models";
+const MODEL = "jamlong.model.";
+/** The only model that was kept, before there could be several. */
+const OLD = "jamlong.autosave";
 const MAX_BYTES = 32 * 1024 * 1024;
 const ASSETS = "assets/";
 /** Pictures that every browser reads. SVG can hold scripts, so it is not here. */
@@ -230,10 +243,14 @@ function pickAll(accept: string, multiple: boolean): Promise<File[]> {
   });
 }
 
+const checkSize = ({ size }: File) => {
+  if (size > MAX_BYTES) throw new Error(text.files.tooLarge);
+};
+
 /** Asks for a file. Null if the person changes their mind. */
 async function pick(accept: string): Promise<File | null> {
   const [file] = await pickAll(accept, false);
-  if (file && file.size > MAX_BYTES) throw new Error(text.files.tooLarge);
+  if (file) checkSize(file);
   return file ?? null;
 }
 
@@ -326,15 +343,37 @@ async function readPicture(file: File) {
   return { url, ending, ratio: height / width };
 }
 
-export async function pickFile(): Promise<Doc | null> {
-  const file = await pick(".jamlong,.zip");
-  return file && unpack(new Uint8Array(await file.arrayBuffer()));
+/** Asks for models. What is wrong with one says nothing about the others. */
+export async function pickModels(): Promise<{
+  docs: Doc[];
+  problems: string[];
+}> {
+  const files = await pickAll(".jamlong,.zip", true);
+  const docs: Doc[] = [];
+  const problems: string[] = [];
+  for (const file of files) {
+    try {
+      checkSize(file);
+      docs.push(unpack(new Uint8Array(await file.arrayBuffer())));
+    } catch (error) {
+      const { message } = error as Error;
+      problems.push(
+        files.length > 1 ? text.files.about(file.name, message) : message,
+      );
+    }
+  }
+  return { docs, problems };
 }
 
-export function loadAutosave(): Doc | null {
+interface List {
+  front: number;
+  models: Pick<Kept, "id" | "inFile" | "isChanged">[];
+}
+
+function readKept(key: string): Doc | null {
   try {
     const { model, layout, experiments, tests } = JSON.parse(
-      localStorage.getItem(KEY) ?? "",
+      localStorage.getItem(key) ?? "",
     );
     return check(model, layout, experiments, tests);
   } catch {
@@ -342,46 +381,148 @@ export function loadAutosave(): Doc | null {
   }
 }
 
-/** Puts pictures and models back into the project that `loadAutosave` found. */
-export async function restoreAssets() {
-  const { opened } = get();
-  const found = await loadAssets().catch(() => null);
-  const now = get();
-  if (!found || now.opened !== opened || Object.keys(found).length === 0)
-    return;
-  const assets = { ...found, ...now.root.assets };
-  set({
-    root: { ...now.root, assets },
-    doc: { ...now.doc, assets },
-    past: now.past.map((it) => ({ ...it, assets })),
+function readList(): List {
+  try {
+    const { front, models } = JSON.parse(localStorage.getItem(LIST) ?? "");
+    if (Array.isArray(models)) return { front, models };
+  } catch {
+    // Nothing is kept, or not in a way that can be read.
+  }
+  return { front: 0, models: [] };
+}
+
+/** The models that were open when the window was closed. */
+export function loadKept(): { kept: Kept[]; front: number } {
+  const { front, models } = readList();
+  const kept = models.flatMap(({ id, inFile, isChanged }): Kept[] => {
+    const doc = Number.isFinite(id) ? readKept(MODEL + id) : null;
+    return doc ? [{ id, doc, inFile, isChanged }] : [];
   });
-  // Those that were taken away since.
-  dropUnused();
+  const old = readKept(OLD);
+  if (old && Object.keys(old.model.blocks).length > 0) {
+    // Nobody knows whether there is a file of it.
+    const id = newModelId();
+    kept.push({ id, doc: old, inFile: false, isChanged: true, isOld: true });
+  }
+  return { kept, front };
+}
+
+/** Puts pictures and models back into the projects that `loadKept` found. */
+export const restoreAssets = (kept: Kept[]) =>
+  Promise.all(
+    kept.map(async ({ id, doc, isOld }) => {
+      const key = isOld ? "autosave" : id;
+      const found = await loadAssets(key).catch(() => null);
+      if (!found || Object.keys(found).length === 0) return;
+      giveAssets(id, doc, found);
+      if (!isOld) return;
+      await saveAssets(id, found);
+      await dropAssets("autosave");
+    }),
+  );
+
+function giveAssets(id: number, first: Doc, found: Record<string, string>) {
+  const { models, opened } = get();
+  const model = models.find((it) => it.id === id);
+  if (!model) return;
+  const state = model.held ?? get();
+  const root = withoutUnused({
+    ...state.root,
+    assets: { ...found, ...state.root.assets },
+  });
+  const { assets } = root;
+  const change = {
+    ...{ root, doc: { ...state.doc, assets } },
+    // Undo can need those that were taken away since.
+    past: state.past.map((it) => ({
+      ...it,
+      assets: { ...found, ...it.assets },
+    })),
+  };
+  const isFirst = model.saved === first && state.root === first;
+  const saved = isFirst ? root : model.saved;
+  const now = models.map((it) =>
+    it.id === id
+      ? { ...it, saved, held: it.held && { ...it.held, ...change } }
+      : it,
+  );
+  set({ models: now, ...(id === opened && change) });
 }
 
 /** Saves shortly after each change, and at once when the page is hidden. */
 export function startAutosave() {
   let timer = 0;
-  let saved = get().root;
-  let kept = saved.assets;
+  const infoOf = (state: Studio, model: OpenModel) => ({
+    ...{ id: model.id, inFile: model.inFile },
+    isChanged: isChanged(state, model),
+  });
+  const start = get();
+  const roots = rootsOf(start);
+  /** What is kept of each model of this window, and what the list says of it. */
+  const written = new Map(
+    start.models.map(({ id }, i) => [id, roots[i] as Doc]),
+  );
+  const said = new Map(
+    start.models.map((it) => [it.id, JSON.stringify(infoOf(start, it))]),
+  );
   const fail = () => set({ notice: text.files.notSaved });
+
+  const saveModel = (id: number, doc: Doc) => {
+    const before = written.get(id);
+    const { assets, ...rest } = doc;
+    const key = MODEL + id;
+    if (before === doc && localStorage.getItem(key) !== null) return;
+    localStorage.setItem(key, JSON.stringify(rest));
+    written.set(id, doc);
+    if (assets !== before?.assets) saveAssets(id, assets ?? {}).catch(fail);
+  };
+
   const save = () => {
     clearTimeout(timer);
-    const { root: doc } = get();
-    if (doc === saved) return;
+    const state = get();
+    const roots = rootsOf(state);
+    let isWhole = true;
+    const before = readList().models;
+    const mine = state.models.flatMap((model, i): List["models"] => {
+      const { id } = model;
+      // A new model that nobody touched is there anyway.
+      if (isUntouched(state, model)) return [];
+      try {
+        saveModel(id, roots[i] as Doc);
+      } catch {
+        isWhole = false;
+      }
+      // If nothing happened to it here, another window can know better.
+      const info = infoOf(state, model);
+      const words = JSON.stringify(info);
+      const there = before.find((it) => it.id === id);
+      const isSame = said.get(id) === words;
+      said.set(id, words);
+      return [there && isSame ? there : info];
+    });
+    const gone = [...written.keys()].filter(
+      (id) => !mine.some((it) => it.id === id),
+    );
+    // Another window can have models of its own.
+    const others = before.filter(
+      ({ id }) => !gone.includes(id) && !mine.some((it) => it.id === id),
+    );
+    const now: List = { front: state.opened, models: [...mine, ...others] };
     try {
-      const { assets, ...rest } = doc;
-      localStorage.setItem(KEY, JSON.stringify(rest));
-      saved = doc;
-      if (assets === kept) return;
-      kept = assets;
-      saveAssets(assets ?? {}).catch(fail);
+      localStorage.setItem(LIST, JSON.stringify(now));
+      for (const id of gone) {
+        written.delete(id);
+        localStorage.removeItem(MODEL + id);
+        dropAssets(id).catch(() => {});
+      }
+      if (isWhole) localStorage.removeItem(OLD);
     } catch {
-      fail();
+      isWhole = false;
     }
+    if (!isWhole) fail();
   };
-  const stop = useStudio.subscribe(({ root: doc }) => {
-    if (doc === saved) return;
+  const stop = useStudio.subscribe((now, before) => {
+    if (now.root === before.root && now.models === before.models) return;
     clearTimeout(timer);
     timer = window.setTimeout(save, 300);
   });
