@@ -489,7 +489,9 @@ impl Roads {
             let is_last = i + 1 == way.lanes.len();
             let begin = done - on;
             let end = lane.start + f64::from(lane.sections) * lane.section;
-            if on < lane.start {
+            // Where points lie at the same place, a crossing has no length. Who
+            // gets on at the very beginning of the lane passes it all the same.
+            if on < lane.start.max(LEAST) {
                 crossing = lane.crossings[0];
             }
             for k in 0..lane.sections {

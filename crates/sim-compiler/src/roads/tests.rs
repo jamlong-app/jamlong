@@ -173,9 +173,139 @@ fn narrow_paths_are_aisles() {
     assert_eq!((roads.aisles, roads.sections), (2, 14));
 }
 
+/// Two points at the same place, and a path of no length between them. It is a
+/// crossing, which a vehicle passes although it drives no metre on that path.
+#[test]
+fn a_path_without_length_is_a_crossing() {
+    let points = [(0.0, 0.0), (10.0, 0.0), (10.0, 0.0), (20.0, 0.0)];
+    let paths = [
+        (0, 1, true, false),
+        (1, 2, false, true),
+        (2, 3, false, false),
+    ];
+    let network = network(&points, &paths);
+    let (roads, short) = legs(&network, 5.0, (0.0, 0.0), (20.0, 0.0));
+    assert_eq!(roads.crossings, 1);
+    assert_eq!(
+        short,
+        [
+            (5.0, Some(0), None),
+            (10.0, Some(1), None),
+            (15.0, Some(2), Some(0)),
+            (20.0, Some(3), None),
+        ]
+    );
+    // Also who begins there passes it, as at any other crossing.
+    let (_, short) = legs(&network, 5.0, (10.0, 0.0), (20.0, 0.0));
+    assert_eq!(short, [(5.0, Some(2), Some(0)), (10.0, Some(3), None)]);
+}
+
+/// Floors on which random tests once lost a crossing.
+#[test]
+fn floors_that_failed_before_are_cut_well() {
+    let points = [(17, 14), (17, 14), (0, 0), (0, 1)];
+    let paths = [
+        (3, 1, false, false),
+        (2, 0, true, false),
+        (1, 0, false, true),
+    ];
+    is_cut_well(&points, &paths, &[(4, 0), (0, 1)], 1).unwrap();
+    let points = [(0, 0), (0, 0), (3, 12), (13, 11), (6, 1), (10, 0), (13, 11)];
+    let paths = [
+        (3, 2, false, true),
+        (5, 1, false, false),
+        (6, 3, false, false),
+        (1, 6, true, false),
+        (2, 4, false, false),
+    ];
+    is_cut_well(&points, &paths, &[(5, 1), (0, 0)], 1).unwrap();
+}
+
+/// Sections have enough room, no two lanes share one, and the legs of a way
+/// follow each other from the beginning to the end.
+fn is_cut_well(
+    points: &[(u8, u8)],
+    paths: &[(usize, usize, bool, bool)],
+    places: &[(u8, u8)],
+    room: u8,
+) -> Result<(), TestCaseError> {
+    let points: Vec<_> = points.iter().map(|&(x, y)| (x.into(), y.into())).collect();
+    let network = network(&points, paths);
+    if network.is_empty() {
+        return Ok(());
+    }
+    let room = f64::from(room);
+    let mut roads = Roads::default();
+    let streets = Streets::new(&network, room, &mut roads).unwrap();
+    let mut count = 0;
+    for lane in &roads.lanes {
+        prop_assert_eq!(lane.first, count);
+        count += lane.sections;
+        if lane.sections == 0 {
+            // All of it lies in one crossing.
+            prop_assert!(lane.crossings[0].is_some());
+            prop_assert_eq!(lane.crossings[0], lane.crossings[1]);
+            continue;
+        }
+        prop_assert!(lane.section > room - 1e-6 && lane.section < 2.0 * room);
+        let end = lane.start + f64::from(lane.sections) * lane.section;
+        prop_assert!(end < lane.length + 1e-6);
+    }
+    prop_assert_eq!(count, roads.sections);
+    for from in places {
+        for to in places {
+            let [from, to] = [from, to].map(|&(x, y)| Point {
+                x: x.into(),
+                y: y.into(),
+            });
+            let way = streets.way(&network.from(from).unwrap(), to);
+            let route = network.route(from, to);
+            prop_assert_eq!(way.is_some(), route.is_some());
+            let (Some(way), Some(route)) = (way, route) else {
+                continue;
+            };
+            let sum: f64 = way.lanes.iter().map(|(_, on, off)| off - on).sum();
+            let all = crate::geometry::length(&route);
+            prop_assert!((way.before + sum + way.after - all).abs() < 1e-6);
+            for (lane, on, off) in &way.lanes {
+                let length = roads.lanes[*lane as usize].length;
+                prop_assert!(*on >= 0.0 && on < off && *off < length + 1e-6);
+            }
+            let mut legs = Vec::new();
+            roads.legs(&way, &mut legs);
+            prop_assert_eq!(legs.is_empty(), way.lanes.is_empty());
+            // Nobody gets onto another lane without its crossing.
+            let lane_of = |leg: &Leg| {
+                let all = roads.lanes.iter();
+                let of = |it: &&Lane| {
+                    leg.section
+                        .is_some_and(|s| (it.first..it.first + it.sections).contains(&s))
+                };
+                all.clone().find(of)
+            };
+            for pair in legs.windows(2) {
+                let (from, to) = (lane_of(&pair[0]), lane_of(&pair[1]));
+                if let Some(to) = to
+                    && from != Some(to)
+                {
+                    prop_assert_eq!(pair[1].crossing, to.crossings[0]);
+                }
+            }
+            let mut before = 0.0;
+            for (i, leg) in legs.iter().enumerate() {
+                let is_last = i + 1 == legs.len();
+                prop_assert!(leg.end > before || is_last, "{:?}", legs);
+                prop_assert!(leg.section.is_some() || (is_last && leg.crossing.is_some()));
+                before = leg.end;
+            }
+            prop_assert!(legs.is_empty() || before == 1.0);
+        }
+    }
+    Ok(())
+}
+
 proptest! {
-    /// On any floor: sections have enough room, no two lanes share one, and the
-    /// legs of a way follow each other from the beginning to the end.
+    /// On any floor.
     #[test]
     fn every_way_is_cut_well(
         points in prop::collection::vec((0u8..30, 0u8..30), 2..9),
@@ -183,69 +313,6 @@ proptest! {
         places in prop::collection::vec((0u8..30, 0u8..30), 2..5),
         room in 1u8..12,
     ) {
-        let points: Vec<_> = points.iter().map(|&(x, y)| (x.into(), y.into())).collect();
-        let network = network(&points, &paths);
-        if network.is_empty() {
-            return Ok(());
-        }
-        let room = f64::from(room);
-        let mut roads = Roads::default();
-        let streets = Streets::new(&network, room, &mut roads).unwrap();
-        let mut count = 0;
-        for lane in &roads.lanes {
-            prop_assert_eq!(lane.first, count);
-            count += lane.sections;
-            if lane.sections == 0 {
-                // All of it lies in one crossing.
-                prop_assert!(lane.crossings[0].is_some());
-                prop_assert_eq!(lane.crossings[0], lane.crossings[1]);
-                continue;
-            }
-            prop_assert!(lane.section > room - 1e-6 && lane.section < 2.0 * room);
-            let end = lane.start + f64::from(lane.sections) * lane.section;
-            prop_assert!(end < lane.length + 1e-6);
-        }
-        prop_assert_eq!(count, roads.sections);
-        for from in &places {
-            for to in &places {
-                let [from, to] = [from, to].map(|&(x, y)| Point { x: x.into(), y: y.into() });
-                let way = streets.way(&network.from(from).unwrap(), to);
-                let route = network.route(from, to);
-                prop_assert_eq!(way.is_some(), route.is_some());
-                let (Some(way), Some(route)) = (way, route) else { continue };
-                let sum: f64 = way.lanes.iter().map(|(_, on, off)| off - on).sum();
-                let all = crate::geometry::length(&route);
-                prop_assert!((way.before + sum + way.after - all).abs() < 1e-6);
-                for (lane, on, off) in &way.lanes {
-                    let length = roads.lanes[*lane as usize].length;
-                    prop_assert!(*on >= 0.0 && on < off && *off < length + 1e-6);
-                }
-                let mut legs = Vec::new();
-                roads.legs(&way, &mut legs);
-                prop_assert_eq!(legs.is_empty(), way.lanes.is_empty());
-                // Nobody gets onto another lane without its crossing.
-                let lane_of = |leg: &Leg| {
-                    let all = roads.lanes.iter();
-                    let of = |it: &&Lane| {
-                        leg.section.is_some_and(|s| (it.first..it.first + it.sections).contains(&s))
-                    };
-                    all.clone().find(of)
-                };
-                for pair in legs.windows(2) {
-                    let (from, to) = (lane_of(&pair[0]), lane_of(&pair[1]));
-                    if let Some(to) = to && from != Some(to) {
-                        prop_assert_eq!(pair[1].crossing, to.crossings[0]);
-                    }
-                }
-                let mut before = 0.0;
-                for (i, leg) in legs.iter().enumerate() {
-                    let is_last = i + 1 == legs.len();
-                    prop_assert!(leg.end > before || is_last, "{:?}", legs);
-                    prop_assert!(leg.section.is_some() || (is_last && leg.crossing.is_some()));
-                    before = leg.end;
-                }
-                prop_assert!(legs.is_empty() || before == 1.0);
-            }
-        }
+        is_cut_well(&points, &paths, &places, room)?;
     }
 }
